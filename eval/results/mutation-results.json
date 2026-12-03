@@ -1,0 +1,717 @@
+{
+  "reference_vbe_id": "5298cf51953204c513257b3b09936034f82974ead1a972257bb2f47870ae78ad",
+  "deterministic_rerun_identical": true,
+  "reference_claims": 32,
+  "runtime_seconds": 26,
+  "summary": {
+    "live_mutants": 36,
+    "stillborn_mutants": 9,
+    "visible_in_vbe": 33,
+    "visible_in_vbe_pct": "91.7",
+    "static_claims_only_pct": "77.8",
+    "tests_only_pct": "66.7",
+    "by_operator": {
+      "ARITHMETIC": {
+        "live": 3,
+        "visible": 2,
+        "static": 1,
+        "tests": 2,
+        "stillborn": 0
+      },
+      "BOUNDARY": {
+        "live": 2,
+        "visible": 2,
+        "static": 2,
+        "tests": 2,
+        "stillborn": 0
+      },
+      "CHANGE_CONSTANT": {
+        "live": 5,
+        "visible": 4,
+        "static": 2,
+        "tests": 3,
+        "stillborn": 0
+      },
+      "DELETE_CALL": {
+        "live": 7,
+        "visible": 6,
+        "static": 6,
+        "tests": 3,
+        "stillborn": 2
+      },
+      "DELETE_STATE_UPDATE": {
+        "live": 4,
+        "visible": 4,
+        "static": 2,
+        "tests": 3,
+        "stillborn": 6
+      },
+      "DROP_ANNOTATION": {
+        "live": 3,
+        "visible": 3,
+        "static": 3,
+        "tests": 0,
+        "stillborn": 0
+      },
+      "NEGATE_CONDITION": {
+        "live": 5,
+        "visible": 5,
+        "static": 5,
+        "tests": 5,
+        "stillborn": 0
+      },
+      "NEGATE_EQUALITY": {
+        "live": 2,
+        "visible": 2,
+        "static": 2,
+        "tests": 2,
+        "stillborn": 0
+      },
+      "REMOVE_GUARD": {
+        "live": 3,
+        "visible": 3,
+        "static": 3,
+        "tests": 3,
+        "stillborn": 0
+      },
+      "SWALLOW_EXCEPTION": {
+        "live": 2,
+        "visible": 2,
+        "static": 2,
+        "tests": 1,
+        "stillborn": 1
+      }
+    }
+  },
+  "mutants": [
+    {
+      "id": "M-001",
+      "operator": "DELETE_CALL",
+      "method": "PaymentService.<init>",
+      "description": "delete call `this(gateway, audit, Thread::sleep, 3);` (line 19)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@580",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-002",
+      "operator": "CHANGE_CONSTANT",
+      "method": "PaymentService.<init>",
+      "description": "literal 3 -> 4 (line 19)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@616",
+      "result": "silent",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [],
+      "test_flips": []
+    },
+    {
+      "id": "M-003",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.<init>",
+      "description": "delete update `this.gateway = gateway;` (line 23)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@740",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-004",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.<init>",
+      "description": "delete update `this.audit = audit;` (line 24)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@772",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-005",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.<init>",
+      "description": "delete update `this.sleeper = sleeper;` (line 25)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@800",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-006",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.<init>",
+      "description": "delete update `this.maxAttempts = maxAttempts;` (line 26)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@832",
+      "result": "exposed",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder pass->fail",
+        "OrderServiceTest#placedOrderIsPaid pass->fail",
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail",
+        "OrderServiceTest#refundOfRefundedOrderIsRejected pass->fail",
+        "PaymentRetryTest#givesUpAfterMaxAttempts pass->fail",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail",
+        "PaymentServiceTest#chargesThroughGateway pass->fail"
+      ]
+    },
+    {
+      "id": "M-007",
+      "operator": "REMOVE_GUARD",
+      "method": "PaymentService.charge",
+      "description": "remove guard if (request.amountCents() <= 0) (line 30)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@935",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "Check removed: if `request.amountCents() <= 0` -> throw IllegalArgumentException is no longer enforced"
+      ],
+      "test_flips": [
+        "PaymentServiceTest#rejectsNonPositiveAmount pass->fail"
+      ]
+    },
+    {
+      "id": "M-008",
+      "operator": "NEGATE_CONDITION",
+      "method": "PaymentService.charge",
+      "description": "negate if (request.amountCents() <= 0) (line 30)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@938",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `!(request.amountCents() <= 0)` -> throw IllegalArgumentException; skips PaymentGateway.submit(..), AuditLogger.record(..) on that path",
+        "Check removed: if `request.amountCents() <= 0` -> throw IllegalArgumentException is no longer enforced"
+      ],
+      "test_flips": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder pass->fail",
+        "OrderServiceTest#placedOrderIsPaid pass->fail",
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail",
+        "OrderServiceTest#refundOfRefundedOrderIsRejected pass->fail",
+        "PaymentRetryTest#givesUpAfterMaxAttempts pass->fail",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail",
+        "PaymentServiceTest#chargesThroughGateway pass->fail",
+        "PaymentServiceTest#rejectsNonPositiveAmount pass->fail"
+      ]
+    },
+    {
+      "id": "M-009",
+      "operator": "BOUNDARY",
+      "method": "PaymentService.charge",
+      "description": "`request.amountCents() <= 0` -> `request.amountCents() < 0` (line 30)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@939",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `request.amountCents() < 0` -> throw IllegalArgumentException; skips PaymentGateway.submit(..), AuditLogger.record(..) on that path",
+        "Check removed: if `request.amountCents() <= 0` -> throw IllegalArgumentException is no longer enforced"
+      ],
+      "test_flips": [
+        "PaymentServiceTest#rejectsNonPositiveAmount pass->fail"
+      ]
+    },
+    {
+      "id": "M-010",
+      "operator": "CHANGE_CONSTANT",
+      "method": "PaymentService.charge",
+      "description": "literal 0 -> 1 (line 30)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@964",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [
+        "New early exit: if `request.amountCents() <= 1` -> throw IllegalArgumentException; skips PaymentGateway.submit(..), AuditLogger.record(..) on that path",
+        "Check removed: if `request.amountCents() <= 0` -> throw IllegalArgumentException is no longer enforced"
+      ],
+      "test_flips": []
+    },
+    {
+      "id": "M-011",
+      "operator": "CHANGE_CONSTANT",
+      "method": "PaymentService.charge",
+      "description": "literal 100 -> 101 (line 33)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1083",
+      "result": "exposed",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-012",
+      "operator": "CHANGE_CONSTANT",
+      "method": "PaymentService.charge",
+      "description": "literal 1 -> 2 (line 35)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1161",
+      "result": "exposed",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-013",
+      "operator": "BOUNDARY",
+      "method": "PaymentService.charge",
+      "description": "`attempt <= maxAttempts` -> `attempt < maxAttempts` (line 35)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1164",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt < maxAttempts`; backoff: exponential (backoffMillis *= 2)",
+        "Records a log/audit entry via AuditLogger.record(..) only inside loop (attempt < maxAttempts)",
+        "Makes an external call via PaymentGateway.submit(..): was on every path, now only inside loop (attempt < maxAttempts)"
+      ],
+      "test_flips": [
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-014",
+      "operator": "ARITHMETIC",
+      "method": "PaymentService.charge",
+      "description": "`attempt++` -> decrement (line 35)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1188",
+      "result": "exposed",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts pass->timeout"
+      ]
+    },
+    {
+      "id": "M-015",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.charge",
+      "description": "delete update `attempt++` (line 35)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1188",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-016",
+      "operator": "DELETE_CALL",
+      "method": "PaymentService.charge",
+      "description": "delete call `audit.record(\"charge\", request.orderId());` (line 38)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1298",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "PaymentServiceTest#chargesThroughGateway pass->fail"
+      ]
+    },
+    {
+      "id": "M-017",
+      "operator": "SWALLOW_EXCEPTION",
+      "method": "PaymentService.charge",
+      "description": "empty the catch (ProviderTimeoutException) handler (line 40)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1421",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt <= maxAttempts`; backoff: none",
+        "Records a log/audit entry via AuditLogger.record(..): was on every path, now only inside loop (attempt <= maxAttempts)"
+      ],
+      "test_flips": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts pass->fail",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-018",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.charge",
+      "description": "delete update `last = e;` (line 41)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1439",
+      "result": "exposed",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts pass->fail"
+      ]
+    },
+    {
+      "id": "M-019",
+      "operator": "DELETE_CALL",
+      "method": "PaymentService.charge",
+      "description": "delete call `audit.record(\"charge-timeout\", request.orderId());` (line 42)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1465",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [
+        "Records a log/audit entry via AuditLogger.record(..): was on every path, now only inside loop (attempt <= maxAttempts)"
+      ],
+      "test_flips": []
+    },
+    {
+      "id": "M-020",
+      "operator": "DELETE_CALL",
+      "method": "PaymentService.charge",
+      "description": "delete call `sleeper.sleep(backoffMillis);` (line 44)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1558",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-021",
+      "operator": "SWALLOW_EXCEPTION",
+      "method": "PaymentService.charge",
+      "description": "empty the catch (InterruptedException) handler (line 45)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1638",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [
+        "On InterruptedException, retries Sleeper.sleep(..) while `attempt <= maxAttempts`; backoff: exponential (backoffMillis *= 2)"
+      ],
+      "test_flips": []
+    },
+    {
+      "id": "M-022",
+      "operator": "DELETE_CALL",
+      "method": "PaymentService.charge",
+      "description": "delete call `Thread.currentThread().interrupt();` (line 46)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1660",
+      "result": "silent",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [],
+      "test_flips": []
+    },
+    {
+      "id": "M-023",
+      "operator": "ARITHMETIC",
+      "method": "PaymentService.charge",
+      "description": "`backoffMillis *= 2` -> `*=` becomes `+=` (line 49)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1759",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt <= maxAttempts`; backoff: fixed delay"
+      ],
+      "test_flips": [
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-024",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "PaymentService.charge",
+      "description": "delete update `backoffMillis *= 2;` (line 49)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1759",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt <= maxAttempts`; backoff: fixed delay"
+      ],
+      "test_flips": [
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-025",
+      "operator": "CHANGE_CONSTANT",
+      "method": "PaymentService.charge",
+      "description": "literal 2 -> 3 (line 49)",
+      "location": "src/main/java/com/acme/orders/payment/PaymentService.java@1776",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt <= maxAttempts`; backoff: exponential (backoffMillis *= 3)"
+      ],
+      "test_flips": [
+        "PaymentRetryTest#retriesTimeoutThenSucceeds pass->fail"
+      ]
+    },
+    {
+      "id": "M-026",
+      "operator": "SWALLOW_EXCEPTION",
+      "method": "DiscountPluginLoader.load",
+      "description": "empty the catch (ReflectiveOperationException) handler (line 11)",
+      "location": "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java@425",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-027",
+      "operator": "DROP_ANNOTATION",
+      "method": "OrderService.placeOrder",
+      "description": "remove @Transactional (line 29)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@986",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [
+        "No longer runs inside a transaction (@Transactional removed)"
+      ],
+      "test_flips": []
+    },
+    {
+      "id": "M-028",
+      "operator": "NEGATE_CONDITION",
+      "method": "OrderService.placeOrder",
+      "description": "negate if (idempotencyKey != null) (line 31)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1120",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `existing.isPresent()` (inside if (!(idempotencyKey != null))) -> return existing.get(); skips OrderRepository.save(..), Order.setStatus(..) on that path",
+        "Reads from the database via OrderRepository.findByIdempotencyKey(..) only inside if (!(idempotencyKey != null))"
+      ],
+      "test_flips": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder pass->fail"
+      ]
+    },
+    {
+      "id": "M-029",
+      "operator": "NEGATE_EQUALITY",
+      "method": "OrderService.placeOrder",
+      "description": "`idempotencyKey != null` -> `idempotencyKey == null` (line 31)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1121",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `existing.isPresent()` (inside if (idempotencyKey == null)) -> return existing.get(); skips OrderRepository.save(..), Order.setStatus(..) on that path",
+        "Reads from the database via OrderRepository.findByIdempotencyKey(..) only inside if (idempotencyKey == null)"
+      ],
+      "test_flips": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder pass->fail"
+      ]
+    },
+    {
+      "id": "M-030",
+      "operator": "REMOVE_GUARD",
+      "method": "OrderService.placeOrder",
+      "description": "remove guard if (existing.isPresent()) (line 33)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1247",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder pass->fail"
+      ]
+    },
+    {
+      "id": "M-031",
+      "operator": "NEGATE_CONDITION",
+      "method": "OrderService.placeOrder",
+      "description": "negate if (existing.isPresent()) (line 33)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1250",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `!(existing.isPresent())` (inside if (idempotencyKey != null)) -> return existing.get(); skips OrderRepository.save(..), Order.setStatus(..) on that path"
+      ],
+      "test_flips": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder pass->fail",
+        "OrderServiceTest#placedOrderIsPaid pass->fail",
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail",
+        "OrderServiceTest#refundOfRefundedOrderIsRejected pass->fail"
+      ]
+    },
+    {
+      "id": "M-032",
+      "operator": "DELETE_CALL",
+      "method": "OrderService.placeOrder",
+      "description": "delete call `repository.save(order);` (line 38)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1450",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [
+        "New early exit: if `existing.isPresent()` (inside if (idempotencyKey != null)) -> return existing.get(); skips Order.setStatus(..), OrderRepository.save(..) on that path",
+        "Writes to the database via OrderRepository.save(..) on every path — no longer happens"
+      ],
+      "test_flips": []
+    },
+    {
+      "id": "M-033",
+      "operator": "NEGATE_CONDITION",
+      "method": "OrderService.placeOrder",
+      "description": "negate if (result.success()) (line 40)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1590",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "Mutates entity state via Order.setStatus(..): was only inside if (result.success()), now only inside if (!(result.success()))"
+      ],
+      "test_flips": [
+        "OrderServiceTest#placedOrderIsPaid pass->fail",
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail"
+      ]
+    },
+    {
+      "id": "M-034",
+      "operator": "DELETE_CALL",
+      "method": "OrderService.placeOrder",
+      "description": "delete call `order.setStatus(Order.Status.PAID);` (line 41)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1623",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `existing.isPresent()` (inside if (idempotencyKey != null)) -> return existing.get(); skips OrderRepository.save(..) on that path",
+        "Mutates entity state via Order.setStatus(..) only inside if (result.success()) — no longer happens"
+      ],
+      "test_flips": [
+        "OrderServiceTest#placedOrderIsPaid pass->fail",
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail"
+      ]
+    },
+    {
+      "id": "M-035",
+      "operator": "ARITHMETIC",
+      "method": "OrderService.placeOrder",
+      "description": "`ordersPlaced++` -> decrement (line 43)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1677",
+      "result": "silent",
+      "exposed_by_static_claims": false,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [],
+      "test_flips": []
+    },
+    {
+      "id": "M-036",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "OrderService.placeOrder",
+      "description": "delete update `ordersPlaced++;` (line 43)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1677",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [],
+      "test_flips": []
+    },
+    {
+      "id": "M-037",
+      "operator": "DROP_ANNOTATION",
+      "method": "OrderService.refund",
+      "description": "remove @Transactional (line 47)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1743",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [],
+      "test_flips": []
+    },
+    {
+      "id": "M-038",
+      "operator": "REMOVE_GUARD",
+      "method": "OrderService.refund",
+      "description": "remove guard if (order.getStatus() != Order.Status.PAID) (line 51)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1953",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [],
+      "test_flips": [
+        "OrderServiceTest#refundOfRefundedOrderIsRejected pass->fail"
+      ]
+    },
+    {
+      "id": "M-039",
+      "operator": "NEGATE_CONDITION",
+      "method": "OrderService.refund",
+      "description": "negate if (order.getStatus() != Order.Status.PAID) (line 51)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1956",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `!(order.getStatus() != Order.Status.PAID)` -> throw IllegalStateException; skips Order.setStatus(..), AuditLogger.record(..), OrderRepository.save(..) on that path"
+      ],
+      "test_flips": [
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail"
+      ]
+    },
+    {
+      "id": "M-040",
+      "operator": "NEGATE_EQUALITY",
+      "method": "OrderService.refund",
+      "description": "`order.getStatus() != Order.Status.PAID` -> `order.getStatus() == Order.Status.PAID` (line 51)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@1957",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `order.getStatus() == Order.Status.PAID` -> throw IllegalStateException; skips Order.setStatus(..), AuditLogger.record(..), OrderRepository.save(..) on that path"
+      ],
+      "test_flips": [
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail"
+      ]
+    },
+    {
+      "id": "M-041",
+      "operator": "DELETE_CALL",
+      "method": "OrderService.refund",
+      "description": "delete call `order.setStatus(Order.Status.REFUNDED);` (line 54)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@2098",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": true,
+      "new_or_changed_static_claims": [
+        "New early exit: if `order.getStatus() != Order.Status.PAID` -> throw IllegalStateException; skips AuditLogger.record(..), OrderRepository.save(..) on that path",
+        "Mutates entity state via Order.setStatus(..) on every path — no longer happens"
+      ],
+      "test_flips": [
+        "OrderServiceTest#refundMarksOrderRefunded pass->fail",
+        "OrderServiceTest#refundOfRefundedOrderIsRejected pass->fail"
+      ]
+    },
+    {
+      "id": "M-042",
+      "operator": "DELETE_CALL",
+      "method": "OrderService.refund",
+      "description": "delete call `audit.record(\"refund\", orderId);` (line 56)",
+      "location": "src/main/java/com/acme/orders/service/OrderService.java@2164",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [
+        "New early exit: if `order.getStatus() != Order.Status.PAID` -> throw IllegalStateException; skips Order.setStatus(..), OrderRepository.save(..) on that path",
+        "Catches RuntimeException and swallows it (no rethrow, no fallback value)",
+        "Records a log/audit entry via AuditLogger.record(..) on every path — no longer happens"
+      ],
+      "test_flips": []
+    },
+    {
+      "id": "M-043",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "OrderController.<init>",
+      "description": "delete update `this.orders = orders;` (line 20)",
+      "location": "src/main/java/com/acme/orders/web/OrderController.java@792",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-044",
+      "operator": "DELETE_STATE_UPDATE",
+      "method": "OrderController.<init>",
+      "description": "delete update `this.repository = repository;` (line 21)",
+      "location": "src/main/java/com/acme/orders/web/OrderController.java@822",
+      "result": "stillborn"
+    },
+    {
+      "id": "M-045",
+      "operator": "DROP_ANNOTATION",
+      "method": "OrderController.status",
+      "description": "remove @GetMapping(\"/orders/{id}/status\") (line 30)",
+      "location": "src/main/java/com/acme/orders/web/OrderController.java@1111",
+      "result": "exposed",
+      "exposed_by_static_claims": true,
+      "exposed_by_tests": false,
+      "new_or_changed_static_claims": [],
+      "test_flips": []
+    }
+  ]
+}

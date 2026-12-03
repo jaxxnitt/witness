@@ -1,0 +1,1239 @@
+{
+  "vbe_id": "cba0e392b133fabfce18128c0ad04f613cd46642a5140fd8db7c3422ab462cb2",
+  "pin": {
+    "base_content_sha256": "5f6079421a731da6462dc48917bc3332eb7f2e36a76b9ad29be3c204dd784aa0",
+    "head_content_sha256": "8ca7ac722c6283bf879aad3022ff1d3151ef1bbc4b0194c09425db45f69835cc",
+    "analyzer": "witness-frontend/0.1.0 (javac 21)",
+    "config_sha256": "629fcd8965ccf5ae3820a9da82b3f9d50ad2d61cf3d8ff6afe8c060991ad3d06"
+  },
+  "verdict": "Needs targeted inspection: 2 unknowns, 0 coverage gaps",
+  "unknowns": [
+    "C-0015",
+    "C-0024"
+  ],
+  "project_unknowns": [],
+  "coverage": {
+    "changed_methods": [
+      {
+        "method": "PaymentService(PaymentGateway, AuditLogger)",
+        "claims": 1,
+        "status": "claimed"
+      },
+      {
+        "method": "PaymentService(PaymentGateway, AuditLogger, Sleeper, int)",
+        "claims": 1,
+        "status": "claimed"
+      },
+      {
+        "method": "PaymentService.charge(ChargeRequest)",
+        "claims": 11,
+        "status": "claimed"
+      },
+      {
+        "method": "DiscountPluginLoader()",
+        "claims": 0,
+        "status": "trivial (non-public / wiring only)"
+      },
+      {
+        "method": "DiscountPluginLoader.load(String)",
+        "claims": 3,
+        "status": "claimed"
+      },
+      {
+        "method": "OrderService.applyPromotion(String, long)",
+        "claims": 2,
+        "status": "claimed"
+      },
+      {
+        "method": "OrderService.ordersPlaced()",
+        "claims": 1,
+        "status": "claimed"
+      },
+      {
+        "method": "OrderService.placeOrder(String, long, String, String)",
+        "claims": 5,
+        "status": "claimed"
+      },
+      {
+        "method": "OrderService.refund(String)",
+        "claims": 4,
+        "status": "claimed"
+      },
+      {
+        "method": "OrderController(OrderService, OrderRepository)",
+        "claims": 1,
+        "status": "claimed"
+      },
+      {
+        "method": "OrderController.status(String)",
+        "claims": 3,
+        "status": "claimed"
+      }
+    ],
+    "excluded_from_analysis": [
+      "reflection: Class.forName in DiscountPluginLoader.load(String) (src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:9)",
+      "reflection: Constructor.newInstance in DiscountPluginLoader.load(String) (src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:10)",
+      "reflection: Class.getDeclaredConstructor in DiscountPluginLoader.load(String) (src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:10)",
+      "interface dispatch: implementations of OrderRepository are chosen at runtime (DI) and were not analysed",
+      "interface dispatch: implementations of PaymentGateway are chosen at runtime (DI) and were not analysed",
+      "interface dispatch: implementations of Sleeper are chosen at runtime (DI) and were not analysed"
+    ],
+    "downstream_callers_listed_not_reanalysed": 1,
+    "differential_execution": "run on base and head",
+    "gaps": []
+  },
+  "claims": [
+    {
+      "id": "C-0001",
+      "kind": "control_flow",
+      "subject": "PaymentService(PaymentGateway, AuditLogger)",
+      "subject_key": "com.acme.orders.payment.PaymentService#<init>(com.acme.orders.payment.PaymentGateway,com.acme.orders.audit.AuditLogger)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Delegates construction to PaymentService(..) (defaults are supplied there) on every path",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0001"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:19"
+      ]
+    },
+    {
+      "id": "C-0002",
+      "kind": "api_contract",
+      "subject": "PaymentService(PaymentGateway, AuditLogger, Sleeper, int)",
+      "subject_key": "com.acme.orders.payment.PaymentService#<init>(com.acme.orders.payment.PaymentGateway,com.acme.orders.audit.AuditLogger,com.acme.orders.payment.Sleeper,int)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "New constructor PaymentService(PaymentGateway, AuditLogger, Sleeper, int) (dependency wiring for bean PaymentService)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0002"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:22"
+      ]
+    },
+    {
+      "id": "C-0003",
+      "kind": "inputs_outputs",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "New behaviour exercised: test PaymentRetryTest#givesUpAfterMaxAttempts passes on head (does not compile against base)",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0003"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
+      "id": "C-0004",
+      "kind": "inputs_outputs",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "New behaviour exercised: test PaymentRetryTest#retriesTimeoutThenSucceeds passes on head (does not compile against base)",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0004"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
+      "id": "C-0005",
+      "kind": "control_flow",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Pauses execution via Sleeper.sleep(..) only inside catch (ProviderTimeoutException)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0005"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [
+        "Dispatches through interface Sleeper; the implementation wired at runtime (DI) was not analysed"
+      ],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:44"
+      ]
+    },
+    {
+      "id": "C-0006",
+      "kind": "side_effect",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Records a log/audit entry via AuditLogger.record(..) only inside loop (attempt <= maxAttempts)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0006"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:38"
+      ]
+    },
+    {
+      "id": "C-0007",
+      "kind": "side_effect",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Makes an external call via PaymentGateway.submit(..): was on every path, now only inside loop (attempt <= maxAttempts)",
+      "change_status": "modified",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0007"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [
+        "Dispatches through interface PaymentGateway; the implementation wired at runtime (DI) was not analysed"
+      ],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:37"
+      ]
+    },
+    {
+      "id": "C-0008",
+      "kind": "side_effect",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Records a log/audit entry via AuditLogger.record(..): was on every path, now only inside catch (ProviderTimeoutException)",
+      "change_status": "modified",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0008"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:42"
+      ]
+    },
+    {
+      "id": "C-0009",
+      "kind": "failure_behaviour",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Catches InterruptedException around Sleeper.sleep(..) and rethrows",
+      "change_status": "introduced",
+      "level": "L2_statically_analysed",
+      "risk": false,
+      "evidence": [
+        "E-0009"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+      ],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:45-48"
+      ]
+    },
+    {
+      "id": "C-0010",
+      "kind": "failure_behaviour",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt <= maxAttempts`; backoff: exponential (backoffMillis *= 2)",
+      "change_status": "introduced",
+      "level": "L2_statically_analysed",
+      "risk": false,
+      "evidence": [
+        "E-0010"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [
+        "Retry bound comes from configuration ${payments.retry.max-attempts:3} (field PaymentService.maxAttempts)",
+        "Retrying PaymentGateway.submit(..) is safe only if the provider handles repeated submissions idempotently (not analysed)"
+      ],
+      "limitations": [
+        "Retry count is not a compile-time constant",
+        "Not exercised with concurrent requests"
+      ],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:40-50"
+      ]
+    },
+    {
+      "id": "C-0011",
+      "kind": "failure_behaviour",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Throws ProviderTimeoutException if no earlier statement returns",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0011"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:52"
+      ]
+    },
+    {
+      "id": "C-0012",
+      "kind": "failure_behaviour",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Throws ProviderTimeoutException inside catch (InterruptedException)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0012"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:47"
+      ]
+    },
+    {
+      "id": "C-0013",
+      "kind": "config_dependence",
+      "subject": "PaymentService.charge(ChargeRequest)",
+      "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
+      "operation": "POST /orders",
+      "statement": "Behaviour depends on configuration ${payments.retry.max-attempts:3} (field PaymentService.maxAttempts)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0013"
+      ],
+      "supporting_tests": [
+        "PaymentRetryTest#givesUpAfterMaxAttempts (base: not_compilable, head: pass)",
+        "PaymentRetryTest#retriesTimeoutThenSucceeds (base: not_compilable, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:35"
+      ]
+    },
+    {
+      "id": "C-0014",
+      "kind": "api_contract",
+      "subject": "DiscountPluginLoader.load(String)",
+      "subject_key": "com.acme.orders.promo.DiscountPluginLoader#load(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "New public method DiscountPluginLoader.load(String)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0014"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:7"
+      ]
+    },
+    {
+      "id": "C-0015",
+      "kind": "control_flow",
+      "subject": "DiscountPluginLoader.load(String)",
+      "subject_key": "com.acme.orders.promo.DiscountPluginLoader#load(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically",
+      "change_status": "introduced",
+      "level": "U_unknown",
+      "risk": true,
+      "evidence": [
+        "E-0015",
+        "E-0016",
+        "E-0017"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:9",
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:10",
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:10"
+      ]
+    },
+    {
+      "id": "C-0016",
+      "kind": "failure_behaviour",
+      "subject": "DiscountPluginLoader.load(String)",
+      "subject_key": "com.acme.orders.promo.DiscountPluginLoader#load(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Catches ReflectiveOperationException and returns a fallback value",
+      "change_status": "introduced",
+      "level": "L2_statically_analysed",
+      "risk": false,
+      "evidence": [
+        "E-0018"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+      ],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:11-13"
+      ]
+    },
+    {
+      "id": "C-0017",
+      "kind": "api_contract",
+      "subject": "OrderService.applyPromotion(String, long)",
+      "subject_key": "com.acme.orders.service.OrderService#applyPromotion(java.lang.String,long)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "New public method OrderService.applyPromotion(String, long)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0019"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:63"
+      ]
+    },
+    {
+      "id": "C-0018",
+      "kind": "control_flow",
+      "subject": "OrderService.applyPromotion(String, long)",
+      "subject_key": "com.acme.orders.service.OrderService#applyPromotion(java.lang.String,long)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Calls DiscountPluginLoader.load(..) on every path",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0020"
+      ],
+      "supporting_tests": [],
+      "assumptions": [
+        "Callee DiscountPluginLoader.load(String) contains unanalysable code (Class.forName, Constructor.newInstance, Class.getDeclaredConstructor)"
+      ],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:64"
+      ]
+    },
+    {
+      "id": "C-0019",
+      "kind": "api_contract",
+      "subject": "OrderService.ordersPlaced()",
+      "subject_key": "com.acme.orders.service.OrderService#ordersPlaced()",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "New public method OrderService.ordersPlaced()",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0021"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:67"
+      ]
+    },
+    {
+      "id": "C-0020",
+      "kind": "inputs_outputs",
+      "subject": "OrderService.placeOrder(String, long, String, String)",
+      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
+      "operation": "POST /orders",
+      "statement": "Behaviour change observed: test OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder fails on base and passes on head",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0022"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
+      "id": "C-0021",
+      "kind": "control_flow",
+      "subject": "OrderService.placeOrder(String, long, String, String)",
+      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
+      "operation": "POST /orders",
+      "statement": "New early exit: if `existing.isPresent()` (inside if (idempotencyKey != null)) -> return existing.get(); skips OrderRepository.save(..), Order.setStatus(..) on that path",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0023"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder (base: fail, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:33-35"
+      ]
+    },
+    {
+      "id": "C-0022",
+      "kind": "data_flow",
+      "subject": "OrderService.placeOrder(String, long, String, String)",
+      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
+      "operation": "POST /orders",
+      "statement": "Reads from the database via OrderRepository.findByIdempotencyKey(..) only inside if (idempotencyKey != null)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0024"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder (base: fail, head: pass)"
+      ],
+      "assumptions": [
+        "Dispatches through interface OrderRepository; the implementation wired at runtime (DI) was not analysed"
+      ],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:32"
+      ]
+    },
+    {
+      "id": "C-0023",
+      "kind": "state_mutation",
+      "subject": "OrderService.placeOrder(String, long, String, String)",
+      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
+      "operation": "POST /orders",
+      "statement": "Mutates field OrderService.ordersPlaced",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0025"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder (base: fail, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:43"
+      ]
+    },
+    {
+      "id": "C-0024",
+      "kind": "concurrency",
+      "subject": "OrderService.placeOrder(String, long, String, String)",
+      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
+      "operation": "POST /orders",
+      "statement": "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established",
+      "change_status": "introduced",
+      "level": "U_unknown",
+      "risk": true,
+      "evidence": [
+        "E-0026"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder (base: fail, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:43"
+      ]
+    },
+    {
+      "id": "C-0025",
+      "kind": "inputs_outputs",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Behaviour change observed: test OrderServiceTest#refundOfRefundedOrderIsRejected fails on base and passes on head",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0027"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test",
+        "Test also exercises OrderService.placeOrder(String, long, String, String)"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
+      "id": "C-0026",
+      "kind": "failure_behaviour",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Catches RuntimeException around AuditLogger.record(..) and swallows it (no rethrow, no fallback value)",
+      "change_status": "introduced",
+      "level": "L2_statically_analysed",
+      "risk": true,
+      "evidence": [
+        "E-0028"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#refundOfRefundedOrderIsRejected (base: fail, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [
+        "Callers can no longer observe failures of AuditLogger.record(..)",
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+      ],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:57-59"
+      ]
+    },
+    {
+      "id": "C-0027",
+      "kind": "failure_behaviour",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "New early exit: if `order.getStatus() != Order.Status.PAID` -> throw IllegalStateException; skips Order.setStatus(..), AuditLogger.record(..), OrderRepository.save(..) on that path",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0029"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#refundOfRefundedOrderIsRejected (base: fail, head: pass)"
+      ],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:51-53"
+      ]
+    },
+    {
+      "id": "C-0028",
+      "kind": "concurrency",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Now runs inside a transaction (@Transactional)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0030"
+      ],
+      "supporting_tests": [
+        "OrderServiceTest#refundOfRefundedOrderIsRejected (base: fail, head: pass)"
+      ],
+      "assumptions": [
+        "Spring applies @Transactional through a proxy: only calls that enter the bean from outside are transactional"
+      ],
+      "limitations": [
+        "Atomicity also depends on OrderRepository.save(..) joining the same transaction manager"
+      ],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/service/OrderService.java:47"
+      ]
+    },
+    {
+      "id": "C-0029",
+      "kind": "api_contract",
+      "subject": "OrderController(OrderService, OrderRepository)",
+      "subject_key": "com.acme.orders.web.OrderController#<init>(com.acme.orders.service.OrderService,com.acme.orders.repo.OrderRepository)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Constructor dependencies changed: OrderController(OrderService) -> OrderController(OrderService, OrderRepository)",
+      "change_status": "modified",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0031"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/web/OrderController.java:19"
+      ]
+    },
+    {
+      "id": "C-0030",
+      "kind": "api_contract",
+      "subject": "OrderController.status(String)",
+      "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
+      "operation": "GET /orders/{id}/status",
+      "statement": "New HTTP endpoint GET /orders/{id}/status handled by OrderController.status(String)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0032"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/web/OrderController.java:30"
+      ]
+    },
+    {
+      "id": "C-0031",
+      "kind": "api_contract",
+      "subject": "OrderController.status(String)",
+      "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
+      "operation": "GET /orders/{id}/status",
+      "statement": "New public method OrderController.status(String)",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0033"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/web/OrderController.java:30"
+      ]
+    },
+    {
+      "id": "C-0032",
+      "kind": "data_flow",
+      "subject": "OrderController.status(String)",
+      "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
+      "operation": "GET /orders/{id}/status",
+      "statement": "Reads from the database via OrderRepository.findById(..) on every path",
+      "change_status": "introduced",
+      "level": "L1_structural",
+      "risk": false,
+      "evidence": [
+        "E-0034"
+      ],
+      "supporting_tests": [],
+      "assumptions": [
+        "Dispatches through interface OrderRepository; the implementation wired at runtime (DI) was not analysed"
+      ],
+      "limitations": [],
+      "audit": [],
+      "slice": [
+        "src/main/java/com/acme/orders/web/OrderController.java:32"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E-0001",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.payment.PaymentService#<init>(com.acme.orders.payment.PaymentGateway,com.acme.orders.audit.AuditLogger,com.acme.orders.payment.Sleeper,int)",
+      "locations": [
+        "head src/main/java/com/acme/orders/payment/PaymentService.java:19"
+      ]
+    },
+    {
+      "id": "E-0002",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "constructor declaration",
+      "locations": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:22-27"
+      ]
+    },
+    {
+      "id": "E-0003",
+      "type": "test_diff",
+      "source": "PaymentRetryTest#givesUpAfterMaxAttempts",
+      "detail": "base: not_compilable (demo/order-service-head/src/test/java/com/acme/orders/PaymentRetryTest.java:20: error: constructor PaymentService in class PaymentService cannot be applied t...); head: pass",
+      "locations": [
+        "test PaymentRetryTest#givesUpAfterMaxAttempts"
+      ]
+    },
+    {
+      "id": "E-0004",
+      "type": "test_diff",
+      "source": "PaymentRetryTest#retriesTimeoutThenSucceeds",
+      "detail": "base: not_compilable (demo/order-service-head/src/test/java/com/acme/orders/PaymentRetryTest.java:20: error: constructor PaymentService in class PaymentService cannot be applied t...); head: pass",
+      "locations": [
+        "test PaymentRetryTest#retriesTimeoutThenSucceeds"
+      ]
+    },
+    {
+      "id": "E-0005",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.payment.Sleeper#sleep(long)",
+      "locations": [
+        "head src/main/java/com/acme/orders/payment/PaymentService.java:44"
+      ]
+    },
+    {
+      "id": "E-0006",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.audit.AuditLogger#record(java.lang.String,java.lang.String)",
+      "locations": [
+        "head src/main/java/com/acme/orders/payment/PaymentService.java:38"
+      ]
+    },
+    {
+      "id": "E-0007",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.payment.PaymentGateway#submit(com.acme.orders.model.ChargeRequest)",
+      "locations": [
+        "head src/main/java/com/acme/orders/payment/PaymentService.java:37",
+        "base src/main/java/com/acme/orders/payment/PaymentService.java:22"
+      ]
+    },
+    {
+      "id": "E-0008",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.audit.AuditLogger#record(java.lang.String,java.lang.String)",
+      "locations": [
+        "head src/main/java/com/acme/orders/payment/PaymentService.java:42",
+        "base src/main/java/com/acme/orders/payment/PaymentService.java:23"
+      ]
+    },
+    {
+      "id": "E-0009",
+      "type": "analysis",
+      "source": "catch-mode classifier",
+      "detail": "catch block classified as rethrown",
+      "locations": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:45-48"
+      ]
+    },
+    {
+      "id": "E-0010",
+      "type": "analysis",
+      "source": "retry-pattern analysis",
+      "detail": "catch inside loop without unconditional rethrow",
+      "locations": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:40-50"
+      ]
+    },
+    {
+      "id": "E-0011",
+      "type": "ast_fact",
+      "source": "exception-flow",
+      "detail": "throw statement",
+      "locations": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:52"
+      ]
+    },
+    {
+      "id": "E-0012",
+      "type": "ast_fact",
+      "source": "exception-flow",
+      "detail": "throw statement",
+      "locations": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:47"
+      ]
+    },
+    {
+      "id": "E-0013",
+      "type": "ast_fact",
+      "source": "config model (@Value)",
+      "detail": "read of @Value field",
+      "locations": [
+        "src/main/java/com/acme/orders/payment/PaymentService.java:35"
+      ]
+    },
+    {
+      "id": "E-0014",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "method declaration",
+      "locations": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:7-14"
+      ]
+    },
+    {
+      "id": "E-0015",
+      "type": "analysis",
+      "source": "unknown detector",
+      "detail": "reflection: Class.forName",
+      "locations": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:9"
+      ]
+    },
+    {
+      "id": "E-0016",
+      "type": "analysis",
+      "source": "unknown detector",
+      "detail": "reflection: Constructor.newInstance",
+      "locations": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:10"
+      ]
+    },
+    {
+      "id": "E-0017",
+      "type": "analysis",
+      "source": "unknown detector",
+      "detail": "reflection: Class.getDeclaredConstructor",
+      "locations": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:10"
+      ]
+    },
+    {
+      "id": "E-0018",
+      "type": "analysis",
+      "source": "catch-mode classifier",
+      "detail": "catch block classified as fallback",
+      "locations": [
+        "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java:11-13"
+      ]
+    },
+    {
+      "id": "E-0019",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "method declaration",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:63-65"
+      ]
+    },
+    {
+      "id": "E-0020",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.promo.DiscountPluginLoader#load(java.lang.String)",
+      "locations": [
+        "head src/main/java/com/acme/orders/service/OrderService.java:64"
+      ]
+    },
+    {
+      "id": "E-0021",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "method declaration",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:67-69"
+      ]
+    },
+    {
+      "id": "E-0022",
+      "type": "test_diff",
+      "source": "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder",
+      "detail": "base: fail (org.junit.ComparisonFailure: expected:<[675cf27c-c3a0-439e-a8d3-659e10425557]> but was:<[a434d285-64b5-4c38-b433-6f936dc3fece]>); head: pass",
+      "locations": [
+        "test OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder"
+      ]
+    },
+    {
+      "id": "E-0023",
+      "type": "ast_fact",
+      "source": "control-flow (guard)",
+      "detail": "if without else whose branch exits",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:33-35"
+      ]
+    },
+    {
+      "id": "E-0024",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.repo.OrderRepository#findByIdempotencyKey(java.lang.String)",
+      "locations": [
+        "head src/main/java/com/acme/orders/service/OrderService.java:32"
+      ]
+    },
+    {
+      "id": "E-0025",
+      "type": "ast_fact",
+      "source": "data-flow (field write)",
+      "detail": "assignment to field",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:43"
+      ]
+    },
+    {
+      "id": "E-0026",
+      "type": "ast_fact",
+      "source": "data-flow (field write)",
+      "detail": "non-final instance field of singleton bean",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:43"
+      ]
+    },
+    {
+      "id": "E-0027",
+      "type": "test_diff",
+      "source": "OrderServiceTest#refundOfRefundedOrderIsRejected",
+      "detail": "base: fail (java.lang.AssertionError: Expected exception: java.lang.IllegalStateException); head: pass",
+      "locations": [
+        "test OrderServiceTest#refundOfRefundedOrderIsRejected"
+      ]
+    },
+    {
+      "id": "E-0028",
+      "type": "analysis",
+      "source": "catch-mode classifier",
+      "detail": "catch block classified as swallowed",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:57-59"
+      ]
+    },
+    {
+      "id": "E-0029",
+      "type": "ast_fact",
+      "source": "control-flow (guard)",
+      "detail": "if without else whose branch exits",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:51-53"
+      ]
+    },
+    {
+      "id": "E-0030",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "annotation @Transactional",
+      "locations": [
+        "src/main/java/com/acme/orders/service/OrderService.java:47-61"
+      ]
+    },
+    {
+      "id": "E-0031",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "declaration",
+      "locations": [
+        "src/main/java/com/acme/orders/web/OrderController.java:19-22"
+      ]
+    },
+    {
+      "id": "E-0032",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "mapping annotation @GetMapping(value = \"/orders/{id}/status\")",
+      "locations": [
+        "src/main/java/com/acme/orders/web/OrderController.java:30-33"
+      ]
+    },
+    {
+      "id": "E-0033",
+      "type": "ast_fact",
+      "source": "declaration model (javac)",
+      "detail": "method declaration",
+      "locations": [
+        "src/main/java/com/acme/orders/web/OrderController.java:30-33"
+      ]
+    },
+    {
+      "id": "E-0034",
+      "type": "ast_fact",
+      "source": "call-graph (javac-resolved)",
+      "detail": "com.acme.orders.repo.OrderRepository#findById(java.lang.String)",
+      "locations": [
+        "head src/main/java/com/acme/orders/web/OrderController.java:32"
+      ]
+    }
+  ],
+  "downstream": [
+    {
+      "changed_method": "PaymentService(PaymentGateway, AuditLogger, Sleeper, int)",
+      "callers_1_hop": [
+        "PaymentService(PaymentGateway, AuditLogger) [changed, analysed]"
+      ]
+    },
+    {
+      "changed_method": "PaymentService.charge(ChargeRequest)",
+      "callers_1_hop": [
+        "OrderService.placeOrder(String, long, String, String) [changed, analysed]"
+      ]
+    },
+    {
+      "changed_method": "DiscountPluginLoader.load(String)",
+      "callers_1_hop": [
+        "OrderService.applyPromotion(String, long) [changed, analysed]"
+      ]
+    },
+    {
+      "changed_method": "OrderService.placeOrder(String, long, String, String)",
+      "callers_1_hop": [
+        "OrderController.create(CreateOrder) [unchanged, listed only]"
+      ]
+    }
+  ],
+  "tests": {
+    "executed": 8,
+    "unchanged_passing": 4,
+    "unchanged_passing_ids": [
+      "OrderServiceTest#placedOrderIsPaid",
+      "OrderServiceTest#refundMarksOrderRefunded",
+      "PaymentServiceTest#chargesThroughGateway",
+      "PaymentServiceTest#rejectsNonPositiveAmount"
+    ],
+    "with_outcome_change": 4,
+    "generated_tests": "not implemented in this prototype (FR-12, P1)"
+  },
+  "refactor_only_changes_excluded": [
+    "OrderController.create(CreateOrder)"
+  ],
+  "audit": [
+    {
+      "claim": "C-0001 PaymentService(PaymentGateway, AuditLogger)",
+      "check": "every-path",
+      "result": "survived: no early exit precedes the call"
+    },
+    {
+      "claim": "C-0018 OrderService.applyPromotion(String, long)",
+      "check": "every-path",
+      "result": "survived: no early exit precedes the call"
+    },
+    {
+      "claim": "C-0028 OrderService.refund(String)",
+      "check": "transaction-proxy",
+      "result": "survived: no self-invocation found in OrderService"
+    },
+    {
+      "claim": "C-0032 OrderController.status(String)",
+      "check": "every-path",
+      "result": "survived: no early exit precedes the call"
+    }
+  ],
+  "agent_context": {
+    "role": "context only; never a primary claim source",
+    "actions_attempted": 9,
+    "actions_completed": 8,
+    "changed_files_verified_after_last_edit": "1 of 4",
+    "files": [
+      {
+        "file": "src/main/java/com/acme/orders/payment/PaymentService.java",
+        "last_agent_edit_seq": 2,
+        "status": "verified"
+      },
+      {
+        "file": "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java",
+        "last_agent_edit_seq": -1,
+        "status": "not_in_trace"
+      },
+      {
+        "file": "src/main/java/com/acme/orders/service/OrderService.java",
+        "last_agent_edit_seq": 7,
+        "status": "verification_attempted_not_completed"
+      },
+      {
+        "file": "src/main/java/com/acme/orders/web/OrderController.java",
+        "last_agent_edit_seq": 8,
+        "status": "verification_attempted_not_completed"
+      }
+    ],
+    "findings": [
+      "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java changed, but the trace records no agent edit to it (change made outside the recorded session)",
+      "src/main/java/com/acme/orders/service/OrderService.java: the only test run after the last edit (seq 9) was attempted but never completed",
+      "src/main/java/com/acme/orders/web/OrderController.java: the only test run after the last edit (seq 9) was attempted but never completed",
+      "Agent message at seq 10 reports passing tests, but 3 of 4 changed files have no completed passing run after their last edit"
+    ]
+  }
+}
