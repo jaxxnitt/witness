@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A typed, machine-readable statement about behaviour (PRD §5.1). */
+/** A typed, machine-readable statement about behaviour. */
 public final class Claim {
     public static final String L1 = "L1_structural";
     public static final String L2 = "L2_statically_analysed";

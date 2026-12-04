@@ -9,7 +9,7 @@ import java.util.Map;
 /**
  * Deterministic JSON writer plus a small parser for the flat JSONL agent traces.
  * Maps are written in insertion order; callers build them in a fixed order so the
- * same inputs always produce byte-identical output (NFR-2).
+ * same inputs always produce byte-identical output.
  */
 public final class Json {
     private Json() { }

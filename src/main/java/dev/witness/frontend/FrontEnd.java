@@ -26,7 +26,7 @@ import javax.lang.model.util.Types;
 import javax.tools.*;
 
 /**
- * Semantic front end (PRD §9 step [1]-[4]). Uses the JDK's own compiler (javac
+ * Semantic front end. Uses the JDK's own compiler (javac
  * {@code com.sun.source} API) so every symbol is resolved the way the compiler resolves
  * it, then extracts behaviour facts per method.
  */

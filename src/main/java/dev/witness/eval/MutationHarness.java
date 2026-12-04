@@ -22,7 +22,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.tools.*;
 
 /**
- * Mutation sensitivity (PRD §13.2): seed behaviour-changing mutants into the methods a
+ * Mutation sensitivity: seed behaviour-changing mutants into the methods a
  * correct change touched, then ask whether the VBE for base -> mutant differs visibly
  * from the VBE for base -> correct head. A mutant the VBE does not reflect is a silent
  * omission: the explanation would have let that defect through unnoticed.
@@ -49,7 +49,7 @@ public final class MutationHarness {
         Vbe refStatic = Vbe.assemble(staticOpts, b, h, null);
         Vbe refFull = Vbe.assemble(fullOpts, b, h, tr);
 
-        // Determinism check (NFR-2): a fresh analysis of the same inputs must reproduce the VBE id.
+        // Determinism check: a fresh analysis of the same inputs must reproduce the VBE id.
         Vbe again = Vbe.assemble(fullOpts, FrontEnd.analyse(base, extra), FrontEnd.analyse(head, extra), tr);
         boolean deterministic = again.vbeId.equals(refFull.vbeId);
 

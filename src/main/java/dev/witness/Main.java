@@ -21,7 +21,7 @@ public final class Main {
             DIR is a project root containing src/main/java (and src/test/java for --tests).
             --extra-src  extra source roots compiled for symbol resolution only (e.g. framework stubs)
             --tests      differential execution: run the head test suite against base and head
-            --trace      Flight Recorder JSONL trace of the agent session (context only)
+            --trace      JSONL trace of the agent session (context only)
             """;
 
     public static void main(String[] args) throws Exception {

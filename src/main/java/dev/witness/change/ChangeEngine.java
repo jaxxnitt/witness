@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 /**
- * Semantic change set between two versions (PRD §9.2, FR-3). Methods are matched by
+ * Semantic change set between two versions. Methods are matched by
  * their resolved signature. Bodies are compared after alpha-renaming locals and
  * parameters and dropping comments and layout, so renames and reformatting are
  * reported as refactor-only noise instead of behaviour changes.

@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Independent auditor (PRD §9.4, FR-16). Its job is to refute claims, not to confirm
+ * Independent auditor. Its job is to refute claims, not to confirm
  * them: it searches the program model for counter-witnesses and narrows or downgrades
  * any claim that does not survive.
  */
@@ -70,7 +70,7 @@ public final class Auditor {
         }
     }
 
-    /** L3 evidence is a finite sample, so L3 statements may not use universal language (PRD §5.2 rule). */
+    /** L3 evidence is a finite sample, so L3 statements may not use universal language. */
     private static void universalLanguage(Claim c, List<Note> notes) {
         if (!Claim.L3.equals(c.level)) return;
         if (UNIVERSAL.matcher(c.statement).find()) {
