@@ -7,7 +7,7 @@ import dev.witness.model.Facts;
 import java.util.*;
 
 /**
- * Deterministic renderer (PRD §9.5, FR-20/22/23). Every sentence shown to the reviewer is
+ * Deterministic renderer. Every sentence shown to the reviewer is
  * a claim statement produced by a template; there is no free-form prose in this
  * prototype, so there is nothing for a claim-alignment checker to drop.
  */
@@ -54,7 +54,7 @@ public final class Renderer {
         }
 
         if (v.agentContext != null) {
-            sb.append("## Agent context (Flight Recorder, context only)\n\n");
+            sb.append("## Agent context (context only)\n\n");
             sb.append("- actions attempted / completed: ").append(v.agentContext.get("actions_attempted")).append(" / ")
                     .append(v.agentContext.get("actions_completed")).append('\n');
             sb.append("- changed files verified after the agent's last edit: ").append(v.agentContext.get("changed_files_verified_after_last_edit")).append('\n');
@@ -158,7 +158,7 @@ public final class Renderer {
         }
 
         if (v.agentContext != null) {
-            sb.append("<section><h2>Agent context <span class=\"muted\">(Flight Recorder · context only)</span></h2>");
+            sb.append("<section><h2>Agent context <span class=\"muted\">(context only)</span></h2>");
             sb.append("<p>Actions attempted ").append(v.agentContext.get("actions_attempted")).append(" · completed ")
                     .append(v.agentContext.get("actions_completed")).append(" · changed files verified after last edit ")
                     .append(esc(str(v.agentContext.get("changed_files_verified_after_last_edit")))).append("</p><table><thead><tr><th>File</th><th>Last agent edit</th><th>Status</th></tr></thead><tbody>");

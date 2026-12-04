@@ -16,7 +16,7 @@ import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
 /**
- * Differential execution (PRD §9.3, FR-11): compiles the head test suite against the base
+ * Differential execution: compiles the head test suite against the base
  * and the head implementation and runs it on both. A test whose outcome differs is
  * direct, observed evidence that behaviour changed for that test's inputs.
  */

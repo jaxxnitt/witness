@@ -2,7 +2,7 @@
 
 Witness is a research prototype that reviews a code change by its behaviour rather than its text. Given a base and a head version of a Java service, it produces a **Verified Behavioural Explanation (VBE)**: a list of typed claims about what the change does. Each claim carries an explicit evidence level and links to the facts that support it. Anything the tool cannot establish is listed as an unknown and shown first. No language model is involved. Every sentence in the output comes from the Java compiler's own analysis, from test runs, or from a fixed template, so the same inputs always produce the same VBE.
 
-This repository covers the research core of the Witness PRD (phases M0–M3): the semantic engine, claims, evidence levels, differential execution, an independent auditor, ingestion of Flight Recorder agent traces, and the mutation-sensitivity harness used to measure whether the explanation actually reflects the behaviour it claims to describe.
+This repository contains the research core: the semantic engine, claims, evidence levels, differential execution, an independent auditor, ingestion of real agent session traces, and the mutation-sensitivity harness used to measure whether the explanation actually reflects the behaviour it claims to describe.
 
 **Example output:** [`examples/demo-vbe/vbe.html`](examples/demo-vbe/vbe.html) (open in a browser), plus [`vbe.md`](examples/demo-vbe/vbe.md) and [`vbe.json`](examples/demo-vbe/vbe.json).
 
@@ -25,13 +25,13 @@ For the demo change (an "agent-written" change that adds payment retries, idempo
 
 It also excludes `OrderController.create` as refactor-only, because the only change there was a local-variable rename.
 
-From the agent's Flight Recorder trace, it reports that the agent's final message claimed "All tests pass", but only 1 of the 4 changed files had a completed, passing test run after its last edit. For the other files, the final test run was only *attempted*, or the change does not appear in the trace at all.
+From an agent trace, it separates what the agent attempted, what completed and what was verified. In the bundled demo trace ([`demo/agent-trace.jsonl`](demo/agent-trace.jsonl)), the agent's final message claims "All tests pass", but only 1 of the 4 changed files had a completed, passing test run after its last edit. For the other files, the final test run was only *attempted*, or the change does not appear in the trace at all. That demo trace is hand-written to illustrate the format. Traces from real agent sessions, converted mechanically from their transcripts, go in [`demo/sessions/`](demo/sessions/) (see "Recording a real agent session" below).
 
 ## Results: mutation sensitivity
 
 The question this experiment answers: **if the change contained a defect, would the VBE show it?**
 
-Following PRD §13.2, the harness takes the correct change and seeds mutants into exactly the methods the change touched. It uses 10 operators: delete a call, delete a state update, remove a guard, negate a condition, swap a boundary, negate an equality, change a constant, flip arithmetic, swallow an exception, and drop `@Transactional` or a mapping annotation. For each mutant it builds the VBE for base → mutant and checks whether it differs visibly from the VBE for base → correct head. Mutants that do not compile ("stillborn") are excluded.
+The harness takes the correct change and seeds mutants into exactly the methods the change touched. It uses 10 operators: delete a call, delete a state update, remove a guard, negate a condition, swap a boundary, negate an equality, change a constant, flip arithmetic, swallow an exception, and drop `@Transactional` or a mapping annotation. For each mutant it builds the VBE for base → mutant and checks whether it differs visibly from the VBE for base → correct head. Mutants that do not compile ("stillborn") are excluded.
 
 | | Live mutants | Visible in VBE |
 |---|---:|---:|
@@ -39,7 +39,7 @@ Following PRD §13.2, the harness takes the correct change and seeds mutants int
 | Existing test suite alone (differential execution) | 36 | 24 (66.7%) |
 | **Witness (static claims + differential execution)** | 36 | **33 (91.7%)** |
 
-The two evidence sources catch different defects. Tests miss every dropped annotation (removing `@Transactional` breaks no unit test), while static claims miss changed constants and arithmetic inside unchanged facts. Combining them beats either one alone. A fresh re-run produced a byte-identical VBE id (NFR-2). The full per-mutant results are in [`eval/results/mutation-results.md`](eval/results/mutation-results.md) and the full run takes about 25 seconds.
+The two evidence sources catch different defects. Tests miss every dropped annotation (removing `@Transactional` breaks no unit test), while static claims miss changed constants and arithmetic inside unchanged facts. Combining them beats either one alone. Re-running the analysis on the same inputs, in a fresh process, reproduces the same VBE id. The full per-mutant results are in [`eval/results/mutation-results.md`](eval/results/mutation-results.md) and the full run takes about 25 seconds.
 
 **The 3 silent mutants show real blind spots:**
 
@@ -59,19 +59,41 @@ base/, head/ ──► [1] javac front end ──► [2] behaviour facts per met
         ──► [4] claim builder ──► [5] differential execution ──► [6] auditor ──► [7] coverage ──► [8] renderer
             typed claims +           head tests on base & head     tries to refute    gaps, exclusions,   JSON / MD / HTML,
             evidence links           (L3 evidence)                 claims             1-hop callers       deterministic
-                                                         + Flight Recorder trace (context only)
+                                                         + agent session trace (context only)
 ```
 
 - **Front end.** Uses the JDK's own compiler API, so every call target, type and annotation is resolved the way `javac` resolves it. There is no text parsing. Facts are recorded with their control context (`inside catch (ProviderTimeoutException)`, `inside loop (attempt <= maxAttempts)`, …) and the top-level statement they belong to.
 - **Change engine.** Matches methods by resolved signature. Bodies are compared after renaming locals and parameters to canonical names, so renames and reformatting never become behaviour claims. When a method's overload changes, the removed and added versions are paired as a signature change.
-- **Claims.** Each claim is a difference between the base facts and the head facts of one method, phrased by a template. There are 11 claim kinds, following the PRD taxonomy.
+- **Claims.** Each claim is a difference between the base facts and the head facts of one method, phrased by a template. There are 11 claim kinds.
 - **Evidence levels.** `L1 structural` (resolved call graph, control context, declarations), `L2 statically_analysed` (named analyses: catch-mode classifier, retry-pattern analysis), `L3 dynamically_observed` (differential test runs), `U unknown`. L3 claims never use universal language; the auditor enforces this rule.
 - **Auditor.** Searches for counter-witnesses:
   - An "on every path" claim is narrowed if an earlier statement can exit the method first.
   - A new `@Transactional` is checked for self-invocation, which bypasses the Spring proxy.
   - Any claim without an evidence artefact is downgraded to unknown.
 - **Differential execution.** Compiles the head's tests against base and against head in separate JVMs, with a timeout per test. A test that fails on base and passes on head is direct evidence that behaviour changed for its inputs.
-- **Flight Recorder.** Reads a JSONL trace of the agent session and separates actions *attempted*, actions *completed*, and files *verified*. A file counts as verified only when a completed, passing test run came after the agent's last edit to it. The trace is context only and never the source of a claim.
+- **Agent trace.** Reads a JSONL trace of the agent session and separates actions *attempted*, actions *completed*, and files *verified*. A file counts as verified only when a completed, passing test run came after the agent's last edit to it. The trace is context only and never the source of a claim.
+
+## Recording a real agent session
+
+The trace analysis takes any JSONL trace, but traces should come from real agent runs. To record one with Claude Code:
+
+1. Create a scratch workspace and start Claude Code in it.
+   `tools/make_task_workspace.sh /tmp/ws1` creates one for the demo: the base project, minimal Spring annotation stubs, a `run-tests.sh` that needs only `javac` and JUnit 4, and the task.
+2. Give the agent the task in [`demo/TASK.md`](demo/TASK.md) and let it finish without intervening.
+3. Find the session transcript under `~/.claude/projects/<project>/<session-id>.jsonl` and convert it:
+
+```bash
+tools/import_claude_code.py ~/.claude/projects/<project>/<session-id>.jsonl \
+  --project-root /abs/path/to/scratch/project --out demo/sessions/<name>/agent-trace
+```
+
+The script writes the trace plus a `.meta.json` file with the transcript's SHA-256, session id and agent version, so the trace can be regenerated from the original transcript and checked. A tool call counts as *completed* only if the transcript contains its result. A test run is *pass* or *fail* only if its output says so; otherwise its outcome is *unknown*. Keep the transcript alongside the trace. Then analyse the agent's actual result:
+
+```bash
+./witness analyze --base demo/order-service-base --head /tmp/ws1 \
+  --extra-src demo/spring-stubs/src/main/java --tests \
+  --trace demo/sessions/<name>/agent-trace.jsonl --out demo/sessions/<name>/vbe
+```
 
 ## Quickstart
 
@@ -98,7 +120,8 @@ src/main/java/dev/witness/
   claims/ClaimBuilder.java      typed claims and evidence
   evidence/                     differential execution (DifferentialExecutor, TestProbe)
   audit/Auditor.java            refutation checks
-  trace/AgentTrace.java         Flight Recorder: attempted / completed / verified
+  trace/AgentTrace.java         agent trace: attempted / completed / verified
+tools/import_claude_code.py     converts a real Claude Code session transcript into a Witness trace
   Vbe.java                      pipeline, coverage, operations, hashing
   render/Renderer.java          Markdown and HTML review views
   eval/MutationHarness.java     mutation-sensitivity experiment
@@ -107,26 +130,26 @@ examples/demo-vbe/              generated VBE for the demo change
 eval/results/                   mutation-sensitivity results
 ```
 
-## Scope against the PRD
+## Current scope
 
 | Area | Status |
 |---|---|
-| FR-1 program model | Compiler-resolved calls, control context, exceptions, field writes. No full CFG/PDG or points-to analysis |
-| FR-2 Spring model | `@Transactional`, request mappings, `@Value`, singleton beans. No DI wiring resolution, AOP or JPA |
-| FR-3 semantic change set | Yes (alpha-renamed body comparison rather than GumTree) |
-| FR-4 slices | Approximate: fact and statement spans, not Weiser slices |
-| FR-5 unanalysable constructs | Reflection, unresolved symbols, compile errors, interface dispatch |
-| FR-10/11/15/16 claims, differential execution, coverage, auditor | Yes |
-| FR-12/13/14/17 generated tests, invariants, taint, proofs | Not yet |
-| FR-20/22/23/25 templates, review view, evidence drawer, slices | Yes (static HTML) |
-| FR-21 LLM prose | Deliberately absent |
-| FR-24/26/27/28/29 graphs, engagement features, approval log, intent contracts, calibration | Not yet |
-| NFR-2 determinism / NFR-3 local-only | Yes; checked by the harness / no network or model calls |
+| Program model | Compiler-resolved calls, control context, exceptions, field writes. No full CFG/PDG or points-to analysis |
+| Spring model | `@Transactional`, request mappings, `@Value`, singleton beans. No DI wiring resolution, AOP or JPA |
+| Semantic change set | Yes (alpha-renamed body comparison rather than GumTree) |
+| Slices | Approximate: fact and statement spans, not Weiser slices |
+| Unanalysable constructs reported as unknown | Reflection, unresolved symbols, compile errors, interface dispatch |
+| Claims, differential execution, coverage, auditor | Yes |
+| Generated tests, invariants, taint analysis, proofs | Not yet |
+| Templates, review view, evidence drawer | Yes (static HTML) |
+| LLM-written prose | Deliberately absent |
+| Agent traces | Real Claude Code sessions via `tools/import_claude_code.py` |
+| Determinism / local-only | Yes: volatile tokens in test failure messages are normalised before hashing; no network or model calls |
 
 ## Next steps
 
-1. **Real repositories (M1 gate).** Run on open-source Spring services with real dependencies, measure unknowns per PR, and see which unknown sources dominate.
+1. **Real repositories.** Run on open-source Spring services with real dependencies, measure unknowns per PR, and see which unknown sources dominate.
 2. **Precision corpus.** Build an expert-annotated set of real and AI-generated changes to measure L1/L2 claim precision instead of only sensitivity.
 3. **Close the blind spots above.** Model argument values in delegations and config defaults, record the operator of each field update, and track interruption and other JDK concurrency calls.
-4. **Generated tests (FR-12),** so L3 evidence does not depend on the change's own tests.
-5. **Human study (PRD §13.4).** Compare diff-first and VBE-first review on defect detection.
+4. **Generated tests,** so L3 evidence does not depend on the change's own tests.
+5. **Human study.** Compare diff-first and VBE-first review on defect detection.

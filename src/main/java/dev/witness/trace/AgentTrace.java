@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Flight Recorder agent trace (PRD §9.3, "agent trace"): context only, never a primary
+ * Agent trace: context only, never a primary
  * claim source. Separates what the agent attempted, what completed, and what was
  * verified: a file counts as verified only when a completed, passing test run happened
  * after the agent's last edit to that file.

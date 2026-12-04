@@ -7,7 +7,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Turns the semantic change set into typed claims (PRD §5, FR-10). Every claim is a
+ * Turns the semantic change set into typed claims. Every claim is a
  * difference between base facts and head facts of one method, phrased with a fixed
  * template so the same inputs always produce the same statements.
  */
