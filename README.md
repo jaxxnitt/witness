@@ -75,6 +75,8 @@ base/, head/ ──► [1] javac front end ──► [2] behaviour facts per met
 
 ## Recording a real agent session
 
+To record and analyse several real sessions in one go, run `tools/record_sessions.sh 5`: it creates a fresh workspace per session, runs Claude Code headless on [`demo/TASK.md`](demo/TASK.md), converts each transcript, runs Witness on the agent's actual change, and writes the totals to `demo/sessions/SUMMARY.md`.
+
 The trace analysis takes any JSONL trace, but traces should come from real agent runs. To record one with Claude Code:
 
 1. Create a scratch workspace and start Claude Code in it.
