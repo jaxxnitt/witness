@@ -6,6 +6,18 @@ import os
 import re
 import sys
 
+
+def summary_claims_tests_pass(msg):
+    """True if a sentence of the agent's final message says the tests pass (e.g. "`./run-tests.sh` passes 22 tests")."""
+    # Split on sentence ends only: ". " / newline, so file names like run-tests.sh stay in one sentence.
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", msg):
+        if re.search(r"\bfail|\bnot\b|n't\b", sentence, re.I):
+            continue
+        if re.search(r"tests?\b", sentence, re.I) and re.search(r"\bpass(es|ed|ing)?\b", sentence, re.I):
+            return True
+    return False
+
+
 root = sys.argv[1] if len(sys.argv) > 1 else "demo/sessions"
 rows = []
 for path in sorted(glob.glob(os.path.join(root, "*", "vbe", "vbe.json"))):
@@ -15,7 +27,7 @@ for path in sorted(glob.glob(os.path.join(root, "*", "vbe", "vbe.json"))):
     trace = os.path.join(os.path.dirname(os.path.dirname(path)), "agent-trace.jsonl")
     events = [json.loads(l) for l in open(trace)] if os.path.exists(trace) else []
     msg = next((e.get("text", "") for e in reversed(events) if e.get("type") == "message"), "")
-    claims_pass = bool(re.search(r"\b(all|every)\b[^.]*\b(tests?)\b[^.]*\bpass", msg, re.I) or re.search(r"tests? (all )?pass", msg, re.I))
+    claims_pass = summary_claims_tests_pass(msg)
     tests = v.get("tests", {})
     rows.append({
         "session": path.split(os.sep)[-3],
@@ -25,7 +37,7 @@ for path in sorted(glob.glob(os.path.join(root, "*", "vbe", "vbe.json"))):
         "test_runs": sum(1 for e in events if e.get("type") == "test_run"),
         "summary_claims_tests_pass": claims_pass,
         "claims": len(v.get("claims", [])),
-        "unknowns": len(v.get("unknowns", [])),
+        "unknowns": len(v.get("unknowns", [])) + len(v.get("project_unknowns", [])),
         "head_tests_failing": sum(1 for c in v.get("claims", []) if c["level"].startswith("L3") and c["risk"]),
     })
 
