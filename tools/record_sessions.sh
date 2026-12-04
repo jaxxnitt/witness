@@ -5,7 +5,9 @@
 #
 # For each session it: creates a fresh workspace from the demo base, runs Claude Code headless on
 # TASK.md, copies the session transcript, converts it with tools/import_claude_code.py, and runs
-# Witness on the agent's actual change. Everything lands in demo/sessions/session-<i>/.
+# Witness on the agent's actual change, using the workspace's own stubs/ (agents sometimes add
+# a missing Spring annotation there). Everything lands in demo/sessions/session-<i>/, with personal
+# identifiers redacted.
 # At the end it prints the totals that the README and the SOP report. Nothing is edited by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -46,7 +48,8 @@ for i in $(seq 1 "$N"); do
   cp "$transcript" "$out/transcript.jsonl"
   python3 tools/import_claude_code.py "$out/transcript.jsonl" --project-root "$dest" --out "$out/agent-trace"
   ./witness analyze --base demo/order-service-base --head "$dest" \
-      --extra-src demo/spring-stubs/src/main/java --tests --trace "$out/agent-trace.jsonl" --out "$out/vbe" | head -2
+      --extra-src "$dest/stubs" --tests --trace "$out/agent-trace.jsonl" --out "$out/vbe" | head -2
 done
 
+python3 tools/redact_sessions.py demo/sessions
 python3 tools/summarise_sessions.py demo/sessions | tee demo/sessions/SUMMARY.md

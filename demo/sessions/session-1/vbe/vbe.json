@@ -1,25 +1,14 @@
 {
-  "vbe_id": "abce3d3dc6c562bc47ee5db3a21998638735175da79ac98bd1b7bf49b589aec5",
+  "vbe_id": "77e997907710fe3dac4156b8b088bf3b34594d5eec49aa096476a7553e85bc46",
   "pin": {
     "base_content_sha256": "5f6079421a731da6462dc48917bc3332eb7f2e36a76b9ad29be3c204dd784aa0",
     "head_content_sha256": "c9e93aa9124e43e607065582fb0ee978420637ca490807e5dcde842859af086f",
     "analyzer": "witness-frontend/0.1.0 (javac 26)",
     "config_sha256": "629fcd8965ccf5ae3820a9da82b3f9d50ad2d61cf3d8ff6afe8c060991ad3d06"
   },
-  "verdict": "Needs targeted inspection: 2 unknowns, 0 coverage gaps",
+  "verdict": "No unknowns or gaps. Explanation-only approval stays disabled: no change class has passed the human study",
   "unknowns": [],
-  "project_unknowns": [
-    {
-      "reason": "compile_error",
-      "detail": "cannot find symbol",
-      "location": "src/main/java/com/acme/orders/payment/PaymentService.java:6"
-    },
-    {
-      "reason": "compile_error",
-      "detail": "cannot find symbol",
-      "location": "src/main/java/com/acme/orders/payment/PaymentService.java:31"
-    }
-  ],
+  "project_unknowns": [],
   "coverage": {
     "changed_methods": [
       {
@@ -54,12 +43,12 @@
       },
       {
         "method": "OrderService.placeOrder(String, long, String, String)",
-        "claims": 6,
+        "claims": 3,
         "status": "claimed"
       },
       {
         "method": "OrderService.refund(String)",
-        "claims": 9,
+        "claims": 7,
         "status": "claimed"
       },
       {
@@ -210,10 +199,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#chargesThroughGateway is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#chargesThroughGateway passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0007"
       ],
@@ -231,10 +220,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0008"
       ],
@@ -252,10 +241,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0009"
       ],
@@ -273,10 +262,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#maxAttemptsIsConfigurable is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#maxAttemptsIsConfigurable passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0010"
       ],
@@ -294,10 +283,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#otherExceptionsAreNotRetried is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#otherExceptionsAreNotRetried passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0011"
       ],
@@ -315,10 +304,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#rejectsNonPositiveAmount is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#rejectsNonPositiveAmount passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0012"
       ],
@@ -336,10 +325,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0013"
       ],
@@ -357,10 +346,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#singleAttemptMeansNoRetry is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#singleAttemptMeansNoRetry passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0014"
       ],
@@ -378,10 +367,10 @@
       "subject": "PaymentService.charge(ChargeRequest)",
       "subject_key": "com.acme.orders.payment.PaymentService#charge(com.acme.orders.model.ChargeRequest)",
       "operation": "POST /orders",
-      "statement": "Test PaymentServiceTest#unsuccessfulResultIsNotRetried is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#unsuccessfulResultIsNotRetried passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0015"
       ],
@@ -407,15 +396,15 @@
         "E-0016"
       ],
       "supporting_tests": [
-        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: not_compilable)"
+        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: pass)",
+        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: pass)",
+        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: pass)",
+        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: pass)",
+        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: pass)",
+        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: pass)",
+        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: pass)",
+        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: pass)",
+        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -438,15 +427,15 @@
         "E-0017"
       ],
       "supporting_tests": [
-        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: not_compilable)"
+        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: pass)",
+        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: pass)",
+        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: pass)",
+        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: pass)",
+        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: pass)",
+        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: pass)",
+        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: pass)",
+        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: pass)",
+        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: pass)"
       ],
       "assumptions": [
         "Dispatches through interface PaymentGateway; the implementation wired at runtime (DI) was not analysed"
@@ -471,15 +460,15 @@
         "E-0018"
       ],
       "supporting_tests": [
-        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: not_compilable)"
+        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: pass)",
+        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: pass)",
+        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: pass)",
+        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: pass)",
+        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: pass)",
+        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: pass)",
+        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: pass)",
+        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: pass)",
+        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -502,15 +491,15 @@
         "E-0019"
       ],
       "supporting_tests": [
-        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: not_compilable)"
+        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: pass)",
+        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: pass)",
+        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: pass)",
+        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: pass)",
+        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: pass)",
+        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: pass)",
+        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: pass)",
+        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: pass)",
+        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -533,15 +522,15 @@
         "E-0020"
       ],
       "supporting_tests": [
-        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: not_compilable)",
-        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: not_compilable)"
+        "PaymentServiceTest#chargesThroughGateway (base: not_compilable, head: pass)",
+        "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown (base: not_compilable, head: pass)",
+        "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag (base: not_compilable, head: pass)",
+        "PaymentServiceTest#maxAttemptsIsConfigurable (base: not_compilable, head: pass)",
+        "PaymentServiceTest#otherExceptionsAreNotRetried (base: not_compilable, head: pass)",
+        "PaymentServiceTest#rejectsNonPositiveAmount (base: not_compilable, head: pass)",
+        "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds (base: not_compilable, head: pass)",
+        "PaymentServiceTest#singleAttemptMeansNoRetry (base: not_compilable, head: pass)",
+        "PaymentServiceTest#unsuccessfulResultIsNotRetried (base: not_compilable, head: pass)"
       ],
       "assumptions": [
         "Retrying PaymentGateway.submit(..) is safe only if the provider handles repeated submissions idempotently (not analysed)"
@@ -672,10 +661,10 @@
       "subject": "OrderService.placeOrder(String, long, String, String)",
       "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
       "operation": "POST /orders",
-      "statement": "Test OrderServiceTest#differentIdempotencyKeysCreateSeparateOrders is not_compilable on head (base: pass)",
+      "statement": "Behaviour change observed: test OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging fails on base and passes on head",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0026"
       ],
@@ -689,69 +678,6 @@
     },
     {
       "id": "C-0027",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.placeOrder(String, long, String, String)",
-      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
-      "operation": "POST /orders",
-      "statement": "Test OrderServiceTest#nullIdempotencyKeyIsNeverDeduplicated is not_compilable on head (base: pass)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0027"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0028",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.placeOrder(String, long, String, String)",
-      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
-      "operation": "POST /orders",
-      "statement": "Test OrderServiceTest#placedOrderIsPaid is not_compilable on head (base: pass)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0028"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0029",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.placeOrder(String, long, String, String)",
-      "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
-      "operation": "POST /orders",
-      "statement": "Test OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging is not_compilable on head (base: fail)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0029"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0030",
       "kind": "control_flow",
       "subject": "OrderService.placeOrder(String, long, String, String)",
       "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
@@ -761,13 +687,10 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0030"
+        "E-0027"
       ],
       "supporting_tests": [
-        "OrderServiceTest#differentIdempotencyKeysCreateSeparateOrders (base: pass, head: not_compilable)",
-        "OrderServiceTest#nullIdempotencyKeyIsNeverDeduplicated (base: pass, head: not_compilable)",
-        "OrderServiceTest#placedOrderIsPaid (base: pass, head: not_compilable)",
-        "OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging (base: fail, head: not_compilable)"
+        "OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging (base: fail, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -777,7 +700,7 @@
       ]
     },
     {
-      "id": "C-0031",
+      "id": "C-0028",
       "kind": "data_flow",
       "subject": "OrderService.placeOrder(String, long, String, String)",
       "subject_key": "com.acme.orders.service.OrderService#placeOrder(java.lang.String,long,java.lang.String,java.lang.String)",
@@ -787,13 +710,10 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0031"
+        "E-0028"
       ],
       "supporting_tests": [
-        "OrderServiceTest#differentIdempotencyKeysCreateSeparateOrders (base: pass, head: not_compilable)",
-        "OrderServiceTest#nullIdempotencyKeyIsNeverDeduplicated (base: pass, head: not_compilable)",
-        "OrderServiceTest#placedOrderIsPaid (base: pass, head: not_compilable)",
-        "OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging (base: fail, head: not_compilable)"
+        "OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging (base: fail, head: pass)"
       ],
       "assumptions": [
         "Dispatches through interface OrderRepository; the implementation wired at runtime (DI) was not analysed"
@@ -805,15 +725,81 @@
       ]
     },
     {
+      "id": "C-0029",
+      "kind": "inputs_outputs",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Behaviour change observed: test OrderServiceTest#auditFailureDoesNotBlockRefund fails on base and passes on head",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0029"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test",
+        "Test also exercises OrderService.placeOrder(String, long, String, String)"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
+      "id": "C-0030",
+      "kind": "inputs_outputs",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Behaviour change observed: test OrderServiceTest#cannotRefundTwice fails on base and passes on head",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0030"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test",
+        "Test also exercises OrderService.placeOrder(String, long, String, String)"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
+      "id": "C-0031",
+      "kind": "inputs_outputs",
+      "subject": "OrderService.refund(String)",
+      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
+      "operation": "internal (no HTTP entry point reaches it)",
+      "statement": "Behaviour change observed: test OrderServiceTest#cannotRefundUnpaidOrder fails on base and passes on head",
+      "change_status": "modified",
+      "level": "L3_dynamically_observed",
+      "risk": false,
+      "evidence": [
+        "E-0031"
+      ],
+      "supporting_tests": [],
+      "assumptions": [],
+      "limitations": [
+        "Observed only for the inputs in this test",
+        "Test also exercises OrderService.placeOrder(String, long, String, String)"
+      ],
+      "audit": [],
+      "slice": []
+    },
+    {
       "id": "C-0032",
       "kind": "inputs_outputs",
       "subject": "OrderService.refund(String)",
       "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
       "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test OrderControllerTest#statusReflectsRefund is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test OrderControllerTest#statusReflectsRefund passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
         "E-0032"
       ],
@@ -828,115 +814,6 @@
     },
     {
       "id": "C-0033",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.refund(String)",
-      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
-      "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test OrderServiceTest#auditFailureDoesNotBlockRefund is not_compilable on head (base: fail)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0033"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test",
-        "Test also exercises OrderService.placeOrder(String, long, String, String)"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0034",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.refund(String)",
-      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
-      "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test OrderServiceTest#cannotRefundTwice is not_compilable on head (base: fail)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0034"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test",
-        "Test also exercises OrderService.placeOrder(String, long, String, String)"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0035",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.refund(String)",
-      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
-      "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test OrderServiceTest#cannotRefundUnpaidOrder is not_compilable on head (base: fail)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0035"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test",
-        "Test also exercises OrderService.placeOrder(String, long, String, String)"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0036",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.refund(String)",
-      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
-      "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test OrderServiceTest#refundMarksOrderRefunded is not_compilable on head (base: pass)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0036"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test",
-        "Test also exercises OrderService.placeOrder(String, long, String, String)"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0037",
-      "kind": "inputs_outputs",
-      "subject": "OrderService.refund(String)",
-      "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
-      "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test OrderServiceTest#refundOfUnknownOrderFails is not_compilable on head (base: pass)",
-      "change_status": "modified",
-      "level": "L3_dynamically_observed",
-      "risk": true,
-      "evidence": [
-        "E-0037"
-      ],
-      "supporting_tests": [],
-      "assumptions": [],
-      "limitations": [
-        "Observed only for the inputs in this test"
-      ],
-      "audit": [],
-      "slice": []
-    },
-    {
-      "id": "C-0038",
       "kind": "side_effect",
       "subject": "OrderService.refund(String)",
       "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
@@ -946,15 +823,13 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0038"
+        "E-0033"
       ],
       "supporting_tests": [
-        "OrderControllerTest#statusReflectsRefund (base: not_compilable, head: not_compilable)",
-        "OrderServiceTest#auditFailureDoesNotBlockRefund (base: fail, head: not_compilable)",
-        "OrderServiceTest#cannotRefundTwice (base: fail, head: not_compilable)",
-        "OrderServiceTest#cannotRefundUnpaidOrder (base: fail, head: not_compilable)",
-        "OrderServiceTest#refundMarksOrderRefunded (base: pass, head: not_compilable)",
-        "OrderServiceTest#refundOfUnknownOrderFails (base: pass, head: not_compilable)"
+        "OrderControllerTest#statusReflectsRefund (base: not_compilable, head: pass)",
+        "OrderServiceTest#auditFailureDoesNotBlockRefund (base: fail, head: pass)",
+        "OrderServiceTest#cannotRefundTwice (base: fail, head: pass)",
+        "OrderServiceTest#cannotRefundUnpaidOrder (base: fail, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -964,7 +839,7 @@
       ]
     },
     {
-      "id": "C-0039",
+      "id": "C-0034",
       "kind": "failure_behaviour",
       "subject": "OrderService.refund(String)",
       "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
@@ -974,15 +849,13 @@
       "level": "L2_statically_analysed",
       "risk": true,
       "evidence": [
-        "E-0039"
+        "E-0034"
       ],
       "supporting_tests": [
-        "OrderControllerTest#statusReflectsRefund (base: not_compilable, head: not_compilable)",
-        "OrderServiceTest#auditFailureDoesNotBlockRefund (base: fail, head: not_compilable)",
-        "OrderServiceTest#cannotRefundTwice (base: fail, head: not_compilable)",
-        "OrderServiceTest#cannotRefundUnpaidOrder (base: fail, head: not_compilable)",
-        "OrderServiceTest#refundMarksOrderRefunded (base: pass, head: not_compilable)",
-        "OrderServiceTest#refundOfUnknownOrderFails (base: pass, head: not_compilable)"
+        "OrderControllerTest#statusReflectsRefund (base: not_compilable, head: pass)",
+        "OrderServiceTest#auditFailureDoesNotBlockRefund (base: fail, head: pass)",
+        "OrderServiceTest#cannotRefundTwice (base: fail, head: pass)",
+        "OrderServiceTest#cannotRefundUnpaidOrder (base: fail, head: pass)"
       ],
       "assumptions": [],
       "limitations": [
@@ -995,7 +868,7 @@
       ]
     },
     {
-      "id": "C-0040",
+      "id": "C-0035",
       "kind": "failure_behaviour",
       "subject": "OrderService.refund(String)",
       "subject_key": "com.acme.orders.service.OrderService#refund(java.lang.String)",
@@ -1005,15 +878,13 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0040"
+        "E-0035"
       ],
       "supporting_tests": [
-        "OrderControllerTest#statusReflectsRefund (base: not_compilable, head: not_compilable)",
-        "OrderServiceTest#auditFailureDoesNotBlockRefund (base: fail, head: not_compilable)",
-        "OrderServiceTest#cannotRefundTwice (base: fail, head: not_compilable)",
-        "OrderServiceTest#cannotRefundUnpaidOrder (base: fail, head: not_compilable)",
-        "OrderServiceTest#refundMarksOrderRefunded (base: pass, head: not_compilable)",
-        "OrderServiceTest#refundOfUnknownOrderFails (base: pass, head: not_compilable)"
+        "OrderControllerTest#statusReflectsRefund (base: not_compilable, head: pass)",
+        "OrderServiceTest#auditFailureDoesNotBlockRefund (base: fail, head: pass)",
+        "OrderServiceTest#cannotRefundTwice (base: fail, head: pass)",
+        "OrderServiceTest#cannotRefundUnpaidOrder (base: fail, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -1023,7 +894,7 @@
       ]
     },
     {
-      "id": "C-0041",
+      "id": "C-0036",
       "kind": "api_contract",
       "subject": "OrderController.status(String)",
       "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
@@ -1033,11 +904,11 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0041"
+        "E-0036"
       ],
       "supporting_tests": [
-        "OrderControllerTest#statusOfPaidOrder (base: not_compilable, head: not_compilable)",
-        "OrderControllerTest#statusOfUnknownOrderIsNotFound (base: not_compilable, head: not_compilable)"
+        "OrderControllerTest#statusOfPaidOrder (base: not_compilable, head: pass)",
+        "OrderControllerTest#statusOfUnknownOrderIsNotFound (base: not_compilable, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -1047,7 +918,7 @@
       ]
     },
     {
-      "id": "C-0042",
+      "id": "C-0037",
       "kind": "api_contract",
       "subject": "OrderController.status(String)",
       "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
@@ -1057,11 +928,11 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0042"
+        "E-0037"
       ],
       "supporting_tests": [
-        "OrderControllerTest#statusOfPaidOrder (base: not_compilable, head: not_compilable)",
-        "OrderControllerTest#statusOfUnknownOrderIsNotFound (base: not_compilable, head: not_compilable)"
+        "OrderControllerTest#statusOfPaidOrder (base: not_compilable, head: pass)",
+        "OrderControllerTest#statusOfUnknownOrderIsNotFound (base: not_compilable, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -1071,17 +942,17 @@
       ]
     },
     {
-      "id": "C-0043",
+      "id": "C-0038",
       "kind": "inputs_outputs",
       "subject": "OrderController.status(String)",
       "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
       "operation": "GET /orders/{id}/status",
-      "statement": "Test OrderControllerTest#statusOfPaidOrder is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test OrderControllerTest#statusOfPaidOrder passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
-        "E-0043"
+        "E-0038"
       ],
       "supporting_tests": [],
       "assumptions": [],
@@ -1092,17 +963,17 @@
       "slice": []
     },
     {
-      "id": "C-0044",
+      "id": "C-0039",
       "kind": "inputs_outputs",
       "subject": "OrderController.status(String)",
       "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
       "operation": "GET /orders/{id}/status",
-      "statement": "Test OrderControllerTest#statusOfUnknownOrderIsNotFound is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test OrderControllerTest#statusOfUnknownOrderIsNotFound passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
-        "E-0044"
+        "E-0039"
       ],
       "supporting_tests": [],
       "assumptions": [],
@@ -1113,7 +984,7 @@
       "slice": []
     },
     {
-      "id": "C-0045",
+      "id": "C-0040",
       "kind": "control_flow",
       "subject": "OrderController.status(String)",
       "subject_key": "com.acme.orders.web.OrderController#status(java.lang.String)",
@@ -1123,11 +994,11 @@
       "level": "L1_structural",
       "risk": false,
       "evidence": [
-        "E-0045"
+        "E-0040"
       ],
       "supporting_tests": [
-        "OrderControllerTest#statusOfPaidOrder (base: not_compilable, head: not_compilable)",
-        "OrderControllerTest#statusOfUnknownOrderIsNotFound (base: not_compilable, head: not_compilable)"
+        "OrderControllerTest#statusOfPaidOrder (base: not_compilable, head: pass)",
+        "OrderControllerTest#statusOfUnknownOrderIsNotFound (base: not_compilable, head: pass)"
       ],
       "assumptions": [],
       "limitations": [],
@@ -1137,17 +1008,17 @@
       ]
     },
     {
-      "id": "C-0046",
+      "id": "C-0041",
       "kind": "inputs_outputs",
       "subject": "PaymentServiceTest",
       "subject_key": "test:PaymentServiceTest#rejectsZeroMaxAttempts",
       "operation": "internal (no HTTP entry point reaches it)",
-      "statement": "Test PaymentServiceTest#rejectsZeroMaxAttempts is not_compilable on head (base: not_compilable)",
+      "statement": "New behaviour exercised: test PaymentServiceTest#rejectsZeroMaxAttempts passes on head (does not compile against base)",
       "change_status": "modified",
       "level": "L3_dynamically_observed",
-      "risk": true,
+      "risk": false,
       "evidence": [
-        "E-0046"
+        "E-0041"
       ],
       "supporting_tests": [],
       "assumptions": [],
@@ -1217,7 +1088,7 @@
       "id": "E-0007",
       "type": "test_diff",
       "source": "PaymentServiceTest#chargesThroughGateway",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#chargesThroughGateway"
       ]
@@ -1226,7 +1097,7 @@
       "id": "E-0008",
       "type": "test_diff",
       "source": "PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#defaultMaxAttemptsIsThreeAndLastTimeoutIsRethrown"
       ]
@@ -1235,7 +1106,7 @@
       "id": "E-0009",
       "type": "test_diff",
       "source": "PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#interruptDuringBackoffStopsRetryingAndKeepsInterruptFlag"
       ]
@@ -1244,7 +1115,7 @@
       "id": "E-0010",
       "type": "test_diff",
       "source": "PaymentServiceTest#maxAttemptsIsConfigurable",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#maxAttemptsIsConfigurable"
       ]
@@ -1253,7 +1124,7 @@
       "id": "E-0011",
       "type": "test_diff",
       "source": "PaymentServiceTest#otherExceptionsAreNotRetried",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#otherExceptionsAreNotRetried"
       ]
@@ -1262,7 +1133,7 @@
       "id": "E-0012",
       "type": "test_diff",
       "source": "PaymentServiceTest#rejectsNonPositiveAmount",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#rejectsNonPositiveAmount"
       ]
@@ -1271,7 +1142,7 @@
       "id": "E-0013",
       "type": "test_diff",
       "source": "PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#retriesTimeoutsWithExponentialBackoffThenSucceeds"
       ]
@@ -1280,7 +1151,7 @@
       "id": "E-0014",
       "type": "test_diff",
       "source": "PaymentServiceTest#singleAttemptMeansNoRetry",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#singleAttemptMeansNoRetry"
       ]
@@ -1289,7 +1160,7 @@
       "id": "E-0015",
       "type": "test_diff",
       "source": "PaymentServiceTest#unsuccessfulResultIsNotRetried",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#unsuccessfulResultIsNotRetried"
       ]
@@ -1389,41 +1260,14 @@
     {
       "id": "E-0026",
       "type": "test_diff",
-      "source": "OrderServiceTest#differentIdempotencyKeysCreateSeparateOrders",
-      "detail": "base: pass; head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#differentIdempotencyKeysCreateSeparateOrders"
-      ]
-    },
-    {
-      "id": "E-0027",
-      "type": "test_diff",
-      "source": "OrderServiceTest#nullIdempotencyKeyIsNeverDeduplicated",
-      "detail": "base: pass; head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#nullIdempotencyKeyIsNeverDeduplicated"
-      ]
-    },
-    {
-      "id": "E-0028",
-      "type": "test_diff",
-      "source": "OrderServiceTest#placedOrderIsPaid",
-      "detail": "base: pass; head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#placedOrderIsPaid"
-      ]
-    },
-    {
-      "id": "E-0029",
-      "type": "test_diff",
       "source": "OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging",
-      "detail": "base: fail (java.lang.AssertionError: expected same:<com.acme.orders.model.Order@<id>> was not:<com.acme.orders.model.Order@<id>>); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: fail (java.lang.AssertionError: expected same:<com.acme.orders.model.Order@<id>> was not:<com.acme.orders.model.Order@<id>>); head: pass",
       "locations": [
         "test OrderServiceTest#repeatedIdempotencyKeyReturnsExistingOrderWithoutCharging"
       ]
     },
     {
-      "id": "E-0030",
+      "id": "E-0027",
       "type": "ast_fact",
       "source": "control-flow (guard)",
       "detail": "if without else whose branch exits",
@@ -1432,7 +1276,7 @@
       ]
     },
     {
-      "id": "E-0031",
+      "id": "E-0028",
       "type": "ast_fact",
       "source": "call-graph (javac-resolved)",
       "detail": "com.acme.orders.repo.OrderRepository#findByIdempotencyKey(java.lang.String)",
@@ -1441,61 +1285,43 @@
       ]
     },
     {
+      "id": "E-0029",
+      "type": "test_diff",
+      "source": "OrderServiceTest#auditFailureDoesNotBlockRefund",
+      "detail": "base: fail (java.lang.RuntimeException: audit store down); head: pass",
+      "locations": [
+        "test OrderServiceTest#auditFailureDoesNotBlockRefund"
+      ]
+    },
+    {
+      "id": "E-0030",
+      "type": "test_diff",
+      "source": "OrderServiceTest#cannotRefundTwice",
+      "detail": "base: fail (java.lang.AssertionError: expected java.lang.IllegalStateException to be thrown, but nothing was thrown); head: pass",
+      "locations": [
+        "test OrderServiceTest#cannotRefundTwice"
+      ]
+    },
+    {
+      "id": "E-0031",
+      "type": "test_diff",
+      "source": "OrderServiceTest#cannotRefundUnpaidOrder",
+      "detail": "base: fail (java.lang.AssertionError: expected java.lang.IllegalStateException to be thrown, but nothing was thrown); head: pass",
+      "locations": [
+        "test OrderServiceTest#cannotRefundUnpaidOrder"
+      ]
+    },
+    {
       "id": "E-0032",
       "type": "test_diff",
       "source": "OrderControllerTest#statusReflectsRefund",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/OrderControllerTest.java:21: error: cannot find symbol); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/OrderControllerTest.java:21: error: cannot find symbol); head: pass",
       "locations": [
         "test OrderControllerTest#statusReflectsRefund"
       ]
     },
     {
       "id": "E-0033",
-      "type": "test_diff",
-      "source": "OrderServiceTest#auditFailureDoesNotBlockRefund",
-      "detail": "base: fail (java.lang.RuntimeException: audit store down); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#auditFailureDoesNotBlockRefund"
-      ]
-    },
-    {
-      "id": "E-0034",
-      "type": "test_diff",
-      "source": "OrderServiceTest#cannotRefundTwice",
-      "detail": "base: fail (java.lang.AssertionError: expected java.lang.IllegalStateException to be thrown, but nothing was thrown); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#cannotRefundTwice"
-      ]
-    },
-    {
-      "id": "E-0035",
-      "type": "test_diff",
-      "source": "OrderServiceTest#cannotRefundUnpaidOrder",
-      "detail": "base: fail (java.lang.AssertionError: expected java.lang.IllegalStateException to be thrown, but nothing was thrown); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#cannotRefundUnpaidOrder"
-      ]
-    },
-    {
-      "id": "E-0036",
-      "type": "test_diff",
-      "source": "OrderServiceTest#refundMarksOrderRefunded",
-      "detail": "base: pass; head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#refundMarksOrderRefunded"
-      ]
-    },
-    {
-      "id": "E-0037",
-      "type": "test_diff",
-      "source": "OrderServiceTest#refundOfUnknownOrderFails",
-      "detail": "base: pass; head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
-      "locations": [
-        "test OrderServiceTest#refundOfUnknownOrderFails"
-      ]
-    },
-    {
-      "id": "E-0038",
       "type": "ast_fact",
       "source": "call-graph (javac-resolved)",
       "detail": "java.util.logging.Logger#log(java.util.logging.Level,java.lang.String,java.lang.Throwable)",
@@ -1504,7 +1330,7 @@
       ]
     },
     {
-      "id": "E-0039",
+      "id": "E-0034",
       "type": "analysis",
       "source": "catch-mode classifier",
       "detail": "catch block classified as swallowed",
@@ -1513,7 +1339,7 @@
       ]
     },
     {
-      "id": "E-0040",
+      "id": "E-0035",
       "type": "ast_fact",
       "source": "control-flow (guard)",
       "detail": "if without else whose branch exits",
@@ -1522,7 +1348,7 @@
       ]
     },
     {
-      "id": "E-0041",
+      "id": "E-0036",
       "type": "ast_fact",
       "source": "declaration model (javac)",
       "detail": "mapping annotation @GetMapping(value = \"/orders/{id}/status\")",
@@ -1531,7 +1357,7 @@
       ]
     },
     {
-      "id": "E-0042",
+      "id": "E-0037",
       "type": "ast_fact",
       "source": "declaration model (javac)",
       "detail": "method declaration",
@@ -1540,25 +1366,25 @@
       ]
     },
     {
-      "id": "E-0043",
+      "id": "E-0038",
       "type": "test_diff",
       "source": "OrderControllerTest#statusOfPaidOrder",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/OrderControllerTest.java:21: error: cannot find symbol); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/OrderControllerTest.java:21: error: cannot find symbol); head: pass",
       "locations": [
         "test OrderControllerTest#statusOfPaidOrder"
       ]
     },
     {
-      "id": "E-0044",
+      "id": "E-0039",
       "type": "test_diff",
       "source": "OrderControllerTest#statusOfUnknownOrderIsNotFound",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/OrderControllerTest.java:21: error: cannot find symbol); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/OrderControllerTest.java:21: error: cannot find symbol); head: pass",
       "locations": [
         "test OrderControllerTest#statusOfUnknownOrderIsNotFound"
       ]
     },
     {
-      "id": "E-0045",
+      "id": "E-0040",
       "type": "ast_fact",
       "source": "call-graph (javac-resolved)",
       "detail": "com.acme.orders.service.OrderService#findOrder(java.lang.String)",
@@ -1567,10 +1393,10 @@
       ]
     },
     {
-      "id": "E-0046",
+      "id": "E-0041",
       "type": "test_diff",
       "source": "PaymentServiceTest#rejectsZeroMaxAttempts",
-      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: not_compilable (main sources do not compile: ~/witness-sessions/session-1-1796395827/src/main/java/com/acme/orders/payment/PaymentService.java:6: error: ...)",
+      "detail": "base: not_compilable (~/witness-sessions/session-1-1796395827/src/test/java/com/acme/orders/PaymentServiceTest.java:38: error: constructor PaymentService in cl...); head: pass",
       "locations": [
         "test PaymentServiceTest#rejectsZeroMaxAttempts"
       ]
@@ -1611,9 +1437,15 @@
   ],
   "tests": {
     "executed": 22,
-    "unchanged_passing": 0,
-    "unchanged_passing_ids": [],
-    "with_outcome_change": 22,
+    "unchanged_passing": 5,
+    "unchanged_passing_ids": [
+      "OrderServiceTest#differentIdempotencyKeysCreateSeparateOrders",
+      "OrderServiceTest#nullIdempotencyKeyIsNeverDeduplicated",
+      "OrderServiceTest#placedOrderIsPaid",
+      "OrderServiceTest#refundMarksOrderRefunded",
+      "OrderServiceTest#refundOfUnknownOrderFails"
+    ],
+    "with_outcome_change": 17,
     "generated_tests": "not implemented in this prototype"
   },
   "refactor_only_changes_excluded": [],
@@ -1639,7 +1471,7 @@
       "result": "survived: no early exit precedes the call"
     },
     {
-      "claim": "C-0045 OrderController.status(String)",
+      "claim": "C-0040 OrderController.status(String)",
       "check": "every-path",
       "result": "survived: no early exit precedes the call"
     }
