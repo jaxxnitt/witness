@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Verified Behavioural Explanation (PRD §5): the pipeline that builds one, and the
+ * Verified Behavioural Explanation: the pipeline that builds one, and the
  * resulting artefact. Pinned to (base hash, head hash, analyser version, config hash)
  * and content-addressed, so the same inputs always reproduce the same VBE.
  */
@@ -99,7 +99,7 @@ public final class Vbe {
         int gaps = ((List<?>) v.coverage.get("gaps")).size();
         v.verdict = unknowns + gaps > 0
                 ? "Needs targeted inspection: " + unknowns + " unknown" + (unknowns == 1 ? "" : "s") + ", " + gaps + " coverage gap" + (gaps == 1 ? "" : "s")
-                : "No unknowns or gaps. Explanation-only approval stays disabled: no change class has passed the human study (PRD §6, §13.4)";
+                : "No unknowns or gaps. Explanation-only approval stays disabled: no change class has passed the human study";
 
         if (o.trace() != null) {
             Set<String> files = new TreeSet<>();
@@ -152,8 +152,8 @@ public final class Vbe {
                     subject != null ? subject.display : testClass, st, "modified", Claim.L3);
             c.headMethod = subject;
             c.risk = risk;
-            Claim.Evidence e = new Claim.Evidence("test_diff", id, "base: " + ob.status() + (ob.message().isEmpty() ? "" : " (" + trim(ob.message()) + ")")
-                    + "; head: " + oh.status() + (oh.message().isEmpty() ? "" : " (" + trim(oh.message()) + ")"));
+            Claim.Evidence e = new Claim.Evidence("test_diff", id, "base: " + ob.status() + (ob.message().isEmpty() ? "" : " (" + trim(stable(ob.message())) + ")")
+                    + "; head: " + oh.status() + (oh.message().isEmpty() ? "" : " (" + trim(stable(oh.message())) + ")"));
             e.locations.add("test " + id);
             c.evidence.add(e);
             c.limitations.add("Observed only for the inputs in this test");
@@ -169,7 +169,7 @@ public final class Vbe {
         v.tests.put("unchanged_passing", same);
         v.tests.put("unchanged_passing_ids", sameIds);
         v.tests.put("with_outcome_change", tr.testIds().size() - same);
-        v.tests.put("generated_tests", "not implemented in this prototype (FR-12, P1)");
+        v.tests.put("generated_tests", "not implemented in this prototype");
         return out;
     }
 
@@ -197,7 +197,7 @@ public final class Vbe {
         return src.substring(open);
     }
 
-    /** Operation = HTTP entry point(s) that transitively reach a method (PRD §8.1 "grouped by operation"). */
+    /** Operation = HTTP entry point(s) that transitively reach a method. */
     static Map<String, List<String>> operations(Map<String, Facts.Method> head) {
         Map<String, List<String>> out = new TreeMap<>();
         for (Facts.Method ep : head.values()) {
@@ -327,6 +327,20 @@ public final class Vbe {
         for (Claim c : claims) s.add(c.fingerprint());
         for (Map<String, Object> u : projectUnknowns) s.add("project_unknown|" + u.get("reason") + "|" + u.get("detail"));
         return s;
+    }
+
+    /**
+     * Replaces run-specific tokens in test failure messages (random UUIDs, identity hash codes,
+     * timestamps, durations) with placeholders, so that the same inputs always hash to the same VBE id.
+     */
+    static String stable(String s) {
+        // JUnit's ComparisonFailure brackets the differing part of each string ("3[e06c...]b"),
+        // which splits tokens apart; drop the brackets first so the patterns below can match.
+        return s.replace("[", "").replace("]", "")
+                .replaceAll("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<uuid>")
+                .replaceAll("@[0-9a-f]{4,}\\b", "@<id>")
+                .replaceAll("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z?", "<timestamp>")
+                .replaceAll("\\b\\d+(\\.\\d+)?\\s?(ms|s|sec|seconds)\\b", "<duration>");
     }
 
     static String trim(String s) {

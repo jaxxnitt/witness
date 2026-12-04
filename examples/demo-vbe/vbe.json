@@ -1,5 +1,5 @@
 {
-  "vbe_id": "cba0e392b133fabfce18128c0ad04f613cd46642a5140fd8db7c3422ab462cb2",
+  "vbe_id": "9c6a555a5890d7433a0c7ed14024e626e72567032a748fb0bec443cab02885e2",
   "pin": {
     "base_content_sha256": "5f6079421a731da6462dc48917bc3332eb7f2e36a76b9ad29be3c204dd784aa0",
     "head_content_sha256": "8ca7ac722c6283bf879aad3022ff1d3151ef1bbc4b0194c09425db45f69835cc",
@@ -1025,7 +1025,7 @@
       "id": "E-0022",
       "type": "test_diff",
       "source": "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder",
-      "detail": "base: fail (org.junit.ComparisonFailure: expected:<[675cf27c-c3a0-439e-a8d3-659e10425557]> but was:<[a434d285-64b5-4c38-b433-6f936dc3fece]>); head: pass",
+      "detail": "base: fail (org.junit.ComparisonFailure: expected:<<uuid>> but was:<<uuid>>); head: pass",
       "locations": [
         "test OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder"
       ]
@@ -1175,7 +1175,7 @@
       "PaymentServiceTest#rejectsNonPositiveAmount"
     ],
     "with_outcome_change": 4,
-    "generated_tests": "not implemented in this prototype (FR-12, P1)"
+    "generated_tests": "not implemented in this prototype"
   },
   "refactor_only_changes_excluded": [
     "OrderController.create(CreateOrder)"

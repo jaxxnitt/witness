@@ -1,6 +1,6 @@
 # Verified Behavioural Explanation
 
-`vbe cba0e392b133fabf` · base `5f6079421a73` · head `8ca7ac722c62` · witness-frontend/0.1.0 (javac 21)
+`vbe 9c6a555a5890d743` · base `5f6079421a73` · head `8ca7ac722c62` · witness-frontend/0.1.0 (javac 21)
 
 > **Needs targeted inspection: 2 unknowns, 0 coverage gaps**
 
@@ -120,7 +120,7 @@
 - unchanged and passing: 4
 - outcome changed: 4 (see L3 claims)
 
-## Agent context (Flight Recorder, context only)
+## Agent context (context only)
 
 - actions attempted / completed: 9 / 8
 - changed files verified after the agent's last edit: 1 of 4
