@@ -6,6 +6,8 @@ This repository contains the research core: the semantic engine, claims, evidenc
 
 **Example output:** [`examples/demo-vbe/vbe.html`](examples/demo-vbe/vbe.html) (open in a browser), plus [`vbe.md`](examples/demo-vbe/vbe.md) and [`vbe.json`](examples/demo-vbe/vbe.json).
 
+**Block view (prototype):** [`examples/demo-vbe/blockview.html`](examples/demo-vbe/blockview.html) shows each changed file as its own code, split into labelled blocks (guards, retry loops, try/catch, steps), with an at-a-glance outline per file and Witness's evidence next to the lines it covers: passing tests, items flagged for a human, unknowns. Labels come from the code's structure and Witness's data, not from a language model. Generate one with `tools/blockview.py --base BASE --head HEAD --vbe vbe.json --out blockview.html`; `tools/record_sessions.sh` writes one per recorded session.
+
 ## Why
 
 Reviewers are already approving AI-generated changes with less scrutiny, and LLM summaries of a diff can be confidently wrong. A reviewer needs three things: what the change does (including failure and concurrency behaviour), which of those statements are established and how, and which parts nobody has established. Witness answers all three, and it never phrases a claim more strongly than its evidence allows.
