@@ -50,7 +50,7 @@ for i in $(seq 1 "$N"); do
   ./witness analyze --base demo/order-service-base --head "$dest" \
       --extra-src "$dest/stubs" --tests --trace "$out/agent-trace.jsonl" --out "$out/vbe" | head -2
   python3 tools/blockview.py --base demo/order-service-base --head "$dest" --vbe "$out/vbe/vbe.json" \
-      --out "$out/blockview.html" --title "Witness · $name · what the agent changed" >/dev/null
+      --out "$out/blockview.html" --json "$out/review.json" --title "Witness · $name · what the agent changed" >/dev/null
 done
 
 python3 tools/redact_sessions.py demo/sessions

@@ -409,7 +409,7 @@ def label_statement(src, m, s, e, w):
         return "Returns %s" % short(compact(src[s + 6 : e].rstrip().rstrip(";")), 70), "return"
     if w == "throw":
         x = re.search(r"new\s+(\w+)", body)
-        return "Throws %s" % (x.group(1) if x else "exception"), "throw"
+        return "Throws %s" % (x.group(1) if x else short(src[s + 5 : e].strip().rstrip(";"), 40)), "throw"
     if w in ("this", "super") and re.match(r"\s*(this|super)\s*\(", body):
         a0 = m.index("(", s)
         args = [x.strip() for x in re.split(r",(?![^(]*\))", src[a0 + 1 : match(m, a0)])]
@@ -737,7 +737,7 @@ def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
 
     file_claims = [c for mm in P["members"] for c in mm.claims]
     hl = highlight_lines(src)
-    out_cards, outline, plumb = [], [], []
+    out_cards, outline, plumb, jblocks = [], [], [], []
     for ci, card in enumerate(cards):
         mems = card["members"]
         sts = {mm.status for mm in mems}
@@ -808,21 +808,21 @@ def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
                 return chips_for([c for c in cs if c.get("risk")] or [], unk_lines(la, lb)) if cs or unk_lines(la, lb) else ""
 
             for s, e, w in mm.stmts:
-                t, kind = label_statement(src, m, s, e, w)
+                t, skind = label_statement(src, m, s, e, w)
                 if t is None:
                     run.append((s, e, w))
                     continue
                 flush()
-                labels.setdefault(line(s), (t, kind, sub_chips(mm, line(s), line(e - 1))))
+                labels.setdefault(line(s), (t, skind, sub_chips(mm, line(s), line(e - 1))))
             flush()
 
         rows = []
         for ln in range(a, b + 1):
             if ln in labels:
-                t, kind, ch = labels[ln]
+                t, lkind, ch = labels[ln]
                 ind = len(src.splitlines()[ln - 1]) - len(src.splitlines()[ln - 1].lstrip())
                 rows.append('<div class="lbl k-%s" style="--ind:%dch"><span>%s</span>%s</div>' % (
-                    kind, ind, html.escape(t), ch))
+                    lkind, ind, html.escape(t), ch))
             cls = "row add" if ln in added else "row"
             rows.append('<div class="%s"><span class="ln">%d</span><code>%s</code></div>' % (cls, ln, hl[ln - 1] or " "))
         cid = "%s-%d" % (re.sub(r"\W", "-", rel), ci)
@@ -831,6 +831,23 @@ def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
             all_questions.append((sev, t, cid, title))
         if qs:
             chips = ('<span class="chip q">%d question%s</span>' % (len(qs), "" if len(qs) == 1 else "s")) + chips
+        jt = {}
+        for c in card_claims:
+            for x in c.get("supporting_tests", []):
+                tn, _, th = test_info(x)
+                jt[tn] = th
+        jblocks.append(dict(
+            kind=kind, name=name, title=title, status=status, startLine=a, endLine=b, meta=meta, setup=plumbing,
+            testsPassing=sorted(n for n, h in jt.items() if h == "pass"),
+            testsFailing=sorted(n for n, h in jt.items() if h != "pass"),
+            flagged=[dict(statement=c["statement"], limitations=c.get("limitations", []), lines=claim_ranges(c))
+                     for c in card_claims if c.get("risk")],
+            unknowns=card_unk, noEvidence=no_ev,
+            questions=[dict(severity=sev, text=t, claims=ids) for sev, t, ids in qs],
+            steps=[dict(line=ln_, title=t, kind=k) for ln_, (t, k, ch) in sorted(labels.items())],
+            addedLines=sorted(x for x in added if a <= x <= b),
+            evidence=[dict(id=c["id"], level=c["level"].split("_")[0], statement=c["statement"],
+                           limitations=c.get("limitations", [])) for c in card_claims]))
         pill = {"new": "NEW", "changed": "CHANGED", "same": "unchanged"}[status]
         open_attr = "" if (status == "same" or plumbing) else " open"
         out_cards.append(
@@ -862,7 +879,8 @@ def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
     rem = ('<div class="removed">Removed: %s</div>' % ", ".join(html.escape(k.split(":", 1)[1]) for k in removed)) if removed else ""
     nchanged = sum(1 for c in out_cards if 's-same"' not in c[:40])
     return dict(rel=rel, cls=P["cls"], decl=" ".join(P["cls_decl"]), agent=agent, cards=out_cards,
-                outline=outline, removed=rem, new_file=B is None)
+                outline=outline, removed=rem, new_file=B is None, blocks=jblocks,
+                agent_status=af["status"] if af else None, removed_members=[k.split(":", 1)[1] for k in removed])
 
 
 CSS = """
@@ -947,6 +965,7 @@ def main():
     ap.add_argument("--vbe", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--title", default="Witness · block view")
+    ap.add_argument("--json", help="also write the block data as JSON (read by the IntelliJ plugin)")
     a = ap.parse_args()
     vbe = json.load(open(a.vbe))
     agent_files = (vbe.get("agent_context") or {}).get("files", [])
@@ -997,6 +1016,19 @@ def main():
 <span class="chip none">no evidence</span> changed but nothing backs it<br><span class="chip q">questions</span> things a reviewer should decide</div></nav><main>%s%s</main></div></body></html>""" % (
         CSS, html.escape(a.title), len(files), len(claims), flagged, unk, nav, top, "".join(secs))
     open(a.out, "w").write(page)
+    if a.json:
+        anchors = {re.sub(r"\W", "-", f["file"]): f["file"] for f in agent_files}
+        review = dict(
+            schema="witness-review/1", vbeId=vbe.get("vbe_id"), title=a.title,
+            summary=dict(files=len(files), claims=len(claims), flagged=flagged, unknowns=unk),
+            agentQuestions=[dict(severity=sev, text=t, file=anchors.get(anchor)) for sev, t, anchor, _ in
+                            agent_questions(vbe.get("agent_context"))],
+            files=[dict(path=f["rel"], className=f["cls"], declaration=f["decl"], newFile=f["new_file"],
+                        agentStatus=f["agent_status"], removedMembers=f["removed_members"], blocks=f["blocks"])
+                   for f in files])
+        with open(a.json, "w") as fh:
+            json.dump(review, fh, indent=1)
+        print("wrote", a.json)
     print("wrote", a.out)
 
 

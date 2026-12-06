@@ -1,0 +1,30 @@
+<idea-plugin>
+    <id>dev.witness.intellij</id>
+    <name>Witness</name>
+    <vendor>Witness</vendor>
+    <description><![CDATA[
+    Shows Witness's evidence-backed review of a code change right in the editor:
+    <ul>
+      <li>a header above every new or changed block saying what it is (method, constructor, endpoint) and what backs it</li>
+      <li>step labels inside each block (guards, retry loops, try/catch)</li>
+      <li>edited lines highlighted, and gutter badges for tested, flagged and unknown code</li>
+      <li>a "Before you approve" tool window listing the questions a reviewer should answer</li>
+    </ul>
+    Reads the review.json written by Witness's tools/blockview.py --json.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <editorFactoryListener implementation="dev.witness.intellij.WitnessEditorListener"/>
+        <toolWindow id="Witness" anchor="right" icon="AllIcons.General.InspectionsEye"
+                    factoryClass="dev.witness.intellij.WitnessToolWindowFactory"/>
+    </extensions>
+
+    <actions>
+        <action id="Witness.LoadReview" class="dev.witness.intellij.LoadReviewAction"
+                text="Load Witness Review…" description="Load a Witness review.json for this project">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

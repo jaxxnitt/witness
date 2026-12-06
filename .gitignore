@@ -1,3 +1,7 @@
 build/
 out/
 *.class
+
+# IntelliJ project files created when opening demo projects
+.idea/
+*.iml
