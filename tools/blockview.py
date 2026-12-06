@@ -291,6 +291,9 @@ def parse_java(src):
             mem.types, mem.params = parse_params(hdr)
             mem.key = "%s:%s(%s)" % (mem.kind, mem.name, ",".join(mem.types))
             mem.private = "private" in pre
+            mods = {"public", "private", "protected", "static", "final", "abstract", "synchronized", "native", "default"}
+            mem.ret = pre[-2] if len(pre) >= 2 and pre[-2] not in mods else None
+            mem.static = "static" in pre
         else:
             left = hdr.split("=")[0].split()
             mem.name = left[-1]
@@ -461,6 +464,117 @@ def subject_matches(subject, cls, mem):
     types = [re.sub(r"<.*>", "", a.strip()).split(".")[-1] for a in args.split(",") if a.strip()]
     return mem.kind in ("method", "ctor") and mem.name == name and mem.types == types
 
+
+# ---------------------------------------------------------------- reviewer questions
+
+def _short_call(x):
+    """'PaymentGateway.submit(..)' -> 'PaymentGateway.submit()'"""
+    return x.rstrip(":").replace("(..)", "()")
+
+
+def questions_for(claims, cls, file_claims=()):
+    """Turns Witness claims into at most a few plain-English questions a reviewer must answer.
+
+    Deterministic: one template per claim type that can change a review decision. Claims that only
+    restate what the code plainly shows (new method, guard clause, delegation, passing test) yield none.
+    Returns [(severity, text, [claim ids])], most severe first. Severity 0 = unknown, 1 = risk, 2 = check.
+    """
+    qs = []
+    by = lambda pat: [c for c in claims if re.search(pat, c["statement"])]
+    config = None
+    for c in by(r"depends on configuration"):
+        mm = re.search(r"\$\{([^:}]+):?([^}]*)\}", c["statement"])
+        if mm:
+            config = (mm.group(1), mm.group(2))
+    retried = set()
+    for c in by(r"^On (\w+), retries (\S+)"):
+        mm = re.match(r"On (\w+), retries (\S+) while `([^`]*)`", c["statement"])
+        exc, call, cond = mm.group(1), _short_call(mm.group(2)), mm.group(3)
+        retried.add(mm.group(2).rstrip(":"))
+        exits = [x for x in claims if re.search(r"early exit: if `[^`]*attempt[^`]*` \(inside catch \(%s\)\) -> throw" % exc, x["statement"])]
+        if cond == "unbounded" and not exits:
+            times = "again and again with no limit in the loop. Could it retry forever?"
+        else:
+            limit = " (limit: config %s, default %s)" % config if config else ""
+            times = "more than once for a single request%s." % limit
+        safe = any("idempot" in a for a in c.get("assumptions", []))
+        text = "%s can now be called %s If an attempt that timed out actually went through, could this happen twice?" % (call, times)
+        if safe:
+            text += " It's only safe if that service ignores duplicate requests."
+        qs.append((1, text, [c["id"]] + [x["id"] for x in exits]))
+    for c in by(r"and swallows it"):
+        mm = re.match(r"Catches (\w+) around (\S+) and swallows", c["statement"])
+        if mm:
+            qs.append((1, "If %s throws %s, the error is caught and not passed on, so the caller never finds out. Is that intended?" % (
+                _short_call(mm.group(2)), mm.group(1)), [c["id"]]))
+    for c in by(r"^Records a log/audit entry via (\S+): was on every path, now only inside (catch|loop)"):
+        mm = re.match(r"Records a log/audit entry via (\S+): was on every path, now only inside (catch \((\w+)\)|loop)", c["statement"])
+        if mm.group(3):
+            text = "%s now runs every time %s happens, not once per call. Will anything that counts or reports these entries be thrown off?" % (
+                _short_call(mm.group(1)), mm.group(3))
+        else:
+            text = "%s is now inside a loop. Does it still run once per successful call, rather than once per attempt?" % _short_call(mm.group(1))
+        qs.append((2, text, [c["id"]]))
+    for c in by(r"^Makes an external call via (\S+) on every path — no longer happens"):
+        call = re.match(r"Makes an external call via (\S+)", c["statement"]).group(1).rstrip(":")
+        moved = [x for x in file_claims if x is not c and x.get("change_status") != "removed" and (
+            ("retries " + call) in x["statement"] or ("external call via " + call) in x["statement"])]
+        if call not in retried and not moved:
+            qs.append((1, "%s is no longer called here. Make sure it still happens somewhere (for example in a new helper)." % _short_call(call), [c["id"]]))
+    for c in by(r"^Makes an external call via (\S+).*inside loop"):
+        call = re.match(r"Makes an external call via (\S+)", c["statement"]).group(1).rstrip(":")
+        if call not in retried:
+            retried.add(call)
+            qs.append((2, "%s is now called inside a loop, so it can run several times per request. Is that safe?" % _short_call(call), [c["id"]]))
+    for c in by(r"^New early exit: if `([^`]*)`.*-> return [^;]*; skips (.*) on that path"):
+        mm = re.match(r"New early exit: if `([^`]*)`.*-> return [^;]*; skips (.*) on that path", c["statement"])
+        skipped = ", ".join(_short_call(x.strip()) for x in mm.group(2).split(","))
+        qs.append((2, "When %s, it now returns early and skips %s. Is skipping those correct in that case?" % (mm.group(1), skipped), [c["id"]]))
+    for c in by(r"^Now runs inside a transaction"):
+        if any("proxy" in a for a in c.get("assumptions", [])):
+            qs.append((2, "Spring only applies @Transactional when the method is called from outside %s. Is it ever called from inside the class?" % cls, [c["id"]]))
+    for c in by(r"^Constructor dependencies changed: \S+\(([^)]*)\) -> \S+\(([^)]*)\)"):
+        mm = re.match(r"Constructor dependencies changed: (\w+)\(([^)]*)\) -> \S+\(([^)]*)\)", c["statement"])
+        old = [x.strip() for x in mm.group(2).split(",") if x.strip()]
+        new = [x.strip() for x in mm.group(3).split(",") if x.strip()]
+        added = [x for x in new if x not in old] or new
+        if all(x[:1].islower() for x in added):  # primitives: say how many, not just the type names
+            need = "%d more constructor argument%s (%s)" % (len(added), "" if len(added) == 1 else "s", ", ".join(added))
+        else:
+            need = "also needs " + ", ".join(added)
+        qs.append((2, "Building %s now %s. Does all wiring and test setup that creates it still work?" % (
+            mm.group(1), need if need.startswith("also") else "takes " + need), [c["id"]]))
+    for c in claims:
+        if not c["level"].startswith("U"):
+            continue
+        st = c["statement"]
+        mm = re.match(r"Writes shared mutable field (\S+) of a singleton bean", st)
+        if mm:
+            qs.append((0, "%s is changed on every request with no locking, and there is only one shared instance. Could two requests at once lose an update?" % mm.group(1), [c["id"]]))
+        elif st.startswith("Uses reflection"):
+            qs.append((0, "This loads and runs a class by name at runtime, so nobody can tell from the code what will run. Who controls that name, and what happens if it's wrong?", [c["id"]]))
+        else:
+            qs.append((0, "Witness couldn't confirm this, so check it by hand: %s" % st, [c["id"]]))
+    if any("Not exercised with concurrent requests" in l for c in claims for l in c.get("limitations", [])) and not any(q[0] == 0 for q in qs):
+        ids = [c["id"] for c in claims if "Not exercised with concurrent requests" in c.get("limitations", [])]
+        qs.append((3, "No test runs this with several requests at the same time.", ids))
+    seen, out = set(), []
+    for q in sorted(qs, key=lambda q: q[0]):
+        if q[1] not in seen:
+            seen.add(q[1])
+            out.append(q)
+    return out
+
+
+def questions_html(qs, cid):
+    if not qs:
+        return ""
+    icon = {0: "?", 1: "!", 2: "•", 3: "·"}
+    items = "".join(
+        '<li class="q q%d"><span class="qi">%s</span><span>%s <a class="why" href="#%s-ev" onclick="document.getElementById(\'%s-ev\').open=true">why?</a></span></li>' % (
+            sev, icon[sev], html.escape(t), cid, cid) for sev, t, ids in qs)
+    return '<div class="qs"><div class="qh">Before you approve</div><ul>%s</ul></div>' % items
+
 # ---------------------------------------------------------------- rendering
 
 TOKEN = re.compile(r'(?P<c>/\*[\s\S]*?\*/|//[^\n]*)|(?P<s>"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')'
@@ -518,7 +632,7 @@ def chips_for(claims, unknowns=(), no_evidence=False, note=False):
     return "".join(out)
 
 
-def claims_list(claims):
+def claims_list(claims, cid=""):
     if not claims:
         return ""
     lv = lambda c: c["level"].split("_")[0]
@@ -527,11 +641,45 @@ def claims_list(claims):
             lv(c).lower(), lv(c), html.escape(c["statement"]),
             "".join('<div class="lim">%s</div>' % html.escape(x) for x in c.get("limitations", [])))
         for c in sorted(claims, key=lambda c: c["id"]))
-    return '<details class="ev"><summary>What Witness established (%d)</summary><ul>%s</ul></details>' % (
-        len(claims), items)
+    return '<details class="ev" id="%s-ev"><summary>Evidence: %d facts Witness checked</summary><ul>%s</ul></details>' % (
+        cid, len(claims), items)
 
 
-def build_file(rel, base_src, head_src, vbe, agent_files):
+AGENT_STATUS = {
+    "verified": "Agent ran passing tests after its last edit",
+    "verification_attempted_not_completed": "Agent's test run after its last edit never finished",
+    "not_in_trace": "Changed outside the agent's recorded session",
+}
+
+
+def agent_questions(agent_ctx):
+    """File-level questions from the agent trace, grouped so each problem is asked once."""
+    files = agent_ctx.get("files", []) if agent_ctx else []
+    qs = []
+    name = lambda f: f["file"].split("/")[-1]
+    anchor = lambda f: re.sub(r"\W", "-", f["file"])
+    claim = next((x for x in (agent_ctx or {}).get("findings", []) if x.startswith("Agent message")), None)
+    bad = [f for f in files if f["status"] != "verified"]
+    if claim and bad:
+        qs.append((0, "The agent's summary says tests pass, but %d of %d changed files have no finished, passing test run after their last edit (%s). Run the tests yourself before trusting that." % (
+            len(bad), len(files), ", ".join(name(f) for f in bad)), anchor(bad[0]), "agent session"))
+    groups = {}
+    for f in bad:
+        groups.setdefault(f["status"], []).append(f)
+    for st, fs in groups.items():
+        names = ", ".join(name(f) for f in fs)
+        if st == "not_in_trace":
+            t = "%s changed, but the agent's session shows no edit to %s. Who changed %s, and was it reviewed?" % (
+                names, "it" if len(fs) == 1 else "them", "it" if len(fs) == 1 else "them")
+        elif st == "verification_attempted_not_completed":
+            t = "The agent started a test run after its last edit to %s, but it never finished." % names
+        else:
+            t = "%s: %s." % (names, st.replace("_", " "))
+        qs.append((1, t, anchor(fs[0]), "agent session"))
+    return qs
+
+
+def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
     P = parse_java(head_src)
     B = parse_java(base_src) if base_src else None
     src, m, line = P["src"], P["m"], P["line"]
@@ -587,6 +735,7 @@ def build_file(rel, base_src, head_src, vbe, agent_files):
         else:
             cards.append({"group": g or mem.kind, "members": [mem]})
 
+    file_claims = [c for mm in P["members"] for c in mm.claims]
     hl = highlight_lines(src)
     out_cards, outline, plumb = [], [], []
     for ci, card in enumerate(cards):
@@ -597,20 +746,31 @@ def build_file(rel, base_src, head_src, vbe, agent_files):
         first, mem0 = mems[0], mems[0]
         meta = []
         if g == "consts":
-            title = "Constants: " + ", ".join("%s = %s" % (mm.name, mm.value) if mm.value else mm.name for mm in mems)
+            kind = "Constant" + ("s" if len(mems) > 1 else "")
+            name = ", ".join("%s = %s" % (mm.name, mm.value) if mm.value else mm.name for mm in mems)
         elif g == "fields":
-            title = "Fields: " + ", ".join(mm.name for mm in mems)
+            kind = "Field" + ("s" if len(mems) > 1 else "")
+            name = ", ".join(mm.name for mm in mems)
         elif g == "ctors":
-            title = "Constructor%s" % ("s (%d ways to build it)" % len(mems) if len(mems) > 1 else "")
+            kind = "Constructor" + ("s" if len(mems) > 1 else "")
+            name = ("%d ways to create %s" % (len(mems), P["cls"])) if len(mems) > 1 else "creates %s" % P["cls"]
         elif g == "type":
             kindword = re.search(r"\b(class|interface|record|enum)\s+[A-Za-z_]", strip_annotations(mem0.header_src)).group(1)
-            title = "%s %s" % (kindword, mem0.name)
+            kind = {"class": "Nested class", "interface": "Interface", "record": "Record", "enum": "Enum"}[kindword]
+            name = mem0.name
         else:
             mp = re.search(r'@(Get|Post|Put|Delete|Patch|Request)Mapping\s*\(\s*(?:value\s*=\s*)?"([^"]*)"', mem0.header_src)
             sig = "%s(%s)" % (mem0.name, ", ".join(mem0.params))
-            title = ("%s %s  ·  %s" % (mp.group(1).upper().replace("REQUEST", "ANY"), mp.group(2), sig)) if mp else sig
-            if getattr(mem0, "private", False):
-                meta.append("private helper")
+            ret = getattr(mem0, "ret", None)
+            returns = " → %s" % ret if ret and ret != "void" else ""
+            if mp:
+                kind = "Endpoint %s %s" % (mp.group(1).upper().replace("REQUEST", "ANY"), mp.group(2))
+                name = "handled by method %s%s" % (sig, returns)
+            else:
+                kind = ("Private method" if getattr(mem0, "private", False) else "Method") if not getattr(mem0, "static", False) else "Static method"
+                name = sig + returns
+        title = "%s %s" % (kind, name)
+        title_html = '<span class="kind">%s</span> %s' % (html.escape(kind), html.escape(name))
         for mm in mems:
             for a in mm.annotations:
                 if a not in ("Override", "Value", "FunctionalInterface") and not a.endswith("Mapping") and a not in meta:
@@ -645,7 +805,7 @@ def build_file(rel, base_src, head_src, vbe, agent_files):
 
             def sub_chips(mm, la, lb):
                 cs = [c for c in mm.claims if any(r[0] <= lb and r[1] >= la for r in claim_ranges(c))]
-                return chips_for([c for c in cs if c.get("risk")] or [], unk_lines(la, lb), note=True) if cs or unk_lines(la, lb) else ""
+                return chips_for([c for c in cs if c.get("risk")] or [], unk_lines(la, lb)) if cs or unk_lines(la, lb) else ""
 
             for s, e, w in mm.stmts:
                 t, kind = label_statement(src, m, s, e, w)
@@ -666,21 +826,26 @@ def build_file(rel, base_src, head_src, vbe, agent_files):
             cls = "row add" if ln in added else "row"
             rows.append('<div class="%s"><span class="ln">%d</span><code>%s</code></div>' % (cls, ln, hl[ln - 1] or " "))
         cid = "%s-%d" % (re.sub(r"\W", "-", rel), ci)
+        qs = questions_for(card_claims, P["cls"], file_claims) if status != "same" else []
+        for sev, t, ids in qs:
+            all_questions.append((sev, t, cid, title))
+        if qs:
+            chips = ('<span class="chip q">%d question%s</span>' % (len(qs), "" if len(qs) == 1 else "s")) + chips
         pill = {"new": "NEW", "changed": "CHANGED", "same": "unchanged"}[status]
         open_attr = "" if (status == "same" or plumbing) else " open"
         out_cards.append(
             '<details class="card s-%s" id="%s"%s><summary><span class="pill">%s</span><span class="ttl">%s</span>'
-            '<span class="chips">%s</span></summary>%s<div class="code">%s</div>%s</details>' % (
-                status, cid, open_attr, pill, html.escape(title), chips,
+            '<span class="chips">%s</span></summary>%s%s<div class="code">%s</div>%s</details>' % (
+                status, cid, open_attr, pill, title_html, chips,
                 '<div class="meta">%s</div>' % " · ".join(html.escape(x) for x in meta) if meta else "",
-                "".join(rows), claims_list(card_claims)))
+                questions_html(qs, cid), "".join(rows), claims_list(card_claims, cid)))
         if plumbing:
             plumb.append((status, g, len(mems), cid))
         else:
             subs = "".join('<div class="sub k-%s">%s%s</div>' % (k, html.escape(t), ch)
                            for ln_, (t, k, ch) in sorted(labels.items()) if k != "sig")
             outline.append('<a class="ol s-%s" href="#%s"><span class="dot"></span><span class="olt">%s</span>%s</a>%s' % (
-                status, cid, html.escape(title), chips, '<div class="subs">%s</div>' % subs if subs and status != "same" else ""))
+                status, cid, title_html, chips, '<div class="subs">%s</div>' % subs if subs and status != "same" else ""))
 
     if plumb:
         word = {"fields": "field", "consts": "constant", "type": "nested type"}
@@ -692,8 +857,8 @@ def build_file(rel, base_src, head_src, vbe, agent_files):
     agent = ""
     if af:
         ok = af["status"] == "verified"
-        agent = '<span class="chip %s">%s</span>' % (
-            "ok" if ok else "bad", "Agent ran passing tests after its last edit" if ok else "Not tested after the agent's last edit")
+        text = AGENT_STATUS.get(af["status"], "Agent test status: " + af["status"].replace("_", " "))
+        agent = '<span class="chip %s">%s</span>' % ("ok" if ok else "bad", text)
     rem = ('<div class="removed">Removed: %s</div>' % ", ".join(html.escape(k.split(":", 1)[1]) for k in removed)) if removed else ""
     nchanged = sum(1 for c in out_cards if 's-same"' not in c[:40])
     return dict(rel=rel, cls=P["cls"], decl=" ".join(P["cls_decl"]), agent=agent, cards=out_cards,
@@ -721,7 +886,7 @@ section.file{margin-bottom:40px}
 .glance{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0 16px}
 .glance h4{margin:0 0 6px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
 a.ol{display:flex;align-items:center;gap:8px;padding:4px 2px;color:var(--ink);text-decoration:none;border-radius:6px}
-a.ol:hover{background:var(--code)}.olt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.ol:hover{background:var(--code)}.olt{flex:1;min-width:0}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--same);flex:none}.s-new .dot{background:var(--new)}.s-changed .dot{background:var(--chg)}
 a.ol.s-same{color:var(--mute)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
@@ -758,6 +923,17 @@ details.ev ul{margin:6px 0;padding-left:0;list-style:none}details.ev li{padding:
 .sub.k-guard{color:var(--warn)}.sub.k-loop,.sub.k-try{color:var(--lblink)}
 .plumb{font-size:12.5px;color:var(--mute);margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 .plumb a{color:var(--mute)}.plumb a.s-new{color:var(--new)}.plumb a.s-changed{color:var(--chg)}
+.chip.q{background:var(--lbl);color:var(--lblink);font-weight:600}
+.qs{margin:0 12px 10px;padding:8px 12px;border-radius:8px;background:var(--warnbg)}
+.qh,.top h2{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--warn);margin:0 0 4px}
+.qs ul,.top ul{margin:0;padding:0;list-style:none}
+li.q{display:flex;gap:8px;padding:4px 0;font-size:13.5px;line-height:1.45}
+.qi{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 11px ui-monospace,Menlo,monospace;background:var(--chg);color:#fff;margin-top:1px}
+.q0 .qi{background:var(--bad)}.q2 .qi{background:var(--lblink)}.q3 .qi{background:var(--same)}
+a.why,a.where{font-size:12px;color:var(--mute);margin-left:4px}
+.top{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:10px;padding:12px 14px;margin:0 0 24px}
+.top h2{font-size:13px}.more summary{cursor:pointer;color:var(--mute);font-size:12.5px;padding:4px 0 0 26px}
+.kind{font-weight:500;color:var(--mute);margin-right:2px}
 .legend{font-size:12px;color:var(--mute);line-height:1.8}
 @media (max-width:820px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}
 main{padding:16px}.card>summary{flex-wrap:wrap}.chips{justify-content:flex-start}}
@@ -775,7 +951,7 @@ def main():
     vbe = json.load(open(a.vbe))
     agent_files = (vbe.get("agent_context") or {}).get("files", [])
     root = "src/main/java"
-    files = []
+    files, all_questions = [], []
     for d, _, fs in os.walk(os.path.join(a.head, root)):
         for f in sorted(fs):
             if not f.endswith(".java"):
@@ -786,7 +962,7 @@ def main():
             base = open(bp).read() if os.path.exists(bp) else None
             if base == head:
                 continue
-            files.append(build_file(rel, base, head, vbe, agent_files))
+            files.append(build_file(rel, base, head, vbe, agent_files, all_questions))
     files.sort(key=lambda f: f["rel"])
     nav = "".join('<a class="f" href="#%s">%s</a>' % (re.sub(r"\W", "-", f["rel"]), f["cls"] + ".java") for f in files)
     secs = []
@@ -797,6 +973,18 @@ def main():
                 re.sub(r"\W", "-", f["rel"]), f["cls"], ' <span class="chip ok">new file</span>' if f["new_file"] else "",
                 f["agent"], html.escape(f["rel"]), html.escape(f["decl"]), "".join(f["outline"]), f["removed"],
                 "".join(f["cards"])))
+    all_questions[:0] = agent_questions(vbe.get("agent_context"))
+    all_questions.sort(key=lambda q: q[0])
+    icon = {0: "?", 1: "!", 2: "•", 3: "·"}
+    top = ('<section class="top"><h2>Before you approve: %d question%s</h2><ul>%s</section>' % (
+        len(all_questions), "" if len(all_questions) == 1 else "s", "".join(
+            '<li class="q q%d"><span class="qi">%s</span><span>%s <a class="where" href="#%s">%s</a></span></li>' % (
+                sev, icon[sev], html.escape(t), cid, html.escape(where)) for sev, t, cid, where in all_questions[:5]) + "</ul>"
+            + ('<details class="more"><summary>%d more</summary><ul>%s</ul></details>' % (len(all_questions) - 5, "".join(
+                '<li class="q q%d"><span class="qi">%s</span><span>%s <a class="where" href="#%s">%s</a></span></li>' % (
+                    sev, icon[sev], html.escape(t), cid, html.escape(where)) for sev, t, cid, where in all_questions[5:]))
+               if len(all_questions) > 5 else ""))
+           if all_questions else '<section class="top"><h2>Nothing for a reviewer to resolve</h2></section>')
     claims = vbe.get("claims", [])
     flagged = sum(1 for c in claims if c.get("risk"))
     unk = len(vbe.get("unknowns", [])) + len(vbe.get("project_unknowns", []))
@@ -806,8 +994,8 @@ def main():
 <div class="wrap"><nav><h3>Files</h3>%s<h3>Legend</h3><div class="legend"><span class="pill" style="background:var(--new)">NEW</span> new code<br>
 <span class="pill" style="background:var(--chg)">CHANGED</span> edited code, green lines are the edits<br>
 <span class="chip ok">✓ tests</span> passing tests exercise it (hover for names)<br><span class="chip warn">⚠ look here</span> Witness wants a human to check<br>
-<span class="chip none">no evidence</span> changed but nothing backs it</div></nav><main>%s</main></div></body></html>""" % (
-        CSS, html.escape(a.title), len(files), len(claims), flagged, unk, nav, "".join(secs))
+<span class="chip none">no evidence</span> changed but nothing backs it<br><span class="chip q">questions</span> things a reviewer should decide</div></nav><main>%s%s</main></div></body></html>""" % (
+        CSS, html.escape(a.title), len(files), len(claims), flagged, unk, nav, top, "".join(secs))
     open(a.out, "w").write(page)
     print("wrote", a.out)
 
