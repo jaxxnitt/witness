@@ -1,0 +1,306 @@
+"""witness-review: find the mistakes an AI agent may have made in a change, in any language.
+
+  witness-review --repo .                      working copy vs HEAD (or vs the branch point if nothing is uncommitted)
+  witness-review --repo . --base main          working copy vs main
+  witness-review --base-dir A --head-dir B     two directories
+  options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
+
+Writes review.json (schema witness-review/2), read by the IntelliJ plugin and the VS Code extension.
+"""
+import argparse
+import difflib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+from . import blocks, detectors, langs as L, session as S
+
+SKIP_DIRS = {".git", "node_modules", "build", "target", "dist", ".venv", "venv", "__pycache__", ".gradle", ".idea",
+             ".intellijPlatform", ".next", "out", "coverage", ".tox", ".mypy_cache", ".pytest_cache", "vendor", ".witness"}
+MAX_BYTES = 1_000_000
+SEVINT = detectors.SEV
+
+
+class FileChange:
+    def __init__(self, path, base, head, status):
+        self.path, self.base, self.head, self.status = path, base, head, status
+        self.lang = L.language_of(path)
+        self.is_test = L.is_test_path(path)
+        self.is_migration = bool(detectors.MIGRATION.search(path))
+        bl = (base or "").splitlines()
+        hl = (head or "").splitlines()
+        self.added, self.removed, self._map = [], [], []
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, bl, hl, autojunk=False).get_opcodes():
+            self._map.append((i1, j1))
+            if op in ("replace", "insert"):
+                self.added += [(j + 1, hl[j]) for j in range(j1, j2)]
+            if op in ("replace", "delete"):
+                self.removed += [(i + 1, bl[i]) for i in range(i1, i2)]
+        self.added_lines = {ln for ln, _ in self.added}
+        self.formatting_only = base is not None and head is not None and base != head and \
+            re.sub(r"\s+", "", base) == re.sub(r"\s+", "", head)
+        self.base_mod = self.head_mod = None
+
+    def nearest_head_line(self, base_line):
+        """Head line closest to a base line (for findings about removed code)."""
+        if self.head is None:
+            return 1
+        best = 1
+        for i1, j1 in self._map:
+            if i1 + 1 <= base_line:
+                best = j1 + 1 + (base_line - i1 - 1)
+        return max(1, min(best, len(self.head.splitlines()) or 1))
+
+
+def git(repo, *args, check=True):
+    r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise SystemExit("git %s failed: %s" % (" ".join(args), r.stderr.strip()))
+    return r.stdout
+
+
+def read_text(path):
+    try:
+        if os.path.getsize(path) > MAX_BYTES:
+            return None
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    if b"\0" in data[:8000]:
+        return None
+    return data.decode("utf-8", "replace")
+
+
+def pick_base(repo):
+    if git(repo, "status", "--porcelain").strip():
+        return "HEAD"
+    for ref in ("origin/HEAD", "origin/main", "origin/master", "main", "master"):
+        if git(repo, "rev-parse", "--verify", "-q", ref, check=False).strip():
+            mb = git(repo, "merge-base", "HEAD", ref, check=False).strip()
+            if mb and mb != git(repo, "rev-parse", "HEAD").strip():
+                return mb
+    return "HEAD~1" if git(repo, "rev-parse", "--verify", "-q", "HEAD~1", check=False).strip() else "HEAD"
+
+
+def changes_from_git(repo, base):
+    out = []
+    names = git(repo, "diff", "--name-status", "-M", base, "--").splitlines()
+    names += ["A\t" + p for p in git(repo, "ls-files", "--others", "--exclude-standard").splitlines()]
+    for row in names:
+        parts = row.split("\t")
+        st = parts[0][0]
+        old, new = (parts[1], parts[2]) if st == "R" else (parts[1], parts[1])
+        if any(seg in SKIP_DIRS for seg in new.split("/")):
+            continue
+        head = None if st == "D" else read_text(os.path.join(repo, new))
+        base_txt = None
+        if st != "A":
+            r = subprocess.run(["git", "-C", repo, "show", "%s:%s" % (base, old)], capture_output=True)
+            if r.returncode == 0 and b"\0" not in r.stdout[:8000] and len(r.stdout) <= MAX_BYTES:
+                base_txt = r.stdout.decode("utf-8", "replace")
+        if head is None and base_txt is None:
+            continue
+        out.append(FileChange(new, base_txt, head, st if st in "ADM" else "M"))
+    return out
+
+
+def walk(root):
+    for d, ds, fs in os.walk(root):
+        ds[:] = [x for x in ds if x not in SKIP_DIRS]
+        for f in fs:
+            yield os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
+
+
+def changes_from_dirs(base_dir, head_dir):
+    out = []
+    paths = set(walk(base_dir)) | set(walk(head_dir))
+    for p in sorted(paths):
+        b = read_text(os.path.join(base_dir, p)) if os.path.exists(os.path.join(base_dir, p)) else None
+        h = read_text(os.path.join(head_dir, p)) if os.path.exists(os.path.join(head_dir, p)) else None
+        if b == h:
+            continue
+        out.append(FileChange(p, b, h, "A" if b is None else ("D" if h is None else "M")))
+    return out
+
+
+def repo_sources(root, limit_files=20000):
+    """Text of source files in head, for caller searches. Bounded so huge repositories stay fast."""
+    texts = {}
+    for p in walk(root):
+        if L.language_of(p) and len(texts) < limit_files:
+            t = read_text(os.path.join(root, p))
+            if t is not None:
+                texts[p] = t
+    return texts
+
+
+def anchor(fc, line):
+    """Text of a head line, so editors can find the line again after the file is edited."""
+    lines = (fc.head or "").splitlines()
+    return lines[line - 1].strip() if 1 <= line <= len(lines) else ""
+
+
+def block_json(fc, f, pairs, findings):
+    b = pairs.get(id(f))
+    status = "new" if b is None else ("same" if b.norm == f.norm else "changed")
+    added = sorted(x for x in fc.added_lines if f.start <= x <= f.end)
+    qs = [dict(severity=SEVINT[x["severity"]], text=x["text"], claims=[x["detector"]], detector=x["detector"], line=x["line"],
+               anchor=anchor(fc, x["line"]))
+          for x in findings if x["file"] == fc.path and f.start <= x["line"] <= f.end]
+    for x in findings:
+        if x["file"] == fc.path and f.start <= x["line"] <= f.end:
+            x["_placed"] = True
+    return dict(
+        kind=f.kind, name=f.display, title="%s %s" % (f.kind, f.display), status=status, startLine=f.start, endLine=f.end,
+        anchor=anchor(fc, f.start),
+        meta=["@" + d for d in f.decorators if d not in ("Override", "override")][:4], setup=False, noEvidence=False,
+        testsPassing=[], testsFailing=[], unknowns=[], flagged=[], questions=sorted(qs, key=lambda q: q["severity"]),
+        steps=[dict(line=ln, title=t, kind=k, depth=d, anchor=anchor(fc, ln)) for ln, _, t, k, d in f.steps], addedLines=added, evidence=[])
+
+
+def merge_java_review(old, files):
+    """Copy the Java engine's evidence (tests, flagged claims, unknowns, questions) onto the matching blocks."""
+    by_path = {f["path"]: f for f in files}
+    for of in old.get("files", []):
+        nf = by_path.get(of["path"])
+        if nf is None:
+            continue
+        for ob in of.get("blocks", []):
+            nb = next((b for b in nf["blocks"] if b["startLine"] == ob["startLine"]), None) or next(
+                (b for b in nf["blocks"] if b["startLine"] <= ob["startLine"] <= b["endLine"]), None)
+            if nb is None:
+                continue
+            for k in ("testsPassing", "testsFailing", "flagged", "unknowns", "evidence"):
+                nb[k] = sorted(set(nb[k]) | set(ob.get(k, []))) if k.startswith("tests") else nb[k] + ob.get(k, [])
+            nb["noEvidence"] = nb["noEvidence"] or ob.get("noEvidence", False)
+            seen = {q["text"] for q in nb["questions"]}
+            nb["questions"] = sorted(nb["questions"] + [dict(q, line=ob["startLine"], anchor=nb.get("anchor", ""), detector="java-engine")
+                                                         for q in ob.get("questions", []) if q["text"] not in seen],
+                                     key=lambda q: q["severity"])
+    return old.get("agentQuestions", [])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo")
+    ap.add_argument("--base")
+    ap.add_argument("--base-dir")
+    ap.add_argument("--head-dir")
+    ap.add_argument("--session", default="auto", help="auto (find the latest Claude Code session), a path, or none")
+    ap.add_argument("--registry", action="store_true", help="check that new dependencies exist (network)")
+    ap.add_argument("--out", help="default: <repo>/.witness/review.json")
+    ap.add_argument("--merge", help="a review.json from the Java engine (tools/blockview.py --json) whose tests, "
+                                    "evidence and questions are merged into the matching blocks")
+    ap.add_argument("--title")
+    ap.add_argument("--quiet", action="store_true")
+    a = ap.parse_args(argv)
+
+    t0 = time.perf_counter()
+    timings = {}
+    if a.base_dir and a.head_dir:
+        root, base = a.head_dir, "dir:" + a.base_dir
+        changes = changes_from_dirs(a.base_dir, a.head_dir)
+    else:
+        root = os.path.abspath(a.repo or ".")
+        root = git(root, "rev-parse", "--show-toplevel").strip()
+        base = a.base or pick_base(root)
+        changes = changes_from_git(root, base)
+    timings["diff"] = time.perf_counter() - t0
+
+    t = time.perf_counter()
+    for fc in changes:
+        if fc.lang:
+            fc.head_mod = blocks.parse(fc.path, fc.head, fc.lang) if fc.head is not None else None
+            fc.base_mod = blocks.parse(fc.path, fc.base, fc.lang) if fc.base is not None else None
+    timings["parse"] = time.perf_counter() - t
+
+    findings = []
+    t = time.perf_counter()
+    for fc in changes:
+        if not fc.formatting_only:
+            detectors.line_detectors(fc, findings)
+    timings["layer_T"] = time.perf_counter() - t
+    t = time.perf_counter()
+    repo_text = repo_sources(root)
+    timings["read_repo"] = time.perf_counter() - t
+    t = time.perf_counter()
+    detectors.syntax_detectors([fc for fc in changes if not fc.formatting_only], findings, repo_text)
+    timings["layer_S"] = time.perf_counter() - t
+    t = time.perf_counter()
+    detectors.dependency_detectors(changes, findings, check_registry=a.registry)
+    timings["dependencies"] = time.perf_counter() - t
+
+    sess, file_status = None, {}
+    t = time.perf_counter()
+    if a.session != "none":
+        sp = S.find_latest(root) if a.session == "auto" else a.session
+        if sp and os.path.exists(sp):
+            sess = S.read_claude_code(sp, root)
+            file_status = S.session_detectors(sess, [fc.path for fc in changes if fc.status != "D"], findings)
+    timings["session"] = time.perf_counter() - t
+
+    # de-duplicate (same detector, file and line) and rank
+    seen, uniq = set(), []
+    for x in findings:
+        k = (x["detector"], x["file"], x["line"], x["text"][:60])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(x)
+    findings = sorted(uniq, key=lambda x: (SEVINT[x["severity"]], x["file"] or "", x["line"]))
+
+    files = []
+    for fc in sorted(changes, key=lambda c: c.path):
+        bl = fc.base_mod.functions if fc.base_mod else []
+        hf = fc.head_mod.functions if fc.head_mod else []
+        pairs, unmatched = detectors.pair_functions(bl, hf)
+        blks = [block_json(fc, f, pairs, findings) for f in hf]
+        blks = [b for b in blks if b["status"] != "same" or b["questions"]]
+        removed = [b.display for b in unmatched if b.qual not in {f.qual for f in hf}]
+        file_findings = [dict([(k, v) for k, v in x.items() if k != "_placed"], anchor=anchor(fc, x["line"])) for x in findings
+                         if x["file"] == fc.path and not x.get("_placed")]
+        files.append(dict(
+            path=fc.path, className=os.path.basename(fc.path), declaration=L.DISPLAY.get(fc.lang or "", ""),
+            language=fc.lang, status=fc.status, newFile=fc.status == "A", deleted=fc.status == "D", test=fc.is_test,
+            formattingOnly=fc.formatting_only, parsed=bool(fc.head_mod and fc.head_mod.parsed),
+            agentStatus=file_status.get(fc.path), removedMembers=removed, blocks=blks,
+            addedLines=sorted(fc.added_lines), findings=file_findings))
+    global_findings = [dict((k, v) for k, v in x.items() if k != "_placed") for x in findings if x["file"] is None]
+    merged_agent = []
+    if a.merge:
+        merged_agent = merge_java_review(json.load(open(a.merge)), files)
+    for x in findings:
+        x.pop("_placed", None)
+    by_sev = {s: sum(1 for x in findings if x["severity"] == s) for s in SEVINT}
+    timings["total"] = time.perf_counter() - t0
+    review = dict(
+        schema="witness-review/2", title=a.title or "Witness review", base=base, root=root,
+        summary=dict(files=len(changes), claims=sum(len(f["blocks"]) for f in files), flagged=by_sev["critical"] + by_sev["high"],
+                     unknowns=sum(1 for f in files if not f["parsed"] and f["language"]), findings=len(findings), bySeverity=by_sev,
+                     changedLines=sum(len(fc.added) + len(fc.removed) for fc in changes)),
+        session=dict(source=sess.source, agent=sess.agent, events=len(sess.events),
+                     claim=S.claims_tests_pass(sess.final_text)) if sess else None,
+        agentQuestions=[dict(severity=SEVINT[x["severity"]], text=x["text"], file=x["file"]) for x in global_findings] + merged_agent,
+        findings=findings, files=files,
+        timings={k: round(v * 1000, 1) for k, v in timings.items()})
+    out = a.out or os.path.join(root, ".witness", "review.json")
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with open(out, "w") as fh:
+        json.dump(review, fh, indent=1)
+    if not a.quiet:
+        print("Witness: %d files changed, %d findings (%s) in %.0f ms → %s" % (
+            len(changes), len(findings), ", ".join("%d %s" % (n, s) for s, n in by_sev.items() if n), timings["total"] * 1000, out),
+            file=sys.stderr)
+        for x in findings[:15]:
+            print("  [%s] %s %s%s" % (x["severity"], x["detector"], (x["file"] + ":" + str(x["line"]) + "  ") if x["file"] else "", x["text"]),
+                  file=sys.stderr)
+        if len(findings) > 15:
+            print("  … %d more in %s" % (len(findings) - 15, out), file=sys.stderr)
+    return review
+
+
+if __name__ == "__main__":
+    main()

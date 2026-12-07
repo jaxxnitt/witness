@@ -5,3 +5,5 @@ out/
 # IntelliJ project files created when opening demo projects
 .idea/
 *.iml
+.venv/
+__pycache__/

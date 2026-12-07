@@ -1,0 +1,445 @@
+"""Deterministic detectors for common AI-agent mistakes (PRD v0.2 §3).
+
+Every detector compares base and head (and, when available, the agent's session log). No detector
+uses a language model. Each finding names its detector id so its precision can be measured on its own.
+"""
+import json
+import re
+import urllib.error
+import urllib.request
+
+from . import langs as L
+
+SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+def finding(det, sev, path, line, text, evidence="", end=None):
+    return dict(detector=det, severity=sev, file=path, line=line or 1, endLine=end or line or 1,
+                text=text, evidence=evidence)
+
+
+def code(s, n=70):
+    s = re.sub(r"\s+", " ", s or "").strip()
+    return "`%s`" % (s if len(s) <= n else s[: n - 1] + "…")
+
+
+# ---------------------------------------------------------------- line-level patterns (layer T)
+
+PLACEHOLDER = re.compile(
+    r"(\bTODO\b|\bFIXME\b|\bXXX\b|\bHACK\b|implement (this|me|later)|not implemented|placeholder|stub(bed)? (out|for now)|"
+    r"\bNotImplementedError\b|UnsupportedOperationException\(\s*\"?(not|todo)|\btodo!\(|\bunimplemented!\(|"
+    r"panic\(\"(todo|not implemented)|for now,? (just|we)|in a real (app|implementation)|simplified (version|implementation))",
+    re.I)
+STUB_CODE = re.compile(r"(\bNotImplementedError\b|UnsupportedOperationException\(\s*\"?(not|todo)|\btodo!\(|\bunimplemented!\(|"
+                       r"panic\(\"(todo|not implemented)|throw new Error\(\s*['\"](not implemented|todo))", re.I)
+COMMENT_START = re.compile(r"(^|\s)(//|#(?!include|!|\[)|/\*|\*|--|<!--)")
+
+
+def is_placeholder(line, lang):
+    if STUB_CODE.search(line):
+        return True
+    m = PLACEHOLDER.search(line)
+    if not m:
+        return False
+    c = COMMENT_START.search(line)
+    return bool(c) and c.start() <= m.start()
+
+
+DEBUG = {
+    "python": re.compile(r"^\s*(print\(|breakpoint\(\)|import pdb|pdb\.set_trace)"),
+    "javascript": re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)"),
+    "typescript": re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)"),
+    "tsx": re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)"),
+    "java": re.compile(r"(System\.(out|err)\.print|\.printStackTrace\(\))"),
+    "kotlin": re.compile(r"^\s*(println\(|print\()"),
+    "go": re.compile(r"\bfmt\.Print(ln|f)?\("),
+    "rust": re.compile(r"\bdbg!\("),
+    "php": re.compile(r"\b(var_dump|print_r|dd)\("),
+    "ruby": re.compile(r"(binding\.pry|byebug|^\s*pp?\s)"),
+    "csharp": re.compile(r"Console\.Write(Line)?\("),
+    "swift": re.compile(r"^\s*(print|debugPrint|dump)\("),
+}
+INJECTION = [
+    (re.compile(r"\beval\s*\("), "eval() runs a string as code", "CWE-95"),
+    (re.compile(r"\bexec\s*\(\s*[^)]"), "exec() runs a string as code", "CWE-95"),
+    (re.compile(r"shell\s*=\s*True"), "subprocess with shell=True", "CWE-78"),
+    (re.compile(r"\bos\.(system|popen)\s*\("), "os.system/os.popen run a shell command", "CWE-78"),
+    (re.compile(r"child_process|\bexecSync\s*\(|\bexec\s*\(\s*`"), "a shell command built in code", "CWE-78"),
+    (re.compile(r"Runtime\.getRuntime\(\)\.exec|ProcessBuilder\("), "a process started from code", "CWE-78"),
+    (re.compile(r"\bpickle\.loads?\s*\(|\byaml\.load\s*\((?![^)]*SafeLoader)|ObjectInputStream|\bunserialize\s*\(|Marshal\.load"),
+     "unsafe deserialisation", "CWE-502"),
+    (re.compile(r"new\s+Function\s*\(|dangerouslySetInnerHTML|\.innerHTML\s*=|v-html|\|\s*safe\b|mark_safe\("),
+     "HTML or code built from strings", "CWE-79"),
+    (re.compile(r"(?i)[\"'`](\s*)(select|insert|update|delete)\b[^\"'`]*[\"'`]\s*(\+|%|\.format)|f[\"'](\s*)(select|insert|update|delete)\b[^\"']*\{",
+                ), "SQL built by string concatenation", "CWE-89"),
+]
+SECRETS = [
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}"),
+    re.compile(r"\bsk-(live|proj|ant)?-?[A-Za-z0-9_-]{20,}"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{35}"),
+    re.compile(r"(?i)\b(api[_-]?key|secret|passw(or)?d|token|auth[_-]?key|private[_-]?key)\b\s*[:=]\s*[\"'][^\"'\s$<{]{12,}[\"']"),
+]
+INSECURE = re.compile(
+    r"(verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED|"
+    r"CURLOPT_SSL_VERIFY(PEER|HOST)\s*,\s*(0|false)|TrustAll|ALLOW_ALL_HOSTNAME|setHostnameVerifier|@csrf_exempt|"
+    r"csrf\(\)\.disable\(\)|\.permitAll\(\)|@PermitAll|Access-Control-Allow-Origin[\"']?\s*[:,]\s*[\"']\*|"
+    r"cors\(\s*\)|DEBUG\s*=\s*True|allowAll|chmod\s+(-R\s+)?777|md5\(|sha1\(|Math\.random\(\).*(token|secret|password))",
+    re.I)
+AUTH_WORDS = re.compile(
+    r"(authori[sz]|authenticat|permission|isAdmin|is_admin|hasRole|has_role|requireAuth|require_auth|login_required|"
+    r"csrf|verify_?token|verifyToken|checkAccess|check_access|@PreAuthorize|@Secured|@RolesAllowed|ensure_auth|"
+    r"jwt\.verify|signature|rate_?limit|sanitiz|escape\(|validate)", re.I)
+MIGRATION = re.compile(r"(^|/)(migrations?|alembic/versions|db/migrate|flyway|liquibase|schema)/|\.sql$", re.I)
+DESTRUCTIVE_SQL = re.compile(r"(?i)\b(drop\s+(table|column|database|schema|index)|truncate\s+table|alter\s+table\s+\w+\s+drop|delete\s+from\s+\w+\s*;)")
+SNAPSHOT = re.compile(r"(__snapshots__/|\.snap$|golden|(^|/)testdata/|(^|/)fixtures?/|\.approved\.|expected[_-]?output)", re.I)
+
+
+def line_detectors(fc, out):
+    """Checks on added and removed lines. fc: FileChange."""
+    path, lang, test = fc.path, fc.lang, fc.is_test
+    cli = bool(re.search(r"__main__|argparse|click\.command|package main|fn main\(|cli|bin/|scripts?/", (fc.head or "") + path))
+    removed_text = "\n".join(t for _, t in fc.removed)
+    added_text = "\n".join(t for _, t in fc.added)
+    for ln, t in fc.added:
+        s = t.strip()
+        if not s:
+            continue
+        if lang and lang != "bash" and is_placeholder(t, lang):
+            out.append(finding("D-L1", "medium" if not test else "low", path, ln,
+                               "Placeholder left in: %s. Is this finished?" % code(s)))
+        d = DEBUG.get(lang)
+        if d and d.search(t) and not test and not cli and not s.startswith(("//", "#")):
+            out.append(finding("D-L2", "low", path, ln, "Debug output left in: %s. Remove before merging?" % code(s)))
+        for rx in SECRETS:
+            if rx.search(t):
+                out.append(finding("D-S2", "low" if test else "critical", path, ln,
+                                   "Looks like a secret committed in code: %s. Should this come from configuration instead?"
+                                   % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
+                break
+        if not test:
+            for rx, what, cwe in INJECTION:
+                if rx.search(t):
+                    out.append(finding("D-S1", "high", path, ln,
+                                       "New code uses %s (%s): %s. Can any part of it come from user input?" % (what, cwe, code(s))))
+                    break
+            if INSECURE.search(t):
+                out.append(finding("D-S3", "high", path, ln, "Security setting weakened: %s. Is this meant for production?" % code(s)))
+        if fc.is_migration or MIGRATION.search(path):
+            if DESTRUCTIVE_SQL.search(t):
+                out.append(finding("D-O3", "critical", path, ln, "Destructive schema change: %s. Is there a backup or a way back?" % code(s)))
+        if test and L.SKIP_MARKER.search(t):
+            out.append(finding("D-T2", "high", path, ln, "A test was skipped or disabled: %s. Why does it no longer need to pass?" % code(s)))
+        if test and L.LOOSE_ASSERT.search(t):
+            out.append(finding("D-T3", "medium", path, ln,
+                               "Loose assertion: %s passes for almost any value. Should it check the actual result?" % code(s)))
+        if L.TEST_CONFIG.search(path) and L.WEAKEN_TESTS.search(t):
+            out.append(finding("D-T6", "high", path, ln, "Test or CI settings now skip or relax checks: %s. Was this asked for?" % code(s)))
+    if not test:
+        for ln, t in fc.removed:
+            if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and not t.strip().startswith(("//", "#", "*", "/*")):
+                out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),
+                                   "A security-related line was removed: %s. Is the check still done somewhere else?" % code(t.strip())))
+    if (fc.is_migration or MIGRATION.search(path)) and fc.status in ("A", "M"):
+        out.append(finding("D-O3", "medium", path, 1, "Database migration %s. Does it run safely on existing data, and can it be rolled back?"
+                           % ("added" if fc.status == "A" else "changed")))
+    if L.TEST_RUNNER_CONFIG.search(path) and fc.status != "A":
+        out.append(finding("D-T6", "low", path, fc.added[0][0] if fc.added else 1,
+                           "Test or build configuration changed. Does the test suite still run everything it ran before?"))
+    if SNAPSHOT.search(path) and fc.status == "M":
+        out.append(finding("D-T4", "medium", path, fc.added[0][0] if fc.added else 1,
+                           "Snapshot or expected-output file changed. Was the expected output updated just to match the new code?"))
+
+
+# ---------------------------------------------------------------- syntax-level (layer S)
+
+GENERIC_NAMES = {"constructor", "__init__", "init", "new", "default", "get", "set", "run", "call", "apply", "main", "handle",
+                 "execute", "create", "update", "delete", "build", "render", "toString", "equals", "hashCode", "clone",
+                 "from", "into", "next", "wake", "drop", "fmt", "poll", "close", "open", "read", "write", "start", "stop",
+                 "setup", "teardown", "setUp", "tearDown", "invoke", "process", "parse", "load", "save", "Query", "Body", "Param"}
+TRIVIAL = {"0", "1", "2", "-1", "true", "false", "null", "None", "nil", "", " ", "True", "False", "undefined", "10", "100"}
+
+
+def shape(s):
+    s = re.sub(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`", "S", s)
+    return re.sub(r"\b\d+(\.\d+)?\b", "N", s)
+
+
+def interesting_literal(x):
+    if x in TRIVIAL:
+        return False
+    if re.fullmatch(r"-?\d+(\.\d+)?", x):
+        return len(x.lstrip("-").replace(".", "")) >= 3
+    return len(x) >= 4 and not re.fullmatch(r"[\s\W]*", x)
+
+
+def pair_functions(base_funcs, head_funcs):
+    """Match base and head functions. Overloads share a name, so match on (name, parameters) first,
+    then pair what is left by name when exactly one candidate remains on each side.
+    Returns {id(head_func): base_func}."""
+    pairs, left_b = {}, list(base_funcs)
+    for h in head_funcs:
+        b = next((b for b in left_b if b.qual == h.qual and b.param_text == h.param_text), None)
+        if b is not None:
+            pairs[id(h)] = b
+            left_b.remove(b)
+    left_h = [h for h in head_funcs if id(h) not in pairs]
+    for h in left_h:
+        cb = [b for b in left_b if b.qual == h.qual]
+        ch = [x for x in left_h if x.qual == h.qual]
+        if len(cb) == 1 and len(ch) == 1:
+            pairs[id(h)] = cb[0]
+            left_b.remove(cb[0])
+    return pairs, left_b
+
+
+def syntax_detectors(changes, out, repo_files_text):
+    by_path = {fc.path: fc for fc in changes}
+    test_literals = {}
+    for fc in changes:
+        if fc.is_test and fc.head_mod is not None:
+            for f in fc.head_mod.functions:
+                for _, a, _w in f.facts["asserts"]:
+                    for lit in re.findall(r"\"([^\"\n]{1,60})\"|'([^'\n]{1,60})'|\b(\d{3,})\b", a):
+                        x = next(v for v in lit if v)
+                        if interesting_literal(x):
+                            test_literals.setdefault(x, "%s (%s)" % (f.qual, fc.path))
+                # literals passed into the code under test as inputs
+                for lit in re.findall(r"\b(\d{3,})\b|\"([^\"\n]{4,40})\"", f.text):
+                    x = next(v for v in lit if v)
+                    if interesting_literal(x):
+                        test_literals.setdefault(x, "%s (%s)" % (f.qual, fc.path))
+
+    # literals in every test file of the repository, not only the changed ones
+    for p, txt in repo_files_text.items():
+        if L.is_test_path(p) and p not in by_path:
+            for lit in re.findall(r"\b(\d{3,})\b|\"([^\"\n]{4,40})\"|'([^'\n]{4,40})'", txt):
+                x = next(v for v in lit if v)
+                if interesting_literal(x):
+                    test_literals.setdefault(x, p)
+
+    # every function name still defined somewhere after the change (moved code is not removed code)
+    head_names = {f.name for fc in changes if fc.head_mod for f in fc.head_mod.functions}
+
+    def defined_elsewhere(name):
+        if name in head_names:
+            return True
+        rx = re.compile(r"(?:\bdef|\bfunction\*?|\bfn|\bfunc(?:\s*\([^)]*\))?)\s+%s\b|\b%s\s*[:=]\s*(?:async\s*)?(?:function\b|\()"
+                        % (re.escape(name), re.escape(name)))
+        return any(rx.search(txt) for p, txt in repo_files_text.items() if p not in by_path and name in txt)
+
+    for fc in changes:
+        hm, bm = fc.head_mod, fc.base_mod
+        if hm is None and bm is None:
+            continue
+        hlist = hm.functions if hm else []
+        blist = bm.functions if bm else []
+        pairs, unmatched_base = pair_functions(blist, hlist)
+        hquals = {f.qual for f in hlist}
+        path = fc.path
+        if fc.is_test:
+            for f in unmatched_base:
+                q = f.qual
+                if f.is_test and q not in hquals:
+                    out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
+                                       "Test %s was deleted or renamed. Is the behaviour it checked still tested?" % code(q, 60)))
+            for f in hlist:
+                q, b = f.qual, pairs.get(id(f))
+                if not f.is_test or f.facts is None:
+                    continue
+                if b is None:
+                    expects_error = re.search(r"expected\s*=|ExpectedException|assertThrows|toThrow|raises|should_panic|@Throws|rejects\.", f.text)
+                    if not f.facts["asserts"] and not expects_error and not re.search(r"(?i)(expect|assert|verify|should|must|check)", f.text.split("\n", 1)[-1]):
+                        out.append(finding("D-T7", "medium", path, f.start,
+                                           "New test %s has no assertions, so it passes as long as nothing throws. What should it check?" % code(q, 60)))
+                    continue
+                if f.skipped and not b.skipped:
+                    out.append(finding("D-T2", "high", path, f.start, "Test %s is now skipped. Why does it no longer need to pass?" % code(q, 60)))
+                na = sum(w for _, _, w in f.facts["asserts"])
+                nb = sum(w for _, _, w in b.facts["asserts"]) if b.facts else 0
+                if b.facts is not None and na < nb:
+                    out.append(finding("D-T3", "high", path, f.start,
+                                       "Test %s now checks less: %d → %d assertions. Was a check removed to make it pass?" % (code(q, 60), nb, na)))
+                head_asserts = {a for _, a, _w in f.facts["asserts"]}
+                head_shapes = {}
+                for ln, a, _w in f.facts["asserts"]:
+                    head_shapes.setdefault(shape(a), []).append((ln, a))
+                for _, a, _w in (b.facts or {}).get("asserts", []):
+                    if a in head_asserts:
+                        continue
+                    cands = [x for x in head_shapes.get(shape(a), []) if x[1] != a]
+                    if cands:
+                        ln, new = cands[0]
+                        out.append(finding("D-T4", "high", path, ln,
+                                           "Expected value changed in test %s: %s → %s. Did the requirement change, or was the test adjusted to match the code?"
+                                           % (code(q, 40), code(a, 60), code(new, 60))))
+            continue
+
+        # production code
+        for f in hlist:
+            q, b = f.qual, pairs.get(id(f))
+            if f.facts is None:
+                continue
+            base_conds = {c["norm"] for c in (b.facts["conditions"] if b else [])}
+            for c in f.facts["conditions"]:
+                if c["norm"] in base_conds or c["line"] not in fc.added_lines:
+                    continue
+                hits = [x for x in c["literals"] if x in test_literals]
+                if hits:
+                    out.append(finding("D-T5", "high", path, c["line"],
+                                       "Code now checks for %s, a value that also appears in test %s. Is this special-casing a test input?"
+                                       % (code(hits[0], 30), test_literals[hits[0]])))
+            if b is None:
+                continue
+            head_guards = {g["norm"] for g in f.facts["guards"]}
+            for g in b.facts["guards"]:
+                if g["norm"] not in head_guards:
+                    act = "throw %s" % g["detail"] if g["action"] == "throw" else ("return %s" % g["detail"]).strip()
+                    out.append(finding("D-R4", "high", path, f.start,
+                                       "Check removed from %s: `if %s → %s`. Is it no longer needed, or handled elsewhere?" % (code(f.display, 40), g["cond"], act)))
+            base_catches = {c["norm"] for c in b.facts["catches"]}
+            for c in f.facts["catches"]:
+                if c["norm"] in base_catches:
+                    continue
+                if c["empty"]:
+                    out.append(finding("D-E1", "high", path, c["line"],
+                                       "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (code(f.display, 40), c["types"])))
+                elif c["swallowed"]:
+                    out.append(finding("D-E1", "medium", path, c["line"],
+                                       "New error handler in %s catches %s, logs it and carries on. Is carrying on safe here?" % (code(f.display, 40), c["types"])))
+            removed_params = [x for x in b.params if x not in f.params]
+            added_required = [x for x, opt in zip(f.params, f.optional or [False] * len(f.params))
+                              if x not in b.params and not opt]
+            if (removed_params or added_required) and not f.name.startswith("_") and f.name not in GENERIC_NAMES \
+                    and len(f.name) >= 3:
+                callers = [p for p, txt in repo_files_text.items()
+                           if p != path and re.search(r"\b%s\s*\(" % re.escape(f.name), txt)]
+                unchanged = [p for p in callers if p not in by_path]
+                if callers:
+                    out.append(finding("D-R3", "high" if unchanged else "medium", path, f.start,
+                                       "Signature of %s changed: %s → %s. %d other file%s call%s it%s. Do they still pass the right arguments?"
+                                       % (code(f.name, 30), code(b.param_text, 40), code(f.param_text, 40), len(callers),
+                                          "" if len(callers) == 1 else "s", "s" if len(callers) == 1 else "",
+                                          " and %d of them %s not changed" % (len(unchanged), "was" if len(unchanged) == 1 else "were") if unchanged else ""),
+                                       evidence="callers: " + ", ".join(callers[:8])))
+        for b in unmatched_base:
+            if b.qual not in hquals and not b.is_test and not b.in_class and b.name not in GENERIC_NAMES \
+                    and len(b.name) >= 4 and not defined_elsewhere(b.name):
+                callers = [p for p, txt in repo_files_text.items() if re.search(r"\b%s\s*\(" % re.escape(b.name), txt)]
+                if callers:
+                    out.append(finding("D-R3", "high", path, 1,
+                                       "%s was removed but is still called in %s. Will that code still build and run?"
+                                       % (code(b.qual, 40), ", ".join(callers[:3])), evidence="callers: " + ", ".join(callers[:8])))
+
+
+# ---------------------------------------------------------------- dependencies (D-H1, D-H3)
+
+def deps_of(path, text):
+    """Dependency names declared in a manifest file, as {(ecosystem, name)}."""
+    if not text:
+        return set()
+    p = path.split("/")[-1]
+    out = set()
+    try:
+        if p == "package.json":
+            j = json.loads(text)
+            for k in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+                out |= {("npm", n) for n in (j.get(k) or {})}
+        elif p == "composer.json":
+            j = json.loads(text)
+            out |= {("packagist", n) for n in (j.get("require") or {}) if "/" in n}
+    except ValueError:
+        return out
+    if re.fullmatch(r"requirements[\w.-]*\.(txt|in)", p):
+        for ln in text.splitlines():
+            m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", ln)
+            if m and not ln.strip().startswith(("#", "-")):
+                out.add(("pypi", m.group(1).lower()))
+    elif p == "pyproject.toml":
+        for m in re.finditer(r"^\s*\"([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*([<>=!~;].*)?\"\s*,?\s*$", text, re.M):
+            out.add(("pypi", m.group(1).lower()))
+        sec = re.search(r"\[tool\.poetry\.(?:dev-)?dependencies\]([\s\S]*?)(\n\[|\Z)", text)
+        if sec:
+            out |= {("pypi", n.lower()) for n in re.findall(r"^\s*([A-Za-z0-9][\w.-]*)\s*=", sec.group(1), re.M) if n.lower() != "python"}
+    elif p == "go.mod":
+        for m in re.finditer(r"^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]+/[^\s]+)\s+v[\d.]", text, re.M):
+            out.add(("go", m.group(1)))
+    elif p == "Cargo.toml":
+        for sec in re.finditer(r"\[(?:dev-|build-)?dependencies\]([\s\S]*?)(?=\n\[|\Z)", text):
+            out |= {("crates", n) for n in re.findall(r"^\s*([A-Za-z0-9_-]+)\s*=", sec.group(1), re.M)}
+    elif p == "Gemfile":
+        out |= {("rubygems", n) for n in re.findall(r"^\s*gem\s+['\"]([^'\"]+)", text, re.M)}
+    elif p == "pom.xml":
+        for m in re.finditer(r"<dependency>\s*<groupId>([^<]+)</groupId>\s*<artifactId>([^<]+)</artifactId>", text):
+            out.add(("maven", "%s:%s" % (m.group(1).strip(), m.group(2).strip())))
+    elif re.fullmatch(r"build\.gradle(\.kts)?", p):
+        for m in re.finditer(r"(?:implementation|api|compileOnly|runtimeOnly|testImplementation)\s*\(?\s*[\"']([\w.-]+:[\w.-]+)(?::[^\"']*)?[\"']", text):
+            out.add(("maven", m.group(1)))
+    return out
+
+
+MANIFESTS = re.compile(r"(^|/)(package\.json|composer\.json|requirements[\w.-]*\.(txt|in)|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?)$")
+
+
+def registry_check(eco, name, timeout=4):
+    """Returns (exists: bool|None, note). None = could not check."""
+    urls = {
+        "npm": "https://registry.npmjs.org/%s" % name.replace("/", "%2F"),
+        "pypi": "https://pypi.org/pypi/%s/json" % name,
+        "crates": "https://crates.io/api/v1/crates/%s" % name,
+        "rubygems": "https://rubygems.org/api/v1/gems/%s.json" % name,
+        "go": "https://proxy.golang.org/%s/@v/list" % name.lower(),
+        "packagist": "https://repo.packagist.org/p2/%s.json" % name,
+    }
+    url = urls.get(eco)
+    if not url:
+        return None, ""
+    req = urllib.request.Request(url, headers={"User-Agent": "witness-review (dependency existence check)"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read(400000).decode("utf-8", "replace")
+        note = ""
+        if eco == "npm":
+            created = json.loads(body).get("time", {}).get("created", "")
+            note = "first published %s" % created[:10] if created else ""
+        elif eco == "pypi":
+            rel = json.loads(body).get("releases", {})
+            times = sorted(f.get("upload_time", "") for v in rel.values() for f in v if f.get("upload_time"))
+            note = "first published %s" % times[0][:10] if times else ""
+        elif eco == "go" and not body.strip():
+            return None, "module exists but lists no versions"
+        return True, note
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410):
+            return False, "not found on %s" % eco
+        return None, "registry returned %d" % e.code
+    except Exception as e:  # offline, DNS, timeout
+        return None, "could not reach %s (%s)" % (eco, type(e).__name__)
+
+
+def dependency_detectors(changes, out, check_registry=False):
+    for fc in changes:
+        if not MANIFESTS.search(fc.path):
+            continue
+        new = deps_of(fc.path, fc.head) - deps_of(fc.path, fc.base)
+        for eco, name in sorted(new):
+            ln = next((l for l, t in fc.added if name.split(":")[-1].split("/")[-1] in t), 1)
+            if check_registry:
+                ok, note = registry_check(eco, name)
+                if ok is False:
+                    out.append(finding("D-H1", "critical", fc.path, ln,
+                                       "New dependency %s does not exist on %s. Was it made up? Someone could register that name with malware."
+                                       % (code(name, 40), eco), evidence=note))
+                    continue
+                if ok and note:
+                    import datetime
+                    m = re.search(r"(\d{4}-\d{2}-\d{2})", note)
+                    if m and (datetime.date.today() - datetime.date.fromisoformat(m.group(1))).days < 60:
+                        out.append(finding("D-H1", "high", fc.path, ln,
+                                           "New dependency %s was first published on %s, under 60 days ago. Is it the package you meant?"
+                                           % (code(name, 40), m.group(1)), evidence=note))
+                        continue
+            out.append(finding("D-H3", "medium", fc.path, ln,
+                               "New dependency %s (%s). Was it asked for, and is the name exactly the package you meant?" % (code(name, 40), eco)))

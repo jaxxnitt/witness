@@ -1,13 +1,23 @@
 {
- "schema": "witness-review/1",
- "vbeId": "9c6a555a5890d7433a0c7ed14024e626e72567032a748fb0bec443cab02885e2",
- "title": "Witness \u00b7 demo change \u00b7 block view",
+ "schema": "witness-review/2",
+ "title": "Demo: agent-written payment retries",
+ "base": "dir:demo/order-service-base",
+ "root": "demo/order-service-head",
  "summary": {
-  "files": 5,
-  "claims": 32,
-  "flagged": 3,
-  "unknowns": 2
+  "files": 9,
+  "claims": 16,
+  "flagged": 1,
+  "unknowns": 0,
+  "findings": 1,
+  "bySeverity": {
+   "critical": 0,
+   "high": 1,
+   "medium": 0,
+   "low": 0
+  },
+  "changedLines": 172
  },
+ "session": null,
  "agentQuestions": [
   {
    "severity": 0,
@@ -25,85 +35,60 @@
    "file": "src/main/java/com/acme/orders/service/OrderService.java"
   }
  ],
+ "findings": [
+  {
+   "detector": "D-E1",
+   "severity": "high",
+   "file": "src/main/java/com/acme/orders/service/OrderService.java",
+   "line": 57,
+   "endLine": 57,
+   "text": "New error handler in `refund(orderId)` ignores RuntimeException completely. Should the caller find out this failed?",
+   "evidence": ""
+  }
+ ],
  "files": [
   {
    "path": "src/main/java/com/acme/orders/payment/PaymentService.java",
-   "className": "PaymentService",
-   "declaration": "@Service public class PaymentService",
+   "className": "PaymentService.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "M",
    "newFile": false,
-   "agentStatus": "verified",
+   "deleted": false,
+   "test": false,
+   "formattingOnly": false,
+   "parsed": true,
+   "agentStatus": null,
    "removedMembers": [],
    "blocks": [
     {
-     "kind": "Fields",
-     "name": "gateway, audit, sleeper, maxAttempts",
-     "title": "Fields gateway, audit, sleeper, maxAttempts",
-     "status": "changed",
-     "startLine": 11,
-     "endLine": 16,
-     "meta": [
-      "config payments.retry.max-attempts (default 3)"
-     ],
-     "setup": true,
-     "testsPassing": [],
-     "testsFailing": [],
-     "flagged": [],
-     "unknowns": [],
-     "noEvidence": false,
-     "questions": [],
-     "steps": [],
-     "addedLines": [
-      13,
-      15,
-      16
-     ],
-     "evidence": []
-    },
-    {
-     "kind": "Constructors",
-     "name": "2 ways to create PaymentService",
-     "title": "Constructors 2 ways to create PaymentService",
+     "kind": "Constructor",
+     "name": "PaymentService(gateway, audit)",
+     "title": "Constructor PaymentService(gateway, audit)",
      "status": "changed",
      "startLine": 18,
-     "endLine": 27,
+     "endLine": 20,
+     "anchor": "public PaymentService(PaymentGateway gateway, AuditLogger audit) {",
      "meta": [],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": false,
+     "flagged": [],
      "questions": [],
      "steps": [
       {
-       "line": 18,
-       "title": "new PaymentService(gateway, audit)",
-       "kind": "sig"
-      },
-      {
        "line": 19,
-       "title": "Delegates to the 4-argument constructor, filling in Thread::sleep, 3",
-       "kind": "simple"
-      },
-      {
-       "line": 22,
-       "title": "new PaymentService(gateway, audit, sleeper, maxAttempts)",
-       "kind": "sig"
-      },
-      {
-       "line": 23,
-       "title": "Stores gateway, audit, sleeper, maxAttempts",
-       "kind": "simple"
+       "title": "this(\u2026)",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "this(gateway, audit, Thread::sleep, 3);"
       }
      ],
      "addedLines": [
       19,
-      22,
-      23,
-      24,
-      25,
-      26,
-      27
+      20
      ],
      "evidence": [
       {
@@ -121,65 +106,122 @@
      ]
     },
     {
+     "kind": "Constructor",
+     "name": "PaymentService(gateway, audit, sleeper, maxAttempts)",
+     "title": "Constructor PaymentService(gateway, audit, sleeper, maxAttempts)",
+     "status": "new",
+     "startLine": 22,
+     "endLine": 27,
+     "anchor": "public PaymentService(PaymentGateway gateway, AuditLogger audit, Sleeper sleeper, int maxAttempts) {",
+     "meta": [],
+     "setup": false,
+     "noEvidence": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "unknowns": [],
+     "flagged": [],
+     "questions": [],
+     "steps": [
+      {
+       "line": 23,
+       "title": "Sets gateway, audit, sleeper, maxAttempts",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "this.gateway = gateway;"
+      }
+     ],
+     "addedLines": [
+      22,
+      25,
+      26
+     ],
+     "evidence": []
+    },
+    {
      "kind": "Method",
-     "name": "charge(request) \u2192 ChargeResult",
-     "title": "Method charge(request) \u2192 ChargeResult",
+     "name": "charge(request)",
+     "title": "Method charge(request)",
      "status": "changed",
      "startLine": 29,
      "endLine": 53,
+     "anchor": "public ChargeResult charge(ChargeRequest request) {",
      "meta": [],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [
       "PaymentRetryTest#givesUpAfterMaxAttempts",
       "PaymentRetryTest#retriesTimeoutThenSucceeds"
      ],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": false,
+     "flagged": [],
      "questions": [
       {
        "severity": 1,
        "text": "PaymentGateway.submit() can now be called more than once for a single request (limit: config payments.retry.max-attempts, default 3). If an attempt that timed out actually went through, could this happen twice? It's only safe if that service ignores duplicate requests.",
        "claims": [
         "C-0010"
-       ]
+       ],
+       "line": 29,
+       "anchor": "public ChargeResult charge(ChargeRequest request) {",
+       "detector": "java-engine"
       },
       {
        "severity": 2,
        "text": "AuditLogger.record() now runs every time ProviderTimeoutException happens, not once per call. Will anything that counts or reports these entries be thrown off?",
        "claims": [
         "C-0008"
-       ]
+       ],
+       "line": 29,
+       "anchor": "public ChargeResult charge(ChargeRequest request) {",
+       "detector": "java-engine"
       },
       {
        "severity": 3,
        "text": "No test runs this with several requests at the same time.",
        "claims": [
         "C-0010"
-       ]
+       ],
+       "line": 29,
+       "anchor": "public ChargeResult charge(ChargeRequest request) {",
+       "detector": "java-engine"
       }
      ],
      "steps": [
       {
        "line": 30,
        "title": "Guard: if request.amountCents() <= 0 \u2192 throw IllegalArgumentException",
-       "kind": "guard"
+       "kind": "guard",
+       "depth": 0,
+       "anchor": "if (request.amountCents() <= 0) {"
       },
       {
        "line": 33,
-       "title": "Sets backoffMillis = 100; last = null",
-       "kind": "simple"
+       "title": "Sets backoffMillis, last",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "long backoffMillis = 100;"
       },
       {
        "line": 35,
-       "title": "Retry loop: tries gateway.submit(request) \u2192 audit.record(\u2026); on ProviderTimeoutException \u2192 updates last, audit.record(\u2026), sleeper.sleep(backoffMillis), Thread.currentThread().interrupt(), updates backoffMillis, then tries again",
-       "kind": "loop"
+       "title": "Retry loop: tries gateway.submit() \u2192 audit.record(); on ProviderTimeoutException \u2192 sets last, audit.record(), sleeper.sleep(), sets backoffMillis, then tries again",
+       "kind": "loop",
+       "depth": 0,
+       "anchor": "for (int attempt = 1; attempt <= maxAttempts; attempt++) {"
+      },
+      {
+       "line": 39,
+       "title": "Returns result",
+       "kind": "return",
+       "depth": 1,
+       "anchor": "return result;"
       },
       {
        "line": 52,
        "title": "Throws last",
-       "kind": "throw"
+       "kind": "throw",
+       "depth": 0,
+       "anchor": "throw last;"
       }
      ],
      "addedLines": [
@@ -187,6 +229,9 @@
       34,
       35,
       36,
+      37,
+      38,
+      39,
       40,
       41,
       42,
@@ -195,11 +240,11 @@
       45,
       46,
       47,
+      48,
       49,
       50,
       51,
-      52,
-      53
+      52
      ],
      "evidence": [
       {
@@ -279,13 +324,53 @@
       }
      ]
     }
-   ]
+   ],
+   "addedLines": [
+    6,
+    13,
+    14,
+    15,
+    16,
+    19,
+    20,
+    21,
+    22,
+    25,
+    26,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52
+   ],
+   "findings": []
   },
   {
    "path": "src/main/java/com/acme/orders/payment/Sleeper.java",
-   "className": "Sleeper",
-   "declaration": "/** Indirection over Thread.sleep so backoff can be tested without waiting. */ public interface Sleeper",
+   "className": "Sleeper.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "A",
    "newFile": true,
+   "deleted": false,
+   "test": false,
+   "formattingOnly": false,
+   "parsed": true,
    "agentStatus": null,
    "removedMembers": [],
    "blocks": [
@@ -296,13 +381,14 @@
      "status": "new",
      "startLine": 5,
      "endLine": 5,
+     "anchor": "void sleep(long millis) throws InterruptedException;",
      "meta": [],
      "setup": false,
+     "noEvidence": true,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": true,
+     "flagged": [],
      "questions": [],
      "steps": [],
      "addedLines": [
@@ -310,27 +396,47 @@
      ],
      "evidence": []
     }
-   ]
+   ],
+   "addedLines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "findings": []
   },
   {
    "path": "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java",
-   "className": "DiscountPluginLoader",
-   "declaration": "/** Loads a discount strategy chosen at deploy time. */ public class DiscountPluginLoader",
+   "className": "DiscountPluginLoader.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "A",
    "newFile": true,
-   "agentStatus": "not_in_trace",
+   "deleted": false,
+   "test": false,
+   "formattingOnly": false,
+   "parsed": true,
+   "agentStatus": null,
    "removedMembers": [],
    "blocks": [
     {
      "kind": "Method",
-     "name": "load(className) \u2192 LongUnaryOperator",
-     "title": "Method load(className) \u2192 LongUnaryOperator",
+     "name": "load(className)",
+     "title": "Method load(className)",
      "status": "new",
      "startLine": 7,
      "endLine": 14,
+     "anchor": "public LongUnaryOperator load(String className) {",
      "meta": [],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [],
      "testsFailing": [],
+     "unknowns": [
+      "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically (line 9)"
+     ],
      "flagged": [
       {
        "statement": "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically",
@@ -351,24 +457,32 @@
        ]
       }
      ],
-     "unknowns": [
-      "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically (line 9)"
-     ],
-     "noEvidence": false,
      "questions": [
       {
        "severity": 0,
        "text": "This loads and runs a class by name at runtime, so nobody can tell from the code what will run. Who controls that name, and what happens if it's wrong?",
        "claims": [
         "C-0015"
-       ]
+       ],
+       "line": 7,
+       "anchor": "public LongUnaryOperator load(String className) {",
+       "detector": "java-engine"
       }
      ],
      "steps": [
       {
        "line": 8,
-       "title": "Try Class.forName(className) \u2192 type.getDeclaredConstructor().newInstance(); on ReflectiveOperationException \u2192 returns",
-       "kind": "try"
+       "title": "Try Class.forName() \u2192 getDeclaredConstructor.newInsta\u2026 \u2192 type.getDeclaredConstructor(); on ReflectiveOperationException \u2192 returns LongUnaryOperator.identity()",
+       "kind": "try",
+       "depth": 0,
+       "anchor": "try {"
+      },
+      {
+       "line": 10,
+       "title": "Returns (LongUnaryOperator) type.getDeclaredConstructor().newInstan\u2026",
+       "kind": "return",
+       "depth": 1,
+       "anchor": "return (LongUnaryOperator) type.getDeclaredConstructor().newInstance();"
       }
      ],
      "addedLines": [
@@ -404,78 +518,60 @@
       }
      ]
     }
-   ]
+   ],
+   "addedLines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "findings": []
   },
   {
    "path": "src/main/java/com/acme/orders/service/OrderService.java",
-   "className": "OrderService",
-   "declaration": "@Service public class OrderService",
+   "className": "OrderService.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "M",
    "newFile": false,
-   "agentStatus": "verification_attempted_not_completed",
+   "deleted": false,
+   "test": false,
+   "formattingOnly": false,
+   "parsed": true,
+   "agentStatus": null,
    "removedMembers": [],
    "blocks": [
     {
-     "kind": "Fields",
-     "name": "repository, payments, audit, plugins, ordersPlaced",
-     "title": "Fields repository, payments, audit, plugins, ordersPlaced",
-     "status": "changed",
-     "startLine": 17,
-     "endLine": 21,
-     "meta": [],
-     "setup": true,
-     "testsPassing": [],
-     "testsFailing": [],
-     "flagged": [],
-     "unknowns": [],
-     "noEvidence": false,
-     "questions": [],
-     "steps": [],
-     "addedLines": [
-      20,
-      21
-     ],
-     "evidence": []
-    },
-    {
-     "kind": "Constructor",
-     "name": "creates OrderService",
-     "title": "Constructor creates OrderService",
-     "status": "same",
-     "startLine": 23,
-     "endLine": 27,
-     "meta": [],
-     "setup": false,
-     "testsPassing": [],
-     "testsFailing": [],
-     "flagged": [],
-     "unknowns": [],
-     "noEvidence": false,
-     "questions": [],
-     "steps": [
-      {
-       "line": 24,
-       "title": "Stores repository, payments, audit",
-       "kind": "simple"
-      }
-     ],
-     "addedLines": [],
-     "evidence": []
-    },
-    {
      "kind": "Method",
-     "name": "placeOrder(customerId, amountCents, cardToken, idempotencyKey) \u2192 Order",
-     "title": "Method placeOrder(customerId, amountCents, cardToken, idempotencyKey) \u2192 Order",
+     "name": "placeOrder(customerId, amountCents, cardToken, idempotencyKey)",
+     "title": "Method placeOrder(customerId, amountCents, cardToken, idempotencyKey)",
      "status": "changed",
      "startLine": 29,
      "endLine": 45,
+     "anchor": "@Transactional",
      "meta": [
       "@Transactional"
      ],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [
       "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder"
      ],
      "testsFailing": [],
+     "unknowns": [
+      "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established (line 43)"
+     ],
      "flagged": [
       {
        "statement": "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established",
@@ -488,51 +584,70 @@
        ]
       }
      ],
-     "unknowns": [
-      "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established (line 43)"
-     ],
-     "noEvidence": false,
      "questions": [
       {
        "severity": 0,
        "text": "OrderService.ordersPlaced is changed on every request with no locking, and there is only one shared instance. Could two requests at once lose an update?",
        "claims": [
         "C-0024"
-       ]
+       ],
+       "line": 29,
+       "anchor": "@Transactional",
+       "detector": "java-engine"
       },
       {
        "severity": 2,
        "text": "When existing.isPresent(), it now returns early and skips OrderRepository.save(), Order.setStatus(). Is skipping those correct in that case?",
        "claims": [
         "C-0021"
-       ]
+       ],
+       "line": 29,
+       "anchor": "@Transactional",
+       "detector": "java-engine"
       }
      ],
      "steps": [
       {
        "line": 31,
-       "title": "If idempotencyKey != null: repository.findByIdempotencyKey(idempotencyKey) \u2192 existing.isPresent() \u2192 existing.get(); may return early",
-       "kind": "branch"
+       "title": "If idempotencyKey != null: repository.findByIdempotencyKey\u2026",
+       "kind": "branch",
+       "depth": 0,
+       "anchor": "if (idempotencyKey != null) {"
+      },
+      {
+       "line": 33,
+       "title": "Early return: if existing.isPresent() \u2192 return existing.get()",
+       "kind": "return",
+       "depth": 1,
+       "anchor": "if (existing.isPresent()) {"
       },
       {
        "line": 37,
-       "title": "new Order(\u2026) \u2192 repository.save(order) \u2192 payments.charge(\u2026)",
-       "kind": "simple"
+       "title": "new Order \u2192 repository.save() \u2192 payments.charge()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "Order order = new Order(UUID.randomUUID().toString(), customerId, amountCents, idempotencyKey);"
       },
       {
        "line": 40,
-       "title": "If result.success(): order.setStatus(Order.Status.PAID)",
-       "kind": "branch"
+       "title": "If result.success(): order.setStatus()",
+       "kind": "branch",
+       "depth": 0,
+       "anchor": "if (result.success()) {"
       },
       {
        "line": 43,
-       "title": "Sets ordersPlaced++",
-       "kind": "simple"
+       "title": "ordersPlaced++;",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "ordersPlaced++;"
       },
       {
        "line": 44,
        "title": "Returns repository.save(order)",
-       "kind": "return"
+       "kind": "return",
+       "depth": 0,
+       "anchor": "return repository.save(order);"
       }
      ],
      "addedLines": [
@@ -581,19 +696,22 @@
     },
     {
      "kind": "Method",
-     "name": "refund(orderId) \u2192 Order",
-     "title": "Method refund(orderId) \u2192 Order",
+     "name": "refund(orderId)",
+     "title": "Method refund(orderId)",
      "status": "changed",
      "startLine": 47,
      "endLine": 61,
+     "anchor": "@Transactional",
      "meta": [
       "@Transactional"
      ],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [
       "OrderServiceTest#refundOfRefundedOrderIsRejected"
      ],
      "testsFailing": [],
+     "unknowns": [],
      "flagged": [
       {
        "statement": "Catches RuntimeException around AuditLogger.record(..) and swallows it (no rethrow, no fallback value)",
@@ -609,49 +727,73 @@
        ]
       }
      ],
-     "unknowns": [],
-     "noEvidence": false,
      "questions": [
+      {
+       "severity": 1,
+       "text": "New error handler in `refund(orderId)` ignores RuntimeException completely. Should the caller find out this failed?",
+       "claims": [
+        "D-E1"
+       ],
+       "detector": "D-E1",
+       "line": 57,
+       "anchor": "} catch (RuntimeException e) {"
+      },
       {
        "severity": 1,
        "text": "If AuditLogger.record() throws RuntimeException, the error is caught and not passed on, so the caller never finds out. Is that intended?",
        "claims": [
         "C-0026"
-       ]
+       ],
+       "line": 47,
+       "anchor": "@Transactional",
+       "detector": "java-engine"
       },
       {
        "severity": 2,
        "text": "Spring only applies @Transactional when the method is called from outside OrderService. Is it ever called from inside the class?",
        "claims": [
         "C-0028"
-       ]
+       ],
+       "line": 47,
+       "anchor": "@Transactional",
+       "detector": "java-engine"
       }
      ],
      "steps": [
       {
        "line": 49,
-       "title": "repository.findById(orderId).orElseThrow(\u2026)",
-       "kind": "simple"
+       "title": "findById.orElseThrow() \u2192 repository.findById()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "Order order = repository.findById(orderId)"
       },
       {
        "line": 51,
        "title": "Guard: if order.getStatus() != Order.Status.PAID \u2192 throw IllegalStateException",
-       "kind": "guard"
+       "kind": "guard",
+       "depth": 0,
+       "anchor": "if (order.getStatus() != Order.Status.PAID) {"
       },
       {
        "line": 54,
-       "title": "order.setStatus(Order.Status.REFUNDED)",
-       "kind": "simple"
+       "title": "order.setStatus()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "order.setStatus(Order.Status.REFUNDED);"
       },
       {
        "line": 55,
-       "title": "Try audit.record(\"refund\", orderId); on RuntimeException \u2192 and carries on",
-       "kind": "try"
+       "title": "Try audit.record(); on RuntimeException \u2192 does nothing (the error is swallowed)",
+       "kind": "try",
+       "depth": 0,
+       "anchor": "try {"
       },
       {
        "line": 60,
        "title": "Returns repository.save(order)",
-       "kind": "return"
+       "kind": "return",
+       "depth": 0,
+       "anchor": "return repository.save(order);"
       }
      ],
      "addedLines": [
@@ -660,6 +802,7 @@
       52,
       53,
       55,
+      56,
       57,
       58,
       59
@@ -701,24 +844,27 @@
     },
     {
      "kind": "Method",
-     "name": "applyPromotion(pluginClass, amountCents) \u2192 long",
-     "title": "Method applyPromotion(pluginClass, amountCents) \u2192 long",
+     "name": "applyPromotion(pluginClass, amountCents)",
+     "title": "Method applyPromotion(pluginClass, amountCents)",
      "status": "new",
      "startLine": 63,
      "endLine": 65,
+     "anchor": "public long applyPromotion(String pluginClass, long amountCents) {",
      "meta": [],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": false,
+     "flagged": [],
      "questions": [],
      "steps": [
       {
        "line": 64,
        "title": "Returns plugins.load(pluginClass).applyAsLong(amountCents)",
-       "kind": "return"
+       "kind": "return",
+       "depth": 0,
+       "anchor": "return plugins.load(pluginClass).applyAsLong(amountCents);"
       }
      ],
      "addedLines": [
@@ -743,24 +889,27 @@
     },
     {
      "kind": "Method",
-     "name": "ordersPlaced() \u2192 long",
-     "title": "Method ordersPlaced() \u2192 long",
+     "name": "ordersPlaced()",
+     "title": "Method ordersPlaced()",
      "status": "new",
      "startLine": 67,
      "endLine": 69,
+     "anchor": "public long ordersPlaced() {",
      "meta": [],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": false,
+     "flagged": [],
      "questions": [],
      "steps": [
       {
        "line": 68,
        "title": "Returns ordersPlaced",
-       "kind": "return"
+       "kind": "return",
+       "depth": 0,
+       "anchor": "return ordersPlaced;"
       }
      ],
      "addedLines": [
@@ -777,93 +926,92 @@
       }
      ]
     }
-   ]
+   ],
+   "addedLines": [
+    8,
+    10,
+    20,
+    21,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    43,
+    47,
+    51,
+    52,
+    53,
+    55,
+    56,
+    57,
+    58,
+    59,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69
+   ],
+   "findings": []
   },
   {
    "path": "src/main/java/com/acme/orders/web/OrderController.java",
-   "className": "OrderController",
-   "declaration": "@RestController public class OrderController",
+   "className": "OrderController.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "M",
    "newFile": false,
-   "agentStatus": "verification_attempted_not_completed",
-   "removedMembers": [
-    "OrderController(OrderService)"
-   ],
+   "deleted": false,
+   "test": false,
+   "formattingOnly": false,
+   "parsed": true,
+   "agentStatus": null,
+   "removedMembers": [],
    "blocks": [
     {
-     "kind": "Record",
-     "name": "CreateOrder",
-     "title": "Record CreateOrder",
-     "status": "same",
-     "startLine": 14,
-     "endLine": 14,
-     "meta": [],
-     "setup": true,
-     "testsPassing": [],
-     "testsFailing": [],
-     "flagged": [],
-     "unknowns": [],
-     "noEvidence": false,
-     "questions": [],
-     "steps": [],
-     "addedLines": [],
-     "evidence": []
-    },
-    {
-     "kind": "Fields",
-     "name": "orders, repository",
-     "title": "Fields orders, repository",
-     "status": "changed",
-     "startLine": 16,
-     "endLine": 17,
-     "meta": [],
-     "setup": true,
-     "testsPassing": [],
-     "testsFailing": [],
-     "flagged": [],
-     "unknowns": [],
-     "noEvidence": false,
-     "questions": [],
-     "steps": [],
-     "addedLines": [
-      17
-     ],
-     "evidence": []
-    },
-    {
      "kind": "Constructor",
-     "name": "creates OrderController",
-     "title": "Constructor creates OrderController",
-     "status": "new",
+     "name": "OrderController(orders, repository)",
+     "title": "Constructor OrderController(orders, repository)",
+     "status": "changed",
      "startLine": 19,
      "endLine": 22,
+     "anchor": "public OrderController(OrderService orders, OrderRepository repository) {",
      "meta": [],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": false,
+     "flagged": [],
      "questions": [
       {
        "severity": 2,
        "text": "Building OrderController now also needs OrderRepository. Does all wiring and test setup that creates it still work?",
        "claims": [
         "C-0029"
-       ]
+       ],
+       "line": 19,
+       "anchor": "public OrderController(OrderService orders, OrderRepository repository) {",
+       "detector": "java-engine"
       }
      ],
      "steps": [
       {
        "line": 20,
-       "title": "Stores orders, repository",
-       "kind": "simple"
+       "title": "Sets orders, repository",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "this.orders = orders;"
       }
      ],
      "addedLines": [
       19,
-      20,
-      21,
-      22
+      21
      ],
      "evidence": [
       {
@@ -876,68 +1024,78 @@
     },
     {
      "kind": "Endpoint POST /orders",
-     "name": "handled by method create(body) \u2192 String",
-     "title": "Endpoint POST /orders handled by method create(body) \u2192 String",
+     "name": "create(body)",
+     "title": "Endpoint POST /orders create(body)",
      "status": "changed",
      "startLine": 24,
      "endLine": 28,
+     "anchor": "@PostMapping(\"/orders\")",
      "meta": [
+      "@PostMapping",
       "@RequestBody"
      ],
      "setup": false,
+     "noEvidence": true,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": true,
+     "flagged": [],
      "questions": [],
      "steps": [
       {
        "line": 26,
-       "title": "orders.placeOrder(\u2026)",
-       "kind": "simple"
+       "title": "orders.placeOrder()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "Order created = orders.placeOrder(body.customerId(), body.amountCents(), body.cardToken(), body.idempotencyKey());"
       },
       {
        "line": 27,
        "title": "Returns created.getId()",
-       "kind": "return"
+       "kind": "return",
+       "depth": 0,
+       "anchor": "return created.getId();"
       }
      ],
      "addedLines": [
       26,
-      27
+      27,
+      28
      ],
      "evidence": []
     },
     {
      "kind": "Endpoint GET /orders/{id}/status",
-     "name": "handled by method status(id) \u2192 String",
-     "title": "Endpoint GET /orders/{id}/status handled by method status(id) \u2192 String",
+     "name": "status(id)",
+     "title": "Endpoint GET /orders/{id}/status status(id)",
      "status": "new",
      "startLine": 30,
      "endLine": 33,
+     "anchor": "@GetMapping(\"/orders/{id}/status\")",
      "meta": [
+      "@GetMapping",
       "@PathVariable"
      ],
      "setup": false,
+     "noEvidence": false,
      "testsPassing": [],
      "testsFailing": [],
-     "flagged": [],
      "unknowns": [],
-     "noEvidence": false,
+     "flagged": [],
      "questions": [],
      "steps": [
       {
        "line": 32,
-       "title": "Returns repository.findById(id).map(o -> o.getStatus().name()).orElse(\"NOT_FO\u2026",
-       "kind": "return"
+       "title": "Returns repository.findById(id).map(o -> o.getStatus().name()).orEl\u2026",
+       "kind": "return",
+       "depth": 0,
+       "anchor": "return repository.findById(id).map(o -> o.getStatus().name()).orElse(\"NOT_FOUND\");"
       }
      ],
      "addedLines": [
       30,
       31,
-      32,
-      33
+      32
      ],
      "evidence": [
       {
@@ -960,7 +1118,332 @@
       }
      ]
     }
-   ]
+   ],
+   "addedLines": [
+    4,
+    6,
+    7,
+    17,
+    19,
+    21,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "findings": []
+  },
+  {
+   "path": "src/main/main.iml",
+   "className": "main.iml",
+   "declaration": "",
+   "language": null,
+   "status": "A",
+   "newFile": true,
+   "deleted": false,
+   "test": false,
+   "formattingOnly": false,
+   "parsed": false,
+   "agentStatus": null,
+   "removedMembers": [],
+   "blocks": [],
+   "addedLines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "findings": []
+  },
+  {
+   "path": "src/test/java/com/acme/orders/OrderServiceTest.java",
+   "className": "OrderServiceTest.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "M",
+   "newFile": false,
+   "deleted": false,
+   "test": true,
+   "formattingOnly": false,
+   "parsed": true,
+   "agentStatus": null,
+   "removedMembers": [],
+   "blocks": [
+    {
+     "kind": "Test",
+     "name": "duplicateIdempotencyKeyReturnsSameOrder()",
+     "title": "Test duplicateIdempotencyKeyReturnsSameOrder()",
+     "status": "new",
+     "startLine": 31,
+     "endLine": 37,
+     "anchor": "@Test",
+     "meta": [
+      "@Test"
+     ],
+     "setup": false,
+     "noEvidence": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "unknowns": [],
+     "flagged": [],
+     "questions": [],
+     "steps": [
+      {
+       "line": 33,
+       "title": "svc.placeOrder() \u2192 assertEquals()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "Order a = svc.placeOrder(\"c-1\", 1000, \"tok\", \"k-dup\");"
+      }
+     ],
+     "addedLines": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "evidence": []
+    },
+    {
+     "kind": "Test",
+     "name": "refundOfRefundedOrderIsRejected()",
+     "title": "Test refundOfRefundedOrderIsRejected()",
+     "status": "new",
+     "startLine": 39,
+     "endLine": 44,
+     "anchor": "@Test(expected = IllegalStateException.class)",
+     "meta": [
+      "@Test"
+     ],
+     "setup": false,
+     "noEvidence": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "unknowns": [],
+     "flagged": [],
+     "questions": [],
+     "steps": [
+      {
+       "line": 41,
+       "title": "svc.placeOrder() \u2192 svc.refund()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "Order o = svc.placeOrder(\"c-1\", 1000, \"tok\", \"k-2\");"
+      }
+     ],
+     "addedLines": [
+      39,
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "evidence": []
+    }
+   ],
+   "addedLines": [
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44
+   ],
+   "findings": []
+  },
+  {
+   "path": "src/test/java/com/acme/orders/PaymentRetryTest.java",
+   "className": "PaymentRetryTest.java",
+   "declaration": "Java",
+   "language": "java",
+   "status": "A",
+   "newFile": true,
+   "deleted": false,
+   "test": true,
+   "formattingOnly": false,
+   "parsed": true,
+   "agentStatus": null,
+   "removedMembers": [],
+   "blocks": [
+    {
+     "kind": "Test",
+     "name": "retriesTimeoutThenSucceeds()",
+     "title": "Test retriesTimeoutThenSucceeds()",
+     "status": "new",
+     "startLine": 17,
+     "endLine": 27,
+     "anchor": "@Test",
+     "meta": [
+      "@Test"
+     ],
+     "setup": false,
+     "noEvidence": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "unknowns": [],
+     "flagged": [],
+     "questions": [],
+     "steps": [
+      {
+       "line": 19,
+       "title": "new PaymentService \u2192 assertTrue() \u2192 assertEquals()",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "int[] calls = {0};"
+      }
+     ],
+     "addedLines": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "evidence": []
+    },
+    {
+     "kind": "Test",
+     "name": "givesUpAfterMaxAttempts()",
+     "title": "Test givesUpAfterMaxAttempts()",
+     "status": "new",
+     "startLine": 29,
+     "endLine": 33,
+     "anchor": "@Test(expected = ProviderTimeoutException.class)",
+     "meta": [
+      "@Test"
+     ],
+     "setup": false,
+     "noEvidence": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "unknowns": [],
+     "flagged": [],
+     "questions": [],
+     "steps": [
+      {
+       "line": 31,
+       "title": "newPaymentService.charge() \u2192 new PaymentService",
+       "kind": "simple",
+       "depth": 0,
+       "anchor": "new PaymentService(r -> { throw new ProviderTimeoutException(\"down\"); },"
+      }
+     ],
+     "addedLines": [
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "evidence": []
+    }
+   ],
+   "addedLines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34
+   ],
+   "findings": []
+  },
+  {
+   "path": "src/test/test.iml",
+   "className": "test.iml",
+   "declaration": "",
+   "language": null,
+   "status": "A",
+   "newFile": true,
+   "deleted": false,
+   "test": true,
+   "formattingOnly": false,
+   "parsed": false,
+   "agentStatus": null,
+   "removedMembers": [],
+   "blocks": [],
+   "addedLines": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "findings": []
   }
- ]
+ ],
+ "timings": {
+  "diff": 6.9,
+  "parse": 23.3,
+  "layer_T": 4.3,
+  "read_repo": 1.3,
+  "layer_S": 0.7,
+  "dependencies": 0.0,
+  "session": 0.0,
+  "total": 37.1
+ }
 }

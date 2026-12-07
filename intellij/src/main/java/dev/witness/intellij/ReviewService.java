@@ -7,6 +7,9 @@ import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
+import com.intellij.openapi.editor.event.DocumentEvent;
+import com.intellij.openapi.editor.event.DocumentListener;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -17,6 +20,8 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -32,10 +37,26 @@ public final class ReviewService implements Disposable {
     private volatile Review review;
     private volatile Path source;
     private boolean triedAutoLoad;
+    /** Reviewed files edited since the review was made. Their decorations still follow the code, but new edits are unreviewed. */
+    private final Set<String> edited = ConcurrentHashMap.newKeySet();
 
     public ReviewService(Project project) {
         this.project = project;
         EditorFactory.getInstance().getEventMulticaster().addEditorMouseListener(new BlockClickListener(), this);
+        EditorFactory.getInstance().getEventMulticaster().addDocumentListener(new DocumentListener() {
+            @Override
+            public void documentChanged(@org.jetbrains.annotations.NotNull DocumentEvent event) {
+                Review.FileReview f = fileFor(FileDocumentManager.getInstance().getFile(event.getDocument()));
+                if (f != null && edited.add(f.path)) {
+                    listeners.forEach(Runnable::run);
+                }
+            }
+        }, this);
+    }
+
+    /** Paths of reviewed files that changed after the review was loaded. */
+    public Set<String> editedSinceReview() {
+        return Set.copyOf(edited);
     }
 
     public static ReviewService get(Project project) {
@@ -84,6 +105,7 @@ public final class ReviewService implements Disposable {
         }
         review = loaded;
         source = path;
+        edited.clear();
         listeners.forEach(Runnable::run);
         ApplicationManager.getApplication().invokeLater(() -> {
             if (project.isDisposed()) {

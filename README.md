@@ -8,6 +8,10 @@ This repository contains the research core: the semantic engine, claims, evidenc
 
 **Block view (prototype):** [`examples/demo-vbe/blockview.html`](examples/demo-vbe/blockview.html) shows each changed file as its own code, split into labelled blocks (guards, retry loops, try/catch, steps), with an at-a-glance outline per file and Witness's evidence next to the lines it covers: passing tests, items flagged for a human, unknowns. Labels come from the code's structure and Witness's data, not from a language model. Generate one with `tools/blockview.py --base BASE --head HEAD --vbe vbe.json --out blockview.html`; `tools/record_sessions.sh` writes one per recorded session.
 
+**Any language: `tools/witness-review` (new).** This engine checks a change, and the agent session that made it, for common AI-agent mistakes in any language tree-sitter parses. It catches tests deleted, skipped or weakened; expected values edited to match the code; test inputs special-cased in production code; "tests pass" claims with no test run, or with a failing last run; removed checks; swallowed errors; signatures changed with callers left behind; new or invented dependencies; secrets; injection; weakened TLS; placeholders; and destructive commands. It writes `.witness/review.json`, which both editor plugins read. Setup: `python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt`. Usage: `tools/witness-review --repo .`. The detector list, the research behind it and the roadmap are in [`docs/PRD.md`](docs/PRD.md). Speed on large open-source repositories is in [`eval/results/perf.md`](eval/results/perf.md).
+
+**VS Code, Cursor and Windsurf extension (prototype):** [`vscode/`](vscode/).
+
 **IntelliJ plugin (prototype):** [`intellij/`](intellij/) shows the same blocks, questions and evidence inside IntelliJ's editor, with a tool window of reviewer questions. `cd intellij && ./gradlew runIde` opens the demo with it.
 
 ## Why

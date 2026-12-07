@@ -37,27 +37,38 @@ final class EditorDecorator {
         }
         Document doc = editor.getDocument();
         int lineCount = doc.getLineCount();
+        if (lineCount == 0) {
+            return;
+        }
         MarkupModel markup = editor.getMarkupModel();
         List<Runnable> undo = new ArrayList<>();
 
         for (Review.Block block : file.blocks) {
-            if ("same".equals(block.status) || block.startLine < 1 || block.startLine > lineCount) {
+            if ("same".equals(block.status) && block.questions.isEmpty()) {
                 continue;
             }
+            // Inlays and highlighters are attached to offsets, so IntelliJ moves them as the user types.
+            // When the file was edited before this editor opened, find each line again by its text.
+            int start = Lines.resolve(doc, block.startLine, block.anchor);
+            if (start < 1) {
+                continue;
+            }
+            int shift = start - block.startLine;
             Inlay<?> header = editor.getInlayModel().addBlockElement(
-                    doc.getLineStartOffset(block.startLine - 1), false, true, 1,
-                    BlockRenderer.header(block, indent(doc, block.startLine)));
+                    doc.getLineStartOffset(start - 1), false, true, 1,
+                    BlockRenderer.header(block, indent(doc, start)));
             if (header != null) {
                 undo.add(header::dispose);
             }
             if (!block.setup) {
                 for (Review.Step step : block.steps) {
-                    if ("sig".equals(step.kind) || step.line < 1 || step.line > lineCount) {
+                    int line = Lines.resolve(doc, step.line + shift, step.anchor);
+                    if ("sig".equals(step.kind) || line < 1) {
                         continue;
                     }
                     Inlay<?> label = editor.getInlayModel().addBlockElement(
-                            doc.getLineStartOffset(step.line - 1), false, true, 0,
-                            BlockRenderer.step(block, step, indent(doc, step.line)));
+                            doc.getLineStartOffset(line - 1), false, true, 0,
+                            BlockRenderer.step(block, step, indent(doc, line)));
                     if (label != null) {
                         undo.add(label::dispose);
                     }
@@ -65,16 +76,41 @@ final class EditorDecorator {
             }
             TextAttributes added = new TextAttributes();
             added.setBackgroundColor(ADDED_BG);
-            for (int line : block.addedLines) {
-                if (line >= 1 && line <= lineCount) {
+            for (int stored : block.addedLines) {
+                int line = stored + shift;
+                if (line >= 1 && line <= lineCount && (block.anchor == null || line - start <= block.endLine - block.startLine)) {
                     RangeHighlighter h = markup.addLineHighlighter(line - 1, HighlighterLayer.CARET_ROW - 1, added);
                     undo.add(() -> markup.removeHighlighter(h));
                 }
             }
             Badge badge = Badge.of(block);
             if (badge != null) {
-                RangeHighlighter h = markup.addLineHighlighter(block.startLine - 1, HighlighterLayer.ADDITIONAL_SYNTAX, null);
+                RangeHighlighter h = markup.addLineHighlighter(start - 1, HighlighterLayer.ADDITIONAL_SYNTAX, null);
                 h.setGutterIconRenderer(badge);
+                undo.add(() -> markup.removeHighlighter(h));
+            }
+            // a gutter icon on the exact line each question is about
+            for (Review.Question q : block.questions) {
+                if (q.line <= 0 || q.line == block.startLine) {
+                    continue;
+                }
+                int line = Lines.resolve(doc, q.line + shift, q.anchor);
+                if (line >= 1) {
+                    RangeHighlighter h = markup.addLineHighlighter(line - 1, HighlighterLayer.ADDITIONAL_SYNTAX, null);
+                    h.setGutterIconRenderer(Badge.question(q.severity, q.text));
+                    undo.add(() -> markup.removeHighlighter(h));
+                }
+            }
+        }
+        // findings outside any block: config files, deleted tests, dependencies, …
+        for (Review.Finding f : file.findings) {
+            int line = Lines.resolve(doc, Math.max(f.line, 1), f.anchor);
+            if (line < 1) {
+                line = 1;
+            }
+            if (line <= lineCount) {
+                RangeHighlighter h = markup.addLineHighlighter(line - 1, HighlighterLayer.ADDITIONAL_SYNTAX, null);
+                h.setGutterIconRenderer(Badge.question(f.severityRank(), f.text));
                 undo.add(() -> markup.removeHighlighter(h));
             }
         }
@@ -110,7 +146,20 @@ final class EditorDecorator {
             this.tooltip = tooltip;
         }
 
+        static Badge question(int severity, String text) {
+            Icon icon = switch (severity) {
+                case 0 -> AllIcons.General.Error;
+                case 1 -> AllIcons.General.Warning;
+                default -> AllIcons.General.Information;
+            };
+            return new Badge(icon, "Witness: " + text);
+        }
+
         static @Nullable Badge of(Review.Block b) {
+            if (!b.questions.isEmpty() && b.questions.get(0).severity <= 1
+                    && (b.questions.get(0).line <= 0 || b.questions.get(0).line == b.startLine)) {
+                return question(b.questions.get(0).severity, b.questions.get(0).text);
+            }
             if (!b.unknowns.isEmpty()) {
                 return new Badge(AllIcons.General.QuestionDialog, "Witness could not establish: " + String.join("; ", b.unknowns));
             }

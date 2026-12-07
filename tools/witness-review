@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs the multi-language Witness review engine. See tools/witness_review/__main__.py for options.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+py="$here/../.venv/bin/python"
+[ -x "$py" ] || { echo "Set up once: python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt" >&2; exit 2; }
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m witness_review "$@"

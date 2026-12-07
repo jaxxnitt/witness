@@ -10,18 +10,27 @@
       <li>edited lines highlighted, and gutter badges for tested, flagged and unknown code</li>
       <li>a "Before you approve" tool window listing the questions a reviewer should answer</li>
     </ul>
-    Reads the review.json written by Witness's tools/blockview.py --json.
+    Tools | Review This Change with Witness runs the Witness engine on your working copy: it checks the change, and the
+    agent session that made it, for common AI-agent mistakes (tests deleted, skipped or weakened, claims of passing tests
+    with no test run, removed checks, swallowed errors, invented dependencies, security settings weakened, destructive
+    commands) and shows each finding on the line it concerns. Works for any language tree-sitter parses.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <editorFactoryListener implementation="dev.witness.intellij.WitnessEditorListener"/>
+        <notificationGroup id="Witness" displayType="BALLOON"/>
         <toolWindow id="Witness" anchor="right" icon="AllIcons.General.InspectionsEye"
                     factoryClass="dev.witness.intellij.WitnessToolWindowFactory"/>
     </extensions>
 
     <actions>
+        <action id="Witness.ReviewChange" class="dev.witness.intellij.ReviewChangeAction"
+                text="Review This Change with Witness" description="Check the working copy and the latest agent session for agent mistakes">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt W"/>
+        </action>
         <action id="Witness.LoadReview" class="dev.witness.intellij.LoadReviewAction"
                 text="Load Witness Review…" description="Load a Witness review.json for this project">
             <add-to-group group-id="ToolsMenu" anchor="last"/>

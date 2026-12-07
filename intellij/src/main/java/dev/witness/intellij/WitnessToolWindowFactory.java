@@ -44,7 +44,7 @@ public final class WitnessToolWindowFactory implements ToolWindowFactory, DumbAw
     }
 
     /** One row in the list. */
-    private record Item(int severity, String text, @Nullable String file, int line, String where) {
+    private record Item(int severity, String text, @Nullable String file, int line, @Nullable String anchor, String where) {
     }
 
     private static final class Panel extends JPanel implements Disposable {
@@ -59,6 +59,8 @@ public final class WitnessToolWindowFactory implements ToolWindowFactory, DumbAw
             header.setBorder(JBUI.Borders.empty(8, 10));
             header.setVerticalAlignment(SwingConstants.TOP);
 
+            JButton review = new JButton("Review this change");
+            review.addActionListener(e -> ReviewChangeAction.run(project));
             JButton load = new JButton("Load review…");
             load.addActionListener(e -> {
                 AnAction action = ActionManager.getInstance().getAction("Witness.LoadReview");
@@ -69,6 +71,7 @@ public final class WitnessToolWindowFactory implements ToolWindowFactory, DumbAw
             JPanel top = new JPanel(new BorderLayout());
             top.add(header, BorderLayout.CENTER);
             JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+            buttons.add(review);
             buttons.add(load);
             top.add(buttons, BorderLayout.EAST);
             add(top, BorderLayout.NORTH);
@@ -107,22 +110,30 @@ public final class WitnessToolWindowFactory implements ToolWindowFactory, DumbAw
             }
             List<Item> items = new ArrayList<>();
             for (Review.AgentQuestion q : review.agentQuestions) {
-                items.add(new Item(q.severity, q.text, q.file, 1, "agent session"));
+                items.add(new Item(q.severity, q.text, q.file, 1, null, "agent session"));
             }
             for (Review.FileReview f : review.files) {
                 for (Review.Block b : f.blocks) {
                     for (Review.Question q : b.questions) {
-                        items.add(new Item(q.severity, q.text, f.path, b.startLine,
-                                f.className + " · " + b.kind + " " + b.name));
+                        int line = q.line > 0 ? q.line : b.startLine;
+                        items.add(new Item(q.severity, q.text, f.path, line, q.line > 0 ? q.anchor : b.anchor,
+                                f.className + ":" + line + " · " + b.kind + " " + b.name));
                     }
+                }
+                for (Review.Finding x : f.findings) {
+                    items.add(new Item(x.severityRank(), x.text, f.path, Math.max(1, x.line), x.anchor, f.className + ":" + x.line));
                 }
             }
             items.sort(Comparator.comparingInt(Item::severity));
             items.forEach(model::addElement);
             Review.Summary s = review.summary;
+            int edited = ReviewService.get(project).editedSinceReview().size();
             header.setText("<html><b>Before you approve: " + items.size() + (items.size() == 1 ? " question" : " questions")
-                    + "</b><br><span style='color:gray'>" + (s == null ? "" : s.files + " files changed · " + s.claims
-                    + " facts checked · " + s.flagged + " flagged · " + s.unknowns + " unknown") + "</span></html>");
+                    + "</b><br><span style='color:gray'>" + (s == null ? "" : s.files + " files changed"
+                    + (s.findings > 0 ? " · " + s.findings + " findings" : "") + " · " + s.flagged + " serious")
+                    + (review.base != null ? " · compared with " + Html.esc(review.base.length() > 12 && !review.base.startsWith("dir:") ? review.base.substring(0, 10) : review.base) : "")
+                    + "</span>" + (edited > 0 ? "<br><span style='color:#b26a00'>" + edited + (edited == 1 ? " file was" : " files were")
+                    + " edited since this review. Click Review this change to check the new edits.</span>" : "") + "</html>");
         }
 
         private void navigate(@Nullable Item item) {
@@ -131,7 +142,13 @@ public final class WitnessToolWindowFactory implements ToolWindowFactory, DumbAw
             }
             VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(project.getBasePath() + "/" + item.file());
             if (vf != null) {
-                new OpenFileDescriptor(project, vf, Math.max(item.line() - 1, 0), 0).navigate(true);
+                int line = item.line();
+                com.intellij.openapi.editor.Document doc = com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().getDocument(vf);
+                if (doc != null) {
+                    int found = Lines.resolve(doc, line, item.anchor());
+                    line = found > 0 ? found : Math.min(line, Math.max(doc.getLineCount(), 1));
+                }
+                new OpenFileDescriptor(project, vf, Math.max(line - 1, 0), 0).navigate(true);
             }
         }
 
