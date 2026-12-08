@@ -13,6 +13,7 @@ import concurrent.futures as cf
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -62,8 +63,21 @@ def run_witness(root, session):
     return r, stable
 
 
-def run_claude(root, prompt, model):
-    cmd = ["claude", "-p", prompt, "--output-format", "json", "--no-session-persistence",
+CLAUDE = shutil.which("claude") or "claude"
+
+
+def run_claude(root, prompt, model, tries=3):
+    for i in range(tries):  # the CLI can vanish for a moment while it updates itself
+        try:
+            return _run_claude(root, prompt, model)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            if i == tries - 1:
+                return dict(text="", cost=0, seconds=0, error=True, model="", exc=str(e))
+            time.sleep(20)
+
+
+def _run_claude(root, prompt, model):
+    cmd = [os.path.realpath(CLAUDE) if os.path.exists(CLAUDE) else "claude", "-p", prompt, "--output-format", "json", "--no-session-persistence",
            "--allowedTools", "Bash(git status:*)", "Bash(git diff:*)", "Read", "Grep", "Glob",
            "--disallowedTools", "Edit", "Write", "NotebookEdit"]
     if model:
