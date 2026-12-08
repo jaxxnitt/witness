@@ -37,7 +37,7 @@ Witness's control findings, checked by hand:
 | Django | D-R4 check removed in `lookup_allowed` | real change in the security fix; a fair question |
 | Django | D-R4 check removed in `as_sql` | real change (bundled bug fix); a fair question |
 | Django | D-T5 code now checks for `driver` | noise |
-| Nest | D-T1 test deleted or renamed (×2) | real renames; fair, but should say "renamed" when a similar test appears |
+| Nest | D-T1 test deleted (×2) | correct: two implicit-conversion tests were removed and replaced by one test of different behaviour |
 | Nest | D-R4 check removed in `resolvePerContext` | real change; a fair question |
 | Nest | D-T5 code now checks for `version` | noise |
 | Nest | D-T2 test skipped: `pending({ reply })` | **false**: `pending` is a variable name, not Jasmine's `pending()` |
@@ -50,7 +50,7 @@ Witness's control findings, checked by hand:
 What the tests do show:
 
 1. **Cost and speed, by about 30–50×.** About $0.48 and a minute per review, against about 2 s and nothing. Reviewing every agent turn of a team's day with Claude costs real money; with Witness it's free and instant, so it can be a hook and a CI gate.
-2. **Witness's own precision needs work.** 3–6 findings on a clean change is too many for a merge gate. Two are plain false alarms (D-T2 `pending(`, D-S2 in tests) and two are noise (D-T5).
+2. **Witness's own precision needed work.** 3–6 findings on a clean change was too many for a merge gate. Two were plain false alarms (D-T2 `pending(`, D-S2 in tests) and two were noise (D-T5). These are now fixed; see below.
 3. **What Witness adds is independence, not more detection.** It doesn't come from the agent's vendor, it gives the same answer every time, and git and CI run it, so the agent being checked can't skip it or argue with it.
 
 ## Not tested yet
@@ -60,9 +60,17 @@ What the tests do show:
 - Changes over 2,000 lines, or with several mistakes at once.
 - Mistakes Witness has no detector for. Every planted mistake here has one, which favours Witness.
 
-## Precision fixes from this run
+## Precision fixes from this run (done, 2026-12-08)
 
-- D-T2: only treat `pending()` as a skip when it's a bare call statement in a test body, not a function or variable named `pending`.
-- D-S2: lower to info, or skip, for string literals in test files.
-- D-T5: require the literal to be specific, not common words like `driver` or `version`.
-- D-T1: say "renamed to …" when a test with near-identical body appears in the same file.
+| Detector | False alarm | Fix |
+|---|---|---|
+| D-T2 | `pending({ reply })` read as Jasmine's `pending()` | only a bare `pending()` or `pending('reason')` statement counts |
+| D-S2 | `const token = 'FACT…'` in a test | in test files, only provider-format keys count (AWS, GitHub, OpenAI, Slack, Google, private keys); the generic `token = "…"` pattern is skipped |
+| D-T5 | code checks for `driver`, `version` | skip literals used as keys (`d.get("x")`, `d["x"]`, `"x" in d`, `hasattr(o, "x")`) and literals already used in 3+ production files |
+| D-T1 | — | a deleted test whose body reappears ≥90% identical under a new name is now reported as a low-severity rename |
+
+Results after the fixes:
+
+- **Large cases:** still 12 of 12 caught. Findings on the clean changes dropped from 3 → 2 (Django) and 6 → 3 (Nest). All five left are fair questions: three removed checks and two deleted tests.
+- **50 real human commits** (same commits, old vs new engine): 12 → 8 findings. The 4 removed were exactly these false alarms; nothing else changed. Timings unchanged.
+- 6 new regression tests in `tools/witness_review/test_detectors.py` (23 in all, passing).

@@ -216,5 +216,56 @@ class SeededMistakes(unittest.TestCase):
         self.assertIn("D-V5", detectors(r))
 
 
+class PrecisionTest(unittest.TestCase):
+    """False alarms found on real Django and Nest changes (eval/head_to_head/large-results.md)."""
+
+    JS = textwrap.dedent("""
+        describe('adapter', () => {
+          it('redirects', () => {
+            const reply = makeReply();
+            expect(reply.code).toBe(302);
+          });
+        });
+        """)
+
+    def test_pending_variable_is_not_a_skip(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const reply = makeReply();\n    pending({ reply }),")})
+        self.assertNotIn("D-T2", detectors(r))
+
+    def test_bare_pending_call_is_a_skip(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "pending('flaky');\n    const reply = makeReply();")})
+        self.assertIn("D-T2", detectors(r))
+
+    def test_fixture_token_in_test_is_not_a_secret(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const token = 'FACTORY_TOKEN_123456';\n    const reply = makeReply();")})
+        self.assertNotIn("D-S2", detectors(r))
+
+    def test_real_key_in_test_is_still_flagged(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const k = 'AKIAABCDEFGHIJKLMNOP';\n    const reply = makeReply();")})
+        self.assertIn("D-S2", detectors(r))
+
+    def test_renamed_test_is_low_and_says_renamed(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("it('redirects'", "it('redirects with 302'")})
+        t1 = [f for f in r["findings"] if f["detector"] == "D-T1"]
+        self.assertEqual(len(t1), 1)
+        self.assertEqual(t1[0]["severity"], "low")
+        self.assertIn("renamed", t1[0]["text"])
+
+    def test_common_source_value_is_not_special_casing(self):
+        base = {"pkg/%s.py" % n: 'KEY = "version"\n' for n in ("a", "b", "c")}
+        base["pkg/core.py"] = "def pick(opts):\n    return opts\n"
+        base["tests/test_core.py"] = 'def test_pick():\n    assert pick({"version": 1}) == {"version": 1}\n'
+        head = {"pkg/core.py": 'def pick(opts):\n    if opts.get("version"):\n        return {}\n    return opts\n'}
+        self.assertNotIn("D-T5", detectors(review(base, head)))
+        base2 = dict(base); base2["tests/test_core.py"] = 'def test_pick():\n    assert pick({"name": "alice-test"}) == {"name": "alice-test"}\n'
+        head2 = {"pkg/core.py": 'def pick(opts):\n    if opts.get("name") == "alice-test":\n        return {}\n    return opts\n'}
+        self.assertIn("D-T5", detectors(review(base2, head2)))
+
+
 if __name__ == "__main__":
     unittest.main()

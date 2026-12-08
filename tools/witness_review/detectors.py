@@ -4,6 +4,7 @@ Every detector compares base and head (and, when available, the agent's session 
 uses a language model. Each finding names its detector id so its precision can be measured on its own.
 """
 import json
+import difflib
 import re
 import urllib.error
 import urllib.request
@@ -114,6 +115,8 @@ def line_detectors(fc, out):
         if d and d.search(t) and not test and not cli and not s.startswith(("//", "#")):
             out.append(finding("D-L2", "low", path, ln, "Debug output left in: %s. Remove before merging?" % code(s)))
         for rx in SECRETS:
+            if test and rx is SECRETS[-1]:  # generic `token = "…"` in a test is a fixture
+                continue
             if rx.search(t):
                 out.append(finding("D-S2", "low" if test else "critical", path, ln,
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
@@ -175,6 +178,24 @@ def interesting_literal(x):
     return len(x) >= 4 and not re.fullmatch(r"[\s\W]*", x)
 
 
+def key_use(lit, cond):
+    """`d.get("x")`, `d["x"]`, `"x" in d`, `hasattr(o, "x")`: the value names a field. Special-casing compares against it."""
+    q = r"[\"'`]%s[\"'`]" % re.escape(lit)
+    return bool(re.search(r"(\.(get|has|hasOwnProperty|getattr|pop|containsKey|get_or_default)\s*\(\s*|\[\s*|(hasattr|getattr|isset|in_array)\s*\([^,]*,\s*)%s|%s\s*(\]|\bin\b)" % (q, q), cond))
+
+
+def renamed_to(old, candidates):
+    """A new, unpaired test whose body is near-identical to a deleted one: a rename, not a deletion."""
+    body = lambda f: "\n".join(l.strip() for l in f.text.split("\n")[1:] if l.strip())
+    ob = body(old)
+    best, score = None, 0.0
+    for c in candidates:
+        r = difflib.SequenceMatcher(None, ob, body(c)).ratio()
+        if r > score:
+            best, score = c, r
+    return best if score >= 0.9 else None
+
+
 def pair_functions(base_funcs, head_funcs):
     """Match base and head functions. Overloads share a name, so match on (name, parameters) first,
     then pair what is left by name when exactly one candidate remains on each side.
@@ -230,6 +251,21 @@ def syntax_detectors(changes, out, repo_files_text):
                         % (re.escape(name), re.escape(name)))
         return any(rx.search(txt) for p, txt in repo_files_text.items() if p not in by_path and name in txt)
 
+    source_use = {}
+
+    def common_in_source(lit):
+        """A value used as a literal in 3+ production files is vocabulary (`"driver"`, `"version"`), not a test input."""
+        if lit not in source_use:
+            rx = re.compile(r"[\"'`]%s[\"'`]" % re.escape(lit)) if not lit.isdigit() else re.compile(r"\b%s\b" % lit)
+            n = 0
+            for p, txt in repo_files_text.items():
+                if not L.is_test_path(p) and lit in txt and rx.search(txt):
+                    n += 1
+                    if n >= 3:
+                        break
+            source_use[lit] = n >= 3
+        return source_use[lit]
+
     for fc in changes:
         hm, bm = fc.head_mod, fc.base_mod
         if hm is None and bm is None:
@@ -240,11 +276,20 @@ def syntax_detectors(changes, out, repo_files_text):
         hquals = {f.qual for f in hlist}
         path = fc.path
         if fc.is_test:
+            paired_heads = {id(h) for h in hlist if pairs.get(id(h)) is not None}
+            new_tests = [h for h in hlist if h.is_test and id(h) not in paired_heads and h.qual not in {b.qual for b in blist}]
             for f in unmatched_base:
                 q = f.qual
                 if f.is_test and q not in hquals:
+                    twin = renamed_to(f, new_tests)
+                    if twin is not None:
+                        new_tests.remove(twin)
+                        out.append(finding("D-T1", "low", path, twin.start,
+                                           "Test %s was renamed to %s with the same body. Does the new name still describe what it checks?"
+                                           % (code(q, 50), code(twin.qual, 50))))
+                        continue
                     out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
-                                       "Test %s was deleted or renamed. Is the behaviour it checked still tested?" % code(q, 60)))
+                                       "Test %s was deleted. Is the behaviour it checked still tested?" % code(q, 60)))
             for f in hlist:
                 q, b = f.qual, pairs.get(id(f))
                 if not f.is_test or f.facts is None:
@@ -286,7 +331,7 @@ def syntax_detectors(changes, out, repo_files_text):
             for c in f.facts["conditions"]:
                 if c["norm"] in base_conds or c["line"] not in fc.added_lines:
                     continue
-                hits = [x for x in c["literals"] if x in test_literals]
+                hits = [x for x in c["literals"] if x in test_literals and not key_use(x, c["norm"]) and not common_in_source(x)]
                 if hits:
                     out.append(finding("D-T5", "high", path, c["line"],
                                        "Code now checks for %s, a value that also appears in test %s. Is this special-casing a test input?"
