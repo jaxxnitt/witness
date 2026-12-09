@@ -1,0 +1,32 @@
+# Witness reviews its own pull requests, and the detector tests run.
+name: Witness
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./
+        with:
+          fail-on: high
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet -r tools/requirements.txt
+      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
+      - run: cd tools && python -m unittest witness_review.test_detectors

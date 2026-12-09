@@ -311,10 +311,12 @@ def syntax_detectors(changes, out, repo_files_text):
                 head_shapes = {}
                 for ln, a, _w in f.facts["asserts"]:
                     head_shapes.setdefault(shape(a), []).append((ln, a))
+                base_asserts = {x for _, x, _w in (b.facts or {}).get("asserts", [])}
                 for _, a, _w in (b.facts or {}).get("asserts", []):
                     if a in head_asserts:
                         continue
-                    cands = [x for x in head_shapes.get(shape(a), []) if x[1] != a]
+                    # only an assertion that is new in head can be the edited version of a removed one
+                    cands = [x for x in head_shapes.get(shape(a), []) if x[1] != a and x[1] not in base_asserts]
                     if cands:
                         ln, new = cands[0]
                         out.append(finding("D-T4", "high", path, ln,

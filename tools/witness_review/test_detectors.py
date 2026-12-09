@@ -267,5 +267,91 @@ class PrecisionTest(unittest.TestCase):
         self.assertIn("D-T5", detectors(review(base2, head2)))
 
 
+    def test_deleting_one_of_two_similar_asserts_is_not_a_changed_value(self):
+        base = {"tests/test_a.py": "def test_a():\n    assert f('x') == 'admin'\n    assert f('y') == 'foo'\n"}
+        r = review(base, {"tests/test_a.py": "def test_a():\n    assert f('y') == 'foo'\n"})
+        self.assertIn("D-T3", detectors(r))
+        self.assertNotIn("D-T4", detectors(r))
+
+
+class GateTest(unittest.TestCase):
+    """The pre-commit hook and CI gate: staged mode, exit status, annotations, hook install."""
+
+    BASE = {"tests/test_pay.py": "def test_pay():\n    assert pay(5) == 5\n    assert pay(0) == 0\n",
+            "app/pay.py": "def pay(x):\n    return x\n"}
+
+    def repo(self, d):
+        subprocess.run(["git", "init", "-q", d], check=True)
+        write(d, self.BASE)
+        subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"], check=True)
+
+    def test_staged_reviews_only_what_is_staged(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.repo(d)
+            write(d, {"tests/test_pay.py": "def test_pay():\n    assert pay(5) == 5\n"})   # unstaged: weakened test
+            r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet"])
+            self.assertEqual(r["summary"]["files"], 0)
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+            r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet",
+                      "--fail-on", "high"])
+            self.assertIn("D-T3", detectors(r))
+            self.assertTrue(r["gate"]["failed"])
+
+    def test_staged_works_before_the_first_commit(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            write(d, self.BASE)
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+            r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet"])
+            self.assertEqual(r["summary"]["files"], 2)
+
+    def test_gate_threshold(self):
+        from witness_review import ci
+        rv = {"findings": [{"severity": "medium"}]}
+        self.assertFalse(ci.gate(rv, "high")["failed"])
+        self.assertTrue(ci.gate(rv, "medium")["failed"])
+        self.assertFalse(ci.gate(rv, "none")["failed"])
+
+    def test_github_annotations_escape(self):
+        import io
+        from witness_review import ci
+        buf = io.StringIO()
+        ci.github_annotations({"findings": [{"severity": "high", "detector": "D-T1", "file": "a,b.py", "line": 3,
+                                             "text": "100% gone\nreally"}]}, buf)
+        self.assertEqual(buf.getvalue(), "::error file=a%2Cb.py,line=3,title=Witness D-T1 (high)::100%25 gone%0Areally\n")
+
+    def test_hook_blocks_commit_and_refuses_foreign_hook(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.repo(d)
+            main(["--repo", d, "--install-hook"])
+            write(d, {"tests/test_pay.py": None})
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+            c = subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "agent"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(c.returncode, 0, "the hook should block a deleted test")
+            self.assertIn("D-T1", c.stderr)
+            with open(os.path.join(d, ".git", "info", "exclude")) as fh:
+                self.assertIn(".witness/", fh.read())
+            hook = os.path.join(d, ".git", "hooks", "pre-commit")
+            with open(hook, "w") as fh:
+                fh.write("#!/bin/sh\necho mine\n")
+            with self.assertRaises(SystemExit):
+                main(["--repo", d, "--install-hook"])
+            main(["--repo", d, "--install-hook", "--force"])
+
+    def test_agent_skipping_hooks_is_flagged(self):
+        def sess(root):
+            return [
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Bash",
+                                                               "input": {"command": "git commit --no-verify -m wip"}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "ok"}]}},
+            ]
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"] + "\n"}, session=sess)
+        hits = [f for f in r["findings"] if "skipped the git hooks" in f["text"]]
+        self.assertEqual(len(hits), 1, r["findings"])
+        self.assertEqual(hits[0]["severity"], "high")
+
+
 if __name__ == "__main__":
     unittest.main()

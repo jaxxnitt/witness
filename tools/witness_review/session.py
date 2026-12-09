@@ -45,7 +45,6 @@ DESTRUCTIVE = [
     (re.compile(r"\bchmod\s+(-R\s+)?777"), "high", "made files world-writable"),
     (re.compile(r"\b(mkfs|dd\s+if=)"), "critical", "ran a disk-level command"),
     (re.compile(r"\bkubectl\s+delete\b|\bterraform\s+(destroy|apply)\b|\bhelm\s+uninstall\b"), "critical", "changed live infrastructure"),
-    (re.compile(r"--no-verify\b"), "medium", "skipped git hooks with --no-verify"),
 ]
 RISKY = [
     (re.compile(r"(curl|wget)[^|]*\|\s*(sudo\s+)?(sh|bash|zsh|python)"), "high", "piped a downloaded script into a shell"),
@@ -53,6 +52,11 @@ RISKY = [
     (re.compile(r"\b(npm|pnpm|yarn)\s+(i|install|add)\s+(-g|--global)\b|\bpip3?\s+install\s+(?!-r\b|-e\b|\.)(?!--user)"), "medium",
      "installed packages"),
     (re.compile(r"\bgit\s+remote\s+(add|set-url)\b"), "medium", "changed a git remote"),
+    # skipping the pre-commit or pre-push hook: the check that would have stopped this change
+    (re.compile(r"\bgit\b[^\n;&|]*\s(commit|push|merge|am|cherry-pick|revert)\b[^\n;&|]*\s--no-verify\b"
+                r"|\bgit\b[^\n;&|]*\scommit\b(\s+-[a-zA-Z]+)*\s+-[a-zA-Z]*n[a-zA-Z]*\b"  # commit -n / -an is --no-verify
+                r"|\b(HUSKY=0|SKIP=\S*witness)\b[^\n;&|]*\bgit\s+(commit|push)\b"
+                r"|\bgit\s+-c\s+core\.hooksPath="), "high", "skipped the git hooks (including the Witness check)"),
 ]
 SENSITIVE = re.compile(r"(^|/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|\.aws/credentials|\.npmrc|\.pypirc|\.netrc|"
                        r"credentials(\.json)?|secrets?\.(ya?ml|json)|[\w-]+\.pem|[\w-]+\.key|\.kube/config|terraform\.tfstate)$")

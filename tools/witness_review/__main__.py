@@ -3,7 +3,11 @@
   witness-review --repo .                      working copy vs HEAD (or vs the branch point if nothing is uncommitted)
   witness-review --repo . --base main          working copy vs main
   witness-review --base-dir A --head-dir B     two directories
+  witness-review --staged                      what is staged for the next commit vs HEAD (used by the pre-commit hook)
+  witness-review --install-hook                install the git pre-commit hook in this repository
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
+           --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
+           --github                                  print GitHub annotations and write the job summary (CI)
 
 Writes review.json (schema witness-review/2), read by the IntelliJ plugin and the VS Code extension.
 """
@@ -16,7 +20,7 @@ import subprocess
 import sys
 import time
 
-from . import blocks, detectors, langs as L, session as S
+from . import blocks, ci, detectors, langs as L, session as S
 
 SKIP_DIRS = {".git", "node_modules", "build", "target", "dist", ".venv", "venv", "__pycache__", ".gradle", ".idea",
              ".intellijPlatform", ".next", "out", "coverage", ".tox", ".mypy_cache", ".pytest_cache", "vendor", ".witness"}
@@ -86,22 +90,35 @@ def pick_base(repo):
     return "HEAD~1" if git(repo, "rev-parse", "--verify", "-q", "HEAD~1", check=False).strip() else "HEAD"
 
 
-def changes_from_git(repo, base):
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
+def show(repo, spec):
+    r = subprocess.run(["git", "-C", repo, "show", spec], capture_output=True)
+    if r.returncode == 0 and b"\0" not in r.stdout[:8000] and len(r.stdout) <= MAX_BYTES:
+        return r.stdout.decode("utf-8", "replace")
+    return None
+
+
+def changes_from_git(repo, base, staged=False):
+    """Working copy (plus untracked files) vs base; or, with staged, the index vs base: exactly what is being committed."""
     out = []
-    names = git(repo, "diff", "--name-status", "-M", base, "--").splitlines()
-    names += ["A\t" + p for p in git(repo, "ls-files", "--others", "--exclude-standard").splitlines()]
+    if staged:
+        names = git(repo, "diff", "--cached", "--name-status", "-M", base, "--").splitlines()
+    else:
+        names = git(repo, "diff", "--name-status", "-M", base, "--").splitlines()
+        names += ["A\t" + p for p in git(repo, "ls-files", "--others", "--exclude-standard").splitlines()]
     for row in names:
         parts = row.split("\t")
         st = parts[0][0]
         old, new = (parts[1], parts[2]) if st == "R" else (parts[1], parts[1])
         if any(seg in SKIP_DIRS for seg in new.split("/")):
             continue
-        head = None if st == "D" else read_text(os.path.join(repo, new))
-        base_txt = None
-        if st != "A":
-            r = subprocess.run(["git", "-C", repo, "show", "%s:%s" % (base, old)], capture_output=True)
-            if r.returncode == 0 and b"\0" not in r.stdout[:8000] and len(r.stdout) <= MAX_BYTES:
-                base_txt = r.stdout.decode("utf-8", "replace")
+        if st == "D":
+            head = None
+        else:
+            head = show(repo, ":" + new) if staged else read_text(os.path.join(repo, new))
+        base_txt = None if st == "A" else show(repo, "%s:%s" % (base, old))
         if head is None and base_txt is None:
             continue
         out.append(FileChange(new, base_txt, head, st if st in "ADM" else "M"))
@@ -197,7 +214,20 @@ def main(argv=None):
                                     "evidence and questions are merged into the matching blocks")
     ap.add_argument("--title")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--staged", action="store_true", help="review the staged change (the index) against HEAD")
+    ap.add_argument("--fail-on", choices=["critical", "high", "medium", "low", "none"], default="none",
+                    help="exit with status 2 when a finding is this severe or worse (default: none)")
+    ap.add_argument("--github", action="store_true", help="print GitHub Actions annotations and write $GITHUB_STEP_SUMMARY")
+    ap.add_argument("--note", help="a line added to the CI summary (e.g. why the gate was relaxed)")
+    ap.add_argument("--install-hook", action="store_true", help="install the git pre-commit hook and exit")
+    ap.add_argument("--force", action="store_true", help="with --install-hook: replace an existing pre-commit hook")
     a = ap.parse_args(argv)
+
+    if a.install_hook:
+        fail_on = a.fail_on if a.fail_on != "none" else "high"
+        path = ci.install_hook(os.path.abspath(a.repo or "."), fail_on=fail_on, force=a.force)
+        print("Witness pre-commit hook installed: %s (blocks commits with %s findings or worse)" % (path, fail_on), file=sys.stderr)
+        return None
 
     t0 = time.perf_counter()
     timings = {}
@@ -207,8 +237,12 @@ def main(argv=None):
     else:
         root = os.path.abspath(a.repo or ".")
         root = git(root, "rev-parse", "--show-toplevel").strip()
-        base = a.base or pick_base(root)
-        changes = changes_from_git(root, base)
+        if a.staged:
+            has_head = git(root, "rev-parse", "--verify", "-q", "HEAD", check=False).strip()
+            base = a.base or ("HEAD" if has_head else EMPTY_TREE)
+        else:
+            base = a.base or pick_base(root)
+        changes = changes_from_git(root, base, staged=a.staged)
     timings["diff"] = time.perf_counter() - t0
 
     t = time.perf_counter()
@@ -286,21 +320,37 @@ def main(argv=None):
         agentQuestions=[dict(severity=SEVINT[x["severity"]], text=x["text"], file=x["file"]) for x in global_findings] + merged_agent,
         findings=findings, files=files,
         timings={k: round(v * 1000, 1) for k, v in timings.items()})
+    review["gate"] = ci.gate(review, a.fail_on)
     out = a.out or os.path.join(root, ".witness", "review.json")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w") as fh:
         json.dump(review, fh, indent=1)
     if not a.quiet:
-        print("Witness: %d files changed, %d findings (%s) in %.0f ms → %s" % (
-            len(changes), len(findings), ", ".join("%d %s" % (n, s) for s, n in by_sev.items() if n), timings["total"] * 1000, out),
-            file=sys.stderr)
+        sev_txt = ", ".join("%d %s" % (n, s) for s, n in by_sev.items() if n)
+        print("Witness: %d files changed, %d findings%s in %.0f ms → %s" % (
+            len(changes), len(findings), " (%s)" % sev_txt if sev_txt else "", timings["total"] * 1000, out), file=sys.stderr)
         for x in findings[:15]:
             print("  [%s] %s %s%s" % (x["severity"], x["detector"], (x["file"] + ":" + str(x["line"]) + "  ") if x["file"] else "", x["text"]),
                   file=sys.stderr)
         if len(findings) > 15:
             print("  … %d more in %s" % (len(findings) - 15, out), file=sys.stderr)
+        g = review["gate"]
+        if g["failed"]:
+            print("Witness: blocked, %d finding(s) at %s or worse. Answer them, or skip once with --no-verify "
+                  "(the CI check still runs)." % (g["blocking"], g["failOn"]), file=sys.stderr)
+    if a.github:
+        ci.github_annotations(review)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+                fh.write(ci.summary_markdown(review, a.note))
     return review
 
 
+def cli(argv=None):
+    """Console entry point: exit 2 when the gate fails, so git and CI stop."""
+    review = main(argv)
+    sys.exit(2 if review and review["gate"]["failed"] else 0)
+
+
 if __name__ == "__main__":
-    main()
+    cli()
