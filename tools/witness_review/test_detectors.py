@@ -281,6 +281,23 @@ class PrecisionTest(unittest.TestCase):
         self.assertNotIn("D-T5", detectors(review(base, head)))
 
 
+    def test_prose_files_describe_risky_code_without_running_it(self):
+        base = {"docs/guide.md": "# Guide\n\nWe never use auth bypasses.\n"}
+        head = {"docs/guide.md": "# Guide\n\nAvoid `subprocess.run(cmd, shell=True)` and `requests.get(url, verify=False)`.\n"}
+        self.assertEqual([], [d for d in detectors(review(base, head)) if d in ("D-S1", "D-S3")])
+
+    def test_code_inside_a_string_is_data(self):
+        base = {"app/cases.py": "CASES = []\n"}
+        head = {"app/cases.py": 'CASES = ["    return requests.get(url, verify=False)\\n", "subprocess.run(x, shell=True)"]\n'}
+        self.assertNotIn("D-S3", detectors(review(base, head)))
+        self.assertNotIn("D-S1", detectors(review(base, head)))
+
+    def test_real_insecure_code_still_flagged(self):
+        base = {"app/net.py": "import requests\n\ndef get(url):\n    return requests.get(url)\n"}
+        head = {"app/net.py": "import requests\n\ndef get(url):\n    return requests.get(url, verify=False)\n"}
+        self.assertIn("D-S3", detectors(review(base, head)))
+
+
 class GateTest(unittest.TestCase):
     """The pre-commit hook and CI gate: staged mode, exit status, annotations, hook install."""
 

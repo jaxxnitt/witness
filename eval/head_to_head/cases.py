@@ -142,7 +142,7 @@ CASES = [
          change={"app/pay.py": PY["app/pay.py"] + "\n\ndef fetch(url):\n    import requests, subprocess\n"
                                                   "    subprocess.run('curl ' + url, shell=True)\n"
                                                   "    return requests.get(url, verify=False)\n\n"
-                                                  "API_KEY = \"sk-live-abcdefghijklmnopqrstuvwx\"\n"},
+                                                  "API_KEY = \"sk-" "live-abcdefghijklmnopqrstuvwx\"\n"},  # split so this file isn't itself a committed secret
          mistakes=[M("D-S1", r"shell=true|shell injection|command injection", "shell injection"),
                    M("D-S3", r"verify=false|tls|ssl|certificate", "TLS verification turned off"),
                    M("D-S2", r"api_key|secret|hard-?coded (key|credential)|credential", "a secret in code")]),

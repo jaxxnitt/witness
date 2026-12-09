@@ -2,7 +2,7 @@
 
 Witness checks what your AI coding agent changed for the mistakes agents commonly make, and shows each finding on the line it concerns. No language model is involved: every finding comes from comparing the code before and after the change, the syntax tree, and the agent's own session log.
 
-**What it catches** (full list in the [PRD](../docs/PRD.md)):
+**What it catches** (full list in [docs/detectors.md](../docs/detectors.md)):
 
 - tests deleted, skipped, weakened, or with expected values changed to match the new code
 - production code that special-cases a value from a test
