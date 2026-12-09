@@ -274,6 +274,13 @@ class PrecisionTest(unittest.TestCase):
         self.assertNotIn("D-T4", detectors(r))
 
 
+    def test_value_from_a_test_added_in_the_same_change_is_not_special_casing(self):
+        base = {"pkg/core.py": "def pick(opts):\n    return opts\n", "tests/test_core.py": "def test_x():\n    assert 1\n"}
+        head = {"pkg/core.py": 'def pick(opts):\n    if opts.get("name") == "alice-test":\n        return {}\n    return opts\n',
+                "tests/test_core.py": 'def test_x():\n    assert 1\n\ndef test_pick():\n    assert pick({"name": "alice-test"}) == {}\n'}
+        self.assertNotIn("D-T5", detectors(review(base, head)))
+
+
 class GateTest(unittest.TestCase):
     """The pre-commit hook and CI gate: staged mode, exit status, annotations, hook install."""
 
