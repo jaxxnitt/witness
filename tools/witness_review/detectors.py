@@ -1,4 +1,4 @@
-"""Deterministic detectors for common AI-agent mistakes (PRD v0.2 §3).
+"""Deterministic detectors for common AI-agent mistakes (see docs/detectors.md).
 
 Every detector compares base and head (and, when available, the agent's session log). No detector
 uses a language model. Each finding names its detector id so its precision can be measured on its own.

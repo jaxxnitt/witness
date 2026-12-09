@@ -1,4 +1,4 @@
-"""Agent session logs: find them, read them, and check them against git (PRD v0.2 §3.1, §3.9, §6).
+"""Agent session logs: find them, read them, and check them against git (see docs/detectors.md: D-V and D-O).
 
 Supported: Claude Code transcripts (~/.claude/projects/<encoded project path>/<session>.jsonl).
 Other agents can be added as further readers that produce the same Session object.

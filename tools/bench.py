@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Performance benchmark for witness-review (PRD v0.2 §12.3, NFR-1).
+"""Performance benchmark for witness-review: timings per layer on real commits of large open-source repositories.
 
 Clones a few large open-source repositories (shallow), takes their most recent non-merge commits with
 at most 500 changed lines, reviews each commit against its parent, and reports timings per layer.
