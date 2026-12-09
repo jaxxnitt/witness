@@ -1,0 +1,73 @@
+{
+  "name": "witness",
+  "displayName": "Witness: catch AI agent mistakes",
+  "description": "Checks what your AI coding agent changed for common agent mistakes (tests deleted, skipped or weakened, claims of passing tests without a test run, removed checks, swallowed errors, invented dependencies, weakened security, destructive commands) and shows each finding on the line it concerns. Deterministic: no language model involved.",
+  "version": "0.2.0",
+  "publisher": "witness",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jaxxnitt/witness"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Linters", "Testing", "Other"],
+  "keywords": ["ai", "agent", "code review", "claude code", "cursor", "copilot", "codex"],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:.witness/review.json",
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "witness.review", "title": "Review This Change", "category": "Witness", "icon": "$(eye)" },
+      { "command": "witness.reload", "title": "Reload Review", "category": "Witness", "icon": "$(refresh)" },
+      { "command": "witness.toggleLabels", "title": "Show or Hide Block Labels", "category": "Witness" }
+    ],
+    "keybindings": [
+      { "command": "witness.review", "key": "ctrl+alt+w", "mac": "ctrl+alt+w" }
+    ],
+    "views": {
+      "explorer": [
+        { "id": "witness.questions", "name": "Witness: Before you approve" }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "witness.review", "when": "view == witness.questions", "group": "navigation" },
+        { "command": "witness.reload", "when": "view == witness.questions", "group": "navigation" }
+      ]
+    },
+    "configuration": {
+      "title": "Witness",
+      "properties": {
+        "witness.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the witness-review command. Empty: use the WITNESS_CLI environment variable, then witness-review on the PATH."
+        },
+        "witness.base": {
+          "type": "string",
+          "default": "",
+          "description": "Git ref to compare with. Empty: HEAD when there are uncommitted changes, otherwise the branch point."
+        },
+        "witness.showStepLabels": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a label above each step inside a changed block (guards, loops, try/catch), not just above the block."
+        },
+        "witness.maxFindingsPerFile": {
+          "type": "number",
+          "default": 7,
+          "description": "Most findings shown per file, most serious first. The rest stay in the Witness view."
+        },
+        "witness.checkRegistry": {
+          "type": "boolean",
+          "default": false,
+          "description": "Check that new dependencies exist on their package registry. Sends only package names over the network."
+        }
+      }
+    }
+  }
+}

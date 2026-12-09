@@ -1,0 +1,14 @@
+# For https://pre-commit.com users:
+#   repos:
+#     - repo: https://github.com/jaxxnitt/witness
+#       rev: v0.3.0
+#       hooks:
+#         - id: witness
+- id: witness
+  name: Witness (agent-mistake check)
+  description: Blocks a commit that deletes or weakens tests, removes checks, swallows errors and similar agent mistakes.
+  entry: witness-review --staged --session none --fail-on high
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]

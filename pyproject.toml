@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "witness-review"
+version = "0.3.0"
+description = "Deterministic review of AI-agent code changes: catches deleted or weakened tests, removed checks, swallowed errors, false 'tests pass' claims and more, in 19 languages."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["tree-sitter==0.23.2", "tree-sitter-language-pack==0.9.1"]
+
+[project.scripts]
+witness-review = "witness_review.__main__:cli"
+
+[project.urls]
+Homepage = "https://github.com/jaxxnitt/witness"
+
+[tool.setuptools]
+package-dir = { "" = "tools" }
+packages = ["witness_review"]
