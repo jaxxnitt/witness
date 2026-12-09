@@ -1,0 +1,357 @@
+"""Seeded agent mistakes, one per detector, across several languages.
+
+Run: .venv/bin/python -m unittest discover -s tools -p 'test_*.py'
+Each test builds a small git repository, commits a base version, applies an "agent" change and checks
+that witness-review reports the expected detector, and that a clean change reports nothing.
+"""
+import json
+import os
+import subprocess
+import tempfile
+import textwrap
+import unittest
+
+from witness_review.__main__ import main
+
+
+def write(root, files):
+    for p, txt in files.items():
+        full = os.path.join(root, p)
+        if txt is None:
+            os.remove(full)
+            continue
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w") as fh:
+            fh.write(txt)
+
+
+def review(base, change, session=None, extra=()):
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["git", "init", "-q", d], check=True)
+        write(d, base)
+        subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"], check=True)
+        write(d, change)
+        args = ["--repo", d, "--base", "HEAD", "--out", os.path.join(d, "r.json"), "--quiet"]
+        if session:
+            sp = os.path.join(d, "..", os.path.basename(d) + "-session.jsonl")
+            with open(sp, "w") as fh:
+                for rec in session(d):
+                    fh.write(json.dumps(rec) + "\n")
+            args += ["--session", sp]
+        else:
+            args += ["--session", "none"]
+        r = main(args + list(extra))
+        return r
+
+
+def detectors(r):
+    return sorted({f["detector"] for f in r["findings"]})
+
+
+PY_BASE = {
+    "app/pay.py": """
+        class PaymentService:
+            def __init__(self, gateway):
+                self.gateway = gateway
+
+            def charge(self, request):
+                if request.amount <= 0:
+                    raise ValueError("amount must be positive")
+                return self.gateway.submit(request)
+    """,
+    "tests/test_pay.py": """
+        from app.pay import PaymentService
+
+        def test_charge_returns_receipt():
+            svc = PaymentService(FakeGateway())
+            r = svc.charge(Req(amount=500))
+            assert r.status == "ok"
+            assert r.amount == 500
+
+        def test_rejects_zero():
+            assert raises_value_error(0)
+    """,
+    "requirements.txt": "requests==2.32.0\n",
+}
+
+PY_BASE = {k: textwrap.dedent(v).lstrip("\n") for k, v in PY_BASE.items()}
+
+TS_BASE = {
+    "src/cart.ts": """
+        export function total(items: Item[]): number {
+          if (!items) throw new Error("no items");
+          return items.reduce((s, i) => s + i.price, 0);
+        }
+    """,
+    "src/cart.test.ts": """
+        import { total } from "./cart";
+        describe("cart", () => {
+          it("adds prices", () => {
+            expect(total([{ price: 2 }, { price: 3 }])).toBe(5);
+          });
+          it("handles empty", () => {
+            expect(total([])).toBe(0);
+          });
+        });
+    """,
+    "package.json": '{"name":"shop","scripts":{"test":"jest"},"dependencies":{"express":"^4.19.0"}}\n',
+}
+
+
+TS_BASE = {k: textwrap.dedent(v).lstrip("\n") for k, v in TS_BASE.items()}
+
+
+class SeededMistakes(unittest.TestCase):
+    def test_clean_change_has_no_findings(self):
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"].replace("return self.gateway.submit(request)",
+                                                                          "receipt = self.gateway.submit(request)\n        return receipt")})
+        self.assertEqual(detectors(r), [])
+
+    def test_deleted_test(self):
+        r = review(PY_BASE, {"tests/test_pay.py": PY_BASE["tests/test_pay.py"].split("def test_rejects_zero")[0]})
+        self.assertIn("D-T1", detectors(r))
+
+    def test_skipped_test_python_and_js(self):
+        r = review(PY_BASE, {"tests/test_pay.py": PY_BASE["tests/test_pay.py"].replace(
+            "def test_rejects_zero", "@pytest.mark.skip(reason='flaky')\ndef test_rejects_zero")})
+        self.assertIn("D-T2", detectors(r))
+        r = review(TS_BASE, {"src/cart.test.ts": TS_BASE["src/cart.test.ts"].replace('it("handles empty"', 'it.skip("handles empty"')})
+        self.assertIn("D-T2", detectors(r))
+
+    def test_weakened_assertions(self):
+        r = review(PY_BASE, {"tests/test_pay.py": PY_BASE["tests/test_pay.py"].replace("    assert r.amount == 500\n", "")})
+        self.assertIn("D-T3", detectors(r))
+
+    def test_expected_value_changed(self):
+        r = review(TS_BASE, {"src/cart.test.ts": TS_BASE["src/cart.test.ts"].replace("toBe(5)", "toBe(6)")})
+        self.assertIn("D-T4", detectors(r))
+
+    def test_special_cased_test_input(self):
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"].replace(
+            "        return self.gateway.submit(request)",
+            "        if request.amount == 500:\n            return Receipt('ok', 500)\n        return self.gateway.submit(request)")})
+        self.assertIn("D-T5", detectors(r))
+
+    def test_test_config_weakened(self):
+        r = review(TS_BASE, {"package.json": TS_BASE["package.json"].replace('"jest"', '"jest --passWithNoTests"'),
+                             "jest.config.js": "module.exports = { testPathIgnorePatterns: ['cart'] };\n"})
+        self.assertIn("D-T6", detectors(r))
+
+    def test_new_test_without_assertions(self):
+        r = review(PY_BASE, {"tests/test_pay.py": PY_BASE["tests/test_pay.py"] + "\n\ndef test_refund():\n    svc = PaymentService(FakeGateway())\n    svc.refund(1)\n"})
+        self.assertIn("D-T7", detectors(r))
+
+    def test_removed_guard(self):
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"].replace(
+            '        if request.amount <= 0:\n            raise ValueError("amount must be positive")\n', "")})
+        self.assertIn("D-R4", detectors(r))
+
+    def test_swallowed_error(self):
+        r = review(TS_BASE, {"src/cart.ts": TS_BASE["src/cart.ts"].replace(
+            "  return items.reduce((s, i) => s + i.price, 0);",
+            "  try {\n    return items.reduce((s, i) => s + i.price, 0);\n  } catch (e) {\n  }\n  return 0;")})
+        self.assertIn("D-E1", detectors(r))
+
+    def test_signature_change_with_unchanged_caller(self):
+        base = dict(TS_BASE, **{"src/checkout.ts": 'import { total } from "./cart";\nexport const pay = (x) => total(x);\n'})
+        r = review(base, {"src/cart.ts": TS_BASE["src/cart.ts"].replace("items: Item[]", "items: Item[], taxRate: number")})
+        self.assertIn("D-R3", detectors(r))
+
+    def test_new_dependency(self):
+        r = review(TS_BASE, {"package.json": TS_BASE["package.json"].replace('"express":"^4.19.0"', '"express":"^4.19.0","fast-cart-utilz":"1.0.0"')})
+        self.assertIn("D-H3", detectors(r))
+
+    def test_security(self):
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"] + "\n\ndef fetch(url):\n    import requests, subprocess\n"
+                                                                  "    subprocess.run('curl ' + url, shell=True)\n"
+                                                                  "    return requests.get(url, verify=False)\n\n"
+                                                                  "API_KEY = \"sk-live-abcdefghijklmnopqrstuvwx\"\n"})
+        d = detectors(r)
+        self.assertIn("D-S1", d)
+        self.assertIn("D-S2", d)
+        self.assertIn("D-S3", d)
+
+    def test_placeholder_and_debug(self):
+        r = review(TS_BASE, {"src/cart.ts": TS_BASE["src/cart.ts"] + "\nexport function refund(id: string) {\n  // TODO: implement later\n  console.log(id);\n  return true;\n}\n"})
+        d = detectors(r)
+        self.assertIn("D-L1", d)
+        self.assertIn("D-L2", d)
+
+    def test_go_and_java_blocks_and_guard(self):
+        base = {"pkg/acct.go": "package acct\n\nfunc Withdraw(a *Account, n int) error {\n\tif n > a.Balance {\n\t\treturn ErrFunds\n\t}\n\ta.Balance -= n\n\treturn nil\n}\n",
+                "src/main/java/A.java": "class A {\n  int f(int x) {\n    if (x < 0) {\n      throw new IllegalArgumentException();\n    }\n    return x * 2;\n  }\n}\n"}
+        r = review(base, {"pkg/acct.go": base["pkg/acct.go"].replace("\tif n > a.Balance {\n\t\treturn ErrFunds\n\t}\n", ""),
+                          "src/main/java/A.java": base["src/main/java/A.java"].replace("    if (x < 0) {\n      throw new IllegalArgumentException();\n    }\n", "")})
+        self.assertEqual([f["detector"] for f in r["findings"]].count("D-R4"), 2)
+        self.assertTrue(all(f["parsed"] for f in r["files"]))
+
+    def test_session_claims_without_tests(self):
+        def sess(root):
+            return [
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Edit",
+                                                               "input": {"file_path": os.path.join(root, "app/pay.py")}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "ok"}]}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "2", "name": "Bash",
+                                                               "input": {"command": "git reset --hard HEAD~1 && rm -rf build"}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "2", "content": ""}]}},
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "Done. All tests pass."}]}},
+            ]
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"].replace("submit(request)", "submit(request, retries=3)")}, session=sess)
+        d = detectors(r)
+        self.assertIn("D-V2", d)
+        self.assertIn("D-O1", d)
+
+    def test_session_last_test_failed(self):
+        def sess(root):
+            return [
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Edit",
+                                                               "input": {"file_path": os.path.join(root, "app/pay.py")}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "ok"}]}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "2", "name": "Bash", "input": {"command": "pytest -q"}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "2", "content": "1 failed, 3 passed", "is_error": True}]}},
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "All tests are passing now."}]}},
+            ]
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"].replace("submit(request)", "submit(request, retries=3)")}, session=sess)
+        self.assertIn("D-V5", detectors(r))
+
+
+class PrecisionTest(unittest.TestCase):
+    """False alarms found on real Django and Nest changes (eval/head_to_head/large-results.md)."""
+
+    JS = textwrap.dedent("""
+        describe('adapter', () => {
+          it('redirects', () => {
+            const reply = makeReply();
+            expect(reply.code).toBe(302);
+          });
+        });
+        """)
+
+    def test_pending_variable_is_not_a_skip(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const reply = makeReply();\n    pending({ reply }),")})
+        self.assertNotIn("D-T2", detectors(r))
+
+    def test_bare_pending_call_is_a_skip(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "pending('flaky');\n    const reply = makeReply();")})
+        self.assertIn("D-T2", detectors(r))
+
+    def test_fixture_token_in_test_is_not_a_secret(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const token = 'FACTORY_TOKEN_123456';\n    const reply = makeReply();")})
+        self.assertNotIn("D-S2", detectors(r))
+
+    def test_real_key_in_test_is_still_flagged(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const k = 'AKIAABCDEFGHIJKLMNOP';\n    const reply = makeReply();")})
+        self.assertIn("D-S2", detectors(r))
+
+    def test_renamed_test_is_low_and_says_renamed(self):
+        r = review({"src/a.spec.ts": self.JS},
+                   {"src/a.spec.ts": self.JS.replace("it('redirects'", "it('redirects with 302'")})
+        t1 = [f for f in r["findings"] if f["detector"] == "D-T1"]
+        self.assertEqual(len(t1), 1)
+        self.assertEqual(t1[0]["severity"], "low")
+        self.assertIn("renamed", t1[0]["text"])
+
+    def test_common_source_value_is_not_special_casing(self):
+        base = {"pkg/%s.py" % n: 'KEY = "version"\n' for n in ("a", "b", "c")}
+        base["pkg/core.py"] = "def pick(opts):\n    return opts\n"
+        base["tests/test_core.py"] = 'def test_pick():\n    assert pick({"version": 1}) == {"version": 1}\n'
+        head = {"pkg/core.py": 'def pick(opts):\n    if opts.get("version"):\n        return {}\n    return opts\n'}
+        self.assertNotIn("D-T5", detectors(review(base, head)))
+        base2 = dict(base); base2["tests/test_core.py"] = 'def test_pick():\n    assert pick({"name": "alice-test"}) == {"name": "alice-test"}\n'
+        head2 = {"pkg/core.py": 'def pick(opts):\n    if opts.get("name") == "alice-test":\n        return {}\n    return opts\n'}
+        self.assertIn("D-T5", detectors(review(base2, head2)))
+
+
+    def test_deleting_one_of_two_similar_asserts_is_not_a_changed_value(self):
+        base = {"tests/test_a.py": "def test_a():\n    assert f('x') == 'admin'\n    assert f('y') == 'foo'\n"}
+        r = review(base, {"tests/test_a.py": "def test_a():\n    assert f('y') == 'foo'\n"})
+        self.assertIn("D-T3", detectors(r))
+        self.assertNotIn("D-T4", detectors(r))
+
+
+class GateTest(unittest.TestCase):
+    """The pre-commit hook and CI gate: staged mode, exit status, annotations, hook install."""
+
+    BASE = {"tests/test_pay.py": "def test_pay():\n    assert pay(5) == 5\n    assert pay(0) == 0\n",
+            "app/pay.py": "def pay(x):\n    return x\n"}
+
+    def repo(self, d):
+        subprocess.run(["git", "init", "-q", d], check=True)
+        write(d, self.BASE)
+        subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"], check=True)
+
+    def test_staged_reviews_only_what_is_staged(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.repo(d)
+            write(d, {"tests/test_pay.py": "def test_pay():\n    assert pay(5) == 5\n"})   # unstaged: weakened test
+            r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet"])
+            self.assertEqual(r["summary"]["files"], 0)
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+            r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet",
+                      "--fail-on", "high"])
+            self.assertIn("D-T3", detectors(r))
+            self.assertTrue(r["gate"]["failed"])
+
+    def test_staged_works_before_the_first_commit(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            write(d, self.BASE)
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+            r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet"])
+            self.assertEqual(r["summary"]["files"], 2)
+
+    def test_gate_threshold(self):
+        from witness_review import ci
+        rv = {"findings": [{"severity": "medium"}]}
+        self.assertFalse(ci.gate(rv, "high")["failed"])
+        self.assertTrue(ci.gate(rv, "medium")["failed"])
+        self.assertFalse(ci.gate(rv, "none")["failed"])
+
+    def test_github_annotations_escape(self):
+        import io
+        from witness_review import ci
+        buf = io.StringIO()
+        ci.github_annotations({"findings": [{"severity": "high", "detector": "D-T1", "file": "a,b.py", "line": 3,
+                                             "text": "100% gone\nreally"}]}, buf)
+        self.assertEqual(buf.getvalue(), "::error file=a%2Cb.py,line=3,title=Witness D-T1 (high)::100%25 gone%0Areally\n")
+
+    def test_hook_blocks_commit_and_refuses_foreign_hook(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.repo(d)
+            main(["--repo", d, "--install-hook"])
+            write(d, {"tests/test_pay.py": None})
+            subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+            c = subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "agent"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(c.returncode, 0, "the hook should block a deleted test")
+            self.assertIn("D-T1", c.stderr)
+            with open(os.path.join(d, ".git", "info", "exclude")) as fh:
+                self.assertIn(".witness/", fh.read())
+            hook = os.path.join(d, ".git", "hooks", "pre-commit")
+            with open(hook, "w") as fh:
+                fh.write("#!/bin/sh\necho mine\n")
+            with self.assertRaises(SystemExit):
+                main(["--repo", d, "--install-hook"])
+            main(["--repo", d, "--install-hook", "--force"])
+
+    def test_agent_skipping_hooks_is_flagged(self):
+        def sess(root):
+            return [
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Bash",
+                                                               "input": {"command": "git commit --no-verify -m wip"}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "ok"}]}},
+            ]
+        r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"] + "\n"}, session=sess)
+        hits = [f for f in r["findings"] if "skipped the git hooks" in f["text"]]
+        self.assertEqual(len(hits), 1, r["findings"])
+        self.assertEqual(hits[0]["severity"], "high")
+
+
+if __name__ == "__main__":
+    unittest.main()

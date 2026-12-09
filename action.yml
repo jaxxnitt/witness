@@ -1,0 +1,95 @@
+name: Witness
+description: Deterministic check for AI-agent mistakes in a pull request (deleted or weakened tests, removed checks, swallowed errors, secrets and more). No LLM; nothing leaves the runner.
+branding:
+  icon: eye
+  color: purple
+
+inputs:
+  fail-on:
+    description: Fail the check when a finding is this severe or worse (critical, high, medium, low, none).
+    default: high
+  base:
+    description: Ref to compare against. Default, the pull request's base branch, or the previous commit on a push.
+    default: ""
+  accept-label:
+    description: A pull request with this label passes even with findings (they are still shown). Meant for a human reviewer.
+    default: witness-accepted
+  registry:
+    description: Also check that newly added dependencies exist in their registry (uses the network).
+    default: "false"
+  python-version:
+    description: Python used to run Witness.
+    default: "3.12"
+
+outputs:
+  findings:
+    description: Number of findings.
+    value: ${{ steps.review.outputs.findings }}
+  blocking:
+    description: Number of findings at or above fail-on.
+    value: ${{ steps.review.outputs.blocking }}
+  review:
+    description: Path to review.json.
+    value: ${{ steps.review.outputs.review }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Witness
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+
+    - name: Review the change
+      id: review
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+        BASE: ${{ inputs.base }}
+        REGISTRY: ${{ inputs.registry }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        ACCEPTED: ${{ github.event.pull_request && contains(github.event.pull_request.labels.*.name, inputs.accept-label) }}
+        ACCEPT_LABEL: ${{ inputs.accept-label }}
+      run: |
+        set -euo pipefail
+        base="$BASE"
+        if [ -z "$base" ] && [ -n "$PR_BASE" ]; then base="$PR_BASE"; fi
+        if [ -z "$base" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then base="$PUSH_BEFORE"; fi
+        if [ -z "$base" ]; then base="HEAD~1"; fi
+        # The checkout is often shallow: make sure the base commit is here.
+        if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          git fetch --no-tags --quiet origin "$base" || git fetch --no-tags --quiet --unshallow origin || true
+        fi
+        # Compare against the point the branch left the base, as a PR diff does.
+        mb="$(git merge-base "$base" HEAD 2>/dev/null || echo "$base")"
+
+        fail_on="$FAIL_ON"; note=""
+        if [ "$ACCEPTED" = "true" ]; then
+          fail_on="none"; note="Findings accepted by a reviewer with the \`$ACCEPT_LABEL\` label."
+        fi
+        args=(--base "$mb" --session none --github --fail-on "$fail_on" --out "$RUNNER_TEMP/witness/review.json")
+        [ "$REGISTRY" = "true" ] && args+=(--registry)
+        [ -n "$note" ] && args+=(--note "$note")
+
+        status=0
+        witness-review "${args[@]}" || status=$?
+        python - "$RUNNER_TEMP/witness/review.json" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        r = json.load(open(sys.argv[1]))
+        print("findings=%d" % r["summary"]["findings"])
+        print("blocking=%d" % r["gate"]["blocking"])
+        print("review=%s" % sys.argv[1])
+        PY
+        exit $status
+
+    - name: Keep review.json
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: witness-review
+        path: ${{ runner.temp }}/witness/review.json
+        if-no-files-found: ignore

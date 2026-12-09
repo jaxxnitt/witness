@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Witness extension on the demo",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "${workspaceFolder}/../demo/order-service-head",
+        "${workspaceFolder}/../demo/order-service-head/src/main/java/com/acme/orders/payment/PaymentService.java"
+      ]
+    }
+  ]
+}

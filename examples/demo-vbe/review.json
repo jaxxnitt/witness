@@ -1,0 +1,966 @@
+{
+ "schema": "witness-review/1",
+ "vbeId": "9c6a555a5890d7433a0c7ed14024e626e72567032a748fb0bec443cab02885e2",
+ "title": "Witness \u00b7 demo change \u00b7 block view",
+ "summary": {
+  "files": 5,
+  "claims": 32,
+  "flagged": 3,
+  "unknowns": 2
+ },
+ "agentQuestions": [
+  {
+   "severity": 0,
+   "text": "The agent's summary says tests pass, but 3 of 4 changed files have no finished, passing test run after their last edit (DiscountPluginLoader.java, OrderService.java, OrderController.java). Run the tests yourself before trusting that.",
+   "file": "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java"
+  },
+  {
+   "severity": 1,
+   "text": "DiscountPluginLoader.java changed, but the agent's session shows no edit to it. Who changed it, and was it reviewed?",
+   "file": "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java"
+  },
+  {
+   "severity": 1,
+   "text": "The agent started a test run after its last edit to OrderService.java, OrderController.java, but it never finished.",
+   "file": "src/main/java/com/acme/orders/service/OrderService.java"
+  }
+ ],
+ "files": [
+  {
+   "path": "src/main/java/com/acme/orders/payment/PaymentService.java",
+   "className": "PaymentService",
+   "declaration": "@Service public class PaymentService",
+   "newFile": false,
+   "agentStatus": "verified",
+   "removedMembers": [],
+   "blocks": [
+    {
+     "kind": "Fields",
+     "name": "gateway, audit, sleeper, maxAttempts",
+     "title": "Fields gateway, audit, sleeper, maxAttempts",
+     "status": "changed",
+     "startLine": 11,
+     "endLine": 16,
+     "meta": [
+      "config payments.retry.max-attempts (default 3)"
+     ],
+     "setup": true,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [],
+     "addedLines": [
+      13,
+      15,
+      16
+     ],
+     "evidence": []
+    },
+    {
+     "kind": "Constructors",
+     "name": "2 ways to create PaymentService",
+     "title": "Constructors 2 ways to create PaymentService",
+     "status": "changed",
+     "startLine": 18,
+     "endLine": 27,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [
+      {
+       "line": 18,
+       "title": "new PaymentService(gateway, audit)",
+       "kind": "sig"
+      },
+      {
+       "line": 19,
+       "title": "Delegates to the 4-argument constructor, filling in Thread::sleep, 3",
+       "kind": "simple"
+      },
+      {
+       "line": 22,
+       "title": "new PaymentService(gateway, audit, sleeper, maxAttempts)",
+       "kind": "sig"
+      },
+      {
+       "line": 23,
+       "title": "Stores gateway, audit, sleeper, maxAttempts",
+       "kind": "simple"
+      }
+     ],
+     "addedLines": [
+      19,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "evidence": [
+      {
+       "id": "C-0001",
+       "level": "L1",
+       "statement": "Delegates construction to PaymentService(..) (defaults are supplied there) on every path",
+       "limitations": []
+      },
+      {
+       "id": "C-0002",
+       "level": "L1",
+       "statement": "New constructor PaymentService(PaymentGateway, AuditLogger, Sleeper, int) (dependency wiring for bean PaymentService)",
+       "limitations": []
+      }
+     ]
+    },
+    {
+     "kind": "Method",
+     "name": "charge(request) \u2192 ChargeResult",
+     "title": "Method charge(request) \u2192 ChargeResult",
+     "status": "changed",
+     "startLine": 29,
+     "endLine": 53,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [
+      "PaymentRetryTest#givesUpAfterMaxAttempts",
+      "PaymentRetryTest#retriesTimeoutThenSucceeds"
+     ],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [
+      {
+       "severity": 1,
+       "text": "PaymentGateway.submit() can now be called more than once for a single request (limit: config payments.retry.max-attempts, default 3). If an attempt that timed out actually went through, could this happen twice? It's only safe if that service ignores duplicate requests.",
+       "claims": [
+        "C-0010"
+       ]
+      },
+      {
+       "severity": 2,
+       "text": "AuditLogger.record() now runs every time ProviderTimeoutException happens, not once per call. Will anything that counts or reports these entries be thrown off?",
+       "claims": [
+        "C-0008"
+       ]
+      },
+      {
+       "severity": 3,
+       "text": "No test runs this with several requests at the same time.",
+       "claims": [
+        "C-0010"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "line": 30,
+       "title": "Guard: if request.amountCents() <= 0 \u2192 throw IllegalArgumentException",
+       "kind": "guard"
+      },
+      {
+       "line": 33,
+       "title": "Sets backoffMillis = 100; last = null",
+       "kind": "simple"
+      },
+      {
+       "line": 35,
+       "title": "Retry loop: tries gateway.submit(request) \u2192 audit.record(\u2026); on ProviderTimeoutException \u2192 updates last, audit.record(\u2026), sleeper.sleep(backoffMillis), Thread.currentThread().interrupt(), updates backoffMillis, then tries again",
+       "kind": "loop"
+      },
+      {
+       "line": 52,
+       "title": "Throws last",
+       "kind": "throw"
+      }
+     ],
+     "addedLines": [
+      33,
+      34,
+      35,
+      36,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "evidence": [
+      {
+       "id": "C-0003",
+       "level": "L3",
+       "statement": "New behaviour exercised: test PaymentRetryTest#givesUpAfterMaxAttempts passes on head (does not compile against base)",
+       "limitations": [
+        "Observed only for the inputs in this test"
+       ]
+      },
+      {
+       "id": "C-0004",
+       "level": "L3",
+       "statement": "New behaviour exercised: test PaymentRetryTest#retriesTimeoutThenSucceeds passes on head (does not compile against base)",
+       "limitations": [
+        "Observed only for the inputs in this test"
+       ]
+      },
+      {
+       "id": "C-0005",
+       "level": "L1",
+       "statement": "Pauses execution via Sleeper.sleep(..) only inside catch (ProviderTimeoutException)",
+       "limitations": []
+      },
+      {
+       "id": "C-0006",
+       "level": "L1",
+       "statement": "Records a log/audit entry via AuditLogger.record(..) only inside loop (attempt <= maxAttempts)",
+       "limitations": []
+      },
+      {
+       "id": "C-0007",
+       "level": "L1",
+       "statement": "Makes an external call via PaymentGateway.submit(..): was on every path, now only inside loop (attempt <= maxAttempts)",
+       "limitations": []
+      },
+      {
+       "id": "C-0008",
+       "level": "L1",
+       "statement": "Records a log/audit entry via AuditLogger.record(..): was on every path, now only inside catch (ProviderTimeoutException)",
+       "limitations": []
+      },
+      {
+       "id": "C-0009",
+       "level": "L2",
+       "statement": "Catches InterruptedException around Sleeper.sleep(..) and rethrows",
+       "limitations": [
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+       ]
+      },
+      {
+       "id": "C-0010",
+       "level": "L2",
+       "statement": "On ProviderTimeoutException, retries PaymentGateway.submit(..) while `attempt <= maxAttempts`; backoff: exponential (backoffMillis *= 2)",
+       "limitations": [
+        "Retry count is not a compile-time constant",
+        "Not exercised with concurrent requests"
+       ]
+      },
+      {
+       "id": "C-0011",
+       "level": "L1",
+       "statement": "Throws ProviderTimeoutException if no earlier statement returns",
+       "limitations": []
+      },
+      {
+       "id": "C-0012",
+       "level": "L1",
+       "statement": "Throws ProviderTimeoutException inside catch (InterruptedException)",
+       "limitations": []
+      },
+      {
+       "id": "C-0013",
+       "level": "L1",
+       "statement": "Behaviour depends on configuration ${payments.retry.max-attempts:3} (field PaymentService.maxAttempts)",
+       "limitations": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "src/main/java/com/acme/orders/payment/Sleeper.java",
+   "className": "Sleeper",
+   "declaration": "/** Indirection over Thread.sleep so backoff can be tested without waiting. */ public interface Sleeper",
+   "newFile": true,
+   "agentStatus": null,
+   "removedMembers": [],
+   "blocks": [
+    {
+     "kind": "Method",
+     "name": "sleep(millis)",
+     "title": "Method sleep(millis)",
+     "status": "new",
+     "startLine": 5,
+     "endLine": 5,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": true,
+     "questions": [],
+     "steps": [],
+     "addedLines": [
+      5
+     ],
+     "evidence": []
+    }
+   ]
+  },
+  {
+   "path": "src/main/java/com/acme/orders/promo/DiscountPluginLoader.java",
+   "className": "DiscountPluginLoader",
+   "declaration": "/** Loads a discount strategy chosen at deploy time. */ public class DiscountPluginLoader",
+   "newFile": true,
+   "agentStatus": "not_in_trace",
+   "removedMembers": [],
+   "blocks": [
+    {
+     "kind": "Method",
+     "name": "load(className) \u2192 LongUnaryOperator",
+     "title": "Method load(className) \u2192 LongUnaryOperator",
+     "status": "new",
+     "startLine": 7,
+     "endLine": 14,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [
+      {
+       "statement": "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically",
+       "limitations": [],
+       "lines": [
+        [
+         9,
+         9
+        ],
+        [
+         10,
+         10
+        ],
+        [
+         10,
+         10
+        ]
+       ]
+      }
+     ],
+     "unknowns": [
+      "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically (line 9)"
+     ],
+     "noEvidence": false,
+     "questions": [
+      {
+       "severity": 0,
+       "text": "This loads and runs a class by name at runtime, so nobody can tell from the code what will run. Who controls that name, and what happens if it's wrong?",
+       "claims": [
+        "C-0015"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "line": 8,
+       "title": "Try Class.forName(className) \u2192 type.getDeclaredConstructor().newInstance(); on ReflectiveOperationException \u2192 returns",
+       "kind": "try"
+      }
+     ],
+     "addedLines": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "evidence": [
+      {
+       "id": "C-0014",
+       "level": "L1",
+       "statement": "New public method DiscountPluginLoader.load(String)",
+       "limitations": []
+      },
+      {
+       "id": "C-0015",
+       "level": "U",
+       "statement": "Uses reflection (Class.forName, Class.getDeclaredConstructor, Constructor.newInstance): the type and behaviour invoked cannot be established statically",
+       "limitations": []
+      },
+      {
+       "id": "C-0016",
+       "level": "L2",
+       "statement": "Catches ReflectiveOperationException and returns a fallback value",
+       "limitations": [
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "src/main/java/com/acme/orders/service/OrderService.java",
+   "className": "OrderService",
+   "declaration": "@Service public class OrderService",
+   "newFile": false,
+   "agentStatus": "verification_attempted_not_completed",
+   "removedMembers": [],
+   "blocks": [
+    {
+     "kind": "Fields",
+     "name": "repository, payments, audit, plugins, ordersPlaced",
+     "title": "Fields repository, payments, audit, plugins, ordersPlaced",
+     "status": "changed",
+     "startLine": 17,
+     "endLine": 21,
+     "meta": [],
+     "setup": true,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [],
+     "addedLines": [
+      20,
+      21
+     ],
+     "evidence": []
+    },
+    {
+     "kind": "Constructor",
+     "name": "creates OrderService",
+     "title": "Constructor creates OrderService",
+     "status": "same",
+     "startLine": 23,
+     "endLine": 27,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [
+      {
+       "line": 24,
+       "title": "Stores repository, payments, audit",
+       "kind": "simple"
+      }
+     ],
+     "addedLines": [],
+     "evidence": []
+    },
+    {
+     "kind": "Method",
+     "name": "placeOrder(customerId, amountCents, cardToken, idempotencyKey) \u2192 Order",
+     "title": "Method placeOrder(customerId, amountCents, cardToken, idempotencyKey) \u2192 Order",
+     "status": "changed",
+     "startLine": 29,
+     "endLine": 45,
+     "meta": [
+      "@Transactional"
+     ],
+     "setup": false,
+     "testsPassing": [
+      "OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder"
+     ],
+     "testsFailing": [],
+     "flagged": [
+      {
+       "statement": "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established",
+       "limitations": [],
+       "lines": [
+        [
+         43,
+         43
+        ]
+       ]
+      }
+     ],
+     "unknowns": [
+      "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established (line 43)"
+     ],
+     "noEvidence": false,
+     "questions": [
+      {
+       "severity": 0,
+       "text": "OrderService.ordersPlaced is changed on every request with no locking, and there is only one shared instance. Could two requests at once lose an update?",
+       "claims": [
+        "C-0024"
+       ]
+      },
+      {
+       "severity": 2,
+       "text": "When existing.isPresent(), it now returns early and skips OrderRepository.save(), Order.setStatus(). Is skipping those correct in that case?",
+       "claims": [
+        "C-0021"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "line": 31,
+       "title": "If idempotencyKey != null: repository.findByIdempotencyKey(idempotencyKey) \u2192 existing.isPresent() \u2192 existing.get(); may return early",
+       "kind": "branch"
+      },
+      {
+       "line": 37,
+       "title": "new Order(\u2026) \u2192 repository.save(order) \u2192 payments.charge(\u2026)",
+       "kind": "simple"
+      },
+      {
+       "line": 40,
+       "title": "If result.success(): order.setStatus(Order.Status.PAID)",
+       "kind": "branch"
+      },
+      {
+       "line": 43,
+       "title": "Sets ordersPlaced++",
+       "kind": "simple"
+      },
+      {
+       "line": 44,
+       "title": "Returns repository.save(order)",
+       "kind": "return"
+      }
+     ],
+     "addedLines": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      43
+     ],
+     "evidence": [
+      {
+       "id": "C-0020",
+       "level": "L3",
+       "statement": "Behaviour change observed: test OrderServiceTest#duplicateIdempotencyKeyReturnsSameOrder fails on base and passes on head",
+       "limitations": [
+        "Observed only for the inputs in this test"
+       ]
+      },
+      {
+       "id": "C-0021",
+       "level": "L1",
+       "statement": "New early exit: if `existing.isPresent()` (inside if (idempotencyKey != null)) -> return existing.get(); skips OrderRepository.save(..), Order.setStatus(..) on that path",
+       "limitations": []
+      },
+      {
+       "id": "C-0022",
+       "level": "L1",
+       "statement": "Reads from the database via OrderRepository.findByIdempotencyKey(..) only inside if (idempotencyKey != null)",
+       "limitations": []
+      },
+      {
+       "id": "C-0023",
+       "level": "L1",
+       "statement": "Mutates field OrderService.ordersPlaced",
+       "limitations": []
+      },
+      {
+       "id": "C-0024",
+       "level": "U",
+       "statement": "Writes shared mutable field OrderService.ordersPlaced of a singleton bean without synchronization; thread-safety not established",
+       "limitations": []
+      }
+     ]
+    },
+    {
+     "kind": "Method",
+     "name": "refund(orderId) \u2192 Order",
+     "title": "Method refund(orderId) \u2192 Order",
+     "status": "changed",
+     "startLine": 47,
+     "endLine": 61,
+     "meta": [
+      "@Transactional"
+     ],
+     "setup": false,
+     "testsPassing": [
+      "OrderServiceTest#refundOfRefundedOrderIsRejected"
+     ],
+     "testsFailing": [],
+     "flagged": [
+      {
+       "statement": "Catches RuntimeException around AuditLogger.record(..) and swallows it (no rethrow, no fallback value)",
+       "limitations": [
+        "Callers can no longer observe failures of AuditLogger.record(..)",
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+       ],
+       "lines": [
+        [
+         57,
+         59
+        ]
+       ]
+      }
+     ],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [
+      {
+       "severity": 1,
+       "text": "If AuditLogger.record() throws RuntimeException, the error is caught and not passed on, so the caller never finds out. Is that intended?",
+       "claims": [
+        "C-0026"
+       ]
+      },
+      {
+       "severity": 2,
+       "text": "Spring only applies @Transactional when the method is called from outside OrderService. Is it ever called from inside the class?",
+       "claims": [
+        "C-0028"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "line": 49,
+       "title": "repository.findById(orderId).orElseThrow(\u2026)",
+       "kind": "simple"
+      },
+      {
+       "line": 51,
+       "title": "Guard: if order.getStatus() != Order.Status.PAID \u2192 throw IllegalStateException",
+       "kind": "guard"
+      },
+      {
+       "line": 54,
+       "title": "order.setStatus(Order.Status.REFUNDED)",
+       "kind": "simple"
+      },
+      {
+       "line": 55,
+       "title": "Try audit.record(\"refund\", orderId); on RuntimeException \u2192 and carries on",
+       "kind": "try"
+      },
+      {
+       "line": 60,
+       "title": "Returns repository.save(order)",
+       "kind": "return"
+      }
+     ],
+     "addedLines": [
+      47,
+      51,
+      52,
+      53,
+      55,
+      57,
+      58,
+      59
+     ],
+     "evidence": [
+      {
+       "id": "C-0025",
+       "level": "L3",
+       "statement": "Behaviour change observed: test OrderServiceTest#refundOfRefundedOrderIsRejected fails on base and passes on head",
+       "limitations": [
+        "Observed only for the inputs in this test",
+        "Test also exercises OrderService.placeOrder(String, long, String, String)"
+       ]
+      },
+      {
+       "id": "C-0026",
+       "level": "L2",
+       "statement": "Catches RuntimeException around AuditLogger.record(..) and swallows it (no rethrow, no fallback value)",
+       "limitations": [
+        "Callers can no longer observe failures of AuditLogger.record(..)",
+        "Classifier is syntactic: logging-only blocks count as swallowing"
+       ]
+      },
+      {
+       "id": "C-0027",
+       "level": "L1",
+       "statement": "New early exit: if `order.getStatus() != Order.Status.PAID` -> throw IllegalStateException; skips Order.setStatus(..), AuditLogger.record(..), OrderRepository.save(..) on that path",
+       "limitations": []
+      },
+      {
+       "id": "C-0028",
+       "level": "L1",
+       "statement": "Now runs inside a transaction (@Transactional)",
+       "limitations": [
+        "Atomicity also depends on OrderRepository.save(..) joining the same transaction manager"
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "Method",
+     "name": "applyPromotion(pluginClass, amountCents) \u2192 long",
+     "title": "Method applyPromotion(pluginClass, amountCents) \u2192 long",
+     "status": "new",
+     "startLine": 63,
+     "endLine": 65,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [
+      {
+       "line": 64,
+       "title": "Returns plugins.load(pluginClass).applyAsLong(amountCents)",
+       "kind": "return"
+      }
+     ],
+     "addedLines": [
+      63,
+      64,
+      65
+     ],
+     "evidence": [
+      {
+       "id": "C-0017",
+       "level": "L1",
+       "statement": "New public method OrderService.applyPromotion(String, long)",
+       "limitations": []
+      },
+      {
+       "id": "C-0018",
+       "level": "L1",
+       "statement": "Calls DiscountPluginLoader.load(..) on every path",
+       "limitations": []
+      }
+     ]
+    },
+    {
+     "kind": "Method",
+     "name": "ordersPlaced() \u2192 long",
+     "title": "Method ordersPlaced() \u2192 long",
+     "status": "new",
+     "startLine": 67,
+     "endLine": 69,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [
+      {
+       "line": 68,
+       "title": "Returns ordersPlaced",
+       "kind": "return"
+      }
+     ],
+     "addedLines": [
+      67,
+      68,
+      69
+     ],
+     "evidence": [
+      {
+       "id": "C-0019",
+       "level": "L1",
+       "statement": "New public method OrderService.ordersPlaced()",
+       "limitations": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "src/main/java/com/acme/orders/web/OrderController.java",
+   "className": "OrderController",
+   "declaration": "@RestController public class OrderController",
+   "newFile": false,
+   "agentStatus": "verification_attempted_not_completed",
+   "removedMembers": [
+    "OrderController(OrderService)"
+   ],
+   "blocks": [
+    {
+     "kind": "Record",
+     "name": "CreateOrder",
+     "title": "Record CreateOrder",
+     "status": "same",
+     "startLine": 14,
+     "endLine": 14,
+     "meta": [],
+     "setup": true,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [],
+     "addedLines": [],
+     "evidence": []
+    },
+    {
+     "kind": "Fields",
+     "name": "orders, repository",
+     "title": "Fields orders, repository",
+     "status": "changed",
+     "startLine": 16,
+     "endLine": 17,
+     "meta": [],
+     "setup": true,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [],
+     "addedLines": [
+      17
+     ],
+     "evidence": []
+    },
+    {
+     "kind": "Constructor",
+     "name": "creates OrderController",
+     "title": "Constructor creates OrderController",
+     "status": "new",
+     "startLine": 19,
+     "endLine": 22,
+     "meta": [],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [
+      {
+       "severity": 2,
+       "text": "Building OrderController now also needs OrderRepository. Does all wiring and test setup that creates it still work?",
+       "claims": [
+        "C-0029"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "line": 20,
+       "title": "Stores orders, repository",
+       "kind": "simple"
+      }
+     ],
+     "addedLines": [
+      19,
+      20,
+      21,
+      22
+     ],
+     "evidence": [
+      {
+       "id": "C-0029",
+       "level": "L1",
+       "statement": "Constructor dependencies changed: OrderController(OrderService) -> OrderController(OrderService, OrderRepository)",
+       "limitations": []
+      }
+     ]
+    },
+    {
+     "kind": "Endpoint POST /orders",
+     "name": "handled by method create(body) \u2192 String",
+     "title": "Endpoint POST /orders handled by method create(body) \u2192 String",
+     "status": "changed",
+     "startLine": 24,
+     "endLine": 28,
+     "meta": [
+      "@RequestBody"
+     ],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": true,
+     "questions": [],
+     "steps": [
+      {
+       "line": 26,
+       "title": "orders.placeOrder(\u2026)",
+       "kind": "simple"
+      },
+      {
+       "line": 27,
+       "title": "Returns created.getId()",
+       "kind": "return"
+      }
+     ],
+     "addedLines": [
+      26,
+      27
+     ],
+     "evidence": []
+    },
+    {
+     "kind": "Endpoint GET /orders/{id}/status",
+     "name": "handled by method status(id) \u2192 String",
+     "title": "Endpoint GET /orders/{id}/status handled by method status(id) \u2192 String",
+     "status": "new",
+     "startLine": 30,
+     "endLine": 33,
+     "meta": [
+      "@PathVariable"
+     ],
+     "setup": false,
+     "testsPassing": [],
+     "testsFailing": [],
+     "flagged": [],
+     "unknowns": [],
+     "noEvidence": false,
+     "questions": [],
+     "steps": [
+      {
+       "line": 32,
+       "title": "Returns repository.findById(id).map(o -> o.getStatus().name()).orElse(\"NOT_FO\u2026",
+       "kind": "return"
+      }
+     ],
+     "addedLines": [
+      30,
+      31,
+      32,
+      33
+     ],
+     "evidence": [
+      {
+       "id": "C-0030",
+       "level": "L1",
+       "statement": "New HTTP endpoint GET /orders/{id}/status handled by OrderController.status(String)",
+       "limitations": []
+      },
+      {
+       "id": "C-0031",
+       "level": "L1",
+       "statement": "New public method OrderController.status(String)",
+       "limitations": []
+      },
+      {
+       "id": "C-0032",
+       "level": "L1",
+       "statement": "Reads from the database via OrderRepository.findById(..) on every path",
+       "limitations": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

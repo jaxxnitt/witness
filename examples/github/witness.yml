@@ -1,0 +1,23 @@
+# Copy to .github/workflows/witness.yml in your repository.
+# Then, in branch protection, mark the "witness" check as required so a flagged change cannot be merged.
+name: Witness
+on:
+  pull_request:
+    # labeled/unlabeled: re-run when a reviewer adds or removes the accept label
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # Witness compares against the base branch
+      - uses: jaxxnitt/witness@v0.3.0
+        with:
+          fail-on: high           # critical | high | medium | low | none
+          # accept-label: witness-accepted
+          # registry: "true"      # also check new dependencies exist (network)
