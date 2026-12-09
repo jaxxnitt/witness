@@ -218,10 +218,14 @@ def pair_functions(base_funcs, head_funcs):
 
 def syntax_detectors(changes, out, repo_files_text):
     by_path = {fc.path: fc for fc in changes}
+    # Special-casing means hard-coding the input of a test that already existed, to make it pass. A test
+    # added in the same change is just a test of the new code, so literals come from the base version only.
     test_literals = {}
     for fc in changes:
-        if fc.is_test and fc.head_mod is not None:
-            for f in fc.head_mod.functions:
+        if fc.is_test and fc.base_mod is not None:
+            for f in fc.base_mod.functions:
+                if f.facts is None:
+                    continue
                 for _, a, _w in f.facts["asserts"]:
                     for lit in re.findall(r"\"([^\"\n]{1,60})\"|'([^'\n]{1,60})'|\b(\d{3,})\b", a):
                         x = next(v for v in lit if v)

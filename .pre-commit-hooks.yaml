@@ -1,7 +1,7 @@
 # For https://pre-commit.com users:
 #   repos:
 #     - repo: https://github.com/jaxxnitt/witness
-#       rev: v0.3.0
+#       rev: v0.3.1
 #       hooks:
 #         - id: witness
 - id: witness
