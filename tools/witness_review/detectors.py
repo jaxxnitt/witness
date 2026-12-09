@@ -98,9 +98,20 @@ DESTRUCTIVE_SQL = re.compile(r"(?i)\b(drop\s+(table|column|database|schema|index
 SNAPSHOT = re.compile(r"(__snapshots__/|\.snap$|golden|(^|/)testdata/|(^|/)fixtures?/|\.approved\.|expected[_-]?output)", re.I)
 
 
+PROSE = re.compile(r"\.(md|markdown|mdx|rst|txt|adoc|asciidoc|html?|svg)$", re.I)
+STRING_LIT = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`")
+
+
+def in_string(line, m):
+    """True when a regex match lies entirely inside one string literal: code written as data
+    (a test fixture, an example, a log message), not code that runs."""
+    return any(a <= m.start() and m.end() <= b for a, b in ((x.start(), x.end()) for x in STRING_LIT.finditer(line)))
+
+
 def line_detectors(fc, out):
     """Checks on added and removed lines. fc: FileChange."""
     path, lang, test = fc.path, fc.lang, fc.is_test
+    prose = bool(PROSE.search(path))  # docs describe risky code; they don't run it
     cli = bool(re.search(r"__main__|argparse|click\.command|package main|fn main\(|cli|bin/|scripts?/", (fc.head or "") + path))
     removed_text = "\n".join(t for _, t in fc.removed)
     added_text = "\n".join(t for _, t in fc.added)
@@ -122,13 +133,15 @@ def line_detectors(fc, out):
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
                                    % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
                 break
-        if not test:
+        if not test and not prose:
             for rx, what, cwe in INJECTION:
-                if rx.search(t):
+                m = rx.search(t)
+                if m and not in_string(t, m):
                     out.append(finding("D-S1", "high", path, ln,
                                        "New code uses %s (%s): %s. Can any part of it come from user input?" % (what, cwe, code(s))))
                     break
-            if INSECURE.search(t):
+            m = INSECURE.search(t)
+            if m and not in_string(t, m):
                 out.append(finding("D-S3", "high", path, ln, "Security setting weakened: %s. Is this meant for production?" % code(s)))
         if fc.is_migration or MIGRATION.search(path):
             if DESTRUCTIVE_SQL.search(t):
@@ -140,7 +153,7 @@ def line_detectors(fc, out):
                                "Loose assertion: %s passes for almost any value. Should it check the actual result?" % code(s)))
         if L.TEST_CONFIG.search(path) and L.WEAKEN_TESTS.search(t):
             out.append(finding("D-T6", "high", path, ln, "Test or CI settings now skip or relax checks: %s. Was this asked for?" % code(s)))
-    if not test:
+    if not test and not prose:
         for ln, t in fc.removed:
             if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and not t.strip().startswith(("//", "#", "*", "/*")):
                 out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),

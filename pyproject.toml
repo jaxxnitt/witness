@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "witness-review"
-version = "0.3.1"
+version = "0.3.2"
 description = "Deterministic review of AI-agent code changes: catches deleted or weakened tests, removed checks, swallowed errors, false 'tests pass' claims and more, in 19 languages."
 readme = "README.md"
 license = { text = "Apache-2.0" }

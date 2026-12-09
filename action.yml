@@ -64,10 +64,15 @@ runs:
         if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
           git fetch --no-tags --quiet origin "$base" || git fetch --no-tags --quiet --unshallow origin || true
         fi
+        fail_on="$FAIL_ON"; note=""
+        # A force push rewrote history: the old tip is no longer an ancestor, and the branch point would
+        # pull in every rewritten commit. Review only the newest commit instead.
+        if [ -n "$PUSH_BEFORE" ] && [ "$base" = "$PUSH_BEFORE" ] && ! git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
+          base="HEAD~1"; note="History was rewritten by a force push, so only the newest commit was reviewed."
+        fi
         # Compare against the point the branch left the base, as a PR diff does.
         mb="$(git merge-base "$base" HEAD 2>/dev/null || echo "$base")"
 
-        fail_on="$FAIL_ON"; note=""
         if [ "$ACCEPTED" = "true" ]; then
           fail_on="none"; note="Findings accepted by a reviewer with the \`$ACCEPT_LABEL\` label."
         fi
