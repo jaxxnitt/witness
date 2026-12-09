@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  * Tools | Review This Change with Witness: runs the Witness engine on the working copy (against HEAD, or
  * the branch point when nothing is uncommitted), picks up the latest agent session, and shows the result.
  *
- * Until the engine ships inside the plugin (PRD v0.2 milestone M1) it calls the witness-review command,
+ * Until the engine ships inside the plugin, it calls the witness-review command,
  * found via -Dwitness.cli, the WITNESS_CLI environment variable, or witness-review on the PATH.
  */
 public final class ReviewChangeAction extends AnAction {
