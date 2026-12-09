@@ -169,3 +169,7 @@ eval/results/                   mutation-sensitivity results
 3. **Close the blind spots above.** Model argument values in delegations and config defaults, record the operator of each field update, and track interruption and other JDK concurrency calls.
 4. **Generated tests,** so L3 evidence does not depend on the change's own tests.
 5. **Human study.** Compare diff-first and VBE-first review on defect detection.
+
+## Licence
+
+Apache-2.0. See [`LICENSE`](LICENSE).
