@@ -470,3 +470,18 @@ class BehaviourMapTest(unittest.TestCase):
                 cli(["map", "--repo", d])
             self.assertIn("1 behaviour in 1 feature · 1 of 1 test mapped (100%)", buf.getvalue())
             self.assertIn("example  works", buf.getvalue())
+
+    def test_html_explains_every_number(self):
+        from witness_review import behaviour
+        m = self.build({"tests/test_a.py": "# behaviour: A | works\ndef test_a():\n    assert f() == 1\n\n"
+                                           "def test_b():\n    assert f() == 1\n"})
+        page = behaviour.render_html(m)
+        self.assertIn("50%", page)
+        self.assertIn("1 of 2 tests say in plain words what they check", page)
+        for word in ("examples", "rules", "nevers", "features", "behaviours"):
+            self.assertIn(word, page)
+        self.assertGreaterEqual(page.count('class="i"'), 9)
+        m["stamp"] = "abc"
+        self.assertIn("/stamp", behaviour.render_html(m, live=True))
+        self.assertNotIn("/stamp", page)
+
