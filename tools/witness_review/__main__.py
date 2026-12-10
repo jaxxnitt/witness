@@ -348,6 +348,11 @@ def main(argv=None):
 
 def cli(argv=None):
     """Console entry point: exit 2 when the gate fails, so git and CI stop."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["map"]:
+        from . import behaviour
+        behaviour.main(argv[1:])
+        return
     review = main(argv)
     sys.exit(2 if review and review["gate"]["failed"] else 0)
 

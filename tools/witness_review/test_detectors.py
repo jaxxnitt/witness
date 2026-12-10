@@ -379,3 +379,94 @@ class GateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BehaviourMapTest(unittest.TestCase):
+    """witness-review map: behaviours read from tags on tests."""
+
+    def build(self, files):
+        from witness_review import behaviour
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            write(d, files)
+            return behaviour.build_map(d)
+
+    def test_tags_in_three_languages(self):
+        m = self.build({
+            "tests/test_cart.py": textwrap.dedent('''\
+                import pytest
+
+                # behaviour: Checkout > Discounts | A discount code can't push the total below zero
+                def test_floor():
+                    assert total([5], 10) == 0
+
+                @pytest.mark.behaviour("Checkout > Discounts", "An expired code gives no discount")
+                def test_expired():
+                    assert total([5], "OLD") == 5
+
+                def test_untagged():
+                    assert True
+                '''),
+            "src/auth.test.ts": "describe('s', () => {\n  // behaviour: Auth > Sessions | An expired session is rejected\n"
+                                "  it('rejects', () => { expect(f()).toBe(false) })\n})\n",
+            "user_test.go": "package u\n\n// behaviour: Auth | A user can never read another user's invoice\n"
+                            "func TestIso(t *testing.T) { if leak() { t.Fatal(\"x\") } }\n",
+        })
+        claims = {(tuple(b["feature"]), b["claim"], b["kind"]) for b in m["behaviours"]}
+        self.assertEqual(claims, {
+            (("Checkout", "Discounts"), "A discount code can't push the total below zero", "never"),
+            (("Checkout", "Discounts"), "An expired code gives no discount", "example"),
+            (("Auth", "Sessions"), "An expired session is rejected", "example"),
+            (("Auth",), "A user can never read another user's invoice", "never"),
+        })
+        self.assertEqual((m["stats"]["tests"], m["stats"]["mappedTests"]), (5, 4))
+        self.assertEqual([t["name"] for t in m["unmapped"]], ["test_untagged"])
+
+    def test_rules_skips_orphans_and_shared_claims(self):
+        m = self.build({"tests/test_x.py": textwrap.dedent('''\
+            from hypothesis import given
+
+            # behaviour: Cart | The total equals the sum of the prices
+            @given(st.lists(st.integers()))
+            def test_sum(xs):
+                assert total(xs) == sum(xs)
+
+            # behaviour: Cart | The total equals the sum of the prices
+            def test_sum_example():
+                assert total([1, 2]) == 3
+
+            @pytest.mark.skip
+            # behaviour: Cart | Tax-exempt customers pay no tax
+            def test_exempt():
+                pass
+
+            x = 1  # not a test
+            # behaviour: Cart | a tag with no test under it
+            ''')})
+        by = {b["claim"]: b for b in m["behaviours"]}
+        self.assertEqual(by["The total equals the sum of the prices"]["kind"], "rule")
+        self.assertEqual(len(by["The total equals the sum of the prices"]["tests"]), 2)
+        self.assertTrue(by["Tax-exempt customers pay no tax"]["skippedOnly"])
+        self.assertEqual([o["spec"] for o in m["orphanTags"]], ["Cart | a tag with no test under it"])
+
+    def test_go_helpers_and_rust_attributes(self):
+        m = self.build({
+            "x_test.go": "package x\n\nfunc testHelper(t *testing.T) {}\n\n// behaviour: X | works\nfunc TestWorks(t *testing.T) { testHelper(t) }\n",
+            "tests/io.rs": "// behaviour: IO | reads to the end\n#[tokio::test(flavor = \"multi_thread\")]\nasync fn reads() {\n    assert!(read().await.is_ok());\n}\n\n"
+                           "#[test]\nfn plain() {\n    assert_eq!(1, 1);\n}\n\nfn helper() {}\n",
+        })
+        self.assertEqual(sorted(t["name"] for b in m["behaviours"] for t in b["tests"]), ["TestWorks", "reads"])
+        self.assertEqual([t["name"] for t in m["unmapped"]], ["plain"])
+
+    def test_cli_map_subcommand(self):
+        import io
+        import contextlib
+        from witness_review.__main__ import cli
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            write(d, {"tests/test_a.py": "# behaviour: A | works\ndef test_a():\n    assert f() == 1\n"})
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                cli(["map", "--repo", d])
+            self.assertIn("1 behaviour in 1 feature · 1 of 1 test mapped (100%)", buf.getvalue())
+            self.assertIn("example  works", buf.getvalue())
