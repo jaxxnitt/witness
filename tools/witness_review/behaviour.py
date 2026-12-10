@@ -13,12 +13,14 @@ or, in Python, with a pytest marker:
 Tags are plain comments, so tests need nothing from Witness to run.
 """
 import argparse
+import hashlib
 import html
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 
 from . import blocks
 from . import langs as L
@@ -248,6 +250,10 @@ def render_text(m, show_unmapped=False, width=None):
         else:
             out.append("%s in %s no behaviour describes yet (--unmapped lists them)." % (
                 _n(s["unmappedTests"], "test"), _n(len(files), "file")))
+    if m["behaviours"]:
+        out.append("")
+        out.append("example = checked with specific inputs · rule = checked for many generated inputs · "
+                   "never = must not happen · mapped = tests that carry a behaviour tag")
     return "\n".join(out) + "\n"
 
 
@@ -263,11 +269,45 @@ details{border-left:2px solid var(--line);margin:6px 0 6px 0;padding-left:14px}s
 .b{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)}.b:last-child{border-bottom:0}
 .k{font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid currentColor;flex:none;width:68px;text-align:center}
 .example{color:var(--ex)}.rule{color:var(--ru)}.never{color:var(--nv)}.claim{flex:1}.where{color:var(--mute);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;flex:none}
-.warn{color:var(--warn)}h2{font-size:16px;margin:28px 0 8px}.um{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
+.warn{color:var(--warn)}h2{font-size:16px;margin:28px 0 8px;display:flex;align-items:center;gap:6px}
+.i{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;margin-left:2px;
+border-radius:50%;border:1px solid var(--mute);background:transparent;color:var(--mute);font:italic 600 11px Georgia,serif;cursor:help;vertical-align:1px}
+.i:hover,.i:focus{color:var(--fg);border-color:var(--fg);outline:none}
+.i:hover::after,.i:focus::after{content:attr(data-tip);position:absolute;top:22px;left:-10px;z-index:9;width:280px;padding:10px 12px;border-radius:8px;
+background:var(--fg);color:var(--bg);font:400 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;white-space:normal;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.stat:nth-last-child(-n+3) .i:hover::after,.stat:nth-last-child(-n+3) .i:focus::after{left:auto;right:-10px}
+.legend{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 16px}.legend .k{width:auto;margin-left:10px}.legend .k:first-child{margin-left:0}
+.live{color:#16a34a;font-weight:600}.um{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
 """
 
 
-def render_html(m):
+TIPS = {
+    "behaviours": "A behaviour is one thing the code must do, written in plain words in a tag above a test. "
+                  "Several tests can check the same behaviour; it is counted once.",
+    "features": "The top-level areas behaviours are grouped under: the first part of a tag, before the first '>'.",
+    "mapped": "The share of this codebase's tests that carry a behaviour tag. {m} of {t} tests say in plain words "
+              "what they check. The other {u} still run, but nobody has written down what they protect, so you "
+              "would have to read their code to know.",
+    "example": "Checked with specific inputs and the exact output expected, e.g. total([5], discount=10) == 0. "
+               "Clear, but only covers the cases written down.",
+    "rule": "Checked for many generated inputs (property-based testing), e.g. 'for any list of prices, the total "
+            "equals their sum'. Stronger than examples: it covers cases nobody thought to write.",
+    "never": "Something that must never happen, e.g. a user reading another user's invoice. Recognised from "
+             "words like never, can't or must not in the claim.",
+    "skipped": "The only test for this behaviour is skipped, so nothing actually checks it right now.",
+    "unmapped": "Tests without a behaviour tag. They still run and still catch bugs, but the map can't tell you "
+                "what they protect. Tag them to make the map complete.",
+    "orphan": "A behaviour tag that isn't directly above a test, so no test checks it. Move it onto the test it "
+              "describes.",
+}
+
+
+def _i(key, **fmt):
+    return '<button class="i" type="button" aria-label="What does this mean?" data-tip="%s">i</button>' % (
+        html.escape(TIPS[key].format(**fmt), quote=True))
+
+
+def render_html(m, live=False):
     s = m["stats"]
     e = html.escape
 
@@ -280,40 +320,104 @@ def render_html(m):
                 t = b["tests"][0]
                 where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
                 tip = "\n".join("%s  (%s:%d)" % (x["name"], x["path"], x["line"]) for x in b["tests"])
-                parts.append('<div class="b"><span class="k %s">%s</span><span class="claim">%s%s</span>'
+                parts.append('<div class="b"><span class="k %s" title="%s">%s</span><span class="claim">%s%s</span>'
                              '<span class="where" title="%s">%s</span></div>' % (
-                                 b["kind"], b["kind"], e(b["claim"]),
-                                 ' <span class="warn">(skipped)</span>' if b["skippedOnly"] else "", e(tip), e(where)))
+                                 b["kind"], e(TIPS[b["kind"]], quote=True), b["kind"], e(b["claim"]),
+                                 ' <span class="warn">(skipped)</span>%s' % _i("skipped") if b["skippedOnly"] else "",
+                                 e(tip), e(where)))
             parts.append(walk({k: v for k, v in child.items() if k != "_"}))
             parts.append("</details>")
         return "".join(parts)
 
     pct = (100 * s["mappedTests"] // s["tests"]) if s["tests"] else 0
-    stats = [(s["behaviours"], "behaviours"), (s["features"], "features"), ("%d%%" % pct, "of tests mapped"),
-             (s["examples"], "examples"), (s["rules"], "rules"), (s["nevers"], "nevers")]
+    stats = [(s["behaviours"], "behaviours", _i("behaviours")),
+             (s["features"], "features", _i("features")),
+             ("%d%%" % pct, "of tests mapped", _i("mapped", m=s["mappedTests"], t=s["tests"], u=s["unmappedTests"])),
+             (s["examples"], "examples", _i("example")),
+             (s["rules"], "rules", _i("rule")),
+             (s["nevers"], "nevers", _i("never"))]
     files = {}
     for t in m["unmapped"]:
         files.setdefault(t["path"], []).append(t)
     unmapped = "".join('<div class="um">%s · %s</div>' % (e(p), e(", ".join(t["name"] for t in ts)))
                        for p, ts in files.items())
-    warns = "".join('<div class="warn">%s:%d — a behaviour tag that isn\'t directly above a test</div>' % (e(o["path"]), o["line"])
-                    for o in m["orphanTags"])
+    warns = "".join('<div class="warn">%s:%d — a behaviour tag that isn\'t directly above a test %s</div>' % (
+        e(o["path"]), o["line"], _i("orphan")) for o in m["orphanTags"])
     name = os.path.basename(m["root"].rstrip("/")) or m["root"]
+    when = time.strftime("%H:%M:%S")
+    live_js = """
+var stamp=%s;setInterval(function(){fetch('/stamp',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+if(t&&t!==stamp){sessionStorage.setItem('wq',document.getElementById('q').value);sessionStorage.setItem('wy',scrollY);location.reload()}}).catch(function(){})},1000);
+var q0=sessionStorage.getItem('wq');if(q0){document.getElementById('q').value=q0;f(q0)}
+var y0=sessionStorage.getItem('wy');if(y0)scrollTo(0,+y0);""" % json.dumps(m.get("stamp", "")) if live else ""
     return """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Behaviour map · %s</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head><body><main>
-<h1>Behaviour map</h1><p class="sub">%s — what this codebase must do, read from its tests.</p>
+<h1>Behaviour map</h1><p class="sub">%s — what this codebase must do, read from its tests. %s</p>
 <div class="stats">%s</div>
+<p class="legend"><span class="k example">example</span> specific inputs %s
+<span class="k rule">rule</span> many generated inputs %s <span class="k never">never</span> must not happen %s</p>
 <input id="q" placeholder="Filter behaviours…" oninput="f(this.value)">
 <div id="map">%s</div>%s
-<h2>Tests no behaviour describes yet (%d)</h2>%s
+<h2>Tests no behaviour describes yet (%d) %s</h2>%s
 </main><script>
 function f(q){q=q.toLowerCase();document.querySelectorAll('.b').forEach(function(b){b.style.display=b.textContent.toLowerCase().indexOf(q)<0?'none':''});
 document.querySelectorAll('#map details').forEach(function(d){d.style.display=(!q||Array.prototype.some.call(d.querySelectorAll('.b'),function(b){return b.style.display!=='none'}))?'':'none'})}
+%s
 </script></body></html>
 """ % (e(name), HTML_STYLE, e(name),
-       "".join('<div class="stat"><b>%s</b><span>%s</span></div>' % (v, l) for v, l in stats),
+       ('<span class="live">● Live, updated %s</span>' % when) if live else ('Generated %s.' % when),
+       "".join('<div class="stat"><b>%s</b><span>%s %s</span></div>' % (v, l, i) for v, l, i in stats),
+       _i("example"), _i("rule"), _i("never"),
        walk(_tree(m["behaviours"])) or '<p class="sub">No behaviours tagged yet.</p>', warns,
-       s["unmappedTests"], unmapped or '<p class="sub">None.</p>')
+       s["unmappedTests"], _i("unmapped"), unmapped or '<p class="sub">None.</p>', live_js)
+
+
+def stamp(root):
+    """Cheap fingerprint of the test files, so the live page reloads only when tests change."""
+    h = hashlib.sha1()
+    for p in sorted(list_files(root)):
+        if L.is_test_path(p) and L.language_of(p):
+            try:
+                st = os.stat(os.path.join(root, p))
+            except OSError:
+                continue
+            h.update(("%s:%d:%d;" % (p, st.st_mtime_ns, st.st_size)).encode())
+    return h.hexdigest()
+
+
+def serve(root, port):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/stamp"):
+                body, ctype = stamp(root).encode(), "text/plain"
+            elif self.path in ("/", "/index.html") or self.path.startswith("/?"):
+                m = build_map(root)
+                m["stamp"] = stamp(root)
+                body, ctype = render_html(m, live=True).encode(), "text/html; charset=utf-8"
+            elif self.path.startswith("/map.json"):
+                body, ctype = json.dumps(build_map(root), indent=2).encode(), "application/json"
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), H)
+    print("Behaviour map for %s\nOpen http://localhost:%d — it updates by itself whenever a test file changes. "
+          "Ctrl-C to stop." % (root, httpd.server_address[1]), flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 def repo_root(start):
@@ -332,8 +436,13 @@ def main(argv=None):
     ap.add_argument("--json", nargs="?", const="-", metavar="FILE", help="write the map as JSON (default: stdout)")
     ap.add_argument("--html", nargs="?", const="", metavar="FILE",
                     help="write a browsable page (default: <repo>/.witness/behaviours.html)")
+    ap.add_argument("--serve", nargs="?", const=8770, type=int, metavar="PORT",
+                    help="serve a live page that updates whenever a test changes (default port 8770)")
     a = ap.parse_args(argv)
     root = a.repo or repo_root(os.getcwd())
+    if a.serve is not None:
+        serve(os.path.abspath(root), a.serve)
+        return None
     m = build_map(root)
     if a.json:
         data = json.dumps(m, indent=2)
