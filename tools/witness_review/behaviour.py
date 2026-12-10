@@ -260,7 +260,7 @@ def _nodeid(t):
 
 def attach_measured(m, root):
     """If `witness-review verify` has run, replace each behaviour's estimated strength with the measured one:
-    how many planted bugs its tests caught, and how many holes (bugs no test caught) sit in the code they run.
+    how many fake bugs its tests caught, and how many gaps (fake bugs every test missed) sit in the code they run.
     A behaviour isn't blamed for bugs another test catches: the question is whether wrong code gets through."""
     from . import verify as V
     r = V.load(root)
@@ -268,24 +268,28 @@ def attach_measured(m, root):
         return
     muts = r["mutants"]
     base = lambda n: n.split("[", 1)[0]
+    gaps = sorted((x for x in muts if x["status"] == "missed"), key=lambda x: (x["path"], x["line"]))
+    for i, g in enumerate(gaps):
+        g["gap"] = i + 1
+        g["near"] = []
     for b in m["behaviours"]:
         ids = {_nodeid(t) for t in b["tests"] if not t["skipped"]}
         if not ids:
             continue
         reached = [x for x in muts if any(base(n) in ids for n in x["ran"])]
         caught = sum(1 for x in reached if any(base(n) in ids for n in x["caughtBy"]))
-        holes = [{k: x.get(k) for k in ("path", "line", "desc", "code", "function")}
-                 for x in reached if x["status"] == "missed"]
-        b["measured"] = {"reached": len(reached), "caught": caught, "holes": holes}
-        level = "one" if not caught else "few" if holes else "many"
-        label = "caught %d" % caught + (" · %s" % _n(len(holes), "hole") if holes else "")
+        mine = [x for x in reached if x["status"] == "missed"]
+        for g in mine:
+            g["near"].append(b["claim"])
+        b["measured"] = {"reached": len(reached), "caught": caught, "gaps": [g["gap"] for g in mine]}
+        level = "one" if not caught else "few" if mine else "many"
+        label = _n(caught, "bug caught", "bugs caught") + (" · %s" % _n(len(mine), "gap") if mine else "")
         b["strength"] = {"level": level, "cases": b["strength"]["cases"], "label": label,
                          "estimate": b["strength"]["label"]}
     caught = sum(x["status"] == "caught" for x in muts)
-    missed = [x for x in muts if x["status"] == "missed"]
     unreached = [x for x in muts if x["status"] == "unreached"]
     m["measured"] = {"created": r["created"], "seconds": r["seconds"], "planted": len(muts), "caught": caught,
-                     "missed": missed, "unreached": unreached, "failingBefore": r.get("failingBefore", []),
+                     "missed": gaps, "unreached": unreached, "failingBefore": r.get("failingBefore", []),
                      "stale": r["fingerprint"] != V.fingerprint(root, V.tracked_inputs(root))}
     s = m["stats"]
     lv = [b["strength"]["level"] for b in m["behaviours"]]
@@ -379,8 +383,8 @@ def render_text(m, show_unmapped=False, width=None):
     if m["behaviours"]:
         out.append("")
         if mz:
-            out.append("caught n: planted bugs this behaviour's tests caught · hole: a planted bug in code they run that no "
-                       "test caught · ● no holes  ◐ holes  ○ caught nothing  ✕ not checked")
+            out.append("n bugs caught: fake bugs this behaviour's tests caught · gap: a fake bug in code they run that "
+                       "every test missed · ● no gaps  ◐ gaps  ○ caught nothing  ✕ not checked")
         else:
             out.append("How strongly each behaviour is checked (an estimate from the test text; `witness-review verify` "
                        "measures it): ● many inputs (generated)  ◐ several cases  ○ one case  ✕ not checked · "
@@ -402,29 +406,48 @@ def _lock_note(b):
     return {"proposed": "  (proposed)", "changed": "  (CHANGED since approval)"}.get(b.get("lock"), "")
 
 
+def _md(text):
+    """Escape, and show `code` as code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+
+
 def _where(x):
     return "%s:%d%s" % (x["path"], x["line"], " in %s()" % x["function"] if x.get("function") else "")
 
 
+def intro(mz):
+    return ("Are these tests strong enough? Witness made %s (small mistakes, like `>` instead of `>=`) one at a "
+            "time, in a copy of the code, and ran the tests against each. %d %s caught: a test failed, as it should. "
+            "%s" % (_n(mz["planted"], "fake bug"), mz["caught"], "was" if mz["caught"] == 1 else "were",
+                    "%d got past every test. These are the gaps: mistakes that would ship without anyone noticing."
+                    % len(mz["missed"]) if mz["missed"] else "None got through."))
+
+
 def measured_text(mz):
-    out = []
-    pct = 100 * mz["caught"] // mz["planted"] if mz["planted"] else 0
-    out.append("Measured %s: planted %s; the tests caught %d (%d%%).%s" % (
-        mz["created"].replace("T", " ")[:16], _n(mz["planted"], "bug"), mz["caught"], pct,
-        " The code or tests changed since; run `witness-review verify` again." if mz["stale"] else ""))
+    out = [textwrap.fill(intro(mz), 110)]
+    out.append("(measured %s%s)" % (mz["created"].replace("T", " ")[:16],
+                                     "; the code or tests changed since, run `witness-review verify` again"
+                                     if mz["stale"] else ""))
     if mz["failingBefore"]:
-        out.append("! %s failed before any bug was planted, so %s left out." % (
+        out.append("! %s failed before any fake bug was made, so %s left out." % (
             _n(len(mz["failingBefore"]), "test"), "it was" if len(mz["failingBefore"]) == 1 else "they were"))
-    if mz["missed"]:
-        out.append("Bugs no test caught (%d) — each is a change a real mistake could make, and every test still passed:"
-                   % len(mz["missed"]))
-        w = max(len(_where(x)) for x in mz["missed"])
-        for x in mz["missed"]:
-            out.append("  %-*s  %-24s %s" % (w, _where(x), x["desc"], x["code"]))
+    for g in mz["missed"]:
+        out.append("")
+        out.append("Gap %d · %s" % (g["gap"], _where(g)))
+        out.append("  " + (g.get("says") or g["desc"]))
+        if g.get("after"):
+            out.append("    - " + g["before"].strip())
+            out.append("    + " + g["after"].strip())
+            out.append("    With this change every test still passes.")
+        if g.get("fix"):
+            out.append("  Fix: " + g["fix"])
+        if g.get("near"):
+            out.append("  Behaviours whose tests run this code: " + "; ".join(g["near"]))
     if mz["unreached"]:
-        fns = sorted({_where(dict(x, line=x["line"])).split(" in ")[-1] if x.get("function") else x["path"]
+        fns = sorted({(x["path"] + " " + x["function"] + "()") if x.get("function") else x["path"]
                       for x in mz["unreached"]})
-        out.append("Code no test runs (%s planted there): %s" % (_n(len(mz["unreached"]), "bug"), ", ".join(fns)))
+        out.append("")
+        out.append("Code no test runs at all: " + ", ".join(fns))
     return out
 
 
@@ -438,7 +461,7 @@ main{max-width:980px;margin:0 auto;padding:32px 24px 64px}h1{font-size:22px;marg
 input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font-size:15px;margin-bottom:16px}
 details{border-left:2px solid var(--line);margin:6px 0 6px 0;padding-left:14px}summary{cursor:pointer;font-weight:600;padding:4px 0}
 .b{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)}.b:last-child{border-bottom:0}
-.s{font-size:12px;font-weight:600;flex:none;width:96px;white-space:nowrap}.measured .s{width:136px}.s::before{display:inline-block;width:14px}
+.s{font-size:12px;font-weight:600;flex:none;width:96px;white-space:nowrap}.measured .s{width:172px}.s::before{display:inline-block;width:14px}
 .many{color:var(--ok)}.many::before{content:"●"}.few{color:var(--ex)}.few::before{content:"◐"}
 .one{color:var(--warn)}.one::before{content:"○"}.none{color:var(--bad)}.none::before{content:"✕"}.claim{flex:1}.where{color:var(--mute);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;flex:none}
 .warn{color:var(--warn)}h2{font-size:16px;margin:28px 0 8px;display:flex;align-items:center;gap:6px}
@@ -452,6 +475,12 @@ background:var(--fg);color:var(--bg);font:400 13px/1.45 -apple-system,BlinkMacSy
 .miss{font-size:12px;color:var(--bad);margin-top:2px}.miss code,.um code{font-size:12px;color:var(--mute)}.miss span{color:var(--mute)}
 .lk{font-size:11px;font-weight:600;border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}.lk.ok{padding:0}
 .lk.pr{color:var(--ex);border:1px solid var(--ex)}.lk.ch{color:#fff;background:var(--bad)}.lockbar{margin:-8px 0 16px;color:var(--mute);font-size:14px}
+.intro{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--ex);border-radius:8px;padding:12px 14px;margin:0 0 16px;font-size:14px}
+.gl{font-size:12px;margin-left:6px}.gl a,.intro a{color:var(--ex)}
+.gap{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;scroll-margin-top:16px}.gap:target{border-color:var(--ex)}
+.gh{font-size:13px;margin-bottom:4px}.says{font-weight:600}.diff{font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border-radius:6px;padding:8px 10px;margin:8px 0 2px;overflow-x:auto}
+.del{color:var(--bad)}.add{color:var(--ok)}.still,.near{color:var(--mute);font-size:13px}.fix{margin-top:6px;font-size:14px}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border-radius:4px;padding:0 3px}
 .live{color:#16a34a;font-weight:600}.um{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
 """
 
@@ -475,27 +504,21 @@ TIPS = {
     "one": "{n} checked with only one case: a single input and its expected result. Code can pass it by accident. "
            "Add another case, or a test over many inputs. An estimate from counting assertions in the test text.",
     "none": "{n} that nothing checks right now: the only test is skipped.",
-    "caught": "Witness planted {p} small bugs in the code, one at a time (`>` became `>=`, `max` became `min`, a "
-              "`raise` was removed…), in a copy of the project, and ran the tests that reach each one. {c} of them "
-              "made a test fail. A bug no test catches is a mistake an AI agent could make without anyone noticing.",
-    "all": "{n} tests run code in which every planted bug was caught by some test. Measured, not estimated.",
-    "weak": "{n} with a hole in the code their tests run (a planted bug that every test still passed with), or whose "
-            "tests caught no planted bug at all. Each hole is listed under the behaviour: a wrong version of the "
-            "code the tests would accept.",
-    "measured": "Measured by `witness-review verify`, which plants small bugs in the code one at a time and runs "
-                "the tests. caught n: how many planted bugs made this behaviour's tests fail. hole: a planted bug "
-                "in code these tests run that no test anywhere caught, so that wrong code would ship. Run it again "
+    "caught": "Witness made {p} fake bugs: small mistakes like `>` instead of `>=`, `max` instead of `min`, or a "
+              "deleted `raise`. One at a time, in a copy of the project, it ran the tests that reach each one. {c} "
+              "made a test fail, which is what you want. The rest are gaps: mistakes that would ship unnoticed.",
+    "all": "{n} tests run code where every fake bug was caught. If someone (or an AI) gets that code wrong, a "
+           "test will fail.",
+    "weak": "{n} whose tests run code with a gap in it: a fake bug that every test missed. Each gap is explained "
+            "below, with the exact change and the test that would close it.",
+    "measured": "Measured by `witness-review verify`. n bugs caught: how many fake bugs made this behaviour's tests "
+                "fail. gap: a fake bug in code these tests run that every test in the project missed. Run it again "
                 "after changing code or tests.",
-    "missedall": "Planted bugs that every test still passed with. Each is a concrete hole: write a test (tagged with "
-                 "its behaviour) that fails on it. Some can be harmless (a change that can't matter); mark that line "
-                 "`# pragma: no mutate`.",
-    "unreached": "Functions no test runs at all, so any bug in them goes unnoticed. If an agent wrote them and no "
-                 "behaviour asks for them, ask why they exist.",
-    "sealed": "Approved tests Witness moved out of the repository, into a folder the agent isn't allowed to read. "
-              "Their behaviours stay listed here, so the agent knows what the code must do, but not the exact cases "
-              "it will be judged on. They run in `witness-review check` and `verify`.",
-    "proposed": "Behaviours tagged in the tests but not approved by a person yet. Run `witness-review approve` in "
-                "a terminal to review them. Until then the agent may still change them.",
+    "missedall": "Each gap is a small change to the code that every test still passes with: a mistake that would "
+                 "ship unnoticed. Close it with a test (tagged with its behaviour) that fails on that change. If a "
+                 "change truly can't matter, end that line with `# pragma: no mutate`.",
+    "unreached": "Functions no test runs at all, so any mistake in them goes unnoticed. If an agent wrote them and "
+                 "no behaviour asks for them, ask why they exist.",
     "unmapped": "Tests without a behaviour tag. They still run and still catch bugs, but the map can't tell you "
                 "what they protect. Tag them to make the map complete.",
     "orphan": "A behaviour tag that isn't directly above a test, so no test checks it. Move it onto the test it "
@@ -525,8 +548,9 @@ def render_html(m, live=False):
                          "proposed": '<span class="lk pr">proposed</span>',
                          "changed": '<span class="lk ch">changed since approval</span>'}.get(b.get("lock"), "")
                 st = b["strength"]
-                missed = "".join('<div class="miss">hole: %s <code>%s</code> <span>%s</span></div>' % (
-                    e(x["desc"]), e(x["code"]), e(_where(x))) for x in (b.get("measured") or {}).get("holes", []))
+                gl = (b.get("measured") or {}).get("gaps", [])
+                missed = ('<span class="gl">see %s</span>' % ", ".join('<a href="#gap-%d">gap %d</a>' % (n, n) for n in gl)
+                          if gl else "")
                 parts.append('<div class="b"><span class="s %s">%s</span><span class="claim">%s %s%s</span>'
                              '<span class="where" title="%s">%s</span></div>' % (
                                  st["level"], e(st["label"]), e(b["claim"]), badge, missed, e(tip), e(where)))
@@ -547,25 +571,38 @@ def render_html(m, live=False):
                                  % _i("strength"))
     if mz:
         pct = 100 * mz["caught"] // mz["planted"] if mz["planted"] else 0
-        stats[3:] = [("%d%%" % pct, "of planted bugs caught", _i("caught", c=mz["caught"], p=mz["planted"])),
-                     (s["solid"], "with no holes", _i("all", n=_n(s["solid"], "behaviour's", "behaviours'"))),
-                     (s["nearHoles"] + s["catchNothing"], "with holes",
+        stats[3:] = [("%d%%" % pct, "of fake bugs caught", _i("caught", c=mz["caught"], p=mz["planted"])),
+                     (s["solid"], "with no gaps", _i("all", n=_n(s["solid"], "behaviour's", "behaviours'"))),
+                     (s["nearHoles"] + s["catchNothing"], "with gaps",
                       _i("weak", n=_n(s["nearHoles"] + s["catchNothing"], "behaviour", "behaviours"))),
                      (s["notChecked"], "not checked", _i("none", n=_n(s["notChecked"], "behaviour", "behaviours")))]
-        legend = ('<span class="s many">no holes</span><span class="s few">holes</span>'
+        legend = ('<span class="s many">no gaps</span><span class="s few">gaps</span>'
                   '<span class="s one">caught nothing</span><span class="s none">not checked</span> %s'
                   ' · measured %s%s' % (_i("measured"), e(mz["created"].replace("T", " ")[:16]),
                                         ' · <span class="warn">code changed since, run verify again</span>'
                                         if mz["stale"] else ""))
-        rows = "".join('<div class="um">%s · %s <code>%s</code></div>' % (e(_where(x)), e(x["desc"]), e(x["code"]))
-                       for x in mz["missed"])
+        cards = []
+        for g in mz["missed"]:
+            diff = ('<pre class="diff"><span class="del">- %s</span>\n<span class="add">+ %s</span></pre>'
+                    '<div class="still">With this change, every test still passes.</div>' % (
+                        e(g["before"].strip()), e(g["after"].strip())) if g.get("after") else "")
+            cards.append('<div class="gap" id="gap-%d"><div class="gh"><b>Gap %d</b> · <span class="um">%s</span></div>'
+                         '<div class="says">%s</div>%s%s%s</div>' % (
+                             g["gap"], g["gap"], e(_where(g)), _md(g.get("says") or g["desc"]), diff,
+                             '<div class="fix"><b>Fix:</b> %s</div>' % _md(g["fix"]) if g.get("fix") else "",
+                             '<div class="near">Behaviours whose tests run this code: %s</div>' % e("; ".join(g["near"]))
+                             if g.get("near") else ""))
         unreached = sorted({x["path"] + (" " + x["function"] + "()" if x.get("function") else "")
                             for x in mz["unreached"]})
-        measured_html = '<h2>Bugs no test caught (%d) %s</h2>%s' % (
-            len(mz["missed"]), _i("missedall"), rows or '<p class="sub">None: every planted bug made a test fail.</p>')
+        measured_html = '<h2 id="gaps">Gaps (%d) %s</h2>%s' % (
+            len(mz["missed"]), _i("missedall"), "".join(cards) or
+            '<p class="sub">None: every fake bug made a test fail.</p>')
         if unreached:
             measured_html += '<h2>Code no test runs (%d) %s</h2><div class="um">%s</div>' % (
                 len(unreached), _i("unreached"), e(", ".join(unreached)))
+        lead = '<div class="intro">%s <a href="#gaps">See the gaps ↓</a></div>' % _md(intro(mz))
+    else:
+        lead = ""
     lockbar = ""
     if m.get("lock"):
         lockbar = ('<p class="lockbar">🔒 <b>%d approved</b> · %s sealed away from the agent %s · %d proposed %s%s</p>'
@@ -588,7 +625,7 @@ var y0=sessionStorage.getItem('wy');if(y0)scrollTo(0,+y0);""" % json.dumps(m.get
     return """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Behaviour map · %s</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head><body><main>
 <h1>Behaviour map</h1><p class="sub">%s — what this codebase must do, read from its tests. %s</p>
-<div class="stats">%s</div>%s
+%s<div class="stats">%s</div>%s
 <p class="legend">%s</p>
 <input id="q" placeholder="Filter behaviours…" oninput="f(this.value)">
 <div id="map"%s>%s</div>%s%s
@@ -600,7 +637,7 @@ document.querySelectorAll('#map details').forEach(function(d){d.style.display=(!
 </script></body></html>
 """ % (e(name), HTML_STYLE, e(name),
        ('<span class="live">● Live, updated %s</span>' % when) if live else ('Generated %s.' % when),
-       "".join('<div class="stat"><b>%s</b><span>%s %s</span></div>' % (v, l, i) for v, l, i in stats),
+       lead, "".join('<div class="stat"><b>%s</b><span>%s %s</span></div>' % (v, l, i) for v, l, i in stats),
        lockbar,
        legend,
        ' class="measured"' if mz else "", walk(_tree(m["behaviours"])) or '<p class="sub">No behaviours tagged yet.</p>', warns, measured_html,

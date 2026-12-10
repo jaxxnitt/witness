@@ -555,7 +555,14 @@ class VerifyTest(unittest.TestCase):
             def legacy(x):
                 return x - 3  # pragma: no mutate
             ''')
-        descs = sorted((m["line"], m["desc"]) for m in verify.plant("m.py", src))
+        planted = verify.plant("m.py", src)
+        descs = sorted((m["line"], m["desc"]) for m in planted)
+        says = {(m["line"], m["desc"]): m["says"] for m in planted}
+        self.assertEqual(says[(8, "`>` → `>=`")], "No test tries the edge case where `a` is exactly `b`.")
+        self.assertEqual(says[(9, "removed `raise`")],
+                         "No test checks that check() raises `ValueError` here: deleting the `raise` goes unnoticed.")
+        self.assertEqual(says[(13, "`'0.08'` → `'1.08'`")], "No test checks the number '0.08' in "
+                         "`(x * Decimal('0.08')).quantize(Decimal('1'))` ('0.08').")
         self.assertEqual(descs, [(8, "`>` → `>=`"), (8, "`and` → `or`"), (8, "removed `not`"), (9, "removed `raise`"),
                                  (10, "`+` → `-`"), (10, "`0` → `1`"), (10, "`1` → `2`"), (10, "`max(` → `min(`"),
                                  (10, "`return …` → `return None`"), (13, "`'0.08'` → `'1.08'`"), (13, "`*` → `/`"),
@@ -610,10 +617,17 @@ class VerifyTest(unittest.TestCase):
             self.assertEqual(by["A price is never negative"]["strength"]["level"], "many")
             fee_b = by["The fee is twice the count"]
             self.assertEqual(fee_b["strength"]["level"], "few")
-            self.assertEqual(sorted(h["desc"] for h in fee_b["measured"]["holes"]), ["`*` → `/`", "`2` → `3`"])
+            gaps = {g["gap"]: g for g in m["measured"]["missed"]}
+            self.assertEqual(sorted(gaps[n]["desc"] for n in fee_b["measured"]["gaps"]), ["`*` → `/`", "`2` → `3`"])
+            self.assertEqual(fee_b["strength"]["label"], "1 bug caught · 2 gaps")
+            says = sorted(g["says"] for g in gaps.values())
+            self.assertEqual(says, ["No test checks the number 2 in `n * 2` (2).",
+                                    "No test notices if `n * 2` were `n / 2`."])
             self.assertFalse(m["measured"]["stale"])
-            self.assertIn("Bugs no test caught (2)", behaviour.render_text(m))
-            self.assertIn("hole:", behaviour.render_html(m))
+            text = behaviour.render_text(m)
+            self.assertIn("Gap 2 · app/calc.py:5 in fee()", text)
+            self.assertIn("    + return n / 2", text)
+            self.assertIn('id="gap-1"', behaviour.render_html(m))
             with open(os.path.join(d, "app/calc.py"), "a") as fh:
                 fh.write("\n")
             self.assertTrue(behaviour.build_map(d)["measured"]["stale"])
