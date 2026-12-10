@@ -164,14 +164,117 @@ def enclosing(spans, line):
     return best
 
 
+def _src(node, n=60):
+    try:
+        t = ast.unparse(node)
+    except Exception:
+        return "…"
+    t = re.sub(r"\s+", " ", t)
+    return t if len(t) <= n else t[: n - 1] + "…"
+
+
+def _value_name(node, parents):
+    """A readable name for where a constant lives: CODES["FIVEOFF"]["amount"], the default of a parameter, a
+    variable it's assigned to, or the expression around it."""
+    up = parents.get(id(node))
+    if isinstance(up, ast.Dict) and any(k is node for k in up.keys):
+        owner = parents.get(id(up))
+        return "the key %s%s" % (_src(node, 20), " in `%s`" % _src(owner.targets[0], 30)
+                                 if isinstance(owner, ast.Assign) and len(owner.targets) == 1 else "")
+    keys, cur = [], node
+    while isinstance(parents.get(id(cur)), ast.Dict):
+        d = parents[id(cur)]
+        if not any(v is cur for v in d.values):
+            break
+        k = d.keys[[i for i, v in enumerate(d.values) if v is cur][0]]
+        if k is None:
+            break
+        keys.append("[%s]" % _src(k, 30))
+        cur = d
+    up = parents.get(id(cur))
+    while not keys and (isinstance(up, ast.UnaryOp) or (isinstance(up, ast.Call) and len(up.args) == 1
+                                                         and not up.keywords)):  # RATE = Decimal("0.08"), X = -1
+        cur, up = up, parents.get(id(up))
+    if isinstance(up, ast.Assign) and len(up.targets) == 1 and up.value is cur:
+        return "the value of `%s`" % (_src(up.targets[0], 30) + "".join(reversed(keys)))
+    if isinstance(up, ast.AnnAssign) and up.value is cur:
+        return "the value of `%s`" % (_src(up.target, 30) + "".join(reversed(keys)))
+    if keys:
+        return "the value at `%s`" % "".join(reversed(keys))
+    if isinstance(up, ast.arguments):
+        pos = up.posonlyargs + up.args
+        for arg, dflt in list(zip(pos[len(pos) - len(up.defaults):], up.defaults)) + list(zip(up.kwonlyargs, up.kw_defaults)):
+            if dflt is cur:
+                fn = parents.get(id(up))
+                return "the default `%s=%s`%s" % (arg.arg, _src(cur), " of %s()" % fn.name if hasattr(fn, "name") else "")
+    expr = node
+    while isinstance(parents.get(id(expr)), ast.expr):
+        expr = parents[id(expr)]
+    return "the number %s in `%s`" % (_src(node), _src(expr))
+
+
+def explain(node, parents, func, desc, new=None):
+    """(says, fix): what a gap means and what test would close it, in plain words."""
+    fn = "%s()" % func if func else "this code"
+    if isinstance(node, ast.Compare):
+        j = int(desc.startswith("`")) and 0
+        for j, op in enumerate(node.ops):
+            if "`%s`" % SYM[type(op)] in desc:
+                break
+        left = node.left if j == 0 else node.comparators[j - 1]
+        right = node.comparators[j]
+        l, r, op = _src(left, 40), _src(right, 40), node.ops[j]
+        if isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
+            return ("No test tries the edge case where `%s` is exactly `%s`." % (l, r),
+                    "Add a test where `%s` equals `%s`, and check the result." % (l, r))
+        return ("No test notices if the check `%s` were reversed to `%s`." % (_src(node, 50), new or "…"),
+                "Add tests for both outcomes: one where `%s %s %s` holds and one where it doesn't." % (l, SYM[type(op)], r))
+    if isinstance(node, ast.Constant) and isinstance(parents.get(id(node)), ast.Return):
+        return ("No test checks that %s returns exactly %s here." % (fn, _src(node, 30)),
+                "Add a test that reaches this `return` and checks the result.")
+    if isinstance(node, ast.Constant):
+        v = _src(node, 30)
+        where = _value_name(node, parents)
+        if where.startswith("the default"):
+            return ("No test checks %s." % where, "Add a test that relies on that default and checks the result.")
+        return ("No test checks %s (%s)." % (where, v) if not where.startswith("the key") else
+                "No test depends on %s." % where,
+                "Add a test whose expected result depends on it being %s." % v)
+    if isinstance(node, ast.Return):
+        return ("No test checks what %s returns here." % fn, "Add a test that checks the result of %s exactly." % fn)
+    if isinstance(node, ast.Raise):
+        exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+        e = _src(exc, 30) if exc is not None else "the error"
+        return ("No test checks that %s raises `%s` here: deleting the `raise` goes unnoticed." % (fn, e),
+                "Add a test that expects `%s` (for example with `pytest.raises(%s)`)." % (e, e))
+    if isinstance(node, ast.UnaryOp):
+        return ("No test notices if the `not` in `%s` is dropped." % _src(node, 50),
+                "Add tests for both outcomes of `%s`." % _src(node.operand, 50))
+    if isinstance(node, ast.BoolOp):
+        return ("No test notices if `%s` were `%s`." % (_src(node, 60), new or "…"),
+                "Add a test where one of the conditions is true and the other false.")
+    return ("No test notices if `%s` were `%s`." % (_src(node, 60), new or "…"),
+            "Add a test with inputs where the two give different results.")
+
+
+def _after_line(line, node, new_text):
+    """The source line with node's text replaced, when node fits on one line; else None."""
+    if getattr(node, "end_lineno", None) != node.lineno:
+        return None
+    raw = line.encode()
+    return (raw[:node.col_offset] + new_text.encode() + raw[node.end_col_offset:]).decode(errors="replace")
+
+
 def plant(path, source):
-    """Every bug that can be planted in one file: dicts with where it is, what it changes, and the mutated source."""
+    """Every bug that can be planted in one file: dicts with where it is, what it changes, what it means, and the
+    mutated source."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return []
     spans = functions(tree)
     lines = source.splitlines()
+    parents = {id(c): n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
     quantized = {id(c) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                  and n.func.attr == "quantize" for a in n.args + [k.value for k in n.keywords]
                  for c in ast.walk(a) if isinstance(c, ast.Constant)}
@@ -184,18 +287,29 @@ def plant(path, source):
             if line is None or (line <= len(lines) and NO_MUTATE.search(lines[line - 1])):
                 continue
             fresh = ast.parse(source)
+            after = new_src = None
             for k2, (n2, p2, f2, i2) in enumerate(_walk(fresh)):
                 if k2 == k:
                     for sub2, _, apply in _candidates(n2, p2):
                         if sub2 == sub:
                             apply(n2, p2, f2, i2)
+                    new = getattr(p2, f2) if i2 is None else getattr(p2, f2)[i2]
+                    new_src = _src(new, 60)
+                    text = lines[line - 1] if line <= len(lines) else ""
+                    if isinstance(new, ast.Pass):
+                        after = text[:len(text) - len(text.lstrip())] + "pass  # the raise is gone"
+                    else:
+                        after = _after_line(text, node, _src(new, 400))
                     break
             try:
                 mutated = ast.unparse(ast.fix_missing_locations(fresh))
             except Exception:
                 continue
             fn = enclosing(spans, line)
+            says, fix = explain(node, parents, fn[2] if fn else None, desc, new_src)
             out.append({"path": path, "line": line, "desc": desc, "code": lines[line - 1].strip() if line <= len(lines) else "",
+                        "before": lines[line - 1] if line <= len(lines) else "", "after": after,
+                        "says": says, "fix": fix,
                         "function": fn[2] if fn else None, "functionLine": fn[0] if fn else None, "source": mutated})
     return out
 
