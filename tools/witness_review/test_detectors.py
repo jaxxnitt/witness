@@ -617,3 +617,131 @@ class VerifyTest(unittest.TestCase):
             with open(os.path.join(d, "app/calc.py"), "a") as fh:
                 fh.write("\n")
             self.assertTrue(behaviour.build_map(d)["measured"]["stale"])
+
+
+class LockTest(unittest.TestCase):
+    """witness-review approve / check: approved tests are locked, some sealed away."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = os.path.join(self.tmp.name, "repo")
+        os.environ["WITNESS_SEALED_DIR"] = os.path.join(self.tmp.name, "sealed")
+        subprocess.run(["git", "init", "-q", self.d], check=True)
+        tests = "from app.calc import clamp, fee\n\n"
+        for i in range(10):
+            tests += "\n# behaviour: Pricing | Rule %d\ndef test_rule_%d():\n    assert clamp(%d) == %d\n\n" % (i, i, i, i)
+        tests += "\n# behaviour: Pricing | Fee doubles\ndef test_fee():\n    assert fee(2) == 4\n"
+        write(self.d, {"app/__init__.py": "", "app/calc.py": "def clamp(x):\n    return max(0, x)\n\n"
+                                                                "def fee(n):\n    return n * 2\n",
+                       "tests/test_calc.py": tests})
+
+    def tearDown(self):
+        os.environ.pop("WITNESS_SEALED_DIR", None)
+        self.tmp.cleanup()
+
+    def approve(self, answer="y"):
+        import random
+        from witness_review import lock
+        return lock.approve(self.d, lambda *a: answer, rng=random.Random(1), log=lambda s: None)
+
+    def test_approve_locks_and_seals(self):
+        from witness_review import behaviour, lock
+        r = self.approve()
+        self.assertEqual(r["accepted"], 11)
+        self.assertEqual(len(r["sealed"]), 3)  # 30% of 11
+        with open(os.path.join(self.d, "tests/test_calc.py")) as fh:
+            visible = fh.read()
+        for e in r["sealed"]:
+            self.assertNotIn("def %s(" % e["name"], visible)  # gone from the repository
+        st = lock.status(self.d)
+        self.assertEqual((st["problems"], st["proposed"], st["signature"]), ([], [], True))
+        self.assertEqual(len(st["approved"]) + len(st["sealed"]), 11)
+        mods = lock.sealed_modules(st)
+        self.assertEqual(len(mods), 3)
+        for src in mods.values():
+            self.assertEqual(src.count("def test_"), 1)
+            compile(src, "sealed.py", "exec")
+        m = behaviour.build_map(self.d)
+        self.assertEqual((m["stats"]["behaviours"], m["stats"]["approved"], m["stats"]["sealedTests"]), (11, 11, 3))
+
+    def test_changes_are_caught(self):
+        from witness_review import lock
+        self.approve()
+        st = lock.status(self.d)
+        victim = st["approved"][0]
+        path = os.path.join(self.d, victim["path"])
+        with open(path) as fh:
+            src = fh.read()
+        with open(path, "w") as fh:
+            fh.write(src.replace(victim["text"], victim["text"].replace("==", ">=")))
+        kinds = [(p["kind"], p["name"]) for p in lock.status(self.d)["problems"]]
+        self.assertEqual(kinds, [("changed", victim["name"])])
+        # a new tagged test is proposed, not a problem
+        with open(path, "a") as fh:
+            fh.write("\n\n# behaviour: Pricing | New\ndef test_new():\n    assert fee(1) == 2\n")
+        st = lock.status(self.d)
+        self.assertEqual([e["name"] for e in st["proposed"]], ["test_new"])
+        # hand-editing the lock breaks its signature
+        lp = lock.lock_path(self.d)
+        with open(lp) as fh:
+            text = fh.read()
+        with open(lp, "w") as fh:
+            fh.write(text.replace('"claim": "Fee doubles"', '"claim": "Fee triples"'))
+        self.assertIn("lock-edited", [p["kind"] for p in lock.status(self.d)["problems"]])
+
+    def test_reapproval_accepts_a_change(self):
+        from witness_review import lock
+        self.approve()
+        st = lock.status(self.d)
+        victim = st["approved"][0]
+        path = os.path.join(self.d, victim["path"])
+        with open(path) as fh:
+            src = fh.read()
+        with open(path, "w") as fh:
+            fh.write(src.replace(victim["text"], victim["text"] + "\n    assert clamp(-1) == 0"))
+        seen = []
+
+        def decide(kind, feature, claim, entries, problems):
+            seen.append((kind, claim, bool(problems and problems[0].get("diff"))))
+            return "y"
+        lock.approve(self.d, decide)
+        self.assertEqual(seen, [("changed", victim["behaviours"][0][1], True)])
+        self.assertEqual(lock.status(self.d)["problems"], [])
+
+    def test_review_flags_locked_test_edits(self):
+        self.approve()
+        subprocess.run(["git", "-C", self.d, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", self.d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"], check=True)
+        path = os.path.join(self.d, "tests/test_calc.py")
+        with open(path) as fh:
+            src = fh.read()
+        with open(path, "w") as fh:
+            fh.write(src.replace("assert fee(2) == 4", "assert fee(2) > 0") if "def test_fee" in src
+                     else src.replace("== 0\n", ">= 0\n", 1))
+        out = os.path.join(self.tmp.name, "review.json")
+        main(["--repo", self.d, "--session", "none", "--out", out])
+        with open(out) as fh:
+            r = json.load(fh)
+        found = [x for x in r["findings"] if x["detector"] == "locked-behaviour"]
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["severity"], "critical")
+
+    def test_check_runs_sealed_tests(self):
+        py = _python_with_pytest()
+        if not py:
+            self.skipTest("no Python with pytest (set WITNESS_TEST_PYTHON)")
+        from witness_review import lock
+        r = self.approve()
+        res = lock.check(self.d, python=py)
+        self.assertTrue(lock.passed(res))
+        # break the code so that only a sealed test notices
+        e = r["sealed"][0]
+        n = int(e["name"].split("_")[-1]) if e["name"].startswith("test_rule_") else None
+        if n is None:
+            self.skipTest("the sealed sample didn't include a rule test")
+        with open(os.path.join(self.d, "app/calc.py"), "w") as fh:
+            fh.write("def clamp(x):\n    return -1 if x == %d else max(0, x)\n\ndef fee(n):\n    return n * 2\n" % n)
+        res = lock.check(self.d, python=py)
+        self.assertFalse(lock.passed(res))
+        self.assertEqual([x for x in res["failed"] if "sealed" not in x], [])  # the visible tests all pass
+        self.assertIn("1 of 11 approved behaviours fails", lock.render_check(res))
