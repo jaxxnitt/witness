@@ -353,6 +353,10 @@ def cli(argv=None):
         from . import behaviour
         behaviour.main(argv[1:])
         return
+    if argv[:1] == ["verify"]:
+        from . import verify
+        verify.main(argv[1:])
+        return
     review = main(argv)
     sys.exit(2 if review and review["gate"]["failed"] else 0)
 
