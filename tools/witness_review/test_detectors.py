@@ -412,12 +412,12 @@ class BehaviourMapTest(unittest.TestCase):
             "user_test.go": "package u\n\n// behaviour: Auth | A user can never read another user's invoice\n"
                             "func TestIso(t *testing.T) { if leak() { t.Fatal(\"x\") } }\n",
         })
-        claims = {(tuple(b["feature"]), b["claim"], b["kind"]) for b in m["behaviours"]}
+        claims = {(tuple(b["feature"]), b["claim"], b["strength"]["level"]) for b in m["behaviours"]}
         self.assertEqual(claims, {
-            (("Checkout", "Discounts"), "A discount code can't push the total below zero", "never"),
-            (("Checkout", "Discounts"), "An expired code gives no discount", "example"),
-            (("Auth", "Sessions"), "An expired session is rejected", "example"),
-            (("Auth",), "A user can never read another user's invoice", "never"),
+            (("Checkout", "Discounts"), "A discount code can't push the total below zero", "one"),
+            (("Checkout", "Discounts"), "An expired code gives no discount", "one"),
+            (("Auth", "Sessions"), "An expired session is rejected", "one"),
+            (("Auth",), "A user can never read another user's invoice", "one"),
         })
         self.assertEqual((m["stats"]["tests"], m["stats"]["mappedTests"]), (5, 4))
         self.assertEqual([t["name"] for t in m["unmapped"]], ["test_untagged"])
@@ -444,7 +444,8 @@ class BehaviourMapTest(unittest.TestCase):
             # behaviour: Cart | a tag with no test under it
             ''')})
         by = {b["claim"]: b for b in m["behaviours"]}
-        self.assertEqual(by["The total equals the sum of the prices"]["kind"], "rule")
+        self.assertEqual(by["The total equals the sum of the prices"]["strength"]["label"], "many inputs")
+        self.assertEqual(by["Tax-exempt customers pay no tax"]["strength"]["label"], "not checked")
         self.assertEqual(len(by["The total equals the sum of the prices"]["tests"]), 2)
         self.assertTrue(by["Tax-exempt customers pay no tax"]["skippedOnly"])
         self.assertEqual([o["spec"] for o in m["orphanTags"]], ["Cart | a tag with no test under it"])
@@ -469,7 +470,7 @@ class BehaviourMapTest(unittest.TestCase):
             with contextlib.redirect_stdout(buf):
                 cli(["map", "--repo", d])
             self.assertIn("1 behaviour in 1 feature · 1 of 1 test mapped (100%)", buf.getvalue())
-            self.assertIn("example  works", buf.getvalue())
+            self.assertIn("○ 1 case       works", buf.getvalue())
 
     def test_html_explains_every_number(self):
         from witness_review import behaviour
@@ -478,10 +479,45 @@ class BehaviourMapTest(unittest.TestCase):
         page = behaviour.render_html(m)
         self.assertIn("50%", page)
         self.assertIn("1 of 2 tests say in plain words what they check", page)
-        for word in ("examples", "rules", "nevers", "features", "behaviours"):
+        for word in ("checked with many inputs", "checked with one case", "not checked", "features", "behaviours"):
             self.assertIn(word, page)
-        self.assertGreaterEqual(page.count('class="i"'), 9)
+        self.assertGreaterEqual(page.count('class="i"'), 7)
         m["stamp"] = "abc"
         self.assertIn("/stamp", behaviour.render_html(m, live=True))
         self.assertNotIn("/stamp", page)
+
+    def test_strength_counts_cases(self):
+        m = self.build({"tests/test_s.py": textwrap.dedent('''\
+            import pytest
+
+            # behaviour: S | three asserts
+            def test_three():
+                assert f(1) == 1
+                assert f(2) == 2
+                assert f(3) == 3
+
+            # behaviour: S | parametrized twice over two asserts
+            @pytest.mark.parametrize("x", [1, 2])
+            def test_param(x):
+                assert f(x) == x
+                assert g(x) == x
+
+            # behaviour: S | raises once
+            def test_raises():
+                with pytest.raises(ValueError):
+                    f(-1)
+
+            # behaviour: S | one skipped and one live test
+            @pytest.mark.skip
+            def test_skipped():
+                assert f(0) == 0
+
+            # behaviour: S | one skipped and one live test
+            def test_live():
+                assert f(5) == 5
+            ''')})
+        by = {b["claim"]: b["strength"]["label"] for b in m["behaviours"]}
+        self.assertEqual(by, {"three asserts": "3 cases", "parametrized twice over two asserts": "4 cases",
+                              "raises once": "1 case", "one skipped and one live test": "1 case"})
+        self.assertEqual(m["stats"]["oneCase"], 2)
 

@@ -13,6 +13,7 @@ or, in Python, with a pytest marker:
 Tags are plain comments, so tests need nothing from Witness to run.
 """
 import argparse
+import ast
 import hashlib
 import html
 import json
@@ -20,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 import time
 
 from . import blocks
@@ -35,7 +37,10 @@ MARKER = re.compile(r"@pytest\.mark\.behaviou?r\(\s*(['\"])(?P<feature>.+?)\1\s*
 FEATURE_SPLIT = re.compile(r"\s*(?:>|›|»)\s*")
 RULE_TEST = re.compile(r"@given\b|@hypothesis\.|\bfc\.(assert|property|asyncProperty)\b|\bproptest!|\bquickcheck\b|"
                        r"@Property\b|@ForAll\b|\bforAll\s*\(|\brapid\.Check\b|\bgopter\b|\bprop_\w+\s*\(")
-NEVER_CLAIM = re.compile(r"\b(never|cannot|can't|can not|must not|mustn't|is not allowed|are not allowed|may not)\b", re.I)
+ASSERT_START = re.compile(r"^\s*(assert\b|self\.assert\w*\(|self\.fail\(|assert\w*!\(|(await\s+)?expect\(|assert\.\w+\(|"
+                          r"require\.\w+\(|Assert\.\w+\(|Assertions\.\w+\(|assert[A-Z]\w*\(|XCTAssert\w*\(|"
+                          r"with\s+pytest\.raises\b|with\s+self\.assertRaises\b|pytest\.raises\()")
+ASSERT_ANY = re.compile(r"\bt\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)\(")
 UNGROUPED = "Ungrouped"
 
 
@@ -49,12 +54,41 @@ def parse_spec(spec):
     return (path or [UNGROUPED]), claim.strip()
 
 
-def kind_of(claim, test_text):
-    if RULE_TEST.search(test_text or ""):
-        return "rule"
-    if NEVER_CLAIM.search(claim):
-        return "never"
-    return "example"
+def parametrize_rows(header):
+    """Rows in pytest.mark.parametrize decorators (multiplied), 1 if none or unreadable."""
+    if "parametrize" not in (header or ""):
+        return 1
+    try:
+        tree = ast.parse(textwrap.dedent(header).rstrip() + " pass\n")
+    except SyntaxError:
+        return 1
+    rows = 1
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "parametrize" and len(node.args) >= 2:
+            if isinstance(node.args[1], (ast.List, ast.Tuple)):
+                rows *= max(1, len(node.args[1].elts))
+    return rows
+
+
+def checks_of(f):
+    """(generated, cases): whether the test runs on generated inputs, and how many cases it checks."""
+    text = f.text or ""
+    if RULE_TEST.search(text):
+        return True, 0
+    body = text[len(getattr(f, "header", "") or ""):]
+    asserts = sum(1 for line in body.splitlines() if ASSERT_START.match(line) or ASSERT_ANY.search(line))
+    return False, max(1, asserts) * parametrize_rows(getattr(f, "header", ""))
+
+
+def strength(tests):
+    """How strongly a behaviour is checked, from the tests that check it (skipped tests check nothing)."""
+    live = [t for t in tests if not t["skipped"]]
+    if not live:
+        return {"level": "none", "cases": 0, "label": "not checked"}
+    if any(t["generated"] for t in live):
+        return {"level": "many", "cases": None, "label": "many inputs"}
+    n = sum(t["cases"] for t in live)
+    return {"level": "one" if n == 1 else "few", "cases": n, "label": _n(n, "case")}
 
 
 def list_files(root):
@@ -129,9 +163,11 @@ def scan_file(path, source):
         for m in MARKER.finditer(getattr(f, "header", "") or ""):
             entries.append(([p for p in FEATURE_SPLIT.split(m.group("feature").strip()) if p] or [UNGROUPED],
                             m.group("claim").strip()))
-        test = {"path": path, "line": f.start, "name": f.qual, "skipped": bool(getattr(f, "skipped", False))}
+        generated, cases = checks_of(f)
+        test = {"path": path, "line": f.start, "name": f.qual, "skipped": bool(getattr(f, "skipped", False)),
+                "generated": generated, "cases": cases}
         for feature, claim in entries:
-            tagged.append({"feature": feature, "claim": claim, "kind": kind_of(claim, f.text), "test": test})
+            tagged.append({"feature": feature, "claim": claim, "test": test})
         test["mapped"] = bool(entries)
     orphans = [{"path": path, "line": i + 1, "spec": TAG.match(l).group("spec")}
                for i, l in enumerate(lines) if TAG.match(l) and (i + 1) not in used]
@@ -154,9 +190,7 @@ def build_map(root):
         file_tests = {}
         for t in tagged:
             key = (tuple(t["feature"]), t["claim"].lower())
-            b = behaviours.setdefault(key, {"feature": t["feature"], "claim": t["claim"], "kind": t["kind"], "tests": []})
-            if t["kind"] == "rule":
-                b["kind"] = "rule"
+            b = behaviours.setdefault(key, {"feature": t["feature"], "claim": t["claim"], "tests": []})
             b["tests"].append({k: v for k, v in t["test"].items() if k != "mapped"})
             file_tests[(t["test"]["path"], t["test"]["line"], t["test"]["name"])] = t["test"]
         for f in tests:
@@ -166,6 +200,7 @@ def build_map(root):
     blist = sorted(behaviours.values(), key=lambda b: ([x.lower() for x in b["feature"]], b["claim"].lower()))
     for b in blist:
         b["skippedOnly"] = all(t["skipped"] for t in b["tests"])
+        b["strength"] = strength(b["tests"])
     mapped = sum(1 for t in tests_all if t.get("mapped"))
     unmapped = [{k: v for k, v in t.items() if k != "mapped"} for t in tests_all if not t.get("mapped")]
     features = sorted({b["feature"][0] for b in blist}, key=str.lower)
@@ -174,8 +209,9 @@ def build_map(root):
         "root": os.path.abspath(root),
         "stats": {"behaviours": len(blist), "features": len(features), "tests": len(tests_all),
                   "mappedTests": mapped, "unmappedTests": len(unmapped),
-                  "rules": sum(b["kind"] == "rule" for b in blist), "nevers": sum(b["kind"] == "never" for b in blist),
-                  "examples": sum(b["kind"] == "example" for b in blist)},
+                  "manyInputs": sum(b["strength"]["level"] == "many" for b in blist),
+                  "oneCase": sum(b["strength"]["level"] == "one" for b in blist),
+                  "notChecked": sum(b["strength"]["level"] == "none" for b in blist)},
         "behaviours": blist,
         "unmapped": unmapped,
         "orphanTags": orphans,
@@ -196,6 +232,9 @@ def _tree(blist):
             node = node.setdefault(part, {})
         node.setdefault("_", []).append(b)
     return root
+
+
+MARK = {"many": "●", "few": "◐", "one": "○", "none": "✕"}
 
 
 def render_text(m, show_unmapped=False, width=None):
@@ -219,8 +258,8 @@ def render_text(m, show_unmapped=False, width=None):
             for b in child.get("_", []):
                 t = b["tests"][0]
                 where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
-                flag = "  (skipped)" if b["skippedOnly"] else ""
-                rows.append(("%s%-8s %s%s" % ("  " * (depth + 1), b["kind"], b["claim"], flag), where))
+                rows.append(("%s%s %-12s %s" % ("  " * (depth + 1), MARK[b["strength"]["level"]],
+                                                  b["strength"]["label"], b["claim"]), where))
             walk({k: v for k, v in child.items() if k != "_"}, depth + 1)
 
     walk(_tree(m["behaviours"]), 0)
@@ -228,11 +267,15 @@ def render_text(m, show_unmapped=False, width=None):
     for lead, where in rows:
         out.append(lead if where is None else (lead.ljust(col) if len(lead) < col else lead + "  ") + where)
     skipped = [b for b in m["behaviours"] if b["skippedOnly"]]
-    if skipped or m["orphanTags"] or s["unmappedTests"] or m["unparsedFiles"]:
+    ones = [b for b in m["behaviours"] if b["strength"]["level"] == "one"]
+    if skipped or ones or m["orphanTags"] or s["unmappedTests"] or m["unparsedFiles"]:
         out.append("")
     if skipped:
         out.append("! %s only by skipped tests, so nothing checks %s." % (
             _n(len(skipped), "behaviour is described", "behaviours are described"), "it" if len(skipped) == 1 else "them"))
+    if ones:
+        out.append("! %s checked with a single case. Another case, or a test over many inputs, makes %s harder to "
+                   "break unnoticed." % (_n(len(ones), "behaviour is", "behaviours are"), "it" if len(ones) == 1 else "them"))
     for o in m["orphanTags"]:
         out.append("! %s:%d: a behaviour tag that isn't directly above a test: %s" % (o["path"], o["line"], o["spec"]))
     if m["unparsedFiles"]:
@@ -252,14 +295,14 @@ def render_text(m, show_unmapped=False, width=None):
                 _n(s["unmappedTests"], "test"), _n(len(files), "file")))
     if m["behaviours"]:
         out.append("")
-        out.append("example = checked with specific inputs · rule = checked for many generated inputs · "
-                   "never = must not happen · mapped = tests that carry a behaviour tag")
+        out.append("How strongly each behaviour is checked: ● many inputs (generated)  ◐ several cases  ○ one case  "
+                   "✕ not checked · mapped = tests that carry a behaviour tag")
     return "\n".join(out) + "\n"
 
 
 HTML_STYLE = """
-:root{--bg:#fff;--fg:#1d1d1f;--mute:#6e6e73;--line:#e5e5ea;--card:#f7f7f9;--ex:#2f6fde;--ru:#8a4fd8;--nv:#c2410c;--warn:#b45309}
-@media (prefers-color-scheme:dark){:root{--bg:#161618;--fg:#f2f2f4;--mute:#a1a1a8;--line:#2c2c30;--card:#1f1f23;--ex:#7aa7ff;--ru:#c4a1ff;--nv:#ff9b6b;--warn:#fbbf24}}
+:root{--bg:#fff;--fg:#1d1d1f;--mute:#6e6e73;--line:#e5e5ea;--card:#f7f7f9;--ex:#2f6fde;--ok:#15803d;--bad:#c2410c;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#161618;--fg:#f2f2f4;--mute:#a1a1a8;--line:#2c2c30;--card:#1f1f23;--ex:#7aa7ff;--ok:#4ade80;--bad:#ff9b6b;--warn:#fbbf24}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 main{max-width:980px;margin:0 auto;padding:32px 24px 64px}h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 20px}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;flex:1;min-width:96px}
@@ -267,8 +310,9 @@ main{max-width:980px;margin:0 auto;padding:32px 24px 64px}h1{font-size:22px;marg
 input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font-size:15px;margin-bottom:16px}
 details{border-left:2px solid var(--line);margin:6px 0 6px 0;padding-left:14px}summary{cursor:pointer;font-weight:600;padding:4px 0}
 .b{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)}.b:last-child{border-bottom:0}
-.k{font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid currentColor;flex:none;width:68px;text-align:center}
-.example{color:var(--ex)}.rule{color:var(--ru)}.never{color:var(--nv)}.claim{flex:1}.where{color:var(--mute);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;flex:none}
+.s{font-size:12px;font-weight:600;flex:none;width:96px;white-space:nowrap}.s::before{display:inline-block;width:14px}
+.many{color:var(--ok)}.many::before{content:"●"}.few{color:var(--ex)}.few::before{content:"◐"}
+.one{color:var(--warn)}.one::before{content:"○"}.none{color:var(--bad)}.none::before{content:"✕"}.claim{flex:1}.where{color:var(--mute);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;flex:none}
 .warn{color:var(--warn)}h2{font-size:16px;margin:28px 0 8px;display:flex;align-items:center;gap:6px}
 .i{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;margin-left:2px;
 border-radius:50%;border:1px solid var(--mute);background:transparent;color:var(--mute);font:italic 600 11px Georgia,serif;cursor:help;vertical-align:1px}
@@ -276,7 +320,7 @@ border-radius:50%;border:1px solid var(--mute);background:transparent;color:var(
 .i:hover::after,.i:focus::after{content:attr(data-tip);position:absolute;top:22px;left:-10px;z-index:9;width:280px;padding:10px 12px;border-radius:8px;
 background:var(--fg);color:var(--bg);font:400 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;white-space:normal;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .stat:nth-last-child(-n+3) .i:hover::after,.stat:nth-last-child(-n+3) .i:focus::after{left:auto;right:-10px}
-.legend{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 16px}.legend .k{width:auto;margin-left:10px}.legend .k:first-child{margin-left:0}
+.legend{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 16px}.legend .s{width:auto;margin-left:10px}.legend .s:first-child{margin-left:0}
 .live{color:#16a34a;font-weight:600}.um{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
 """
 
@@ -288,13 +332,15 @@ TIPS = {
     "mapped": "The share of this codebase's tests that carry a behaviour tag. {m} of {t} tests say in plain words "
               "what they check. The other {u} still run, but nobody has written down what they protect, so you "
               "would have to read their code to know.",
-    "example": "Checked with specific inputs and the exact output expected, e.g. total([5], discount=10) == 0. "
-               "Clear, but only covers the cases written down.",
-    "rule": "Checked for many generated inputs (property-based testing), e.g. 'for any list of prices, the total "
-            "equals their sum'. Stronger than examples: it covers cases nobody thought to write.",
-    "never": "Something that must never happen, e.g. a user reading another user's invoice. Recognised from "
-             "words like never, can't or must not in the claim.",
-    "skipped": "The only test for this behaviour is skipped, so nothing actually checks it right now.",
+    "strength": "How strongly the tests check each behaviour. ● many inputs: the test generates hundreds of "
+                "inputs (property-based testing), so it covers cases nobody thought of. ◐ several cases: a few "
+                "specific inputs with exact expected results. ○ one case: a single input; easy to pass by accident. "
+                "✕ not checked: its only test is skipped.",
+    "many": "{n} checked with many generated inputs: the test tries hundreds of inputs, not just the ones "
+            "someone wrote down. The strongest kind of check.",
+    "one": "{n} checked with only one case: a single input and its expected result. Code can pass it by accident. "
+           "Add another case, or a test over many inputs.",
+    "none": "{n} that nothing checks right now: the only test is skipped.",
     "unmapped": "Tests without a behaviour tag. They still run and still catch bugs, but the map can't tell you "
                 "what they protect. Tag them to make the map complete.",
     "orphan": "A behaviour tag that isn't directly above a test, so no test checks it. Move it onto the test it "
@@ -320,11 +366,10 @@ def render_html(m, live=False):
                 t = b["tests"][0]
                 where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
                 tip = "\n".join("%s  (%s:%d)" % (x["name"], x["path"], x["line"]) for x in b["tests"])
-                parts.append('<div class="b"><span class="k %s" title="%s">%s</span><span class="claim">%s%s</span>'
+                st = b["strength"]
+                parts.append('<div class="b"><span class="s %s">%s</span><span class="claim">%s</span>'
                              '<span class="where" title="%s">%s</span></div>' % (
-                                 b["kind"], e(TIPS[b["kind"]], quote=True), b["kind"], e(b["claim"]),
-                                 ' <span class="warn">(skipped)</span>%s' % _i("skipped") if b["skippedOnly"] else "",
-                                 e(tip), e(where)))
+                                 st["level"], e(st["label"]), e(b["claim"]), e(tip), e(where)))
             parts.append(walk({k: v for k, v in child.items() if k != "_"}))
             parts.append("</details>")
         return "".join(parts)
@@ -333,9 +378,9 @@ def render_html(m, live=False):
     stats = [(s["behaviours"], "behaviours", _i("behaviours")),
              (s["features"], "features", _i("features")),
              ("%d%%" % pct, "of tests mapped", _i("mapped", m=s["mappedTests"], t=s["tests"], u=s["unmappedTests"])),
-             (s["examples"], "examples", _i("example")),
-             (s["rules"], "rules", _i("rule")),
-             (s["nevers"], "nevers", _i("never"))]
+             (s["manyInputs"], "checked with many inputs", _i("many", n=_n(s["manyInputs"], "behaviour is", "behaviours are"))),
+             (s["oneCase"], "checked with one case", _i("one", n=_n(s["oneCase"], "behaviour is", "behaviours are"))),
+             (s["notChecked"], "not checked", _i("none", n=_n(s["notChecked"], "behaviour", "behaviours")))]
     files = {}
     for t in m["unmapped"]:
         files.setdefault(t["path"], []).append(t)
@@ -354,8 +399,8 @@ var y0=sessionStorage.getItem('wy');if(y0)scrollTo(0,+y0);""" % json.dumps(m.get
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head><body><main>
 <h1>Behaviour map</h1><p class="sub">%s — what this codebase must do, read from its tests. %s</p>
 <div class="stats">%s</div>
-<p class="legend"><span class="k example">example</span> specific inputs %s
-<span class="k rule">rule</span> many generated inputs %s <span class="k never">never</span> must not happen %s</p>
+<p class="legend"><span class="s many">many inputs</span><span class="s few">several cases</span>
+<span class="s one">one case</span><span class="s none">not checked</span> %s</p>
 <input id="q" placeholder="Filter behaviours…" oninput="f(this.value)">
 <div id="map">%s</div>%s
 <h2>Tests no behaviour describes yet (%d) %s</h2>%s
@@ -367,7 +412,7 @@ document.querySelectorAll('#map details').forEach(function(d){d.style.display=(!
 """ % (e(name), HTML_STYLE, e(name),
        ('<span class="live">● Live, updated %s</span>' % when) if live else ('Generated %s.' % when),
        "".join('<div class="stat"><b>%s</b><span>%s %s</span></div>' % (v, l, i) for v, l, i in stats),
-       _i("example"), _i("rule"), _i("never"),
+       _i("strength"),
        walk(_tree(m["behaviours"])) or '<p class="sub">No behaviours tagged yet.</p>', warns,
        s["unmappedTests"], _i("unmapped"), unmapped or '<p class="sub">None.</p>', live_js)
 
