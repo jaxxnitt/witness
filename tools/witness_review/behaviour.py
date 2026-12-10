@@ -204,7 +204,7 @@ def build_map(root):
     mapped = sum(1 for t in tests_all if t.get("mapped"))
     unmapped = [{k: v for k, v in t.items() if k != "mapped"} for t in tests_all if not t.get("mapped")]
     features = sorted({b["feature"][0] for b in blist}, key=str.lower)
-    return {
+    m = {
         "schema": "witness-behaviours/1",
         "root": os.path.abspath(root),
         "stats": {"behaviours": len(blist), "features": len(features), "tests": len(tests_all),
@@ -217,6 +217,46 @@ def build_map(root):
         "orphanTags": orphans,
         "unparsedFiles": unparsed,
     }
+    attach_measured(m, root)
+    return m
+
+
+def _nodeid(t):
+    return t["path"] + "::" + t["name"].replace(".", "::")
+
+
+def attach_measured(m, root):
+    """If `witness-review verify` has run, replace each behaviour's estimated strength with the measured one:
+    how many planted bugs its tests caught, and how many holes (bugs no test caught) sit in the code they run.
+    A behaviour isn't blamed for bugs another test catches: the question is whether wrong code gets through."""
+    from . import verify as V
+    r = V.load(root)
+    if not r:
+        return
+    muts = r["mutants"]
+    base = lambda n: n.split("[", 1)[0]
+    for b in m["behaviours"]:
+        ids = {_nodeid(t) for t in b["tests"] if not t["skipped"]}
+        if not ids:
+            continue
+        reached = [x for x in muts if any(base(n) in ids for n in x["ran"])]
+        caught = sum(1 for x in reached if any(base(n) in ids for n in x["caughtBy"]))
+        holes = [{k: x.get(k) for k in ("path", "line", "desc", "code", "function")}
+                 for x in reached if x["status"] == "missed"]
+        b["measured"] = {"reached": len(reached), "caught": caught, "holes": holes}
+        level = "one" if not caught else "few" if holes else "many"
+        label = "caught %d" % caught + (" · %s" % _n(len(holes), "hole") if holes else "")
+        b["strength"] = {"level": level, "cases": b["strength"]["cases"], "label": label,
+                         "estimate": b["strength"]["label"]}
+    caught = sum(x["status"] == "caught" for x in muts)
+    missed = [x for x in muts if x["status"] == "missed"]
+    unreached = [x for x in muts if x["status"] == "unreached"]
+    m["measured"] = {"created": r["created"], "seconds": r["seconds"], "planted": len(muts), "caught": caught,
+                     "missed": missed, "unreached": unreached, "failingBefore": r.get("failingBefore", []),
+                     "stale": r["fingerprint"] != V.fingerprint(root, V.tracked_inputs(root))}
+    s = m["stats"]
+    lv = [b["strength"]["level"] for b in m["behaviours"]]
+    s.update(solid=lv.count("many"), nearHoles=lv.count("few"), catchNothing=lv.count("one"))
 
 
 def _n(n, word, plural=None):
@@ -248,6 +288,7 @@ def render_text(m, show_unmapped=False, width=None):
         out.append("No behaviours tagged yet. Add a comment directly above a test, e.g.")
         out.append("    # behaviour: Checkout > Discounts | A discount code can't push the total below zero")
     rows = []
+    lw = max([12] + [len(b["strength"]["label"]) for b in m["behaviours"]])
 
     def walk(node, depth):
         for key in sorted((k for k in node if k != "_"), key=str.lower):
@@ -258,7 +299,7 @@ def render_text(m, show_unmapped=False, width=None):
             for b in child.get("_", []):
                 t = b["tests"][0]
                 where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
-                rows.append(("%s%s %-12s %s" % ("  " * (depth + 1), MARK[b["strength"]["level"]],
+                rows.append(("%s%s %-*s %s" % ("  " * (depth + 1), MARK[b["strength"]["level"]], lw,
                                                   b["strength"]["label"], b["claim"]), where))
             walk({k: v for k, v in child.items() if k != "_"}, depth + 1)
 
@@ -267,7 +308,7 @@ def render_text(m, show_unmapped=False, width=None):
     for lead, where in rows:
         out.append(lead if where is None else (lead.ljust(col) if len(lead) < col else lead + "  ") + where)
     skipped = [b for b in m["behaviours"] if b["skippedOnly"]]
-    ones = [b for b in m["behaviours"] if b["strength"]["level"] == "one"]
+    ones = [] if m.get("measured") else [b for b in m["behaviours"] if b["strength"]["level"] == "one"]
     if skipped or ones or m["orphanTags"] or s["unmappedTests"] or m["unparsedFiles"]:
         out.append("")
     if skipped:
@@ -293,11 +334,46 @@ def render_text(m, show_unmapped=False, width=None):
         else:
             out.append("%s in %s no behaviour describes yet (--unmapped lists them)." % (
                 _n(s["unmappedTests"], "test"), _n(len(files), "file")))
+    mz = m.get("measured")
+    if mz:
+        out.append("")
+        out += measured_text(mz)
     if m["behaviours"]:
         out.append("")
-        out.append("How strongly each behaviour is checked: ● many inputs (generated)  ◐ several cases  ○ one case  "
-                   "✕ not checked · mapped = tests that carry a behaviour tag")
+        if mz:
+            out.append("caught n: planted bugs this behaviour's tests caught · hole: a planted bug in code they run that no "
+                       "test caught · ● no holes  ◐ holes  ○ caught nothing  ✕ not checked")
+        else:
+            out.append("How strongly each behaviour is checked (an estimate from the test text; `witness-review verify` "
+                       "measures it): ● many inputs (generated)  ◐ several cases  ○ one case  ✕ not checked · "
+                       "mapped = tests that carry a behaviour tag")
     return "\n".join(out) + "\n"
+
+
+def _where(x):
+    return "%s:%d%s" % (x["path"], x["line"], " in %s()" % x["function"] if x.get("function") else "")
+
+
+def measured_text(mz):
+    out = []
+    pct = 100 * mz["caught"] // mz["planted"] if mz["planted"] else 0
+    out.append("Measured %s: planted %s; the tests caught %d (%d%%).%s" % (
+        mz["created"].replace("T", " ")[:16], _n(mz["planted"], "bug"), mz["caught"], pct,
+        " The code or tests changed since; run `witness-review verify` again." if mz["stale"] else ""))
+    if mz["failingBefore"]:
+        out.append("! %s failed before any bug was planted, so %s left out." % (
+            _n(len(mz["failingBefore"]), "test"), "it was" if len(mz["failingBefore"]) == 1 else "they were"))
+    if mz["missed"]:
+        out.append("Bugs no test caught (%d) — each is a change a real mistake could make, and every test still passed:"
+                   % len(mz["missed"]))
+        w = max(len(_where(x)) for x in mz["missed"])
+        for x in mz["missed"]:
+            out.append("  %-*s  %-24s %s" % (w, _where(x), x["desc"], x["code"]))
+    if mz["unreached"]:
+        fns = sorted({_where(dict(x, line=x["line"])).split(" in ")[-1] if x.get("function") else x["path"]
+                      for x in mz["unreached"]})
+        out.append("Code no test runs (%s planted there): %s" % (_n(len(mz["unreached"]), "bug"), ", ".join(fns)))
+    return out
 
 
 HTML_STYLE = """
@@ -305,12 +381,12 @@ HTML_STYLE = """
 @media (prefers-color-scheme:dark){:root{--bg:#161618;--fg:#f2f2f4;--mute:#a1a1a8;--line:#2c2c30;--card:#1f1f23;--ex:#7aa7ff;--ok:#4ade80;--bad:#ff9b6b;--warn:#fbbf24}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 main{max-width:980px;margin:0 auto;padding:32px 24px 64px}h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 20px}
-.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;flex:1;min-width:96px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;flex:1;min-width:84px}
 .stat b{display:block;font-size:20px}.stat span{color:var(--mute);font-size:13px}
 input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font-size:15px;margin-bottom:16px}
 details{border-left:2px solid var(--line);margin:6px 0 6px 0;padding-left:14px}summary{cursor:pointer;font-weight:600;padding:4px 0}
 .b{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)}.b:last-child{border-bottom:0}
-.s{font-size:12px;font-weight:600;flex:none;width:96px;white-space:nowrap}.s::before{display:inline-block;width:14px}
+.s{font-size:12px;font-weight:600;flex:none;width:96px;white-space:nowrap}.measured .s{width:136px}.s::before{display:inline-block;width:14px}
 .many{color:var(--ok)}.many::before{content:"●"}.few{color:var(--ex)}.few::before{content:"◐"}
 .one{color:var(--warn)}.one::before{content:"○"}.none{color:var(--bad)}.none::before{content:"✕"}.claim{flex:1}.where{color:var(--mute);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;flex:none}
 .warn{color:var(--warn)}h2{font-size:16px;margin:28px 0 8px;display:flex;align-items:center;gap:6px}
@@ -321,6 +397,7 @@ border-radius:50%;border:1px solid var(--mute);background:transparent;color:var(
 background:var(--fg);color:var(--bg);font:400 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;white-space:normal;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .stat:nth-last-child(-n+3) .i:hover::after,.stat:nth-last-child(-n+3) .i:focus::after{left:auto;right:-10px}
 .legend{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 16px}.legend .s{width:auto;margin-left:10px}.legend .s:first-child{margin-left:0}
+.miss{font-size:12px;color:var(--bad);margin-top:2px}.miss code,.um code{font-size:12px;color:var(--mute)}.miss span{color:var(--mute)}
 .live{color:#16a34a;font-weight:600}.um{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
 """
 
@@ -335,12 +412,31 @@ TIPS = {
     "strength": "How strongly the tests check each behaviour. ● many inputs: the test generates hundreds of "
                 "inputs (property-based testing), so it covers cases nobody thought of. ◐ several cases: a few "
                 "specific inputs with exact expected results. ○ one case: a single input; easy to pass by accident. "
-                "✕ not checked: its only test is skipped.",
+                "✕ not checked: its only test is skipped. These marks are an estimate read from the test text "
+                "(assertions counted, nothing run); run `witness-review verify` to measure strength for real by "
+                "planting bugs and seeing which ones the tests catch.",
     "many": "{n} checked with many generated inputs: the test tries hundreds of inputs, not just the ones "
-            "someone wrote down. The strongest kind of check.",
+            "someone wrote down. An estimate: it says the inputs are generated, not that the property checked is "
+            "a strong one.",
     "one": "{n} checked with only one case: a single input and its expected result. Code can pass it by accident. "
-           "Add another case, or a test over many inputs.",
+           "Add another case, or a test over many inputs. An estimate from counting assertions in the test text.",
     "none": "{n} that nothing checks right now: the only test is skipped.",
+    "caught": "Witness planted {p} small bugs in the code, one at a time (`>` became `>=`, `max` became `min`, a "
+              "`raise` was removed…), in a copy of the project, and ran the tests that reach each one. {c} of them "
+              "made a test fail. A bug no test catches is a mistake an AI agent could make without anyone noticing.",
+    "all": "{n} tests run code in which every planted bug was caught by some test. Measured, not estimated.",
+    "weak": "{n} with a hole in the code their tests run (a planted bug that every test still passed with), or whose "
+            "tests caught no planted bug at all. Each hole is listed under the behaviour: a wrong version of the "
+            "code the tests would accept.",
+    "measured": "Measured by `witness-review verify`, which plants small bugs in the code one at a time and runs "
+                "the tests. caught n: how many planted bugs made this behaviour's tests fail. hole: a planted bug "
+                "in code these tests run that no test anywhere caught, so that wrong code would ship. Run it again "
+                "after changing code or tests.",
+    "missedall": "Planted bugs that every test still passed with. Each is a concrete hole: write a test (tagged with "
+                 "its behaviour) that fails on it. Some can be harmless (a change that can't matter); mark that line "
+                 "`# pragma: no mutate`.",
+    "unreached": "Functions no test runs at all, so any bug in them goes unnoticed. If an agent wrote them and no "
+                 "behaviour asks for them, ask why they exist.",
     "unmapped": "Tests without a behaviour tag. They still run and still catch bugs, but the map can't tell you "
                 "what they protect. Tag them to make the map complete.",
     "orphan": "A behaviour tag that isn't directly above a test, so no test checks it. Move it onto the test it "
@@ -367,9 +463,11 @@ def render_html(m, live=False):
                 where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
                 tip = "\n".join("%s  (%s:%d)" % (x["name"], x["path"], x["line"]) for x in b["tests"])
                 st = b["strength"]
-                parts.append('<div class="b"><span class="s %s">%s</span><span class="claim">%s</span>'
+                missed = "".join('<div class="miss">hole: %s <code>%s</code> <span>%s</span></div>' % (
+                    e(x["desc"]), e(x["code"]), e(_where(x))) for x in (b.get("measured") or {}).get("holes", []))
+                parts.append('<div class="b"><span class="s %s">%s</span><span class="claim">%s%s</span>'
                              '<span class="where" title="%s">%s</span></div>' % (
-                                 st["level"], e(st["label"]), e(b["claim"]), e(tip), e(where)))
+                                 st["level"], e(st["label"]), e(b["claim"]), missed, e(tip), e(where)))
             parts.append(walk({k: v for k, v in child.items() if k != "_"}))
             parts.append("</details>")
         return "".join(parts)
@@ -381,6 +479,31 @@ def render_html(m, live=False):
              (s["manyInputs"], "checked with many inputs", _i("many", n=_n(s["manyInputs"], "behaviour is", "behaviours are"))),
              (s["oneCase"], "checked with one case", _i("one", n=_n(s["oneCase"], "behaviour is", "behaviours are"))),
              (s["notChecked"], "not checked", _i("none", n=_n(s["notChecked"], "behaviour", "behaviours")))]
+    mz = m.get("measured")
+    measured_html, legend = "", ('<span class="s many">many inputs</span><span class="s few">several cases</span>'
+                                 '<span class="s one">one case</span><span class="s none">not checked</span> %s'
+                                 % _i("strength"))
+    if mz:
+        pct = 100 * mz["caught"] // mz["planted"] if mz["planted"] else 0
+        stats[3:] = [("%d%%" % pct, "of planted bugs caught", _i("caught", c=mz["caught"], p=mz["planted"])),
+                     (s["solid"], "with no holes", _i("all", n=_n(s["solid"], "behaviour's", "behaviours'"))),
+                     (s["nearHoles"] + s["catchNothing"], "with holes",
+                      _i("weak", n=_n(s["nearHoles"] + s["catchNothing"], "behaviour", "behaviours"))),
+                     (s["notChecked"], "not checked", _i("none", n=_n(s["notChecked"], "behaviour", "behaviours")))]
+        legend = ('<span class="s many">no holes</span><span class="s few">holes</span>'
+                  '<span class="s one">caught nothing</span><span class="s none">not checked</span> %s'
+                  ' · measured %s%s' % (_i("measured"), e(mz["created"].replace("T", " ")[:16]),
+                                        ' · <span class="warn">code changed since, run verify again</span>'
+                                        if mz["stale"] else ""))
+        rows = "".join('<div class="um">%s · %s <code>%s</code></div>' % (e(_where(x)), e(x["desc"]), e(x["code"]))
+                       for x in mz["missed"])
+        unreached = sorted({x["path"] + (" " + x["function"] + "()" if x.get("function") else "")
+                            for x in mz["unreached"]})
+        measured_html = '<h2>Bugs no test caught (%d) %s</h2>%s' % (
+            len(mz["missed"]), _i("missedall"), rows or '<p class="sub">None: every planted bug made a test fail.</p>')
+        if unreached:
+            measured_html += '<h2>Code no test runs (%d) %s</h2><div class="um">%s</div>' % (
+                len(unreached), _i("unreached"), e(", ".join(unreached)))
     files = {}
     for t in m["unmapped"]:
         files.setdefault(t["path"], []).append(t)
@@ -399,10 +522,9 @@ var y0=sessionStorage.getItem('wy');if(y0)scrollTo(0,+y0);""" % json.dumps(m.get
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head><body><main>
 <h1>Behaviour map</h1><p class="sub">%s — what this codebase must do, read from its tests. %s</p>
 <div class="stats">%s</div>
-<p class="legend"><span class="s many">many inputs</span><span class="s few">several cases</span>
-<span class="s one">one case</span><span class="s none">not checked</span> %s</p>
+<p class="legend">%s</p>
 <input id="q" placeholder="Filter behaviours…" oninput="f(this.value)">
-<div id="map">%s</div>%s
+<div id="map"%s>%s</div>%s%s
 <h2>Tests no behaviour describes yet (%d) %s</h2>%s
 </main><script>
 function f(q){q=q.toLowerCase();document.querySelectorAll('.b').forEach(function(b){b.style.display=b.textContent.toLowerCase().indexOf(q)<0?'none':''});
@@ -412,13 +534,13 @@ document.querySelectorAll('#map details').forEach(function(d){d.style.display=(!
 """ % (e(name), HTML_STYLE, e(name),
        ('<span class="live">● Live, updated %s</span>' % when) if live else ('Generated %s.' % when),
        "".join('<div class="stat"><b>%s</b><span>%s %s</span></div>' % (v, l, i) for v, l, i in stats),
-       _i("strength"),
-       walk(_tree(m["behaviours"])) or '<p class="sub">No behaviours tagged yet.</p>', warns,
+       legend,
+       ' class="measured"' if mz else "", walk(_tree(m["behaviours"])) or '<p class="sub">No behaviours tagged yet.</p>', warns, measured_html,
        s["unmappedTests"], _i("unmapped"), unmapped or '<p class="sub">None.</p>', live_js)
 
 
 def stamp(root):
-    """Cheap fingerprint of the test files, so the live page reloads only when tests change."""
+    """Cheap fingerprint of the test files and the last verify result, so the live page reloads only when they change."""
     h = hashlib.sha1()
     for p in sorted(list_files(root)):
         if L.is_test_path(p) and L.language_of(p):
@@ -427,6 +549,10 @@ def stamp(root):
             except OSError:
                 continue
             h.update(("%s:%d:%d;" % (p, st.st_mtime_ns, st.st_size)).encode())
+    try:
+        h.update(str(os.stat(os.path.join(root, ".witness", "strength.json")).st_mtime_ns).encode())
+    except OSError:
+        pass
     return h.hexdigest()
 
 

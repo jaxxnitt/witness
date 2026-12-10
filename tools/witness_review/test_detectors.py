@@ -7,6 +7,7 @@ that witness-review reports the expected detector, and that a clean change repor
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -521,3 +522,98 @@ class BehaviourMapTest(unittest.TestCase):
                               "raises once": "1 case", "one skipped and one live test": "1 case"})
         self.assertEqual(m["stats"]["oneCase"], 2)
 
+
+
+def _python_with_pytest():
+    import shutil
+    for p in (os.environ.get("WITNESS_TEST_PYTHON"), sys.executable, shutil.which("python3")):
+        if p and subprocess.run([p, "-c", "import pytest"], capture_output=True).returncode == 0:
+            return p
+    return None
+
+
+class VerifyTest(unittest.TestCase):
+    """witness-review verify: plant bugs, see which the tests catch."""
+
+    def test_planted_bugs(self):
+        from witness_review import verify
+        src = textwrap.dedent('''\
+            """Module docstring with 5 in it."""
+            from datetime import date
+            from decimal import Decimal
+            LAUNCH = date(2099, 1, 1)
+
+            def check(a, b):
+                """Docstring 7."""
+                if a > b and not a:
+                    raise ValueError("no")
+                return max(a, 0) + 1
+
+            def rate(x):
+                return (x * Decimal("0.08")).quantize(Decimal("1"))
+
+            def legacy(x):
+                return x - 3  # pragma: no mutate
+            ''')
+        descs = sorted((m["line"], m["desc"]) for m in verify.plant("m.py", src))
+        self.assertEqual(descs, [(8, "`>` → `>=`"), (8, "`and` → `or`"), (8, "removed `not`"), (9, "removed `raise`"),
+                                 (10, "`+` → `-`"), (10, "`0` → `1`"), (10, "`1` → `2`"), (10, "`max(` → `min(`"),
+                                 (10, "`return …` → `return None`"), (13, "`'0.08'` → `'1.08'`"), (13, "`*` → `/`"),
+                                 (13, "`return …` → `return None`")])
+        m = [x for x in verify.plant("m.py", src) if x["desc"] == "`>` → `>=`"][0]
+        self.assertEqual(m["function"], "check")
+        self.assertIn("a >= b", m["source"])
+        compile(m["source"], "m.py", "exec")
+
+    def test_verify_end_to_end(self):
+        py = _python_with_pytest()
+        if not py:
+            self.skipTest("no Python with pytest (set WITNESS_TEST_PYTHON)")
+        from witness_review import behaviour, verify
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            code = textwrap.dedent('''\
+                def clamp(x):
+                    return max(0, x)
+
+                def fee(n):
+                    return n * 2
+
+                def unused():
+                    return 1
+                ''')
+            write(d, {"app/__init__.py": "", "app/calc.py": code,
+                      "tests/test_calc.py": textwrap.dedent('''\
+                          from app.calc import clamp, fee
+
+                          # behaviour: Pricing | A price is never negative
+                          def test_clamp():
+                              assert clamp(-5) == 0
+                              assert clamp(3) == 3
+
+                          # behaviour: Pricing | The fee is twice the count
+                          def test_fee():
+                              assert fee(0) == 0
+                          ''')})
+            r = verify.verify(d, python=py, log=lambda s: None)
+            with open(os.path.join(d, "app/calc.py")) as fh:
+                self.assertEqual(fh.read(), code)  # the project itself is never touched
+            st = {(x["function"], x["desc"]): x["status"] for x in r["mutants"]}
+            self.assertEqual(st[("clamp", "`max(` → `min(`")], "caught")
+            self.assertEqual(st[("fee", "`*` → `/`")], "missed")       # 0 * 2 == 0 / 2: the test can't tell
+            self.assertEqual(st[("unused", "`return …` → `return None`")], "unreached")
+            os.makedirs(os.path.join(d, ".witness"))
+            with open(verify.result_path(d), "w") as fh:
+                json.dump(r, fh)
+            m = behaviour.build_map(d)
+            by = {b["claim"]: b for b in m["behaviours"]}
+            self.assertEqual(by["A price is never negative"]["strength"]["level"], "many")
+            fee_b = by["The fee is twice the count"]
+            self.assertEqual(fee_b["strength"]["level"], "few")
+            self.assertEqual(sorted(h["desc"] for h in fee_b["measured"]["holes"]), ["`*` → `/`", "`2` → `3`"])
+            self.assertFalse(m["measured"]["stale"])
+            self.assertIn("Bugs no test caught (2)", behaviour.render_text(m))
+            self.assertIn("hole:", behaviour.render_html(m))
+            with open(os.path.join(d, "app/calc.py"), "a") as fh:
+                fh.write("\n")
+            self.assertTrue(behaviour.build_map(d)["measured"]["stale"])
