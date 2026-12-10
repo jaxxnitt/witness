@@ -197,6 +197,7 @@ def build_map(root):
             k = (p, f.start, f.qual)
             tests_all.append(file_tests.get(k) or {"path": p, "line": f.start, "name": f.qual,
                                                     "skipped": bool(getattr(f, "skipped", False)), "mapped": False})
+    lockinfo = attach_lock(behaviours, root)
     blist = sorted(behaviours.values(), key=lambda b: ([x.lower() for x in b["feature"]], b["claim"].lower()))
     for b in blist:
         b["skippedOnly"] = all(t["skipped"] for t in b["tests"])
@@ -217,8 +218,40 @@ def build_map(root):
         "orphanTags": orphans,
         "unparsedFiles": unparsed,
     }
+    if lockinfo:
+        m["lock"] = lockinfo
+        s = m["stats"]
+        lv = [b.get("lock") for b in blist]
+        s.update(approved=lv.count("approved"), proposed=lv.count("proposed"), changed=lv.count("changed"),
+                 sealedTests=sum(1 for b in blist for t in b["tests"] if t.get("sealed")))
     attach_measured(m, root)
     return m
+
+
+def attach_lock(behaviours, root):
+    """Mark each behaviour approved, proposed (not approved yet) or changed (since approval), and add the sealed
+    tests: they aren't in the repository any more, but they still check their behaviour."""
+    from . import lock as K
+    if not os.path.exists(K.lock_path(root)):
+        return None
+    st = K.status(root)
+    if st["lock"] is None:
+        return None
+    bad = {(tuple(p["feature"]), p["claim"]) for p in st["problems"] if p.get("claim")}
+    locked = {(tuple(b["feature"]), b["claim"]) for b in st["lock"]["behaviours"]}
+    for sl in st["sealed"]:
+        key = (tuple(sl["feature"]), sl["claim"].lower())
+        b = behaviours.setdefault(key, {"feature": list(sl["feature"]), "claim": sl["claim"], "tests": []})
+        b["tests"].append({"path": os.path.join(os.path.dirname(sl.get("path", "")), K.SEALED_PREFIX + sl["id"] + ".py"),
+                           "line": 0, "name": sl.get("name", "sealed"), "skipped": False, "sealed": True,
+                           "generated": sl.get("generated", False), "cases": sl.get("cases", 1),
+                           "unavailable": bool(sl.get("missing"))})
+    lower = {(f, c.lower()): (f, c) for f, c in locked | bad}
+    for key, b in behaviours.items():
+        k = lower.get((tuple(b["feature"]), b["claim"].lower()))
+        b["lock"] = "changed" if k in bad else "approved" if k in locked else "proposed"
+    return {"signature": st["signature"], "problems": st["problems"],
+            "storeMissing": bool(st["store"] and st["store"].get("missing"))}
 
 
 def _nodeid(t):
@@ -283,6 +316,10 @@ def render_text(m, show_unmapped=False, width=None):
     pct = (100 * s["mappedTests"] // s["tests"]) if s["tests"] else 0
     out.append("Behaviour map: %s in %s · %d of %s mapped (%d%%)" % (
         _n(s["behaviours"], "behaviour"), _n(s["features"], "feature"), s["mappedTests"], _n(s["tests"], "test"), pct))
+    if m.get("lock"):
+        out.append("Lock: %d approved (%s sealed away from the agent) · %d proposed%s" % (
+            s["approved"], _n(s["sealedTests"], "test"), s["proposed"],
+            " · %d CHANGED since approval" % s["changed"] if s["changed"] else ""))
     if not m["behaviours"]:
         out.append("")
         out.append("No behaviours tagged yet. Add a comment directly above a test, e.g.")
@@ -297,10 +334,9 @@ def render_text(m, show_unmapped=False, width=None):
             rows.append(("%s%s" % ("  " * depth, key), None))
             child = node[key]
             for b in child.get("_", []):
-                t = b["tests"][0]
-                where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
+                where = _where_tests(b)
                 rows.append(("%s%s %-*s %s" % ("  " * (depth + 1), MARK[b["strength"]["level"]], lw,
-                                                  b["strength"]["label"], b["claim"]), where))
+                                                  b["strength"]["label"], b["claim"] + _lock_note(b)), where))
             walk({k: v for k, v in child.items() if k != "_"}, depth + 1)
 
     walk(_tree(m["behaviours"]), 0)
@@ -317,6 +353,8 @@ def render_text(m, show_unmapped=False, width=None):
     if ones:
         out.append("! %s checked with a single case. Another case, or a test over many inputs, makes %s harder to "
                    "break unnoticed." % (_n(len(ones), "behaviour is", "behaviours are"), "it" if len(ones) == 1 else "them"))
+    for p in (m.get("lock") or {}).get("problems", []):
+        out.append("✗ " + p["text"])
     for o in m["orphanTags"]:
         out.append("! %s:%d: a behaviour tag that isn't directly above a test: %s" % (o["path"], o["line"], o["spec"]))
     if m["unparsedFiles"]:
@@ -348,6 +386,20 @@ def render_text(m, show_unmapped=False, width=None):
                        "measures it): ● many inputs (generated)  ◐ several cases  ○ one case  ✕ not checked · "
                        "mapped = tests that carry a behaviour tag")
     return "\n".join(out) + "\n"
+
+
+def _where_tests(b):
+    vis = [t for t in b["tests"] if not t.get("sealed")]
+    nsealed = len(b["tests"]) - len(vis)
+    if not vis:
+        return "sealed" + (" ×%d" % nsealed if nsealed > 1 else "")
+    t = vis[0]
+    return "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(vis) - 1) if len(vis) > 1 else "") + \
+        (" +%d sealed" % nsealed if nsealed else "")
+
+
+def _lock_note(b):
+    return {"proposed": "  (proposed)", "changed": "  (CHANGED since approval)"}.get(b.get("lock"), "")
 
 
 def _where(x):
@@ -398,6 +450,8 @@ background:var(--fg);color:var(--bg);font:400 13px/1.45 -apple-system,BlinkMacSy
 .stat:nth-last-child(-n+3) .i:hover::after,.stat:nth-last-child(-n+3) .i:focus::after{left:auto;right:-10px}
 .legend{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 16px}.legend .s{width:auto;margin-left:10px}.legend .s:first-child{margin-left:0}
 .miss{font-size:12px;color:var(--bad);margin-top:2px}.miss code,.um code{font-size:12px;color:var(--mute)}.miss span{color:var(--mute)}
+.lk{font-size:11px;font-weight:600;border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}.lk.ok{padding:0}
+.lk.pr{color:var(--ex);border:1px solid var(--ex)}.lk.ch{color:#fff;background:var(--bad)}.lockbar{margin:-8px 0 16px;color:var(--mute);font-size:14px}
 .live{color:#16a34a;font-weight:600}.um{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
 """
 
@@ -437,6 +491,11 @@ TIPS = {
                  "`# pragma: no mutate`.",
     "unreached": "Functions no test runs at all, so any bug in them goes unnoticed. If an agent wrote them and no "
                  "behaviour asks for them, ask why they exist.",
+    "sealed": "Approved tests Witness moved out of the repository, into a folder the agent isn't allowed to read. "
+              "Their behaviours stay listed here, so the agent knows what the code must do, but not the exact cases "
+              "it will be judged on. They run in `witness-review check` and `verify`.",
+    "proposed": "Behaviours tagged in the tests but not approved by a person yet. Run `witness-review approve` in "
+                "a terminal to review them. Until then the agent may still change them.",
     "unmapped": "Tests without a behaviour tag. They still run and still catch bugs, but the map can't tell you "
                 "what they protect. Tag them to make the map complete.",
     "orphan": "A behaviour tag that isn't directly above a test, so no test checks it. Move it onto the test it "
@@ -459,15 +518,18 @@ def render_html(m, live=False):
             child = node[key]
             parts.append("<details open><summary>%s</summary>" % e(key))
             for b in child.get("_", []):
-                t = b["tests"][0]
-                where = "%s:%d" % (t["path"], t["line"]) + (" +%d" % (len(b["tests"]) - 1) if len(b["tests"]) > 1 else "")
-                tip = "\n".join("%s  (%s:%d)" % (x["name"], x["path"], x["line"]) for x in b["tests"])
+                where = _where_tests(b)
+                tip = "\n".join("%s  (%s)" % (x["name"], "sealed" if x.get("sealed") else "%s:%d" % (x["path"], x["line"]))
+                                for x in b["tests"])
+                badge = {"approved": '<span class="lk ok" title="Approved: its tests are locked">🔒</span>',
+                         "proposed": '<span class="lk pr">proposed</span>',
+                         "changed": '<span class="lk ch">changed since approval</span>'}.get(b.get("lock"), "")
                 st = b["strength"]
                 missed = "".join('<div class="miss">hole: %s <code>%s</code> <span>%s</span></div>' % (
                     e(x["desc"]), e(x["code"]), e(_where(x))) for x in (b.get("measured") or {}).get("holes", []))
-                parts.append('<div class="b"><span class="s %s">%s</span><span class="claim">%s%s</span>'
+                parts.append('<div class="b"><span class="s %s">%s</span><span class="claim">%s %s%s</span>'
                              '<span class="where" title="%s">%s</span></div>' % (
-                                 st["level"], e(st["label"]), e(b["claim"]), missed, e(tip), e(where)))
+                                 st["level"], e(st["label"]), e(b["claim"]), badge, missed, e(tip), e(where)))
             parts.append(walk({k: v for k, v in child.items() if k != "_"}))
             parts.append("</details>")
         return "".join(parts)
@@ -504,6 +566,11 @@ def render_html(m, live=False):
         if unreached:
             measured_html += '<h2>Code no test runs (%d) %s</h2><div class="um">%s</div>' % (
                 len(unreached), _i("unreached"), e(", ".join(unreached)))
+    lockbar = ""
+    if m.get("lock"):
+        lockbar = ('<p class="lockbar">🔒 <b>%d approved</b> · %s sealed away from the agent %s · %d proposed %s%s</p>'
+                   % (s["approved"], _n(s["sealedTests"], "test"), _i("sealed"), s["proposed"], _i("proposed"),
+                      "".join(' · <span class="lk ch">%s</span>' % e(p["text"]) for p in m["lock"]["problems"])))
     files = {}
     for t in m["unmapped"]:
         files.setdefault(t["path"], []).append(t)
@@ -521,7 +588,7 @@ var y0=sessionStorage.getItem('wy');if(y0)scrollTo(0,+y0);""" % json.dumps(m.get
     return """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Behaviour map · %s</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head><body><main>
 <h1>Behaviour map</h1><p class="sub">%s — what this codebase must do, read from its tests. %s</p>
-<div class="stats">%s</div>
+<div class="stats">%s</div>%s
 <p class="legend">%s</p>
 <input id="q" placeholder="Filter behaviours…" oninput="f(this.value)">
 <div id="map"%s>%s</div>%s%s
@@ -534,6 +601,7 @@ document.querySelectorAll('#map details').forEach(function(d){d.style.display=(!
 """ % (e(name), HTML_STYLE, e(name),
        ('<span class="live">● Live, updated %s</span>' % when) if live else ('Generated %s.' % when),
        "".join('<div class="stat"><b>%s</b><span>%s %s</span></div>' % (v, l, i) for v, l, i in stats),
+       lockbar,
        legend,
        ' class="measured"' if mz else "", walk(_tree(m["behaviours"])) or '<p class="sub">No behaviours tagged yet.</p>', warns, measured_html,
        s["unmappedTests"], _i("unmapped"), unmapped or '<p class="sub">None.</p>', live_js)
@@ -549,10 +617,11 @@ def stamp(root):
             except OSError:
                 continue
             h.update(("%s:%d:%d;" % (p, st.st_mtime_ns, st.st_size)).encode())
-    try:
-        h.update(str(os.stat(os.path.join(root, ".witness", "strength.json")).st_mtime_ns).encode())
-    except OSError:
-        pass
+    for extra in (os.path.join(".witness", "strength.json"), "behaviours.lock"):
+        try:
+            h.update(str(os.stat(os.path.join(root, extra)).st_mtime_ns).encode())
+        except OSError:
+            pass
     return h.hexdigest()
 
 

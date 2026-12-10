@@ -276,6 +276,9 @@ def main(argv=None):
             sess = S.read_claude_code(sp, root)
             file_status = S.session_detectors(sess, [fc.path for fc in changes if fc.status != "D"], findings)
     timings["session"] = time.perf_counter() - t
+    if not (a.base_dir or a.head_dir):
+        from . import lock
+        lock.review_findings(root, changes, findings)
 
     # de-duplicate (same detector, file and line) and rank
     seen, uniq = set(), []
@@ -352,6 +355,14 @@ def cli(argv=None):
     if argv[:1] == ["map"]:
         from . import behaviour
         behaviour.main(argv[1:])
+        return
+    if argv[:1] == ["approve"]:
+        from . import lock
+        lock.main_approve(argv[1:])
+        return
+    if argv[:1] == ["check"]:
+        from . import lock
+        lock.main_check(argv[1:])
         return
     if argv[:1] == ["verify"]:
         from . import verify

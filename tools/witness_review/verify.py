@@ -287,9 +287,12 @@ def verify(root, only=(), python=None, jobs=None, log=print, max_mutants=None):
     shutil.copy(os.path.join(os.path.dirname(__file__), "witness_probe.py"), probe_dir)
     try:
         wss = []
+        from . import lock as K
+        st = K.status(root)
         for j in range(jobs):
             ws = os.path.join(tmp, "ws%d" % j)
             copy_project(root, ws)
+            K.write_sealed(ws, st)  # sealed tests catch planted bugs too
             wss.append(ws)
         log("Running the tests once to see which code each test reaches…")
         b0 = time.time()
