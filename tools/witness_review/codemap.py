@@ -803,13 +803,31 @@ def serve(root, port, base):
         if cache.get("stamp") != s:
             d = make(root, base)
             d["stamp"] = s
-            cache.update(stamp=s, html=render_html(d, live=True))
+            cache.update(stamp=s, data=d, html=render_html(d, live=True))
         return cache["html"]
+
+    def explain(query):
+        from urllib.parse import parse_qs
+        from . import explain as X
+        q = parse_qs(query)
+        if "data" not in cache:
+            page()
+        if q.get("stamp", [""])[0] != cache.get("stamp"):
+            return {"error": "The code changed since this page loaded. Reload the page."}
+        try:
+            nid = int(q.get("id", ["-1"])[0])
+            cache["data"]["nodes"][nid]
+        except (ValueError, IndexError):
+            return {"error": "Unknown item."}
+        prompt = X.prompt_for(cache["data"], nid, q.get("mode", ["auto"])[0])
+        return X.ask(root, prompt, refresh=q.get("refresh", ["0"])[0] == "1")
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path.startswith("/stamp"):
                 body, ctype = stamp(root).encode(), "text/plain"
+            elif self.path.startswith("/explain?"):
+                body, ctype = json.dumps(explain(self.path.split("?", 1)[1])).encode(), "application/json"
             elif self.path in ("/", "/index.html") or self.path.startswith("/?"):
                 body, ctype = page().encode(), "text/html; charset=utf-8"
             else:

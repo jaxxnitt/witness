@@ -52,6 +52,14 @@ pre.code .f{background:#fff1f0;box-shadow:inset 3px 0 var(--del)}
 .card span{display:block;font-size:11.5px;color:var(--mute)}
 .warn{color:var(--del)}
 .tip{color:var(--mute);font-size:12px;margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.ai{margin:14px 0 4px;border:1px solid #dbe4ff;background:#f5f8ff;border-radius:9px;padding:10px 12px;font-size:13px}
+.ai .hd{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#4c6ef5;font-weight:650;text-transform:uppercase;letter-spacing:.04em}
+.ai .hd button{margin-left:auto;font-size:11px;padding:2px 8px}
+.ai p{margin:6px 0}.ai ul{margin:4px 0 6px;padding-left:18px}.ai li{margin:2px 0}
+.ai code{font:11.5px ui-monospace,Menlo,monospace;background:#e7edff;padding:0 4px;border-radius:4px}
+.ai .meta{color:var(--mute);font-size:11px;margin-top:6px}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid #bac8ff;border-top-color:#4c6ef5;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 g.n{cursor:pointer}
 g.n text{font-size:13px;dominant-baseline:central}
 g.n .sz{font-size:10.5px;fill:#8a8a8f}
@@ -76,7 +84,7 @@ g.dim{opacity:.28}
       <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#9c36b5"/></marker>
     </defs><g id="world"><g id="links"></g><g id="deps"></g><g id="nodes"></g></g></svg>
     <div id="legend"></div>
-    <div id="zoom"><button class="btn" id="zin">+</button><button class="btn" id="zout">−</button><button class="btn" id="fit">Fit</button><button class="btn" id="collapse">Collapse all</button></div>
+    <div id="zoom"><button class="btn" id="zin">+</button><button class="btn" id="zout">−</button><button class="btn" id="fit">Fit</button><button class="btn" id="collapse">Collapse all</button><button class="btn" id="arrows" title="Which arrows to draw for the selected box"></button></div>
   </div>
   <div id="panel"></div>
 </div>
@@ -199,7 +207,7 @@ function draw() {
   layout();
   const links = $("#links"), nodes = $("#nodes");
   links.innerHTML = ""; nodes.innerHTML = "";
-  const focus = selected ? new Set(depTargets().map(d => d.n.id)) : null;
+  const focus = selected && arrowMode !== "off" ? new Set(depTargets().map(d => d.n.id)) : null;
   vis.forEach(n => {
     if (n.parent == null) return;
     const p = N[n.parent];
@@ -265,8 +273,16 @@ function depTargets() {
     (out[x.id] || []).forEach(([b, w]) => { if (!inside(N[b], s)) add(N[b], w, "u"); });
     (inc[x.id] || []).forEach(([a, w]) => { if (!inside(N[a], s)) add(N[a], w, "b"); });
   });
-  return [...agg.values()].sort((a, b) => b.w - a.w).slice(0, 60);
+  const all = [...agg.values()].sort((a, b) => b.w - a.w);
+  const pickDir = d => all.filter(x => x.dir === d).slice(0, MAX_ARROWS);
+  return (arrowMode === "both" || arrowMode === "uses" ? pickDir("u") : []).concat(arrowMode === "both" || arrowMode === "usedby" ? pickDir("b") : []);
 }
+const MAX_ARROWS = 5;
+let arrowMode = (LIVE && sessionStorage.getItem("codemapArrows")) || "both";
+const ARROW_LABEL = {both: "Arrows: both ways", uses: "Arrows: uses →", usedby: "Arrows: used by ←", off: "Arrows: off"};
+function syncArrows() { $("#arrows").textContent = ARROW_LABEL[arrowMode]; }
+$("#arrows").onclick = () => { const o = ["both", "uses", "usedby", "off"]; arrowMode = o[(o.indexOf(arrowMode) + 1) % 4]; if (LIVE) sessionStorage.setItem("codemapArrows", arrowMode); syncArrows(); draw(); };
+syncArrows();
 function drawDeps() {
   const g = $("#deps"); g.innerHTML = "";
   if (!selected || !vis.includes(selected)) return;
@@ -350,7 +366,7 @@ function grouped(list) { // [{n, w}] grouped by file
 function findingsHtml(n) {
   const fs = []; N.forEach(x => { if (inside(x, n)) (x.findings || []).forEach(f => fs.push([x, f])); });
   if (!fs.length) return "";
-  return `<h3>Witness findings (${fs.length})</h3>` + fs.slice(0, 30).map(([x, f]) => `<div class="find ${esc(f.severity)}"><b>${esc(f.severity)}</b> · line ${f.line} ${x !== n ? "· " + esc(x.qual || label(x)) : ""}<br>${esc(f.text)}</div>`).join("");
+  return `<h3>Possible problems Witness spotted (${fs.length})</h3>` + fs.slice(0, 30).map(([x, f]) => `<div class="find ${esc(f.severity)}"><b>${esc(f.severity)}</b> · line ${f.line} ${x !== n ? "· " + esc(x.qual || label(x)) : ""}<br>${esc(f.text)}</div>`).join("");
 }
 function panel() {
   if (!selected) return reviewOpen && R ? reviewPanel() : overview();
@@ -363,6 +379,7 @@ function panel() {
   if (n.kind === "fn" && n.status && n.status !== "D") h += (n.reachedBy || []).length ? `<span class="pill pT">${n.reachedBy.length} test${n.reachedBy.length > 1 ? "s" : ""} reach it</span>` : `<span class="pill pW">no test reaches it</span>`;
   if (n.kind !== "fn" && n.nChanged) h += `<span class="pill pM">${n.nChanged} changed inside</span>`;
   h += `</div>`;
+  h += `<div id="ai" class="ai"></div>`;
   h += findingsHtml(n);
   if (n.kind === "fn" && n.diff && n.diff.length) h += `<h3>What the change did</h3>` + diffBlock(n.diff);
   if (n.kind === "fn" && n.status && n.status !== "D") {
@@ -390,8 +407,41 @@ function panel() {
     files.sort((a, b) => (b.loc || 0) - (a.loc || 0));
     h += `<h3>Biggest files</h3>` + files.slice(0, 15).map(f => rowFor(f, fmt(f.loc || 0) + " lines")).join("");
   }
-  h += `<p class="tip">Click a box to open it · click again to close · double-click a folder to open everything in it · blue arrows: what this uses · purple dashed: what uses this.</p>`;
+  setTimeout(() => explainInto(n), 0);
+  h += `<p class="tip">Click a box to open it · click again to close · double-click a folder to open everything in it. The map draws the ${MAX_ARROWS} strongest links each way; the lists above have all of them.</p>`;
   P.innerHTML = h; P.scrollTop = 0;
+}
+// ---- AI explanations -----------------------------------------------------------------------
+const aiCache = {};
+function md(t) {
+  const lines = esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").split("\n");
+  let h = "", inList = false;
+  lines.forEach(l => {
+    const m = l.match(/^\s*[-*•]\s+(.*)/);
+    if (m) { if (!inList) { h += "<ul>"; inList = true; } h += `<li>${m[1]}</li>`; return; }
+    if (inList) { h += "</ul>"; inList = false; }
+    if (l.trim()) h += `<p>${l.replace(/^#+\s*/, "")}</p>`;
+  });
+  return h + (inList ? "</ul>" : "");
+}
+function explainInto(n, refresh) {
+  const box = document.getElementById("ai"); if (!box || selected !== n) return;
+  const title = n.status && n.kind === "fn" ? "What this change does" : "What this is";
+  const head = (extra) => `<div class="hd">✦ ${title}${extra || ""}</div>`;
+  if (!LIVE) { box.innerHTML = head() + `<p class="sub">Run <code>witness-review codemap</code> to get AI explanations here.</p>`; return; }
+  const k = n.id + (refresh ? "r" : "");
+  const show = d => {
+    if (selected !== n) return;
+    if (d.error) { box.innerHTML = head() + `<p class="warn">${esc(d.error)}</p>`; return; }
+    box.innerHTML = head(` <button class="btn" id="aiRe" title="Ask again">Redo</button>`) + md(d.text) +
+      `<div class="meta">${d.cached ? "Saved explanation" : "Written just now"} · ${esc(d.model || d.backend || "Claude")}${d.cost ? " · $" + d.cost.toFixed(3) : ""}${d.created ? " · " + esc(d.created) : ""}. AI can be wrong: the code is below.</div>`;
+    document.getElementById("aiRe").onclick = () => explainInto(n, true);
+  };
+  if (aiCache[n.id] && !refresh) return show(aiCache[n.id]);
+  box.innerHTML = head() + `<p class="sub"><span class="spin"></span> Claude is reading ${esc(n.kind === "dir" ? "this folder" : n.kind === "file" ? "this file" : "this code")}…</p>`;
+  fetch(`/explain?id=${n.id}&stamp=${DATA.stamp}${refresh ? "&refresh=1" : ""}`).then(r => r.json())
+    .then(d => { if (!d.error) aiCache[n.id] = d; show(d); })
+    .catch(() => show({error: "The map server stopped. Start it again with witness-review codemap."}));
 }
 function overview() {
   const s = DATA.stats;
@@ -412,7 +462,7 @@ function reviewPanel() {
   const nFind = N.reduce((s, n) => s + (n.findings || []).length, 0);
   let h = `<div class="sub">Reviewing ${esc(R.baseLabel)}</div><h2>${R.files} files changed</h2>`;
   h += `<div class="cards"><div class="card"><div class="big">${code.length}</div><span>functions changed</span></div><div class="card"><div class="big">${R.impacted}</div><span>unchanged functions that call them</span></div>` +
-    `<div class="card"><div class="big ${untested.length ? "warn" : ""}">${untested.length}</div><span>changed, and no test reaches them</span></div><div class="card"><div class="big ${nFind ? "warn" : ""}">${nFind}</div><span>Witness findings</span></div></div>`;
+    `<div class="card"><div class="big ${untested.length ? "warn" : ""}">${untested.length}</div><span>changed, and no test reaches them</span></div><div class="card"><div class="big ${nFind ? "warn" : ""}">${nFind}</div><span>possible problems spotted</span></div></div>`;
   h += `<h3>Read these first</h3><p class="sub">Ordered by risk: findings, then no test, then how many callers can break.</p>`;
   const byFile = new Map();
   code.sort((a, b) => risk(b) - risk(a)).forEach(n => { const f = fileOf(n); if (!byFile.has(f.id)) byFile.set(f.id, []); byFile.get(f.id).push(n); });
