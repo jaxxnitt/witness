@@ -2,7 +2,9 @@
 
 **Witness catches the mistakes AI coding agents make, before they're merged.** It checks a change, and the agent session that produced it, for things like deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the session log doesn't back up.
 
-It's deterministic and local. No language model is involved, nothing leaves your machine or CI runner, and the same change always gives the same findings.
+It also works *inside* the agent's loop. Before the agent finishes a turn, Witness tells it what its edit touches in files it didn't open: callers left behind, deleted functions still in use, and the tests to run. It works on codebases of millions of lines.
+
+The checks are deterministic and local. No language model is involved, nothing leaves your machine or CI runner, and the same change always gives the same findings. (The code map can optionally ask Claude to explain code; that is the only AI part, and it is off unless you use it.)
 
 ## Why
 
@@ -14,6 +16,7 @@ Witness is the independent check in that loop:
 - **It doesn't depend on which agent you use.** Claude Code, Cursor, Copilot, Codex or a person: every change ends up as a git commit, and that's where Witness runs.
 - **The agent can't talk its way past it.** Git runs the pre-commit hook and CI runs the check again from scratch. The agent can't edit the result, and if it skips the hook, that shows up as a finding.
 - **Every finding is a question a reviewer can answer**, tied to a line. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
+- **It sees what the agent can't.** An agent reads a few files; Witness has the call graph of the whole repository. In 10 of 52 real commits to large codebases, a changed function was called from a file the diff didn't touch.
 - **It prefers saying nothing to crying wolf.** A check that fires on ordinary human commits gets fixed or removed.
 
 ## What it catches
@@ -32,6 +35,33 @@ Witness is the independent check in that loop:
 26 checks are built today, in 19 languages (via tree-sitter). The full list, with how each one works, is in [`docs/detectors.md`](docs/detectors.md).
 
 ## Use it
+
+**Inside the agent's loop** (Claude Code):
+
+```bash
+cd your-repo
+witness-review agent-check --install     # adds a Stop hook to .claude/settings.local.json
+```
+
+When Claude Code is about to finish a turn that changed code, Witness checks the uncommitted change against the whole repository's call graph. If the change reaches code the agent didn't edit, the agent gets a short brief, with the exact lines, before it can finish:
+
+```text
+PARAMETERS CHANGED, CALLERS NOT UPDATED (files you did not edit):
+- django/utils/text.py::get_text_list: (list_, last_word=gettext_lazy("or")) -> (list_, sep, last_word=gettext_lazy("or"))
+    django/contrib/admin/models.py:144  `sub_message["changed"]["fields"] = get_text_list(`
+    django/contrib/admin/options.py:2856  `related = get_text_list(objs, _("and"))`
+    django/core/management/commands/makemessages.py:373  `% get_text_list(list(self.extensions), "and")`
+    … and 5 more
+TESTS THAT REACH YOUR CHANGE (run them): tests/utils_tests/test_text.py, tests/admin_views/tests.py, …
+```
+
+The brief covers:
+- deleted or renamed functions that are still called;
+- parameter changes whose callers weren't updated (adding an optional parameter is reported as safe);
+- changed behaviour that other files rely on;
+- the tests that reach the change, and changed functions no test reaches.
+
+Each brief is given once, so the agent can never get stuck in a loop. On Django (469k lines) the check takes about 5 s; the first run takes about 11 s, because it caches what it parses. This is real output from adding a required parameter in Django. Run `witness-review agent-check` yourself to see the same brief. Other agents can run that command too.
 
 **Pre-commit hook** (checks every commit, from any agent or person):
 

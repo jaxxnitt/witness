@@ -5,6 +5,7 @@
   witness-review --base-dir A --head-dir B     two directories
   witness-review --staged                      what is staged for the next commit vs HEAD (used by the pre-commit hook)
   witness-review --install-hook                install the git pre-commit hook in this repository
+  witness-review agent-check [--install]       what an agent's uncommitted edits touch elsewhere (Claude Code Stop hook)
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
@@ -368,6 +369,10 @@ def cli(argv=None):
         from . import codemap
         rest = argv[1:]
         codemap.main((["--impact"] + rest) if argv[0] == "impact" else (["--context"] + rest))
+        return
+    if argv[:1] == ["agent-check"]:
+        from . import agent
+        agent.main(argv[1:])
         return
     if argv[:1] == ["codemap"]:
         from . import codemap

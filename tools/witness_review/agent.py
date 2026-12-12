@@ -1,0 +1,303 @@
+"""Witness inside the agent's loop: before an AI agent finishes a turn, tell it what its edits touch outside the files
+it edited. All facts come from the call graph, with the exact lines, so the agent can check them.
+
+  witness-review agent-check            print the brief for the uncommitted change (nothing to say: says so)
+  witness-review agent-check --hook     Claude Code Stop hook: reads the hook's JSON on stdin; asks the agent to
+                                        look at the brief once, then lets it finish (each brief is given once)
+  witness-review agent-check --install  add the Stop hook to .claude/settings.local.json in this repository
+
+What the brief holds, most likely to break first:
+  - a function or class the change deleted or renamed that is still called
+  - a function whose parameters changed, with its callers in files the change did not touch
+  - a function whose body changed, with its callers in files the change did not touch
+  - the tests that reach the change, and changed functions no test reaches
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+from . import codemap as C
+
+MAX_CHARS = 6000          # about 1,500 tokens: the brief is read on every turn that changes code
+MAX_PER_FN = 6            # call sites shown for one function
+STATE = "agent-state.json"
+
+
+def _root(cwd):
+    r = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _params(lines, start):
+    """The parameter list as written, from the line a definition starts on: '(a, b=2)'. None if not found."""
+    text = "\n".join(lines[start - 1:start + 29])
+    i = text.find("(")
+    if i < 0:
+        return None
+    depth = 0
+    for j in range(i, len(text)):
+        depth += text[j] == "("
+        depth -= text[j] == ")"
+        if depth == 0:
+            return re.sub(r"\s+", " ", text[i:j + 1]).replace("( ", "(").replace(" )", ")").replace(",)", ")")
+    return None
+
+
+def _split_params(sig):
+    """'(a, b=f(1, 2), *c)' -> ['a', 'b=f(1, 2)', '*c']: split on top-level commas."""
+    body, out, depth, cur, quote = sig[1:-1], [], 0, "", None
+    for ch in body:
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "\"'`":
+            quote = ch
+        elif ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+            continue
+        cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+def _name(param):
+    return re.split(r"[=:?\s]", param.lstrip("*&."), 1)[0]
+
+
+def compatible(old, new):
+    """True when every existing call still fits: the old parameters are kept, in order and with the same names,
+    and every added one is optional (has a default, '?', or collects extra arguments). Types are not compared."""
+    a, b = _split_params(old), _split_params(new)
+    if len(b) < len(a) or [_name(x) for x in a] != [_name(x) for x in b[:len(a)]]:
+        return False
+    if any(("=" in x) and "=" not in y for x, y in zip(a, b)):  # a default was taken away
+        return False
+    return all("=" in x or "?" in _name(x) + x.split(":")[0] or x.startswith("*") or x.startswith("...")
+               for x in b[len(a):])
+
+
+def _site(g, caller, line):
+    lines = C._lines(g.root, g.nodes[caller]["path"])
+    code = lines[line - 1].strip()[:140] if 0 < line <= len(lines) else ""
+    return "%s:%d  `%s`" % (g.nodes[caller]["path"], line, code)
+
+
+def _still_called(g, n, changed_files):
+    """Calls left in the code to a function or class the change removed: [(caller id, line)].
+    Counted only where the name cannot mean anything else: nothing else of that name is defined in the caller's
+    file or in what it imports, and the call is in the same file or in a file that imports the removed one."""
+    path, qual, name = n["path"], n.get("qual") or n["name"], n["name"]
+    is_method = "." in qual
+    cls = qual.rsplit(".", 1)[0].split(".")[-1] if is_method else None
+    stem = os.path.splitext(os.path.basename(path))[0]
+    fam = C.family(C.L.language_of(path) or "")
+    defs = g.defs.get(fam, name) if getattr(g, "defs", None) else None
+    out = []
+    for f, info in g.files.items():
+        if C.family(info["lang"]) != fam:
+            continue
+        sees = f == path or path in g.imported.get(f, ()) or \
+            (path not in g.files and any(re.search(r"\b%s\b" % re.escape(stem), t) for t in info.get("all_imports", ())))
+        if not sees:
+            continue
+        if defs and any(p == f or p in g.imported.get(f, ()) for p in defs["file"]):
+            continue  # another definition of this name is in reach: the call may be to that one
+        for fn in info["funcs"]:
+            for callee, line in fn["calls"]:
+                nm, recv, _new = C._callee_name(callee)
+                if nm != name:
+                    continue
+                if is_method:
+                    if not ((recv in ("self", "this") and f == path and fn["qual"].startswith(cls + ".")) or recv == cls):
+                        continue
+                elif recv is not None and recv != stem:
+                    continue
+                cid = g.fn_ids.get((f, fn["qual"]))
+                if cid is not None:
+                    out.append((cid, line))
+    return out
+
+
+def brief(root, base="HEAD"):
+    """(text, facts). text is None when there is nothing outside the edited files worth saying."""
+    C.load_scan_cache(root)
+    g = C.build(root)
+    C.save_scan_cache(root, g)
+    rv = C.review(g, base)
+    if not rv["changedFns"]:
+        return None, {"changed": 0}
+    changed = [i for i in rv["changedFns"] if not g.nodes[i].get("test")]
+    changed_files = {g.nodes[i]["path"] for i in rv["changedFns"]}
+    for p in C.git(root, "diff", "--name-only", base, "--").splitlines() + \
+            C.git(root, "ls-files", "--others", "--exclude-standard").splitlines():
+        changed_files.add(p)
+    removed, sig, body = [], [], []
+    for i in changed:
+        n = g.nodes[i]
+        if n["status"] == "D":
+            calls = _still_called(g, n, changed_files)
+            if calls:
+                removed.append((i, calls))
+            continue
+        if n["status"] != "M":
+            continue
+        outside = [(c, ln) for c in n.get("callers") or [] if g.nodes[c]["path"] not in changed_files
+                   for ln in C._call_sites(g, c, i)[:2]]
+        if not outside:
+            continue
+        before = C._show(root, "%s:%s" % (base, n["path"])) or ""
+        old = _params(before.splitlines(), _base_line(before, n)) if before else None
+        new = _params(C._lines(root, n["path"]), n["line"])
+        if old and new and old != new and not compatible(old, new):
+            sig.append((i, old, new, outside))
+        else:
+            body.append((i, outside, "parameters %s -> %s; existing calls still fit" % (old, new)
+                         if old and new and old != new else None))
+    tests = sorted({g.nodes[t]["path"] for i in changed for t in g.nodes[i].get("reachedBy") or []})
+    untested = [i for i in changed if g.nodes[i]["status"] in ("A", "M") and not g.nodes[i].get("reachedBy")]
+    facts = {"changed": len(changed), "removedStillCalled": len(removed), "signatureChanged": len(sig),
+             "bodyChangedCalledElsewhere": len(body), "tests": len(tests), "untested": len(untested)}
+    if not (removed or sig or body):
+        return None, facts
+
+    L = ["Witness checked your uncommitted change against the call graph of the whole repository. "
+         "These are facts about code you did not edit; please check them before you finish."]
+    if removed:
+        L.append("\nREMOVED BUT STILL CALLED (these calls will fail):")
+        for i, calls in removed:
+            L.append("- %s was deleted or renamed, but is still called from:" % C._where(g, i))
+            L += ["    " + _site(g, c, ln) for c, ln in calls[:MAX_PER_FN]]
+            if len(calls) > MAX_PER_FN:
+                L.append("    … and %d more" % (len(calls) - MAX_PER_FN))
+    if sig:
+        L.append("\nPARAMETERS CHANGED, CALLERS NOT UPDATED (files you did not edit):")
+        for i, old, new, outside in sig:
+            L.append("- %s: %s -> %s" % (C._where(g, i), old[:120], new[:120]))
+            L += ["    " + _site(g, c, ln) for c, ln in outside[:MAX_PER_FN]]
+            if len(outside) > MAX_PER_FN:
+                L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
+    if body:
+        L.append("\nBEHAVIOUR CHANGED, ALSO USED HERE (files you did not edit; do they still get what they expect?):")
+        for i, outside, note in body:
+            L.append("- %s%s, called from:" % (C._where(g, i), " (%s)" % note[:200] if note else ""))
+            L += ["    " + _site(g, c, ln) for c, ln in outside[:MAX_PER_FN]]
+            if len(outside) > MAX_PER_FN:
+                L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
+    if tests:
+        L.append("\nTESTS THAT REACH YOUR CHANGE (run them): " + ", ".join(tests[:15]) +
+                 (" and %d more" % (len(tests) - 15) if len(tests) > 15 else ""))
+    if untested:
+        L.append("NO TEST REACHES: " + ", ".join(C._where(g, i) for i in untested[:10]) +
+                 (" and %d more" % (len(untested) - 10) if len(untested) > 10 else ""))
+    L.append("\nIf you have checked these and all is well, say so briefly and finish. Witness will not repeat this.")
+    text = "\n".join(L)
+    if len(text) > MAX_CHARS:
+        text = text[:MAX_CHARS].rsplit("\n", 1)[0] + "\n… (cut to stay short; run `witness-review agent-check` for all of it)"
+    return text, facts
+
+
+def _base_line(before, n):
+    """Where the function started in the base version: found again by scanning it."""
+    info = C.scan_file(n["path"], before)
+    for f in info["funcs"]:
+        if f["qual"] == n.get("qual"):
+            return f["start"]
+    return 1
+
+
+def _state_path(root):
+    return os.path.join(root, ".witness", "cache", STATE)
+
+
+def hook(stdin):
+    """Claude Code Stop hook. Asks the agent to look once per distinct brief, so it can never loop."""
+    try:
+        data = json.loads(stdin or "{}")
+    except ValueError:
+        data = {}
+    root = _root(data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if not root:
+        return None
+    try:
+        text, _facts = brief(root)
+    except Exception as e:  # never stop the agent because Witness failed
+        print("witness agent-check: %s" % e, file=sys.stderr)
+        return None
+    if not text:
+        return None
+    key = hashlib.sha256(text.encode()).hexdigest()
+    path = _state_path(root)
+    try:
+        with open(path) as fh:
+            seen = json.load(fh).get("given", [])
+    except (OSError, ValueError):
+        seen = []
+    if key in seen:
+        return None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump({"given": (seen + [key])[-50:]}, fh)
+    return {"decision": "block", "reason": text}
+
+
+def hook_command():
+    pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return 'PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" "%s" -m witness_review agent-check --hook' % (
+        pkg_parent, sys.executable)
+
+
+def install(repo):
+    """Add the Stop hook to .claude/settings.local.json (personal settings, kept out of git by Claude Code)."""
+    root = _root(repo) or os.path.abspath(repo)
+    path = os.path.join(root, ".claude", "settings.local.json")
+    try:
+        with open(path) as fh:
+            settings = json.load(fh)
+    except FileNotFoundError:
+        settings = {}
+    except ValueError:
+        raise SystemExit("%s is not valid JSON; fix it first, then run this again." % path)
+    stop = settings.setdefault("hooks", {}).setdefault("Stop", [])
+    cmd = hook_command()
+    for group in stop:  # replace an older Witness entry instead of adding a second
+        group["hooks"] = [h for h in group.get("hooks", []) if "witness_review agent-check" not in h.get("command", "")]
+    stop[:] = [grp for grp in stop if grp.get("hooks")]
+    stop.append({"hooks": [{"type": "command", "command": cmd, "timeout": 180}]})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(settings, fh, indent=2)
+        fh.write("\n")
+    return path
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="witness-review agent-check", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--base", default="HEAD")
+    ap.add_argument("--hook", action="store_true", help="run as a Claude Code Stop hook (JSON on stdin and stdout)")
+    ap.add_argument("--install", action="store_true", help="add the Stop hook to .claude/settings.local.json")
+    a = ap.parse_args(argv)
+    if a.install:
+        path = install(a.repo)
+        print("Witness agent check installed in %s.\nBefore Claude Code finishes a turn that changed code, it will "
+              "be shown what the change touches outside the files it edited." % path, file=sys.stderr)
+        return
+    if a.hook:
+        out = hook(sys.stdin.read())
+        if out:
+            print(json.dumps(out))
+        return
+    root = _root(a.repo)
+    if not root:
+        raise SystemExit("Not a git repository: %s" % a.repo)
+    text, facts = brief(root, a.base)
+    print(text or "Nothing outside your edits to check (%d functions changed)." % facts.get("changed", 0))
