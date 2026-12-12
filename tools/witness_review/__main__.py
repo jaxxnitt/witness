@@ -364,6 +364,10 @@ def cli(argv=None):
         from . import lock
         lock.main_check(argv[1:])
         return
+    if argv[:1] == ["codemap"]:
+        from . import codemap
+        codemap.main(argv[1:])
+        return
     if argv[:1] == ["verify"]:
         from . import verify
         verify.main(argv[1:])

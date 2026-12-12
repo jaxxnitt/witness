@@ -56,6 +56,15 @@ witness-review --repo . --base main     # vs main
 
 It writes `.witness/review.json`, which the editor extensions read.
 
+**Code map:**
+
+```bash
+witness-review codemap                  # live page at http://localhost:8771
+witness-review codemap --base main      # review this branch against main
+```
+
+The whole codebase as a mind map. You open it folder by folder, down to single functions. Pick any box to see arrows to what it uses and what uses it, with its code beside the map. In review mode, changed, new and deleted code is coloured on the map. Code that calls the changed code is outlined, because it can break too. Each changed function shows its diff, the callers that depend on it, and whether any test reaches it. A call is drawn only when its target is unambiguous, so a missing arrow is more likely than a wrong one. Pass `--html FILE` to write a single page you can share.
+
 **Editors (prototypes):** a [VS Code extension](vscode/) (also for Cursor and Windsurf) and an [IntelliJ plugin](intellij/) show the findings and questions next to the code.
 
 ## How well it works

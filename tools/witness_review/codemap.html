@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code map</title>
+<style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e3e0;--chg:#e8590c;--add:#2f9e44;--del:#c92a2a;--imp:#e0a800;--sel:#1c7ed6;--use:#1c7ed6;--usedby:#9c36b5}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+#top{height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+#top h1{font-size:15px;margin:0;font-weight:650}
+#top .stats{color:var(--mute);font-size:12px}
+#search{margin-left:auto;position:relative}
+#search input{width:min(280px,22vw);padding:6px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;background:var(--bg)}
+#results{position:absolute;right:0;top:34px;width:420px;max-height:60vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);display:none;z-index:20}
+#results div{padding:6px 10px;cursor:pointer;display:flex;gap:8px}
+#results div:hover,#results div.on{background:#eef4ff}
+#results small{color:var(--mute);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font:inherit;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f0f0ee}.btn.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+#main{position:absolute;top:48px;left:0;right:0;bottom:0;display:flex}
+#stage{flex:1;position:relative;overflow:hidden;cursor:grab}
+#stage.drag{cursor:grabbing}
+svg{width:100%;height:100%;display:block;user-select:none}
+#zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:6px}
+#legend{position:absolute;left:12px;top:10px;font-size:11px;color:var(--mute);background:rgba(255,255,255,.85);padding:6px 9px;border-radius:7px;border:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap;max-width:70%}
+#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+#panel{width:clamp(300px,38vw,480px);border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 40px}
+#panel h2{font-size:16px;margin:0 0 2px;word-break:break-all}
+#panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:18px 0 6px}
+.sub{color:var(--mute);font-size:12px}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;font-weight:600;margin-right:4px}
+.pA{background:#e6f4ea;color:var(--add)}.pM{background:#fdeee4;color:var(--chg)}.pD{background:#fde8e8;color:var(--del)}
+.pI{background:#fff6d6;color:#8a6a00}.pT{background:#eef4ff;color:#1c5fb8}.pW{background:#fde8e8;color:var(--del)}
+.row{display:flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:6px;cursor:pointer}
+.row:hover{background:#f3f3f0}
+.row .nm{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .rt{margin-left:auto;color:var(--mute);font-size:11.5px;white-space:nowrap}
+.file{font-size:12px;color:var(--mute);margin:10px 0 2px;font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+pre.code{margin:6px 0;background:#fbfbfa;border:1px solid var(--line);border-radius:7px;font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:520px;padding:6px 0}
+pre.code span{display:block;padding:0 10px;white-space:pre}
+pre.code span b{display:inline-block;width:38px;color:#aaa;font-weight:400;user-select:none}
+pre.code .a{background:#e6f4ea}.pre.code .r{background:#fde8e8}
+pre.code .r{background:#fde8e8}pre.code .h{color:#888;background:#f3f3f0}
+pre.code .f{background:#fff1f0;box-shadow:inset 3px 0 var(--del)}
+.find{border-left:3px solid var(--del);background:#fff7f7;padding:6px 9px;margin:6px 0;border-radius:0 6px 6px 0;font-size:12.5px}
+.find.medium,.find.low{border-color:var(--imp);background:#fffbea}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.big{font-size:22px;font-weight:650}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card span{display:block;font-size:11.5px;color:var(--mute)}
+.warn{color:var(--del)}
+.tip{color:var(--mute);font-size:12px;margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+g.n{cursor:pointer}
+g.n text{font-size:13px;dominant-baseline:central}
+g.n .sz{font-size:10.5px;fill:#8a8a8f}
+g.dim{opacity:.28}
+.dep{fill:none;stroke-width:1.8;opacity:.75}
+.dep.u{stroke:var(--use)}.dep.b{stroke:var(--usedby);stroke-dasharray:5 4}
+.deplabel{font-size:10.5px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1 id="title">Code map</h1>
+  <span class="stats" id="stats"></span>
+  <button class="btn" id="reviewBtn" style="display:none"></button>
+  <button class="btn" id="onlyBtn" style="display:none" title="Hide everything the change does not touch">Only the change</button>
+  <div id="search"><input id="q" placeholder="Find a file or function  ( / )" autocomplete="off"><div id="results"></div></div>
+</div>
+<div id="main">
+  <div id="stage">
+    <svg id="svg"><defs>
+      <marker id="au" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1c7ed6"/></marker>
+      <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#9c36b5"/></marker>
+    </defs><g id="world"><g id="links"></g><g id="deps"></g><g id="nodes"></g></g></svg>
+    <div id="legend"></div>
+    <div id="zoom"><button class="btn" id="zin">+</button><button class="btn" id="zout">−</button><button class="btn" id="fit">Fit</button><button class="btn" id="collapse">Collapse all</button></div>
+  </div>
+  <div id="panel"></div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const LIVE = /*__LIVE__*/false;
+const N = DATA.nodes, R = DATA.review;
+const COLORS = ["#3b5bdb","#7048e8","#0c8599","#ae3ec9","#1971c2","#5f3dc4","#0b7285","#862e9c","#364fc7","#495057"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const keyOf = n => n.kind + "|" + (n.path || "") + "|" + (n.qual || n.name);
+const fmt = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + "k" : String(v);
+
+// ---- tree ---------------------------------------------------------------------------------
+N.forEach(n => { n.kids = []; });
+const ROOT = N.find(n => n.parent == null);
+N.forEach(n => { if (n.parent != null) N[n.parent].kids.push(n); });
+const order = {dir: 0, file: 1, class: 2, fn: 2};
+N.forEach(n => n.kids.sort((a, b) => order[a.kind] - order[b.kind] || (a.line || 0) - (b.line || 0) || a.name.localeCompare(b.name)));
+// fold folder chains with one child folder: src/main/java/dev
+function fold(n) {
+  n.kids.forEach(fold);
+  n.kids = n.kids.map(c => {
+    while (c.kind === "dir" && c.kids.length === 1 && c.kids[0].kind === "dir") {
+      const g = c.kids[0]; g.label = (c.label || c.name) + "/" + (g.label || g.name); g.parent = c.parent; c.folded = g.id; c = g;
+    }
+    return c;
+  });
+  n.kids.forEach(c => c.parent = n.id);
+}
+fold(ROOT);
+let clock = 0;
+(function dfs(n, depth) {
+  n.pre = clock++; n.depth = depth;
+  n.sumLoc = n.kind === "file" ? (n.loc || 0) : n.kind === "dir" ? 0 : (n.loc || 0);
+  n.nChanged = (n.status && n.kind !== "dir") ? 1 : 0;
+  n.nFind = (n.findings || []).length; n.nImpact = n.impact ? 1 : 0;
+  n.kids.forEach(c => { dfs(c, depth + 1); if (n.kind === "dir") n.sumLoc += c.sumLoc; n.nChanged += c.nChanged; n.nFind += c.nFind; n.nImpact += c.nImpact; });
+  n.post = clock++;
+})(ROOT, 0);
+const inside = (x, s) => x.pre >= s.pre && x.post <= s.post;
+ROOT.kids.forEach((c, i) => { (function paint(n) { n.color = COLORS[i % COLORS.length]; n.kids.forEach(paint); })(c); });
+ROOT.color = "#1d1d1f";
+const byKey = {}; N.forEach(n => byKey[keyOf(n)] = n);
+const out = {}, inc = {};
+DATA.edges.forEach(([a, b, w]) => { (out[a] = out[a] || []).push([b, w]); (inc[b] = inc[b] || []).push([a, w]); });
+function realNode(id) { let n = N[id]; while (n.folded != null) n = N[n.folded]; return n; } // folded chains point to the deepest
+function fileOf(n) { while (n && n.kind !== "file") n = n.parent != null ? N[n.parent] : null; return n; }
+
+// ---- state --------------------------------------------------------------------------------
+let expanded = new Set([ROOT.id]), selected = null, onlyChange = false, reviewOpen = !!(R && R.functions);
+let T = {x: 0, y: 0, k: 1};
+function expandTo(n) { let p = n.parent; while (p != null) { expanded.add(p); p = N[p].parent; } }
+const saved = LIVE ? JSON.parse(sessionStorage.getItem("codemap") || "null") : null;
+if (saved) {
+  saved.exp.forEach(k => byKey[k] && expanded.add(byKey[k].id));
+  if (saved.sel && byKey[saved.sel]) selected = byKey[saved.sel];
+  T = saved.T; onlyChange = saved.only; reviewOpen = saved.rev;
+} else if (R && R.functions) {
+  N.forEach(n => { if (n.status && n.kind === "file") expandTo(n); });
+} else {
+  ROOT.kids.forEach(c => { if (ROOT.kids.length <= 6 && c.kind === "dir") expanded.add(c.id); });
+}
+function persist() {
+  if (!LIVE) return;
+  sessionStorage.setItem("codemap", JSON.stringify({exp: [...expanded].map(i => keyOf(N[i])), sel: selected && keyOf(selected), T, only: onlyChange, rev: reviewOpen}));
+}
+
+// ---- layout -------------------------------------------------------------------------------
+const ctx = document.createElement("canvas").getContext("2d");
+function textW(s, bold) { ctx.font = (bold ? "600 " : "") + "13px -apple-system,system-ui,sans-serif"; return ctx.measureText(s).width; }
+const ROW = 30, GAP = 46;
+function relevant(n) { return !onlyChange || n.nChanged > 0 || n.nImpact > 0 || n === ROOT; }
+function visKids(n) { return expanded.has(n.id) ? n.kids.filter(relevant) : []; }
+function label(n) { return n.label || n.name; }
+function sizeText(n) {
+  if (n.kind === "dir") return fmt(n.sumLoc) + " lines";
+  if (n.kind === "file") return fmt(n.loc || 0);
+  return n.loc ? n.loc + "" : "";
+}
+let vis = [];
+function layout() {
+  vis = [];
+  const measure = n => {
+    n.lab = (n.kind === "fn" ? label(n) + "()" : label(n));
+    n.w = textW(n.lab, n.depth <= 1) + 30 + (n.kind !== "fn" ? textW(sizeText(n)) * .82 + 8 : 0) + (n.kids.length ? 10 : 0);
+    n.h = n.depth === 0 ? 40 : n.depth === 1 ? 30 : 24;
+  };
+  const leaves = n => { const k = visKids(n); n.leaf = k.length ? k.reduce((s, c) => s + leaves(c), 0) : 1; return n.leaf; };
+  measure(ROOT); leaves(ROOT);
+  ROOT.x = 0; ROOT.y = 0; ROOT.side = 0; vis.push(ROOT);
+  const top = visKids(ROOT), total = top.reduce((s, c) => s + c.leaf, 0);
+  let acc = 0; const right = [], left = [];
+  top.forEach(c => { (acc < total / 2 ? right : left).push(c); acc += c.leaf; });
+  if (!left.length && right.length > 1) left.push(right.pop());
+  const place = (list, side) => {
+    let y = 0;
+    const rec = (n, parent) => {
+      measure(n); n.side = side;
+      n.x = side > 0 ? parent.x + parent.w / 2 * (parent === ROOT ? 1 : 1) + GAP + n.w / 2 : parent.x - parent.w / 2 - GAP - n.w / 2;
+      if (parent !== ROOT && side > 0) n.x = parent.x + parent.w / 2 + GAP + n.w / 2;
+      vis.push(n);
+      const k = visKids(n);
+      if (!k.length) { n.y = y; y += ROW + (n.depth === 1 ? 8 : 0); return; }
+      k.forEach(c => rec(c, n));
+      n.y = (k[0].y + k[k.length - 1].y) / 2;
+    };
+    list.forEach(c => { rec(c, ROOT); y += 14; });
+    const mid = (y - 14 - ROW) / 2;
+    vis.filter(n => n.side === side).forEach(n => n.y -= mid);
+  };
+  place(right, 1); place(left, -1);
+}
+
+// ---- drawing ------------------------------------------------------------------------------
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const statusColor = {A: "var(--add)", M: "var(--chg)", D: "var(--del)"};
+function draw() {
+  layout();
+  const links = $("#links"), nodes = $("#nodes");
+  links.innerHTML = ""; nodes.innerHTML = "";
+  const focus = selected ? new Set(depTargets().map(d => d.n.id)) : null;
+  vis.forEach(n => {
+    if (n.parent == null) return;
+    const p = N[n.parent];
+    const x1 = n.side > 0 ? p.x + p.w / 2 : p.x - p.w / 2, x2 = n.side > 0 ? n.x - n.w / 2 : n.x + n.w / 2, mx = (x1 + x2) / 2;
+    el("path", {d: `M${x1},${p.y}C${mx},${p.y} ${mx},${n.y} ${x2},${n.y}`, fill: "none", stroke: n.color, "stroke-width": Math.max(1.3, 4.5 - n.depth), opacity: .55}, links);
+  });
+  vis.forEach(n => {
+    const g = el("g", {class: "n", transform: `translate(${n.x - n.w / 2},${n.y - n.h / 2})`}, nodes);
+    if (selected && focus && !focus.has(n.id) && n !== selected && !inside(n, selected) && !inside(selected, n)) g.classList.add("dim");
+    const isRoot = n === ROOT, d1 = n.depth === 1;
+    const fill = isRoot ? "#1d1d1f" : d1 ? n.color : "#fff";
+    const rect = el("rect", {width: n.w, height: n.h, rx: n.h / 2, fill, stroke: isRoot ? "#1d1d1f" : n.color, "stroke-width": d1 || isRoot ? 0 : 1.2, "stroke-opacity": .55}, g);
+    if (n.impact && !n.status) { rect.setAttribute("stroke", "var(--imp)"); rect.setAttribute("stroke-width", 2.2); rect.setAttribute("stroke-dasharray", "4 3"); rect.setAttribute("stroke-opacity", 1); }
+    if (n.status) { rect.setAttribute("stroke", statusColor[n.status]); rect.setAttribute("stroke-width", 2.4); rect.setAttribute("stroke-opacity", 1); if (!d1 && !isRoot) rect.setAttribute("fill", n.status === "A" ? "#effaf1" : n.status === "D" ? "#fff0f0" : "#fff4ec"); }
+    if (n === selected) el("rect", {x: -4, y: -4, width: n.w + 8, height: n.h + 8, rx: n.h / 2 + 4, fill: "none", stroke: "var(--sel)", "stroke-width": 2.5}, g);
+    const tc = isRoot || d1 ? "#fff" : "#1d1d1f";
+    let x = 12;
+    const icon = n.kind === "dir" ? (n.kids.length ? (expanded.has(n.id) ? "▾" : "▸") : "·") : n.kind === "file" ? (n.test ? "✓" : "▤") : n.kind === "class" ? "◆" : (n.test ? "✓" : "ƒ");
+    el("text", {x, y: n.h / 2, fill: isRoot || d1 ? "rgba(255,255,255,.8)" : n.test ? "#2b8a3e" : n.color, "font-size": 11}, g).textContent = icon;
+    x += 14;
+    const t = el("text", {x, y: n.h / 2, fill: tc, "font-weight": isRoot || d1 ? 600 : 400}, g);
+    t.textContent = n.lab;
+    if (n.status === "D") t.setAttribute("text-decoration", "line-through");
+    x += textW(n.lab, isRoot || d1) + 6;
+    if (n.kind !== "fn") { const s = el("text", {x, y: n.h / 2 + 1, class: "sz"}, g); s.textContent = sizeText(n); if (isRoot || d1) s.setAttribute("fill", "rgba(255,255,255,.7)"); }
+    // badges on the right
+    let bx = n.w + 6;
+    const collapsed = !expanded.has(n.id) && n.kids.length;
+    if (n.nFind && (collapsed || (n.findings || []).length)) { const c = collapsed ? n.nFind : n.findings.length; badge(g, bx, n.h, c + (c === 1 ? " finding" : " findings"), "var(--del)", "#fff"); bx += textW(c + " findings") * .8 + 18; }
+    if (collapsed && n.nChanged) { badge(g, bx, n.h, n.nChanged + " changed", "var(--chg)", "#fff"); bx += textW(n.nChanged + " changed") * .8 + 18; }
+    if (n.kind === "fn" && n.status && n.status !== "D" && !(n.reachedBy || []).length && !n.test) badge(g, bx, n.h, "no test reaches it", "#fff", "var(--del)", "var(--del)");
+    g.addEventListener("click", e => { e.stopPropagation(); clickNode(n); });
+    g.addEventListener("dblclick", e => { e.stopPropagation(); expandAll(n); });
+  });
+  drawDeps();
+  apply();
+  persist();
+}
+function badge(g, x, h, txt, bg, fg, stroke) {
+  const w = textW(txt) * .8 + 12;
+  el("rect", {x, y: h / 2 - 9, width: w, height: 18, rx: 9, fill: bg, stroke: stroke || "none"}, g);
+  const t = el("text", {x: x + w / 2, y: h / 2 + .5, fill: fg, "font-size": 10.5, "font-weight": 600, "text-anchor": "middle"}, g);
+  t.textContent = txt;
+}
+function visibleAnc(n) {
+  let best = n;
+  for (let p = n; p; p = p.parent != null ? N[p.parent] : null) { if (p !== n && !expanded.has(p.id)) best = p; }
+  // best = highest collapsed ancestor's child chain: walk again to find first ancestor whose parents are all expanded
+  let chain = []; for (let p = n; p; p = p.parent != null ? N[p.parent] : null) chain.unshift(p);
+  for (let i = 0; i < chain.length; i++) { if (!relevant(chain[i])) return null; if (!expanded.has(chain[i].id)) return chain[i]; }
+  return n;
+}
+function depTargets() {
+  if (!selected) return [];
+  const s = selected, agg = new Map();
+  const add = (n, w, dir) => {
+    const v = visibleAnc(n); if (!v || inside(v, s) || inside(s, v)) return;
+    const k = v.id + dir; const cur = agg.get(k) || {n: v, w: 0, dir}; cur.w += Math.max(1, w); agg.set(k, cur);
+  };
+  for (let i = s.pre; ; ) { break; }
+  N.forEach(x => {
+    if (!inside(x, s)) return;
+    (out[x.id] || []).forEach(([b, w]) => { if (!inside(N[b], s)) add(N[b], w, "u"); });
+    (inc[x.id] || []).forEach(([a, w]) => { if (!inside(N[a], s)) add(N[a], w, "b"); });
+  });
+  return [...agg.values()].sort((a, b) => b.w - a.w).slice(0, 60);
+}
+function drawDeps() {
+  const g = $("#deps"); g.innerHTML = "";
+  if (!selected || !vis.includes(selected)) return;
+  const s = selected;
+  depTargets().forEach(d => {
+    const t = d.n; if (!vis.includes(t)) return;
+    const a = d.dir === "u" ? s : t, b = d.dir === "u" ? t : s;
+    const ax = a.x + (b.x >= a.x ? a.w / 2 : -a.w / 2), bx = b.x + (a.x > b.x ? b.w / 2 : -b.w / 2);
+    const bend = Math.max(60, Math.abs(bx - ax) * .35);
+    const c1 = ax + (b.x >= a.x ? bend : -bend), c2 = bx + (a.x > b.x ? bend : -bend);
+    el("path", {class: "dep " + d.dir, d: `M${ax},${a.y}C${c1},${a.y - 30} ${c2},${b.y - 30} ${bx},${b.y}`, "marker-end": `url(#a${d.dir})`, "stroke-width": Math.min(5, 1.4 + Math.log2(d.w))}, g);
+    const lt = el("text", {x: (ax + bx) / 2, y: (a.y + b.y) / 2 - 26, class: "deplabel", fill: d.dir === "u" ? "#1c7ed6" : "#9c36b5", "text-anchor": "middle"}, g);
+    lt.textContent = d.w > 1 ? d.w + " calls" : "";
+  });
+}
+
+// ---- pan / zoom ---------------------------------------------------------------------------
+const stage = $("#stage"), world = $("#world");
+function apply() { world.setAttribute("transform", `translate(${T.x},${T.y}) scale(${T.k})`); }
+function fit() {
+  if (!vis.length) return;
+  const xs = vis.map(n => [n.x - n.w / 2, n.x + n.w / 2 + 120]), ys = vis.map(n => n.y);
+  const x0 = Math.min(...xs.map(v => v[0])), x1 = Math.max(...xs.map(v => v[1])), y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  T.k = Math.min(1.3, Math.max(.15, Math.min(W / (x1 - x0 + 40), H / (y1 - y0 + 40))));
+  T.x = W / 2 - (x0 + x1) / 2 * T.k; T.y = H / 2 - (y0 + y1) / 2 * T.k; apply(); persist();
+}
+function centerOn(n) { const W = stage.clientWidth, H = stage.clientHeight; if (T.k < .7) T.k = .9; T.x = W / 2 - n.x * T.k; T.y = H / 2 - n.y * T.k; apply(); persist(); }
+function zoomAt(f, cx, cy) { const k = Math.min(3, Math.max(.08, T.k * f)); T.x = cx - (cx - T.x) * k / T.k; T.y = cy - (cy - T.y) * k / T.k; T.k = k; apply(); persist(); }
+stage.addEventListener("wheel", e => { e.preventDefault(); const r = stage.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * .01), e.clientX - r.left, e.clientY - r.top); else { T.x -= e.deltaX; T.y -= e.deltaY; apply(); persist(); } }, {passive: false});
+let dragging = null;
+stage.addEventListener("mousedown", e => { dragging = {x: e.clientX, y: e.clientY, tx: T.x, ty: T.y, moved: false}; stage.classList.add("drag"); });
+window.addEventListener("mousemove", e => { if (!dragging) return; const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; if (Math.abs(dx) + Math.abs(dy) > 3) dragging.moved = true; T.x = dragging.tx + dx; T.y = dragging.ty + dy; apply(); });
+window.addEventListener("mouseup", () => { if (dragging) { persist(); } stage.classList.remove("drag"); setTimeout(() => dragging = null, 0); });
+$("#svg").addEventListener("click", () => { if (dragging && dragging.moved) return; selected = null; draw(); panel(); });
+$("#zin").onclick = () => zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2);
+$("#zout").onclick = () => zoomAt(.8, stage.clientWidth / 2, stage.clientHeight / 2);
+$("#fit").onclick = fit;
+$("#collapse").onclick = () => { expanded = new Set([ROOT.id]); draw(); fit(); };
+
+// ---- interaction --------------------------------------------------------------------------
+function clickNode(n) {
+  if (dragging && dragging.moved) return;
+  if (selected === n && n.kids.length) { if (expanded.has(n.id)) expanded.delete(n.id); else expanded.add(n.id); }
+  else if (n.kids.length && !expanded.has(n.id)) expanded.add(n.id);
+  selected = n; draw(); panel();
+}
+function expandAll(n) { (function r(x) { if (x.kind === "dir" || x === n) { expanded.add(x.id); x.kids.forEach(r); } })(n); draw(); }
+function goTo(id) { const n = realNode(id); expandTo(n); selected = n; draw(); centerOn(n); panel(); }
+window.goTo = goTo;
+
+// ---- panel --------------------------------------------------------------------------------
+const P = $("#panel");
+function pathOf(n) { const parts = []; for (let p = n; p && p !== ROOT; p = p.parent != null ? N[p.parent] : null) parts.unshift(label(p)); return parts.join(" / "); }
+function srcLines(path) { const s = (DATA.sources || {})[path]; return s == null ? null : s.split("\n"); }
+function codeBlock(n, from, to) {
+  const lines = srcLines(n.path); if (!lines) return '<p class="sub">Source not included in this page.</p>';
+  const file = fileOf(n), added = new Set((file && file.added) || (file && file.status === "A" ? [...Array(lines.length).keys()].map(i => i + 1) : []));
+  const fl = new Set((n.findings || []).map(f => f.line));
+  N.forEach(x => { if (x.path === n.path && inside(x, n)) (x.findings || []).forEach(f => fl.add(f.line)); });
+  let h = "", cap = Math.min(to, from + 399);
+  for (let i = from; i <= cap; i++) h += `<span class="${fl.has(i) ? "f" : added.has(i) ? "a" : ""}"><b>${i}</b>${esc(lines[i - 1])}</span>`;
+  if (cap < to) h += `<span class="h">… ${to - cap} more lines</span>`;
+  return `<pre class="code">${h}</pre>`;
+}
+function diffBlock(d) {
+  return `<pre class="code">${d.map(l => `<span class="${l[0] === "+" ? "a" : l[0] === "-" ? "r" : l.startsWith("@@") ? "h" : ""}">${esc(l)}</span>`).join("")}</pre>`;
+}
+function rowFor(n, right) {
+  return `<div class="row" onclick="goTo(${n.id})">${n.status ? `<span class="pill p${n.status}">${{A: "new", M: "changed", D: "deleted"}[n.status]}</span>` : ""}<span class="nm" title="${esc(n.path || "")}">${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : n.kind === "file" ? n.path : label(n))}</span><span class="rt">${right || ""}</span></div>`;
+}
+function grouped(list) { // [{n, w}] grouped by file
+  const by = new Map();
+  list.forEach(x => { const f = fileOf(x.n) || x.n; const k = f.path || label(f); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+  let h = "";
+  [...by.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([f, xs]) => {
+    h += `<div class="file">${esc(f)}</div>` + xs.slice(0, 12).map(x => rowFor(x.n, x.w > 1 ? x.w + "×" : "")).join("") + (xs.length > 12 ? `<div class="sub">… ${xs.length - 12} more</div>` : "");
+  });
+  return h || '<p class="sub">None found.</p>';
+}
+function findingsHtml(n) {
+  const fs = []; N.forEach(x => { if (inside(x, n)) (x.findings || []).forEach(f => fs.push([x, f])); });
+  if (!fs.length) return "";
+  return `<h3>Witness findings (${fs.length})</h3>` + fs.slice(0, 30).map(([x, f]) => `<div class="find ${esc(f.severity)}"><b>${esc(f.severity)}</b> · line ${f.line} ${x !== n ? "· " + esc(x.qual || label(x)) : ""}<br>${esc(f.text)}</div>`).join("");
+}
+function panel() {
+  if (!selected) return reviewOpen && R ? reviewPanel() : overview();
+  const n = selected;
+  let h = `<div class="sub">${esc(pathOf(n) || DATA.root)}</div><h2>${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : label(n))}</h2>`;
+  const kindName = {dir: "folder", file: "file", class: "class", fn: n.test ? "test" : "function"}[n.kind];
+  h += `<div class="sub">${kindName}${n.line ? " · lines " + n.line + "–" + n.end : ""} · ${fmt(n.kind === "dir" ? n.sumLoc : n.loc || 0)} lines${n.lang ? " · " + n.lang : ""}</div><div style="margin-top:6px">`;
+  if (n.status) h += `<span class="pill p${n.status}">${{A: "new in this change", M: "changed in this change", D: "deleted by this change"}[n.status]}</span>`;
+  if (n.impact) h += `<span class="pill pI">calls changed code (${n.impact === 1 ? "directly" : "2 steps away"})</span>`;
+  if (n.kind === "fn" && n.status && n.status !== "D") h += (n.reachedBy || []).length ? `<span class="pill pT">${n.reachedBy.length} test${n.reachedBy.length > 1 ? "s" : ""} reach it</span>` : `<span class="pill pW">no test reaches it</span>`;
+  if (n.kind !== "fn" && n.nChanged) h += `<span class="pill pM">${n.nChanged} changed inside</span>`;
+  h += `</div>`;
+  h += findingsHtml(n);
+  if (n.kind === "fn" && n.diff && n.diff.length) h += `<h3>What the change did</h3>` + diffBlock(n.diff);
+  if (n.kind === "fn" && n.status && n.status !== "D") {
+    h += `<h3>Callers it can break (${(n.callers || []).length})</h3>` + ((n.callers || []).length ? grouped(n.callers.map(i => ({n: N[i], w: 1}))) : '<p class="sub">Nothing in the repository calls it (an entry point, or called by name from outside).</p>');
+    if ((n.reachedBy || []).length) h += `<h3>Tests that reach it</h3>` + grouped(n.reachedBy.slice(0, 40).map(i => ({n: N[i], w: 1})));
+  }
+  // uses / used by
+  const deps = []; const usedBy = [];
+  N.forEach(x => {
+    if (!inside(x, n)) return;
+    (out[x.id] || []).forEach(([b, w]) => { if (!inside(N[b], n)) deps.push({n: N[b], w}); });
+    (inc[x.id] || []).forEach(([a, w]) => { if (!inside(N[a], n)) usedBy.push({n: N[a], w}); });
+  });
+  const uniq = l => { const m = new Map(); l.forEach(x => { const c = m.get(x.n.id); if (c) c.w += x.w; else m.set(x.n.id, {n: x.n, w: x.w}); }); return [...m.values()]; };
+  const U = uniq(deps), B = uniq(usedBy);
+  if (n.kind === "fn" || n.kind === "class") h += `<h3>Code</h3>` + codeBlock(n, n.line, n.end);
+  h += `<h3><span style="color:var(--use)">→</span> Uses (${U.length})</h3>` + grouped(U);
+  h += `<h3><span style="color:var(--usedby)">←</span> Used by (${B.length})</h3>` + grouped(B);
+  if (n.kind === "file") {
+    h += `<h3>Inside</h3>` + n.kids.map(c => rowFor(c, c.loc ? c.loc + " lines" : "")).join("");
+    h += `<h3>Code</h3>` + codeBlock(n, 1, n.lines || 1);
+  }
+  if (n.kind === "dir") {
+    const files = []; N.forEach(x => { if (x.kind === "file" && inside(x, n)) files.push(x); });
+    files.sort((a, b) => (b.loc || 0) - (a.loc || 0));
+    h += `<h3>Biggest files</h3>` + files.slice(0, 15).map(f => rowFor(f, fmt(f.loc || 0) + " lines")).join("");
+  }
+  h += `<p class="tip">Click a box to open it · click again to close · double-click a folder to open everything in it · blue arrows: what this uses · purple dashed: what uses this.</p>`;
+  P.innerHTML = h; P.scrollTop = 0;
+}
+function overview() {
+  const s = DATA.stats;
+  const files = N.filter(n => n.kind === "file").sort((a, b) => (inc[b.id] || []).length - (inc[a.id] || []).length);
+  const used = new Map(); DATA.edges.forEach(([a, b]) => { const fa = fileOf(N[a]), fb = fileOf(N[b]); if (fa && fb && fa !== fb) { if (!used.has(fb.id)) used.set(fb.id, new Set()); used.get(fb.id).add(fa.id); } });
+  const hubs = [...used.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 10);
+  let h = `<h2>${esc(DATA.root)}</h2><div class="sub">${fmt(s.files)} files · ${fmt(s.loc)} lines · ${fmt(s.functions)} functions · ${fmt(s.calls)} calls linked</div>`;
+  h += `<h3>Where to start</h3><p class="sub">Files the most other files depend on. Changes here travel furthest.</p>` + hubs.map(([id, set]) => rowFor(N[id], "used by " + set.size + " files")).join("");
+  h += `<h3>Biggest folders</h3>` + ROOT.kids.filter(c => c.kind === "dir").sort((a, b) => b.sumLoc - a.sumLoc).map(c => rowFor(c, fmt(c.sumLoc) + " lines")).join("");
+  h += `<p class="tip">Click any box to open it and see what it uses and what uses it. Press / to search.${R ? "" : " No change to review: commit something or run with --base main."}</p>`;
+  P.innerHTML = h;
+}
+function reviewPanel() {
+  const fns = R.changedFns.map(i => N[i]).filter(Boolean);
+  const code = fns.filter(n => !n.test), tests = fns.filter(n => n.test);
+  const untested = code.filter(n => n.status !== "D" && !(n.reachedBy || []).length);
+  const risk = n => (n.findings || []).length * 100 + ((n.status !== "D" && !(n.reachedBy || []).length) ? 10 : 0) + (n.callers || []).length;
+  const nFind = N.reduce((s, n) => s + (n.findings || []).length, 0);
+  let h = `<div class="sub">Reviewing ${esc(R.baseLabel)}</div><h2>${R.files} files changed</h2>`;
+  h += `<div class="cards"><div class="card"><div class="big">${code.length}</div><span>functions changed</span></div><div class="card"><div class="big">${R.impacted}</div><span>unchanged functions that call them</span></div>` +
+    `<div class="card"><div class="big ${untested.length ? "warn" : ""}">${untested.length}</div><span>changed, and no test reaches them</span></div><div class="card"><div class="big ${nFind ? "warn" : ""}">${nFind}</div><span>Witness findings</span></div></div>`;
+  h += `<h3>Read these first</h3><p class="sub">Ordered by risk: findings, then no test, then how many callers can break.</p>`;
+  const byFile = new Map();
+  code.sort((a, b) => risk(b) - risk(a)).forEach(n => { const f = fileOf(n); if (!byFile.has(f.id)) byFile.set(f.id, []); byFile.get(f.id).push(n); });
+  byFile.forEach((list, fid) => {
+    h += `<div class="file" style="cursor:pointer" onclick="goTo(${fid})">${esc(N[fid].path)}</div>` + list.map(n => {
+      const bits = [];
+      if ((n.findings || []).length) bits.push(`<span class="warn">${n.findings.length} finding${n.findings.length > 1 ? "s" : ""}</span>`);
+      if (n.status !== "D") bits.push((n.reachedBy || []).length ? n.reachedBy.length + " tests" : '<span class="warn">no test</span>');
+      bits.push((n.callers || []).length + " callers");
+      return rowFor(n, bits.join(" · "));
+    }).join("");
+  });
+  if (tests.length) h += `<h3>Tests changed (${tests.length})</h3>` + tests.map(n => rowFor(n, esc(fileOf(n).name))).join("");
+  h += `<p class="tip">Orange boxes changed, green are new, red were deleted. A yellow dashed box calls changed code, so it can break too. Click a function to see its diff, its callers and the tests that reach it.</p>`;
+  P.innerHTML = h;
+}
+
+// ---- top bar, search ----------------------------------------------------------------------
+$("#title").textContent = DATA.root;
+document.title = DATA.root + " · code map";
+$("#stats").textContent = `${fmt(DATA.stats.files)} files · ${fmt(DATA.stats.loc)} lines · ${fmt(DATA.stats.functions)} functions`;
+$("#legend").innerHTML = (R && R.functions ? `<span><i style="background:var(--chg)"></i>changed</span><span><i style="background:var(--add)"></i>new</span><span><i style="background:var(--del)"></i>deleted</span><span><i style="background:var(--imp)"></i>calls changed code</span>` : "") +
+  `<span><b style="color:var(--use)">→</b> uses</span><span><b style="color:var(--usedby)">⇢</b> used by</span><span>ƒ function · ◆ class · ✓ test</span>`;
+if (R && R.functions) {
+  const rb = $("#reviewBtn"); rb.style.display = ""; $("#onlyBtn").style.display = "";
+  const sync = () => { rb.textContent = `Review this change`; rb.classList.toggle("on", reviewOpen); $("#onlyBtn").classList.toggle("on", onlyChange); };
+  rb.onclick = () => { reviewOpen = true; selected = null; sync(); draw(); panel(); };
+  $("#onlyBtn").onclick = () => { onlyChange = !onlyChange; if (onlyChange) N.forEach(n => { if (n.status && n.kind === "file") expandTo(n); }); sync(); draw(); fit(); };
+  sync();
+}
+const q = $("#q"), res = $("#results"); let hits = [], hi = 0;
+const searchable = N.filter(n => n.pre != null && (n.kind !== "dir" || n.kids.length));
+q.addEventListener("input", () => {
+  const s = q.value.trim().toLowerCase(); hi = 0;
+  if (!s) { res.style.display = "none"; return; }
+  hits = searchable.filter(n => (n.qual || n.name).toLowerCase().includes(s) || (n.kind === "file" && n.path.toLowerCase().includes(s)))
+    .sort((a, b) => ((a.name.toLowerCase() === s) ? -1 : 0) - ((b.name.toLowerCase() === s) ? -1 : 0) || (a.name.length - b.name.length)).slice(0, 40);
+  res.innerHTML = hits.map((n, i) => `<div data-i="${i}" class="${i === hi ? "on" : ""}">${n.kind === "fn" ? "ƒ" : n.kind === "class" ? "◆" : n.kind === "file" ? "▤" : "▸"} ${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : label(n))}<small>${esc(n.path || "")}</small></div>`).join("") || '<div class="sub">No match</div>';
+  res.style.display = "block";
+});
+res.addEventListener("click", e => { const d = e.target.closest("[data-i]"); if (d) pick(+d.dataset.i); });
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { hi = Math.max(0, Math.min(hits.length - 1, hi + (e.key === "ArrowDown" ? 1 : -1))); [...res.children].forEach((c, i) => c.classList.toggle("on", i === hi)); e.preventDefault(); }
+  if (e.key === "Enter" && hits.length) pick(hi);
+  if (e.key === "Escape") { q.value = ""; res.style.display = "none"; q.blur(); }
+});
+function pick(i) { const n = hits[i]; res.style.display = "none"; q.value = ""; q.blur(); goTo(n.id); }
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+  if (e.key === "Escape" && document.activeElement !== q) { selected = null; draw(); panel(); }
+});
+
+draw(); panel();
+if (!saved) fit(); else apply();
+window.addEventListener("resize", () => apply());
+if (LIVE && DATA.stamp) setInterval(() => fetch("/stamp").then(r => r.text()).then(s => { if (s.trim() && s.trim() !== DATA.stamp) { persist(); location.reload(); } }).catch(() => {}), 2000);
+</script>
+</body>
+</html>
