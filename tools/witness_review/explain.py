@@ -74,6 +74,18 @@ FINDINGS_NOTE = """**Witness's warnings:** for each warning below, say in one li
 Warnings: {findings}
 """
 
+LINES_TASK = """Annotate `{name}` in `{path}` line by line for a developer who wants to follow it without reading closely.
+
+Return ONLY a JSON array, no prose before or after. Each item: {{"from": first line, "to": last line, "note": "..."}}.
+Rules:
+- Cover the code from top to bottom. Group lines that do one thing (usually 1-5 lines); give a block of trivial lines one short note.
+- Each note is one plain-English sentence (at most ~20 words) saying what those lines do and why, not restating syntax.
+- Say "bug?" or "risky:" at the start of a note when something looks wrong.
+- Use the line numbers shown at the start of each line.{changed_note}
+
+{numbered}"""
+
+MAX_LINES = 600  # lines annotated per request
 MAX_SOURCE = 60_000  # characters of code sent per request
 
 
@@ -242,3 +254,66 @@ def prompt_for(data, nid, mode="auto"):
             fns = [nodes[j]["name"] for j in kids.get(i, []) if nodes[j]["kind"] in ("fn", "class")][:15]
             rows.append("- %s (%s lines): %s" % (x["path"], x.get("loc", 0), ", ".join(fns) or "no functions"))
     return FOLDER_TASK.format(path=n.get("path") or data.get("root"), listing="\n".join(rows[:150]))
+
+
+def lines_prompt(data, nid):
+    """(prompt, first line, last line) for a line-by-line annotation of a function, class or file."""
+    nodes = data["nodes"]
+    n = nodes[nid]
+    src = (data.get("sources") or {}).get(n.get("path")) or ""
+    lines = src.splitlines()
+    first, last = (n.get("line", 1), n.get("end", len(lines))) if n["kind"] in ("fn", "class") else (1, len(lines))
+    last = min(last, first + MAX_LINES - 1, len(lines))
+    if not lines or first > last:
+        return None, first, last
+    changed = set()
+    for x in nodes:
+        if x.get("path") == n["path"] and x["kind"] == "file":
+            changed = set(x.get("added") or (range(1, len(lines) + 1) if x.get("status") == "A" else []))
+    marked = [i for i in range(first, last + 1) if i in changed]
+    note = ("\n- Lines marked with * were changed in the code change under review; say what each changed group "
+            "does now.") if marked and len(marked) < (last - first + 1) else ""
+    numbered = "\n".join("%s%d| %s" % ("*" if i in changed and note else "", i, lines[i - 1])
+                          for i in range(first, last + 1))
+    return LINES_TASK.format(name=n.get("qual") or n["name"], path=n["path"], changed_note=note,
+                             numbered=numbered), first, last
+
+
+def parse_notes(text, first, last):
+    """The JSON array of notes from Claude's answer, cleaned: in range, in order, no overlaps."""
+    import re
+    m = re.search(r"\[.*\]", text or "", re.S)
+    if not m:
+        return None
+    try:
+        raw = json.loads(m.group(0))
+    except ValueError:
+        return None
+    out, prev = [], first - 1
+    for it in raw if isinstance(raw, list) else []:
+        try:
+            a, b, t = int(it["from"]), int(it.get("to", it["from"])), str(it["note"]).strip()
+        except (KeyError, TypeError, ValueError):
+            continue
+        a, b = max(a, first, prev + 1), min(max(a, b), last)
+        if a > b or not t:
+            continue
+        out.append({"from": a, "to": b, "note": t})
+        prev = b
+    return out or None
+
+
+def explain_lines(root, data, nid, refresh=False):
+    prompt, first, last = lines_prompt(data, nid)
+    if prompt is None:
+        return {"error": "No source to annotate."}
+    r = ask(root, prompt, refresh)
+    if r.get("error"):
+        return r
+    notes = parse_notes(r.get("text"), first, last)
+    if notes is None:
+        return {"error": "Claude's answer could not be read as line notes. Press Redo to ask again."}
+    total = last - first + 1
+    out = {k: v for k, v in r.items() if k != "text"}
+    out.update(notes=notes, first=first, last=last, truncated=total >= MAX_LINES)
+    return out

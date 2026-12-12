@@ -60,6 +60,10 @@ pre.code .f{background:#fff1f0;box-shadow:inset 3px 0 var(--del)}
 .ai .meta{color:var(--mute);font-size:11px;margin-top:6px}
 .spin{display:inline-block;width:10px;height:10px;border:2px solid #bac8ff;border-top-color:#4c6ef5;border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+pre.code span.nt{white-space:normal;background:#eef3ff;color:#2f4aa8;font-family:-apple-system,system-ui,sans-serif;font-size:12px;padding:4px 10px 4px 10px;border-top:1px solid #dbe4ff;margin-top:2px}
+pre.code span.nt b{color:#7b8fd6;width:auto;margin-right:8px;font-size:10.5px}
+pre.code span.nt.w{background:#fff1f0;color:#b42318;border-color:#ffd6d3}
+h3.ch{display:flex;align-items:center}h3.ch .lb{margin-left:auto;text-transform:none;letter-spacing:0;font-size:11.5px;padding:3px 9px;color:#4c6ef5;border-color:#dbe4ff}
 g.n{cursor:pointer}
 g.n text{font-size:13px;dominant-baseline:central}
 g.n .sz{font-size:10.5px;fill:#8a8a8f}
@@ -338,13 +342,17 @@ window.goTo = goTo;
 const P = $("#panel");
 function pathOf(n) { const parts = []; for (let p = n; p && p !== ROOT; p = p.parent != null ? N[p.parent] : null) parts.unshift(label(p)); return parts.join(" / "); }
 function srcLines(path) { const s = (DATA.sources || {})[path]; return s == null ? null : s.split("\n"); }
-function codeBlock(n, from, to) {
+function codeBlock(n, from, to, notes) {
   const lines = srcLines(n.path); if (!lines) return '<p class="sub">Source not included in this page.</p>';
   const file = fileOf(n), added = new Set((file && file.added) || (file && file.status === "A" ? [...Array(lines.length).keys()].map(i => i + 1) : []));
   const fl = new Set((n.findings || []).map(f => f.line));
   N.forEach(x => { if (x.path === n.path && inside(x, n)) (x.findings || []).forEach(f => fl.add(f.line)); });
-  let h = "", cap = Math.min(to, from + 399);
-  for (let i = from; i <= cap; i++) h += `<span class="${fl.has(i) ? "f" : added.has(i) ? "a" : ""}"><b>${i}</b>${esc(lines[i - 1])}</span>`;
+  const at = {}; (notes || []).forEach(x => at[x.from] = x);
+  let h = "", cap = Math.min(to, from + (notes ? 599 : 399));
+  for (let i = from; i <= cap; i++) {
+    if (at[i]) { const x = at[i], warn = /^(bug\?|risky:)/i.test(x.note); h += `<span class="nt${warn ? " w" : ""}"><b>${x.to > x.from ? x.from + "–" + x.to : x.from}</b>${esc(x.note)}</span>`; }
+    h += `<span class="${fl.has(i) ? "f" : added.has(i) ? "a" : ""}"><b>${i}</b>${esc(lines[i - 1])}</span>`;
+  }
   if (cap < to) h += `<span class="h">… ${to - cap} more lines</span>`;
   return `<pre class="code">${h}</pre>`;
 }
@@ -395,23 +403,51 @@ function panel() {
   });
   const uniq = l => { const m = new Map(); l.forEach(x => { const c = m.get(x.n.id); if (c) c.w += x.w; else m.set(x.n.id, {n: x.n, w: x.w}); }); return [...m.values()]; };
   const U = uniq(deps), B = uniq(usedBy);
-  if (n.kind === "fn" || n.kind === "class") h += `<h3>Code</h3>` + codeBlock(n, n.line, n.end);
+  if (n.kind === "fn" || n.kind === "class") h += codeSection(n, n.line, n.end);
   h += `<h3><span style="color:var(--use)">→</span> Uses (${U.length})</h3>` + grouped(U);
   h += `<h3><span style="color:var(--usedby)">←</span> Used by (${B.length})</h3>` + grouped(B);
   if (n.kind === "file") {
     h += `<h3>Inside</h3>` + n.kids.map(c => rowFor(c, c.loc ? c.loc + " lines" : "")).join("");
-    h += `<h3>Code</h3>` + codeBlock(n, 1, n.lines || 1);
+    h += codeSection(n, 1, n.lines || 1);
   }
   if (n.kind === "dir") {
     const files = []; N.forEach(x => { if (x.kind === "file" && inside(x, n)) files.push(x); });
     files.sort((a, b) => (b.loc || 0) - (a.loc || 0));
     h += `<h3>Biggest files</h3>` + files.slice(0, 15).map(f => rowFor(f, fmt(f.loc || 0) + " lines")).join("");
   }
-  setTimeout(() => explainInto(n), 0);
+  setTimeout(() => { explainInto(n); wireLines(n); }, 0);
   h += `<p class="tip">Click a box to open it · click again to close · double-click a folder to open everything in it. The map draws the ${MAX_ARROWS} strongest links each way; the lists above have all of them.</p>`;
   P.innerHTML = h; P.scrollTop = 0;
 }
 // ---- AI explanations -----------------------------------------------------------------------
+const lineCache = {};
+function codeSection(n, from, to) {
+  const btn = LIVE && n.path ? `<button class="btn lb" id="lbBtn">✦ Explain line by line</button>` : "";
+  const notes = lineCache[n.id] && !lineCache[n.id].hidden ? lineCache[n.id].notes : null;
+  return `<h3 class="ch">Code ${btn}</h3><div id="lbMsg" class="sub"></div><div id="codeBox">${codeBlock(n, from, to, notes)}</div>`;
+}
+function wireLines(n) {
+  const b = document.getElementById("lbBtn"); if (!b) return;
+  const range = n.kind === "file" ? [1, n.lines || 1] : [n.line, n.end];
+  const render = () => {
+    const c = lineCache[n.id], on = c && !c.hidden;
+    document.getElementById("codeBox").innerHTML = codeBlock(n, range[0], range[1], on ? c.notes : null);
+    b.textContent = on ? "Hide line notes" : c ? "Show line notes" : "✦ Explain line by line";
+    document.getElementById("lbMsg").innerHTML = on ? `${c.notes.length} notes · ${c.cached ? "saved" : "written just now"}${c.cost ? " · $" + c.cost.toFixed(3) : ""}${c.truncated ? " · first 600 lines only" : ""} · <a href="#" id="lbRe">Redo</a>` : "";
+    const re = document.getElementById("lbRe"); if (re) re.onclick = e => { e.preventDefault(); load(true); };
+  };
+  const load = refresh => {
+    b.disabled = true;
+    document.getElementById("lbMsg").innerHTML = `<span class="spin"></span> Claude is annotating ${range[1] - range[0] + 1} lines…`;
+    fetch(`/explain?mode=lines&id=${n.id}&stamp=${DATA.stamp}${refresh ? "&refresh=1" : ""}`).then(r => r.json()).then(d => {
+      b.disabled = false; if (selected !== n) return;
+      if (d.error) { document.getElementById("lbMsg").innerHTML = `<span class="warn">${esc(d.error)}</span>`; return; }
+      lineCache[n.id] = d; render();
+    }).catch(() => { b.disabled = false; document.getElementById("lbMsg").innerHTML = '<span class="warn">The map server stopped.</span>'; });
+  };
+  b.onclick = () => { const c = lineCache[n.id]; if (c) { c.hidden = !c.hidden; render(); } else load(false); };
+  if (lineCache[n.id]) render();
+}
 const aiCache = {};
 function md(t) {
   const lines = esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").split("\n");
