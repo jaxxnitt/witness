@@ -145,6 +145,47 @@ def _import_tokens(text):
 _SCAN_CACHE = {}
 
 
+CACHE_VERSION = 1
+
+
+def _cache_path(root):
+    return os.path.join(root, ".witness", "cache", "scans-v%d.pickle" % CACHE_VERSION)
+
+
+def load_scan_cache(root):
+    """Parse results saved by an earlier run, so a new process (a hook, the CLI) re-parses only changed files."""
+    import pickle
+    try:
+        with open(_cache_path(root), "rb") as fh:
+            got = pickle.load(fh)
+        if isinstance(got, dict):
+            _SCAN_CACHE.update(got)
+    except Exception:  # missing, from another version, or damaged: rebuild it
+        pass
+
+
+def save_scan_cache(root, g):
+    """Keep only entries for files in this map, so the cache does not grow without end."""
+    import pickle
+    keep = {}
+    for k, v in _SCAN_CACHE.items():
+        if k[0] in g.files and g.files[k[0]] is v:
+            keep[k] = v
+    path = _cache_path(root)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        ign = os.path.join(os.path.dirname(path), ".gitignore")
+        if not os.path.exists(ign):
+            with open(ign, "w") as fh:
+                fh.write("*\n")
+        tmp = path + ".%d.tmp" % os.getpid()
+        with open(tmp, "wb") as fh:
+            pickle.dump(keep, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def scan_file(path, source):
     """scan_file, remembered by path and content: a rebuild re-parses only files that changed."""
     key = (path, len(source), hashlib.blake2b(source.encode("utf-8", "replace"), digest_size=16).digest())
@@ -623,6 +664,7 @@ def build(root, sources=None):
                "functions": len(fn_ids), "calls": resolved, "unresolvedCalls": unresolved,
                "seconds": round(time.time() - t0, 2)}
     g.fn_ids = fn_ids
+    g.imported, g.defs = imported, D
     return g
 
 
@@ -788,10 +830,23 @@ def _call_sites(g, caller_id, callee_id):
     return sorted({ln for callee, ln in (f["calls"] if f else []) if _callee_name(callee)[0] == want})
 
 
-def _lines(root, path, cache={}):
-    if path not in cache:
-        cache[path] = (read_text(os.path.join(root, path)) or "").splitlines()
-    return cache[path]
+_LINES = {}
+
+
+def _lines(root, path):
+    """A file's lines, re-read when the file changes."""
+    full = os.path.join(root, path)
+    try:
+        st = os.stat(full)
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return []
+    hit = _LINES.get(full)
+    if hit is None or hit[0] != stamp:
+        if len(_LINES) > 2000:
+            _LINES.clear()
+        hit = _LINES[full] = (stamp, (read_text(full) or "").splitlines())
+    return hit[1]
 
 
 def _where(g, nid):

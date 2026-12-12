@@ -959,3 +959,118 @@ class CodemapTypesTest(unittest.TestCase):
         g = codemap.build(d)
         (a, b), = [k for k, w in g.edges.items() if w > 0]
         self.assertEqual(codemap._call_sites(g, a, b), [4])
+
+
+class AgentCheckTest(unittest.TestCase):
+    """The brief an agent gets before it finishes: facts about code it did not edit."""
+
+    def repo(self, files):
+        d = tempfile.mkdtemp()
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p) or "."), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(textwrap.dedent(t))
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", d] + c, check=True)
+        return d
+
+    def edit(self, d, p, t):
+        with open(os.path.join(d, p), "w") as fh:
+            fh.write(textwrap.dedent(t))
+
+    BASE = {
+        "app/pay.py": """\
+            def charge(amount, currency):
+                return amount
+
+            def fee(amount):
+                return amount * 0.01
+            """,
+        "app/shop.py": """\
+            from app.pay import charge, fee
+
+            def checkout(total):
+                return charge(total, "usd") + fee(total)
+            """,
+        "tests/test_pay.py": """\
+            from app.pay import charge
+
+            def test_charge():
+                assert charge(1, "usd") == 1
+            """,
+    }
+
+    def test_signature_change_lists_callers_not_updated(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", """\
+            def charge(amount, currency, fee_rate):
+                return amount
+
+            def fee(amount):
+                return amount * 0.01
+            """)
+        text, facts = agent.brief(d)
+        self.assertIn("PARAMETERS CHANGED", text)
+        self.assertIn("(amount, currency) -> (amount, currency, fee_rate)", text)
+        self.assertIn("app/shop.py:4", text)
+        self.assertIn("tests/test_pay.py", text)
+        self.assertEqual(facts["signatureChanged"], 1)
+
+    def test_quiet_when_the_callers_were_updated_too(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
+        self.edit(d, "app/shop.py", "from app.pay import charge, fee\n\ndef checkout(total):\n"
+                                    "    return charge(total, 'usd', 0) + fee(total)\n")
+        self.edit(d, "tests/test_pay.py", "from app.pay import charge\n\ndef test_charge():\n"
+                                          "    assert charge(1, 'usd', 0) == 1\n")
+        text, _ = agent.brief(d)
+        self.assertIsNone(text)
+
+    def test_removed_function_still_called(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency):\n    return amount\n")
+        text, facts = agent.brief(d)
+        self.assertIn("REMOVED BUT STILL CALLED", text)
+        self.assertIn("app/pay.py::fee", text)
+        self.assertIn("app/shop.py:4", text)
+
+    def test_body_change_and_hook_says_it_once(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.02\n")
+        text, _ = agent.brief(d)
+        self.assertIn("BEHAVIOUR CHANGED", text)
+        self.assertIn("NO TEST REACHES: app/pay.py::fee", text)
+        first = agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"}))
+        self.assertEqual(first["decision"], "block")
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "stop_hook_active": True})))  # given once only
+
+    def test_install_keeps_other_hooks(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        os.makedirs(os.path.join(d, ".claude"))
+        with open(os.path.join(d, ".claude", "settings.local.json"), "w") as fh:
+            json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}}, fh)
+        agent.install(d)
+        agent.install(d)  # twice: still one Witness entry
+        with open(os.path.join(d, ".claude", "settings.local.json")) as fh:
+            s = json.load(fh)
+        cmds = [h["command"] for g in s["hooks"]["Stop"] for h in g["hooks"]]
+        self.assertEqual(len(cmds), 2)
+        self.assertIn("echo mine", cmds)
+
+    def test_optional_parameter_is_not_called_breaking(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate=0):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
+        text, facts = agent.brief(d)
+        self.assertNotIn("PARAMETERS CHANGED", text)
+        self.assertIn("existing calls still fit", text)
+        self.assertTrue(agent.compatible("(a: int)", "(a: int, b?: string)"))
+        self.assertFalse(agent.compatible("(a, b)", "(b, a)"))
