@@ -819,6 +819,9 @@ def serve(root, port, base):
             cache["data"]["nodes"][nid]
         except (ValueError, IndexError):
             return {"error": "Unknown item."}
+        refresh = q.get("refresh", ["0"])[0] == "1"
+        if q.get("mode", [""])[0] == "lines":
+            return X.explain_lines(root, cache["data"], nid, refresh)
         prompt = X.prompt_for(cache["data"], nid, q.get("mode", ["auto"])[0])
         return X.ask(root, prompt, refresh=q.get("refresh", ["0"])[0] == "1")
 

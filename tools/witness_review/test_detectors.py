@@ -863,3 +863,17 @@ class ExplainTest(unittest.TestCase):
             else:
                 os.environ["WITNESS_EXPLAIN"] = old
         self.assertEqual(open(os.path.join(self.d, ".witness/explain/.gitignore")).read(), "*\n")
+
+    def test_line_notes(self):
+        from witness_review import codemap, explain
+        data = codemap.to_json(codemap.build(self.d))
+        nid = next(n["id"] for n in data["nodes"] if n.get("qual") == "Cart.add")
+        prompt, first, last = explain.lines_prompt(data, nid)
+        self.assertEqual((first, last), (10, 11))
+        self.assertIn("10|     def add(self, x):", prompt)
+        # Claude's answer is read leniently but kept in range, in order and without overlaps
+        text = 'Here: [{"from": 9, "to": 10, "note": "Adds x."}, {"from": 10, "to": 11, "note": "Checks."},' \
+               ' {"from": 40, "note": "out of range"}, {"bad": 1}]'
+        self.assertEqual(explain.parse_notes(text, first, last),
+                         [{"from": 10, "to": 10, "note": "Adds x."}, {"from": 11, "to": 11, "note": "Checks."}])
+        self.assertIsNone(explain.parse_notes("no json here", first, last))
