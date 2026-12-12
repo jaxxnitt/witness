@@ -759,3 +759,62 @@ class LockTest(unittest.TestCase):
         self.assertFalse(lock.passed(res))
         self.assertEqual([x for x in res["failed"] if "sealed" not in x], [])  # the visible tests all pass
         self.assertIn("1 of 11 approved behaviours fails", lock.render_check(res))
+
+
+class CodemapTest(unittest.TestCase):
+    """The code map links calls only when it can tell which definition is meant."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        files = {
+            "shop/__init__.py": "",
+            "shop/prices.py": "import tarfile\n\ndef total(items):\n    return sum(price(i) for i in items)\n\n"
+                              "def price(i):\n    return i * 2\n\nclass Cart:\n    def add(self, x):\n        self.check(x)\n\n"
+                              "    def check(self, x):\n        return x > 0\n\ndef archive(p):\n    return tarfile.open(p)\n",
+            "shop/orders.py": "from . import prices as P\nfrom .prices import Cart\n\ndef place(items):\n"
+                              "    c = Cart()\n    return P.total(items)\n\ndef unused():\n    return list()\n",
+            "shop/tarfile.py": "def open(p):\n    return p\n",
+            "tests/test_orders.py": "from shop.orders import place\n\ndef test_place():\n    assert place([1]) == 2\n",
+        }
+        for p, t in files.items():
+            os.makedirs(os.path.join(self.d, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(self.d, p), "w") as fh:
+                fh.write(t)
+        for cmd in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", self.d] + cmd, check=True)
+
+    def edges(self, g):
+        N = g.nodes
+        return {("%s:%s" % (N[a]["path"], N[a].get("qual", "")), "%s:%s" % (N[b]["path"], N[b].get("qual", "")))
+                for (a, b), w in g.edges.items() if w > 0}
+
+    def test_links_calls_without_guessing(self):
+        from witness_review import codemap
+        e = self.edges(codemap.build(self.d))
+        self.assertIn(("shop/orders.py:place", "shop/prices.py:total"), e)         # via the module alias P
+        self.assertIn(("shop/prices.py:total", "shop/prices.py:price"), e)          # same file
+        self.assertIn(("shop/prices.py:Cart.add", "shop/prices.py:Cart.check"), e)  # self.check()
+        self.assertIn(("tests/test_orders.py:test_place", "shop/orders.py:place"), e)
+        self.assertNotIn(("shop/prices.py:archive", "shop/tarfile.py:open"), e)     # the standard library's tarfile
+        self.assertFalse(any(a.startswith("shop/orders.py:unused") for a, _ in e))  # list() is a builtin
+
+    def test_review_marks_change_and_reach(self):
+        from witness_review import codemap
+        with open(os.path.join(self.d, "shop/prices.py"), "a") as fh:
+            fh.write("\ndef discount(x):\n    return x - 1\n")
+        p = os.path.join(self.d, "shop/prices.py")
+        src = open(p).read().replace("return i * 2", "return i * 3")
+        with open(p, "w") as fh:
+            fh.write(src)
+        g = codemap.build(self.d)
+        rv = codemap.review(g, "HEAD")
+        by = {(n["path"], n.get("qual")): n for n in g.nodes}
+        price, disc = by[("shop/prices.py", "price")], by[("shop/prices.py", "discount")]
+        self.assertEqual((price["status"], disc["status"]), ("M", "A"))
+        self.assertEqual(rv["files"], 1)
+        self.assertTrue(price["reachedBy"])          # test_place -> place -> total -> price
+        self.assertFalse(disc.get("reachedBy"))      # nothing calls the new function
+        self.assertEqual(by[("shop/prices.py", "total")].get("impact"), 1)
+        page = codemap.render_html(codemap.to_json(g, rv))
+        self.assertIn('"schema":"witness-codemap/1"', page)
+        self.assertNotIn("/*__DATA__*/", page)
