@@ -818,3 +818,48 @@ class CodemapTest(unittest.TestCase):
         page = codemap.render_html(codemap.to_json(g, rv))
         self.assertIn('"schema":"witness-codemap/1"', page)
         self.assertNotIn("/*__DATA__*/", page)
+
+
+class ExplainTest(unittest.TestCase):
+    """AI explanations: prompts carry the right context, answers are cached, no AI means a clear message."""
+
+    setUp = CodemapTest.setUp
+
+    def test_prompts_and_cache(self):
+        from witness_review import codemap, explain
+        p = os.path.join(self.d, "shop/prices.py")
+        src = open(p).read().replace("return i * 2", "return i * 3")
+        with open(p, "w") as fh:
+            fh.write(src)
+        g = codemap.build(self.d)
+        rv = codemap.review(g, "HEAD")
+        data = codemap.to_json(g, rv)
+        by = {(n.get("path"), n.get("qual") or n["name"]): n["id"] for n in data["nodes"]}
+        fp = explain.prompt_for(data, by[("shop/prices.py", "prices.py")])
+        self.assertIn("Files that use it: shop/orders.py", fp)
+        self.assertIn("def price(i):", fp)
+        cp = explain.prompt_for(data, by[("shop/prices.py", "price")])
+        self.assertIn("-    return i * 2", cp)
+        self.assertIn("+    return i * 3", cp)
+        self.assertIn("total (shop/prices.py)", cp)           # its caller
+        self.assertIn("test_place", cp)                         # the test that reaches it
+        dp = explain.prompt_for(data, by[("shop", "shop")])
+        self.assertIn("shop/orders.py", dp)
+        old = os.environ.get("WITNESS_EXPLAIN")
+        os.environ["WITNESS_EXPLAIN"] = "off"
+        try:
+            self.assertIn("No AI available", explain.ask(self.d, fp)["error"])
+            # a saved answer is served without asking anyone
+            import hashlib
+            key = hashlib.sha256((explain.SYSTEM + "\0" + fp).encode()).hexdigest()[:32]
+            with open(os.path.join(explain._cache_dir(self.d), key + ".json"), "w") as fh:
+                json.dump({"text": "**What it's for:** prices.", "cost": 0.01}, fh)
+            r = explain.ask(self.d, fp)
+            self.assertTrue(r["cached"])
+            self.assertIn("prices", r["text"])
+        finally:
+            if old is None:
+                os.environ.pop("WITNESS_EXPLAIN")
+            else:
+                os.environ["WITNESS_EXPLAIN"] = old
+        self.assertEqual(open(os.path.join(self.d, ".witness/explain/.gitignore")).read(), "*\n")
