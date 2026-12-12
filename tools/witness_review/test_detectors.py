@@ -877,3 +877,85 @@ class ExplainTest(unittest.TestCase):
         self.assertEqual(explain.parse_notes(text, first, last),
                          [{"from": 10, "to": 10, "note": "Adds x."}, {"from": 11, "to": 11, "note": "Checks."}])
         self.assertIsNone(explain.parse_notes("no json here", first, last))
+
+
+class CodemapTypesTest(unittest.TestCase):
+    """Typed languages: obj.method() is linked through the declared type of obj, and only then."""
+
+    def test_java_declared_types(self):
+        from witness_review import codemap
+        d = tempfile.mkdtemp()
+        files = {
+            "src/a/Ticker.java": "package a;\npublic class Ticker {\n  public long read() { return 1; }\n}\n",
+            "src/a/Clock.java": "package a;\npublic class Clock {\n  public long read() { return 2; }\n}\n",
+            "src/a/Cache.java": "package a;\npublic class Cache {\n  private final Ticker ticker = new Ticker();\n"
+                                "  long now(Clock clock, Object other) {\n    long t = ticker.read();\n"
+                                "    other.read();\n    return t + clock.read();\n  }\n}\n",
+        }
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(t)
+        g = codemap.build(d)
+        e = {(g.nodes[a].get("qual"), g.nodes[b]["path"]) for (a, b), w in g.edges.items() if w > 0}
+        self.assertIn(("Cache.now", "src/a/Ticker.java"), e)   # field `Ticker ticker`
+        self.assertIn(("Cache.now", "src/a/Clock.java"), e)    # parameter `Clock clock`
+        self.assertEqual(len([x for x in e if x[0] == "Cache.now"]), 2)  # `Object other`: read() left unlinked
+        self.assertEqual(codemap.declared_types("typescript", "let s: Store = make(); const k = new Key(1);"),
+                         {"s": "Store", "k": "Key"})
+
+    def test_context_pack_and_impact(self):
+        from witness_review import codemap
+        t = CodemapTest()
+        t.setUp()
+        p = os.path.join(t.d, "shop/prices.py")
+        src = open(p).read().replace("return i * 2", "return i * 3")
+        with open(p, "w") as fh:
+            fh.write(src)
+        g = codemap.build(t.d)
+        rv = codemap.review(g, "HEAD")
+        text, st = codemap.context_pack(g, rv, budget=4000)
+        self.assertIn("## shop/prices.py::price (changed)", text)
+        self.assertIn("shop/prices.py:4", text)                  # the call site in total()
+        self.assertIn("tests/test_orders.py::test_place", text)
+        r = codemap.impact(g, "shop/prices.py:price")
+        out = codemap.render_impact(g, r, "shop/prices.py:price")
+        self.assertIn("shop/prices.py::total", out)
+        self.assertIn("shop/orders.py::place", out)              # two calls away
+        self.assertIn("tests/test_orders.py::test_place", out)
+
+    def test_js_locals_and_multiline_imports(self):
+        from witness_review import codemap
+        d = tempfile.mkdtemp()
+        files = {
+            "src/sched.js": "export function scheduleCallback(p, cb) { return cb(); }\n",
+            "src/util.js": "export function formatName(n) { return n; }\n",
+            "test/a.test.js": "import {\n  formatName,\n} from 'some-package';\nlet scheduleCallback;\n"
+                              "scheduleCallback = Scheduler.unstable_scheduleCallback;\n"
+                              "test('x', () => { scheduleCallback(1, f); formatName('a'); });\n",
+        }
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(t)
+        g = codemap.build(d)
+        self.assertEqual([(g.nodes[a]["path"], g.nodes[b]["path"]) for (a, b), w in g.edges.items() if w > 0], [])
+
+    def test_go_methods_have_their_receiver_type(self):
+        from witness_review import codemap
+        info = codemap.scan_file("pkg/d.go", "package pkg\n\ntype D struct{}\n\nfunc (d *D) len() int { return 0 }\n\n"
+                                              "func Use(x []int) int { return len(x) }\n")
+        self.assertEqual(sorted(f["qual"] for f in info["funcs"]), ["D.len", "Use"])
+
+    def test_call_sites_are_the_linked_calls(self):
+        from witness_review import codemap
+        d = tempfile.mkdtemp()
+        files = {"crates/diag/src/lib.rs": "pub struct D;\nimpl D {\n  pub fn new() -> Self { D }\n}\n",
+                 "crates/val/src/v.rs": "use diag::D;\nfn f() {\n  let v: Vec<u8> = Vec::new();\n  let d = D::new();\n}\n"}
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(t)
+        g = codemap.build(d)
+        (a, b), = [k for k, w in g.edges.items() if w > 0]
+        self.assertEqual(codemap._call_sites(g, a, b), [4])

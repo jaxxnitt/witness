@@ -1,0 +1,199 @@
+[
+ {
+  "repo": "react",
+  "head": "bd1b10d824",
+  "files": 4637,
+  "loc": 765922,
+  "functions": 15365,
+  "calls": 13622,
+  "buildSeconds": 8.0,
+  "pageSeconds": 0.2,
+  "pageMB": 9.7,
+  "repoTokens": 6497868,
+  "edgeSample": [
+   {
+    "caller": "packages/dom-event-testing-library/domEventSequences.js::pointerup",
+    "line": "dispatch(domEvents.lostpointercapture(payload));",
+    "target": "packages/dom-event-testing-library/domEvents.js::lostpointercapture"
+   },
+   {
+    "caller": "compiler/crates/react_compiler_validation/src/validate_context_variable_lvalues.rs::validate_context_variable_lvalues_impl",
+    "line": "CompilerDiagnostic::new(",
+    "target": "compiler/crates/react_compiler_diagnostics/src/lib.rs::CompilerDiagnostic.new"
+   },
+   {
+    "caller": "compiler/crates/react_compiler_ast/tests/scope_resolution.rs::visit_raw",
+    "line": "*val = react_compiler_ast::common::RawNode::from_value(&v);",
+    "target": "compiler/crates/react_compiler_ast/src/common.rs::RawNode.from_value"
+   },
+   {
+    "caller": "packages/react-dom-bindings/src/events/ReactDOMUpdateBatching.js::finishEventHandler",
+    "line": "const controlledComponentsHavePendingUpdates = needsStateRestore();",
+    "target": "packages/react-dom-bindings/src/events/ReactDOMControlledComponent.js::needsStateRestore"
+   },
+   {
+    "caller": "compiler/packages/babel-plugin-react-compiler/src/HIR/MergeOverlappingReactiveScopesHIR.ts::mergeOverlappingReactiveScopesHIR",
+    "line": "joinedScopes.forEach((scope, groupScope) => {",
+    "target": "compiler/packages/babel-plugin-react-compiler/src/Utils/DisjointSet.ts::DisjointSet.forEach"
+   },
+   {
+    "caller": "compiler/packages/babel-plugin-react-compiler/src/HIR/DeriveMinimalDependenciesHIR.ts::ReactiveScopeDependencyTreeHIR.debug",
+    "line": "buf.push(`${printIdentifier(rootId)} (${rootNode.accessType}):`);",
+    "target": "compiler/packages/babel-plugin-react-compiler/src/HIR/PrintHIR.ts::printIdentifier"
+   },
+   {
+    "caller": "compiler/packages/babel-plugin-react-compiler/src/HIR/BuildHIR.ts::lowerIdentifierForAssignment",
+    "line": "const binding = builder.resolveIdentifier(path);",
+    "target": "compiler/packages/babel-plugin-react-compiler/src/HIR/HIRBuilder.ts::HIRBuilder.resolveIdentifier"
+   },
+   {
+    "caller": "compiler/packages/babel-plugin-react-compiler/src/Entrypoint/Pipeline.ts::runWithEnvironment",
+    "line": "validateExhaustiveDependencies(hir);",
+    "target": "compiler/packages/babel-plugin-react-compiler/src/Validation/ValidateExhaustiveDependencies.ts::validateExhaustiveDependencies"
+   }
+  ],
+  "commits": [
+   {
+    "sha": "bd1b10d824",
+    "subject": "[suspense] add an unstable_suspenseThrottle root option (#38688)",
+    "files": 42,
+    "changedFns": 36,
+    "impacted": 2,
+    "untested": 36,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.57,
+    "reviewSeconds": 0.96,
+    "tokensDiffOnly": 12420,
+    "tokensFilesAndDiff": 35743,
+    "tokensPack": 6652
+   },
+   {
+    "sha": "d1a08db845",
+    "subject": "[DevTools] Harden React Native environment detection (#38716)",
+    "files": 3,
+    "changedFns": 3,
+    "impacted": 0,
+    "untested": 3,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.58,
+    "reviewSeconds": 0.09,
+    "tokensDiffOnly": 1285,
+    "tokensFilesAndDiff": 5974,
+    "tokensPack": 660
+   },
+   {
+    "sha": "a810eee9ee",
+    "subject": "[test] Forward the Jest child process exit status (#38279)",
+    "files": 1,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.58,
+    "reviewSeconds": 0.06,
+    "tokensDiffOnly": 140,
+    "tokensFilesAndDiff": 2883,
+    "tokensPack": 152
+   },
+   {
+    "sha": "ec57b8ff4b",
+    "subject": "[eprh] Replace hermes-parser with flow-parser (#38666)",
+    "files": 4,
+    "changedFns": 1,
+    "impacted": 2,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.57,
+    "reviewSeconds": 0.09,
+    "tokensDiffOnly": 246,
+    "tokensFilesAndDiff": 2832,
+    "tokensPack": 168
+   },
+   {
+    "sha": "106789f4e4",
+    "subject": "[Fiber] Fix stale context below a Suspense fallback or hidden Activity (#38547)",
+    "files": 4,
+    "changedFns": 3,
+    "impacted": 0,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.56,
+    "reviewSeconds": 0.19,
+    "tokensDiffOnly": 3425,
+    "tokensFilesAndDiff": 56642,
+    "tokensPack": 643
+   },
+   {
+    "sha": "a092d47cc4",
+    "subject": "[Fiber] Fix old child left in the DOM after an Activity hide and reveal (#38593)",
+    "files": 3,
+    "changedFns": 2,
+    "impacted": 2,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.6,
+    "reviewSeconds": 0.25,
+    "tokensDiffOnly": 1697,
+    "tokensFilesAndDiff": 60591,
+    "tokensPack": 800
+   },
+   {
+    "sha": "133026cc1b",
+    "subject": "[Fiber] Fix Suspense retry or transition stuck after an interruption (#38592)",
+    "files": 6,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.57,
+    "reviewSeconds": 0.25,
+    "tokensDiffOnly": 2223,
+    "tokensFilesAndDiff": 11092,
+    "tokensPack": 120
+   },
+   {
+    "sha": "6c556ecc38",
+    "subject": "[Fiber] Fix SuspenseList showing a fallback next to its content (#38535)",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.56,
+    "reviewSeconds": 0.18,
+    "tokensDiffOnly": 944,
+    "tokensFilesAndDiff": 43489,
+    "tokensPack": 225
+   },
+   {
+    "sha": "de74f201eb",
+    "subject": "[Fiber] Fix Activity showing a fallback when revealed during an action (#38602)",
+    "files": 3,
+    "changedFns": 6,
+    "impacted": 3,
+    "untested": 6,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.56,
+    "reviewSeconds": 0.19,
+    "tokensDiffOnly": 4150,
+    "tokensFilesAndDiff": 58659,
+    "tokensPack": 1378
+   },
+   {
+    "sha": "0df4c092ff",
+    "subject": "[Fiber] Fix Activity revealed with half of a batch of updates (#38591)",
+    "files": 8,
+    "changedFns": 9,
+    "impacted": 2,
+    "untested": 9,
+    "callersOutsideDiff": 2,
+    "rebuildSeconds": 0.58,
+    "reviewSeconds": 0.44,
+    "tokensDiffOnly": 12756,
+    "tokensFilesAndDiff": 73985,
+    "tokensPack": 2405
+   }
+  ],
+  "peakMemoryMB": 256
+ }
+]

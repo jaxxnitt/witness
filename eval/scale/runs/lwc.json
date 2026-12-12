@@ -1,0 +1,101 @@
+[
+ {
+  "repo": "lwc",
+  "head": "668ddc4815",
+  "files": 4359,
+  "loc": 129448,
+  "functions": 6294,
+  "calls": 3693,
+  "buildSeconds": 2.3,
+  "pageSeconds": 0.1,
+  "pageMB": 9.4,
+  "repoTokens": 1739409,
+  "edgeSample": [
+   {
+    "caller": "packages/@lwc/template-compiler/src/codegen/expression.ts::bindAttributeExpression",
+    "line": "? t.literal(attrValue.value)",
+    "target": "packages/@lwc/template-compiler/src/shared/estree.ts::literal"
+   },
+   {
+    "caller": "packages/@lwc/engine-core/src/framework/hydration.ts::hydrateCustomElement",
+    "line": "allocateChildren(vnode, vm);",
+    "target": "packages/@lwc/engine-core/src/framework/rendering.ts::allocateChildren"
+   },
+   {
+    "caller": "packages/@lwc/compiler/src/transformers/__tests__/transform-javascript.spec.ts::should apply babel plugins when Lightning Web Security is on",
+    "line": "const { code } = await transform(actual, 'foo.js', {",
+    "target": "packages/@lwc/compiler/src/transformers/transformer.ts::transform"
+   },
+   {
+    "caller": "packages/@lwc/template-compiler/src/parser/expression-complex/index.ts::parseComplexExpression",
+    "line": "return ctx.withErrorWrapping(",
+    "target": "packages/@lwc/template-compiler/src/parser/parser.ts::ParserCtx.withErrorWrapping"
+   },
+   {
+    "caller": "packages/@lwc/errors/src/compiler/__tests__/compiler-errors.spec.ts::error handling > normalizeToCompilerError > includes url from error object when normalizing non-CompilerError",
+    "line": "const normalized = normalizeToCompilerError(GENERIC_ERROR, error);",
+    "target": "packages/@lwc/errors/src/compiler/errors.ts::normalizeToCompilerError"
+   },
+   {
+    "caller": "packages/@lwc/engine-server/src/__tests__/renderer.spec.ts::renderer > cloneNode > does not throw when given a non-Raw node in production",
+    "line": "const text = renderer.createText('nope');",
+    "target": "packages/@lwc/engine-server/src/renderer.ts::createText"
+   },
+   {
+    "caller": "packages/@lwc/engine-core/src/libs/mutation-tracker/__tests__/index.spec.ts::reactive-service > should recover from a throw during the observing phase",
+    "line": "valueObserved(o, 'x');",
+    "target": "packages/@lwc/engine-core/src/libs/mutation-tracker/index.ts::valueObserved"
+   },
+   {
+    "caller": "packages/@lwc/engine-core/src/framework/modules/static-parts.ts::patchStaticParts",
+    "line": "patchClassAttribute(prevPart as VStaticPartElement, part, renderer);",
+    "target": "packages/@lwc/engine-core/src/framework/modules/computed-class-attr.ts::patchClassAttribute"
+   }
+  ],
+  "commits": [
+   {
+    "sha": "668ddc4815",
+    "subject": "ci(wtr): run web-test-runner jobs in Playwright container (#5984)",
+    "files": 1,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.44,
+    "reviewSeconds": 0.16,
+    "tokensDiffOnly": 297,
+    "tokensFilesAndDiff": 959,
+    "tokensPack": 171
+   },
+   {
+    "sha": "4f0231afab",
+    "subject": "fix(engine-dom): guard `lwcRuntimeFlags` check (#5979)",
+    "files": 1,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 0.44,
+    "reviewSeconds": 0.16,
+    "tokensDiffOnly": 253,
+    "tokensFilesAndDiff": 918,
+    "tokensPack": 209
+   },
+   {
+    "sha": "17421f225e",
+    "subject": "fix(ssr-compiler): register @api props on mixin classes (#5965)",
+    "files": 5,
+    "changedFns": 1,
+    "impacted": 12,
+    "untested": 0,
+    "callersOutsideDiff": 1,
+    "rebuildSeconds": 0.43,
+    "reviewSeconds": 0.16,
+    "tokensDiffOnly": 701,
+    "tokensFilesAndDiff": 5421,
+    "tokensPack": 572
+   }
+  ],
+  "peakMemoryMB": 190
+ }
+]

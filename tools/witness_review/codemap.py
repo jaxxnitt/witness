@@ -142,7 +142,21 @@ def _import_tokens(text):
     return toks
 
 
+_SCAN_CACHE = {}
+
+
 def scan_file(path, source):
+    """scan_file, remembered by path and content: a rebuild re-parses only files that changed."""
+    key = (path, len(source), hashlib.blake2b(source.encode("utf-8", "replace"), digest_size=16).digest())
+    hit = _SCAN_CACHE.get(key)
+    if hit is None:
+        if len(_SCAN_CACHE) > 300_000:
+            _SCAN_CACHE.clear()
+        hit = _SCAN_CACHE[key] = _scan_file(path, source)
+    return hit
+
+
+def _scan_file(path, source):
     lang = L.language_of(path)
     info = {"path": path, "lang": lang, "loc": sum(1 for ln in source.splitlines() if ln.strip()),
             "lines": source.count("\n") + 1, "test": L.is_test_path(path), "funcs": [], "classes": [], "imports": []}
@@ -161,16 +175,30 @@ def scan_file(path, source):
     _classes(p, tree.root_node, [], classes)
     info["classes"] = [{"qual": q, "name": nm, "start": s, "end": e} for q, nm, s, e in classes]
     info["imports"] = [t for _, t in imports]
-    aliases = {}
-    for t in info["imports"]:
-        for real, alias in re.findall(r"([\w.]+)\s+as\s+(\w+)", t):
-            aliases[alias] = real.split(".")[-1]
-    for alias, mod in re.findall(r"""(?:const|let|var)\s+(\w+)\s*=\s*require\(\s*['"]([^'"]+)['"]""", source):
-        aliases[alias] = re.sub(r"\.[cm]?[jt]sx?$", "", mod.split("/")[-1])
-    info["aliases"] = aliases
     # every import in the file, including ones inside functions, for telling outside names apart
     info["all_imports"] = re.findall(r"^[ \t]*((?:from\s+[\w.]+\s+)?import\s+[^\n;]+)", source, re.M) \
         if lang in ("python", "java", "kotlin", "scala", "javascript", "typescript", "tsx") else []
+    if lang in ("javascript", "typescript", "tsx"):  # import { a,\n b } from 'x' spans lines
+        info["all_imports"] += [re.sub(r"\s+", " ", m) for m in re.findall(
+            r"""^[ \t]*(import\s+(?:type\s+)?[\w$]*\s*,?\s*\{[^}]*\}\s*from\s*['"][^'"]+['"])""", source, re.M)]
+    # names given a value in this file (x = ..., const x = ...): a bare call to one is a local, not a definition elsewhere
+    info["assigned"] = set(re.findall(r"(?:^|[;{(,\s])([A-Za-z_$][\w$]*)\s*=(?!=)", source))
+    aliases = {}
+    for t in info["imports"] + info["all_imports"]:
+        for alias, mod in re.findall(r"""\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]""", t):  # import * as X from 'm'
+            aliases[alias] = re.sub(r"\.[cm]?[jt]sx?$", "", mod.split("/")[-1])
+        for real, alias in re.findall(r"([\w.]+)\s+as\s+(\w+)", t):
+            aliases.setdefault(alias, real.split(".")[-1])
+    for alias, mod in re.findall(r"""(?:const|let|var)\s+(\w+)\s*=\s*require\(\s*['"]([^'"]+)['"]""", source):
+        aliases[alias] = re.sub(r"\.[cm]?[jt]sx?$", "", mod.split("/")[-1])
+    info["aliases"] = aliases
+    info["types"] = declared_types(lang, source)
+    if lang == "go":  # func (d *T) m() is a method of T, written outside T's body
+        for f in funcs:
+            rcv = f.node.child_by_field_name("receiver") if f.node.type == "method_declaration" else None
+            m = re.search(r"(\w+)(?:\[[^\]]*\])?\s*\)\s*$", p.text(rcv)) if rcv is not None else None
+            if m and "." not in f.qual:
+                f.qual = m.group(1) + "." + f.qual
     seen = set()
     for f in funcs:
         if f.qual in seen:
@@ -196,6 +224,7 @@ class Graph:
         self.nodes = []          # dicts, index = id
         self.by_key = {}         # ("dir"|"file"|"class"|"fn", path, qual) -> id
         self.edges = {}          # (from id, to id) -> count   (function or file level)
+        self.sites = {}          # (from id, to id) -> lines of the linked calls
         self.files = {}          # path -> scan info
 
     def add(self, key, **kw):
@@ -248,20 +277,27 @@ class _PathIndex:
 
     def __init__(self, paths):
         self.paths = set(paths)
-        self.by_noext = {}
+        self.by_noext, self.by_last, self.dirs, self.dirs_by_last = {}, {}, {}, {}
         for p in paths:
-            self.by_noext.setdefault(os.path.splitext(p)[0], []).append(p)
-        self.dirs = {}
-        for p in paths:
+            k = os.path.splitext(p)[0]
+            self.by_noext.setdefault(k, []).append(p)
+            self.by_last.setdefault(k.rsplit("/", 1)[-1], set()).add(k)
             self.dirs.setdefault(os.path.dirname(p), []).append(p)
+        for d in self.dirs:
+            self.dirs_by_last.setdefault(d.rsplit("/", 1)[-1], set()).add(d)
 
     def exact(self, noext):
         return self.by_noext.get(noext.lstrip("/"), [])
 
+    def _keys(self, noext):
+        """Index keys equal to noext or ending in '/' + noext, looked up by their last segment (no full scan)."""
+        last = noext.rsplit("/", 1)[-1]
+        return [k for k in self.by_last.get(last, ()) if k == noext or k.endswith("/" + noext)]
+
     def suffix(self, noext, near):
         """Files whose path without extension ends with noext (on a folder boundary); the nearest if several."""
         noext = noext.strip("/")
-        hits = [p for k, ps in self.by_noext.items() if k == noext or k.endswith("/" + noext) for p in ps]
+        hits = [p for k in self._keys(noext) for p in self.by_noext[k]]
         if len(hits) > 1:
             best = _nearest(hits, near)
             return [best] if best else []
@@ -271,11 +307,10 @@ class _PathIndex:
         """An absolute Python import: the module path must start at a source root (a folder that is not a package),
         so 'import tarfile' does not match some vendored pkg/_backport/tarfile.py."""
         hits = []
-        for k, ps in self.by_noext.items():
-            if k == modp or k.endswith("/" + modp):
-                prefix = k[: len(k) - len(modp)].rstrip("/")
-                if not prefix or not self.exact(prefix + "/__init__"):
-                    hits += ps
+        for k in self._keys(modp):
+            prefix = k[: len(k) - len(modp)].rstrip("/")
+            if not prefix or not self.exact(prefix + "/__init__"):
+                hits += self.by_noext[k]
         if len(hits) > 1:
             best = _nearest(hits, near)
             return [best] if best else []
@@ -283,7 +318,7 @@ class _PathIndex:
 
     def suffix_dir(self, d, near):
         d = d.strip("/")
-        ds = [x for x in self.dirs if x == d or x.endswith("/" + d)]
+        ds = [x for x in self.dirs_by_last.get(d.rsplit("/", 1)[-1], ()) if x == d or x.endswith("/" + d)]
         if len(ds) > 1:
             best = _nearest(ds, near)
             ds = [best] if best else []
@@ -355,23 +390,74 @@ def resolve_import(path, lang, text, index):
     return out
 
 
-def _role(c, classquals):
-    """'top' (module level), 'method' (directly in a class), 'class', or 'nested' (inside a function)."""
-    kind, path, qual = c
-    if kind == "class":
-        return "class"
-    if "." not in qual:
-        return "top"
-    return "method" if qual.rsplit(".", 1)[0] in classquals.get(path, ()) else "nested"
+TYPE_DECL = {
+    # Type name  (Java, C#, Kotlin-free typed languages): fields, locals, parameters
+    "c_style": re.compile(r"\b([A-Z]\w*)(?:<[^;=(){}]*?>)?(?:\[\])*\s+(\w+)\s*(?=[=;,)])"),
+    # name: Type  (TypeScript, Kotlin, Python annotations, Swift, Scala)
+    "colon": re.compile(r"\b(\w+)\??\s*:\s*([A-Z]\w*)"),
+    # name = new Type(  /  name = Type(  (Java, JS/TS, Python constructors)
+    "new": re.compile(r"\b(\w+)\s*=\s*(?:new\s+)?([A-Z]\w*)\s*(?:<[^>]*>)?\("),
+}
+TYPED = {"java": ("c_style", "new"), "csharp": ("c_style", "new"), "kotlin": ("colon", "new"),
+         "scala": ("colon", "new"), "swift": ("colon", "new"), "typescript": ("colon", "new"), "tsx": ("colon", "new"),
+         "javascript": ("new",), "python": ("colon", "new"), "dart": ("c_style", "new")}
 
 
-def resolve_call(path, caller, name, recv, cands, imported, by_stem, classquals, same_pkg, here_dir):
+def declared_types(lang, source):
+    """{variable or field name: class name} read from declarations; a name declared with two types is dropped."""
+    seen = {}
+    for kind in TYPED.get(lang, ()):
+        for m in TYPE_DECL[kind].finditer(source):
+            var, typ = (m.group(2), m.group(1)) if kind == "c_style" else (m.group(1), m.group(2))
+            if var in ("return", "new", "class", "extends", "implements", "throws", "this") or not typ[:1].isupper():
+                continue
+            if seen.get(var, typ) != typ:
+                seen[var] = None
+            else:
+                seen[var] = typ
+    return {k: v for k, v in seen.items() if v}
+
+
+# languages where another file's function is visible only through an import or a shared package, both of which
+# are already followed; in these a name defined once somewhere else is not evidence of a call
+IMPORT_SCOPED = {"python", "js", "go", "jvm", "csharp", "rust", "swift", "dart"}
+
+
+class _Defs:
+    """Definitions indexed for call matching: by (language family, name), then by file and by folder."""
+
+    def __init__(self, g, classquals):
+        self.idx, self.classes = {}, {}
+        for path, info in g.files.items():
+            fam, d, cq = family(info["lang"]), os.path.dirname(path), classquals[path]
+            recs = [("class", path, c["qual"], "class", d) for c in info["classes"]]
+            for f in info["funcs"]:
+                q = f["qual"]
+                role = "top" if "." not in q else ("method" if q.rsplit(".", 1)[0] in cq else "nested")
+                recs.append(("fn", path, q, role, d))
+            for r in recs:
+                name = r[2].rsplit(".", 1)[-1]
+                e = self.idx.setdefault((fam, name), {"file": {}, "dir": {}, "n": 0, "methods": 0})
+                e["file"].setdefault(path, []).append(r)
+                e["dir"].setdefault(d, []).append(r)
+                e["n"] += 1
+                e["methods"] += r[3] == "method"
+                if r[0] == "class":
+                    self.classes.setdefault((fam, name), set()).add(path)
+
+    def get(self, fam, name):
+        return self.idx.get((fam, name))
+
+
+def resolve_call(path, caller, name, recv, e, imported, by_stem, classquals, same_pkg, here_dir, types=None,
+                 fam=None, defs=None, assigned=None):
     """The definition a call refers to, or None when it cannot be told apart from others.
     A wrong arrow is worse than a missing one, so every rule demands a single candidate."""
-    role = lambda c: _role(c, classquals)
-    one = lambda xs: xs[0] if len(xs) == 1 else None
-    local = [c for c in cands if c[1] == path]
-    near = [c for c in cands if c[1] in imported or (same_pkg and os.path.dirname(c[1]) == here_dir and c[1] != path)]
+    one = lambda xs: xs[0] if len(xs) == 1 else None  # noqa: E731
+    local = e["file"].get(path, [])
+    near = [r for f in imported for r in e["file"].get(f, ())]
+    if same_pkg:
+        near += [r for r in e["dir"].get(here_dir, ()) if r[1] != path and r[1] not in imported]
     owner_cls = None
     q = caller
     while "." in q:
@@ -380,49 +466,53 @@ def resolve_call(path, caller, name, recv, cands, imported, by_stem, classquals,
             owner_cls = q
             break
     if recv is None:
-        # a function nested in the caller, then anything at this file's top level, then an imported top-level name
-        nested = [c for c in local if c[2] == caller + "." + name]
+        nested = [r for r in local if r[2] == caller + "." + name]
         if nested:
             return nested[0]
         if owner_cls and same_pkg:  # Java/Kotlin: a bare call is a method of the same class
-            m = [c for c in local if c[2] == owner_cls + "." + name]
+            m = [r for r in local if r[2] == owner_cls + "." + name]
             if m:
                 return m[0]
-        top = [c for c in local if role(c) in ("top", "class")]
+        top = [r for r in local if r[3] in ("top", "class")]
         if top:
             return one(top)
         if local:
             return None
-        imp = [c for c in near if role(c) in ("top", "class")]
+        imp = [r for r in near if r[3] in ("top", "class")]
         if imp:
             return one(imp)
-        if name not in GENERIC and name not in BUILTINS and len(name) > 2:
-            glob = [c for c in cands if role(c) in ("top", "class")]
-            return one(glob) if len(cands) == 1 else None
+        if e["n"] == 1 and name not in GENERIC and name not in BUILTINS and len(name) > 2 and \
+                name not in (assigned or ()) and fam not in IMPORT_SCOPED:
+            r = next(r for rs in e["file"].values() for r in rs)
+            return r if r[3] in ("top", "class") else None
         return None
     if recv in ("self", "this", "cls", "super"):
         if owner_cls:
-            m = [c for c in local if c[2] == owner_cls + "." + name]
+            m = [r for r in local if r[2] == owner_cls + "." + name]
             if m:
                 return m[0]
         return None  # inherited from somewhere we cannot see for sure
     if recv in by_stem:  # module.func()
-        mods = {c[1] for c in cands if c[1] in by_stem[recv]} & set(imported)
+        mods = set(by_stem[recv]) & set(imported)
         if len(mods) == 1:
             m = next(iter(mods))
-            return one([c for c in cands if c[1] == m and role(c) in ("top", "class")])
-    # Class.method() (static call)
-    cls = [c for c in cands if role(c) == "method" and c[2].rsplit(".", 1)[0].split(".")[-1] == recv
-           and (c[1] == path or c in near)]
-    if cls:
-        return one(cls)
-    # obj.method(): we do not know obj's type, so only a distinctive method name defined once nearby counts
-    if name in GENERIC or name in BUILTINS or len(name) < 5:
+            return one([r for r in e["file"].get(m, ()) if r[3] in ("top", "class")])
+    cls_of = lambda r: r[2].rsplit(".", 1)[0].split(".")[-1]  # noqa: E731
+    # Class.method() (static call) or obj.method() where obj's declared type is known
+    typ = recv if recv[:1].isupper() else (types or {}).get(recv)
+    if typ and defs is not None:
+        homes = defs.classes.get((fam, typ), set())
+        if len(homes) > 1:  # several classes with this name: prefer the one this file can see
+            homes = {h for h in homes if h == path or h in imported or (same_pkg and os.path.dirname(h) == here_dir)}
+        if len(homes) == 1:
+            h = next(iter(homes))
+            return one([r for r in e["file"].get(h, ()) if r[3] == "method" and cls_of(r) == typ])
         return None
-    meth = [c for c in local + near if role(c) == "method"]
-    if len(meth) == 1 and len([c for c in cands if role(c) == "method"]) == 1:
-        return meth[0]
-    return None
+    # obj.method() with an unknown type: only a distinctive method name defined once in the repository
+    if name in GENERIC or name in BUILTINS or len(name) < 5 or e["methods"] != 1:
+        return None
+    meth = [r for r in local + near if r[3] == "method"]
+    return one(meth)
 
 
 def build(root, sources=None):
@@ -499,34 +589,36 @@ def build(root, sources=None):
             g.edges[k] = g.edges.get(k, 0) + 0  # an import alone: weight 0, still drawn
     same_pkg_langs = {"java", "kotlin", "go", "scala", "csharp", "swift"}
     classquals = {p: {c["qual"] for c in i["classes"]} for p, i in g.files.items()}
+    D = _Defs(g, classquals)
     unresolved = resolved = 0
     for path, info in g.files.items():
         here_dir = os.path.dirname(path)
+        fam = family(info["lang"])
+        imp_here, ext_here, aliases = imported.get(path, set()), external[path], info.get("aliases", {})
+        same_pkg = info["lang"] in same_pkg_langs
+        types = info.get("types") or {}
         for f in info["funcs"]:
             src = fn_ids[(path, f["qual"])]
-            owner = f["qual"].rsplit(".", 1)[0] if "." in f["qual"] else None
-            for callee, _line in f["calls"]:
+            for callee, line in f["calls"]:
                 name, recv, _new = _callee_name(callee)
-                recv = info.get("aliases", {}).get(recv, recv)
-                if not name or name not in defs:
+                recv = aliases.get(recv, recv)
+                e = D.get(fam, name) if name else None
+                if e is None:
                     continue
-                fam = family(info["lang"])
-                cands = [c for c in defs[name] if family(g.files[c[1]]["lang"]) == fam]
-                if not cands:
-                    continue
-                if (recv is None and name in external[path]) or (recv and recv in external[path]):
+                if (recv is None and name in ext_here) or (recv and recv in ext_here):
                     unresolved += 1  # comes from an outside library
                     continue
-                pick = resolve_call(path, f["qual"], name, recv, cands, imported.get(path, set()), by_stem,
-                                    classquals, info["lang"] in same_pkg_langs, here_dir)
+                pick = resolve_call(path, f["qual"], name, recv, e, imp_here, by_stem, classquals, same_pkg,
+                                    here_dir, types, fam, D, info.get("assigned"))
                 if pick is None:
                     unresolved += 1
                     continue
-                dst = fn_ids.get((pick[1], pick[2])) if pick[0] == "fn" else g.by_key.get(pick)
+                dst = fn_ids.get((pick[1], pick[2])) if pick[0] == "fn" else g.by_key.get(tuple(pick[:3]))
                 if dst is None or dst == src:
                     continue
                 resolved += 1
                 g.edges[(src, dst)] = g.edges.get((src, dst), 0) + 1
+                g.sites.setdefault((src, dst), []).append(line)
     g.stats = {"files": len(g.files), "loc": sum(i["loc"] for i in g.files.values()),
                "functions": len(fn_ids), "calls": resolved, "unresolvedCalls": unresolved,
                "seconds": round(time.time() - t0, 2)}
@@ -683,6 +775,140 @@ def review(g, base):
             "functions": len(changed_fns), "changedFns": changed_fns, "impacted": len(impact)}
 
 
+def _call_sites(g, caller_id, callee_id):
+    """Line numbers in the caller where it calls the callee: the calls that were linked, not every same-named call."""
+    if (caller_id, callee_id) in g.sites:
+        return sorted(set(g.sites[(caller_id, callee_id)]))
+    c, t = g.nodes[caller_id], g.nodes[callee_id]
+    info = g.files.get(c.get("path"))
+    if not info:
+        return []
+    f = next((f for f in info["funcs"] if f["qual"] == c.get("qual")), None)
+    want = t.get("name")
+    return sorted({ln for callee, ln in (f["calls"] if f else []) if _callee_name(callee)[0] == want})
+
+
+def _lines(root, path, cache={}):
+    if path not in cache:
+        cache[path] = (read_text(os.path.join(root, path)) or "").splitlines()
+    return cache[path]
+
+
+def _where(g, nid):
+    n = g.nodes[nid]
+    return "%s::%s" % (n.get("path"), n.get("qual") or n["name"])
+
+
+def context_pack(g, rv, budget=8000):
+    """The smallest text an AI reviewer needs for this change: each changed function's diff, the exact lines
+    that call it (in any file), and the tests that reach it, most risky first, within a token budget
+    (estimated as characters / 4). Returns (text, stats)."""
+    root = g.root
+    changed = [i for i in (rv or {}).get("changedFns", []) if not g.nodes[i].get("test")]
+    risk = lambda i: (len(g.nodes[i].get("findings") or []) * 100 +  # noqa: E731
+                      (10 if g.nodes[i].get("status") != "D" and not g.nodes[i].get("reachedBy") else 0) +
+                      len(g.nodes[i].get("callers") or []))
+    changed.sort(key=risk, reverse=True)
+    changed_files = {g.nodes[i]["path"] for i in rv.get("changedFns", [])} if rv else set()
+    out = ["# Change under review: %s" % rv["baseLabel"],
+           "%d functions changed in %d files. Callers and tests below come from Witness's call graph, not guesses."
+           % (len(changed), rv["files"]), ""]
+    used, shown, outside = 0, 0, 0
+    for i in changed:
+        n = g.nodes[i]
+        part = ["## %s (%s)" % (_where(g, i), {"A": "new", "M": "changed", "D": "deleted"}[n["status"]])]
+        tests = n.get("reachedBy") or []
+        part.append("Tests that reach it: " + (", ".join(_where(g, t) for t in tests[:8]) +
+                                               (" and %d more" % (len(tests) - 8) if len(tests) > 8 else "")
+                                               if tests else "NONE"))
+        for f in n.get("findings") or []:
+            part.append("Witness warning, line %s: %s" % (f["line"], f["text"]))
+        if n.get("diff"):
+            part += ["```diff"] + n["diff"][:80] + ["```"]
+        callers = n.get("callers") or []
+        if callers:
+            part.append("Called from:")
+        for c in callers[:12]:
+            cn = g.nodes[c]
+            far = cn.get("path") not in changed_files
+            outside += far
+            lines = _lines(root, cn["path"])
+            for ln in _call_sites(g, c, i)[:2]:
+                part.append("- %s:%d%s  `%s`" % (cn["path"], ln, " (file not in the diff)" if far else "",
+                                                 lines[ln - 1].strip()[:160] if ln <= len(lines) else ""))
+        if len(callers) > 12:
+            part.append("- … and %d more callers" % (len(callers) - 12))
+        text = "\n".join(part) + "\n"
+        cost = len(text) // 4
+        if used + cost > budget and shown:
+            rest = len(changed) - shown
+            out.append("(%d more changed functions left out to stay within %d tokens: %s)" % (
+                rest, budget, ", ".join(g.nodes[j]["name"] for j in changed[shown:shown + 30])))
+            break
+        out.append(text)
+        used += cost
+        shown += 1
+    text = "\n".join(out)
+    return text, {"tokens": len(text) // 4, "functions": len(changed), "shown": shown,
+                  "callersOutsideDiff": outside}
+
+
+def impact(g, target, hops=3):
+    """What depends on a file or function: callers up to `hops` away (with call lines) and the tests that reach it."""
+    path, _, qual = target.partition(":")
+    qual = qual.lstrip(":")
+    hits = [n["id"] for n in g.nodes if n["kind"] in ("fn", "class", "file") and
+            ((n.get("path") == path and (not qual or n.get("qual") == qual or (n["kind"] == "file" and not qual)))
+             or (not qual and n.get("qual") == path))]
+    if not hits:
+        return None
+    callers = {}
+    for (a, b) in g.edges:
+        callers.setdefault(b, set()).add(a)
+    kids = {}
+    for n in g.nodes:
+        if n.get("parent") is not None:
+            kids.setdefault(n["parent"], []).append(n["id"])
+    start = set()
+    for h in hits:  # a file means everything defined in it
+        stack = [h]
+        while stack:
+            x = stack.pop()
+            start.add(x)
+            stack += kids.get(x, [])
+    seen, frontier, levels = set(start), set(start), []
+    tests = set()
+    for depth in range(1, 7):
+        nxt = set()
+        for x in frontier:
+            for c in callers.get(x, ()):
+                if c not in seen:
+                    seen.add(c)
+                    nxt.add(c)
+        if depth <= hops:
+            levels.append(sorted(nxt, key=lambda i: _where(g, i)))
+        tests |= {c for c in nxt if g.nodes[c].get("test")}
+        frontier = nxt
+    return {"targets": hits, "levels": levels, "tests": sorted(tests, key=lambda i: _where(g, i)), "start": start}
+
+
+def render_impact(g, r, target):
+    lines = ["What depends on %s" % target]
+    for d, lvl in enumerate(r["levels"], 1):
+        code = [i for i in lvl if not g.nodes[i].get("test")]
+        lines.append("\n%s (%d):" % ("Direct callers" if d == 1 else "%d calls away" % d, len(code)))
+        for i in code[:40]:
+            sites = [ln for t in r["start"] for ln in _call_sites(g, i, t)][:1] if d == 1 else []
+            lines.append("  %s%s" % (_where(g, i), ":%d" % sites[0] if sites else ""))
+        if len(code) > 40:
+            lines.append("  … and %d more" % (len(code) - 40))
+    lines.append("\nTests that reach it (%d):" % len(r["tests"]))
+    lines += ["  " + _where(g, i) for i in r["tests"][:30]]
+    if not r["tests"]:
+        lines.append("  none: no test calls this, directly or indirectly")
+    return "\n".join(lines) + "\n"
+
+
 def _ref_label(root, base):
     if base == "HEAD":
         return "your uncommitted changes vs the last commit"
@@ -786,11 +1012,39 @@ def make(root, base=None, review_mode=True, findings=True, embed=True):
     return to_json(g, rv, embed)
 
 
+KIND_CODE = {"dir": "d", "file": "f", "class": "c", "fn": "m"}
+
+
+def compact(data, live):
+    """The page's copy of the map: no repeated paths (children inherit their file's), no qual when it equals the
+    name, kinds as one letter, no ids (the index is the id). In live mode, code is fetched when it is opened,
+    so only changed files' code is embedded."""
+    nodes = data["nodes"]
+    out = []
+    for n in nodes:
+        d = {k: v for k, v in n.items() if k not in ("id", "sig")}
+        d["kind"] = KIND_CODE[n["kind"]]
+        p = n.get("parent")
+        if n["kind"] in ("fn", "class") and p is not None and nodes[p].get("path") == n.get("path"):
+            d.pop("path", None)
+        if d.get("qual") == n.get("name"):
+            d.pop("qual")
+        out.append(d)
+    page = dict(data, nodes=out)
+    if live and data.get("sources"):
+        changed = {n.get("path") for n in nodes if n.get("status")}
+        page["sources"] = {p: t for p, t in data["sources"].items() if p in changed}
+    return page
+
+
 def render_html(data, live=False):
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "codemap.html")) as fh:
         page = fh.read()
-    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    # escape every "<" (and the JS line separators) so code like "<!--" or "<script" in the data cannot
+    # change how the browser parses the page
+    blob = json.dumps(compact(data, live), separators=(",", ":")).replace("<", "\\u003c") \
+        .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     return page.replace("/*__DATA__*/null", blob).replace("/*__LIVE__*/false", "true" if live else "false")
 
 
@@ -803,7 +1057,8 @@ def serve(root, port, base):
         if cache.get("stamp") != s:
             d = make(root, base)
             d["stamp"] = s
-            cache.update(stamp=s, data=d, html=render_html(d, live=True))
+            cache.update(stamp=s, data=d, html=render_html(d, live=True),
+                         files={n["path"] for n in d["nodes"] if n["kind"] == "file"})
         return cache["html"]
 
     def explain(query):
@@ -820,6 +1075,10 @@ def serve(root, port, base):
         except (ValueError, IndexError):
             return {"error": "Unknown item."}
         refresh = q.get("refresh", ["0"])[0] == "1"
+        n = cache["data"]["nodes"][nid]
+        srcs = cache["data"].setdefault("sources", {})
+        if n.get("path") and n["path"] not in srcs and n["path"] in cache.get("files", ()):  # not embedded: read it
+            srcs[n["path"]] = read_text(os.path.join(root, n["path"])) or ""
         if q.get("mode", [""])[0] == "lines":
             return X.explain_lines(root, cache["data"], nid, refresh)
         prompt = X.prompt_for(cache["data"], nid, q.get("mode", ["auto"])[0])
@@ -829,6 +1088,18 @@ def serve(root, port, base):
         def do_GET(self):
             if self.path.startswith("/stamp"):
                 body, ctype = stamp(root).encode(), "text/plain"
+            elif self.path.startswith("/src?"):
+                from urllib.parse import parse_qs
+                p = parse_qs(self.path.split("?", 1)[1]).get("p", [""])[0]
+                if "data" not in cache:
+                    page()
+                src = cache["data"].get("sources", {}).get(p)
+                if src is None and p in cache.get("files", ()):  # only files the map lists, never arbitrary paths
+                    src = read_text(os.path.join(root, p))
+                if src is None:
+                    self.send_error(404)
+                    return
+                body, ctype = src.encode(), "text/plain; charset=utf-8"
             elif self.path.startswith("/explain?"):
                 body, ctype = json.dumps(explain(self.path.split("?", 1)[1])).encode(), "application/json"
             elif self.path in ("/", "/index.html") or self.path.startswith("/?"):
@@ -871,8 +1142,32 @@ def main(argv=None):
     ap.add_argument("--html", nargs="?", const="", metavar="FILE", help="write a page (default .witness/codemap.html)")
     ap.add_argument("--json", nargs="?", const="-", metavar="FILE", help="write the map data as JSON")
     ap.add_argument("--serve", nargs="?", const=8771, type=int, metavar="PORT", help="live page (default port 8771)")
+    ap.add_argument("--context", action="store_true",
+                    help="print the context an AI reviewer needs for the change (diffs, call sites, tests)")
+    ap.add_argument("--budget", type=int, default=8000, help="token budget for --context (default 8000)")
+    ap.add_argument("--impact", metavar="FILE[:FUNCTION]", help="print what depends on a file or function")
     a = ap.parse_args(argv)
     root = os.path.abspath(a.repo or repo_root(os.getcwd()))
+    if a.impact:
+        g = build(root)
+        r = impact(g, a.impact)
+        if r is None:
+            sys.exit("No file or function matches %s (use path/to/file.py or path/to/file.py:Class.method)" % a.impact)
+        sys.stdout.write(render_impact(g, r, a.impact))
+        return
+    if a.context:
+        g = build(root)
+        b = a.base or pick_base(root)
+        rv = review(g, b) if b else None
+        if not rv or not rv["files"]:
+            print("No change to review.")
+            return
+        rv["findings"] = attach_findings(g, b)
+        text, st = context_pack(g, rv, a.budget)
+        print(text)
+        print("\n(%d tokens; %d call sites outside the changed files)" % (st["tokens"], st["callersOutsideDiff"]),
+              file=sys.stderr)
+        return
     if a.serve is not None or (a.html is None and a.json is None):
         serve(root, a.serve or 8771, a.base)
         return
