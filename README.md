@@ -67,6 +67,15 @@ The whole codebase as a mind map. You open it folder by folder, down to single f
 
 Pick any folder, file or function and Claude explains it in plain English: what it's for, how it works, and what to watch out for. For a changed function, it explains what the change does, what could break, what to check, and whether each Witness warning looks real. It uses your Claude Code login (`claude`), or the Anthropic API if the `anthropic` package and a key are set up. **Explain line by line** adds a short note above each group of lines in the code view, and flags lines that look like bugs. Answers are saved in `.witness/explain/` and reused until the code changes. Set `WITNESS_EXPLAIN=off` to turn this off.
 
+**Impact and context for AI reviewers:**
+
+```bash
+witness-review impact src/payments.py:charge   # who calls it (up to 3 hops, with the calling line) and which tests reach it
+witness-review context --base main             # a short review brief for an AI model, printed to stdout
+```
+
+`context` builds what an AI reviewer needs and a diff leaves out: each changed function's diff, every line in the repository that calls it, the tests that reach it, and Witness's warnings, within a token budget (`--budget`, default 8000). Pipe it into any model or agent instead of whole files. On real commits to large repositories it was a median 26× smaller than the changed files plus the diff (see [How well it works](#how-well-it-works)).
+
 **Editors (prototypes):** a [VS Code extension](vscode/) (also for Cursor and Windsurf) and an [IntelliJ plugin](intellij/) show the findings and questions next to the code.
 
 ## How well it works
@@ -76,6 +85,12 @@ We publish what we measure, including where Witness doesn't win.
 - **On real human commits:** across 50 recent commits in Django, Nest, Spring PetClinic, Gin and Tokio, Witness raised 8 findings in total. Median time per commit was 74–731 ms; the slowest single commit took 1.6 s. Details in [`eval/results/perf.md`](eval/results/perf.md).
 - **On planted agent mistakes:** Witness caught 22 of 22 in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest.
 - **Compared with an LLM code review:** Claude's review (Opus 5.5) caught the same planted mistakes, and found other real bugs too. Witness's differences are that it is free, takes about a second instead of a minute, keeps the code on your machine, gives the same answer every time, and can't be skipped or argued with by the agent it's checking. Details in [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
+
+- **On large real codebases:** we mapped six big open-source repositories from Microsoft (VS Code, TypeScript), Salesforce (Lightning Web Components), Google (Guava), Meta (React) and Django: 130k to 4.9M lines each. VS Code (4.9M lines, 208k functions) maps in under 2 minutes; the others in 2–31 s. We then replayed 52 recent real commits. Reviewing one took a median 0.6–13 s after the first build, because only changed files are parsed again.
+  - In 10 of the 52 commits, a changed function is called from a file the diff doesn't show (34 call sites). A reviewer, human or AI, that sees only the diff can't see those callers. Witness lists each one with its line.
+  - `witness-review context` gave an AI reviewer the diff, those callers and the tests that reach the change in a median 26× fewer tokens than the changed files plus the diff. The repositories themselves are 1.7M–60M tokens, beyond any model's context window.
+  - We checked 48 random links between files by hand: all 48 pointed to the right definition. Witness leaves a call unlinked when it can't be sure, so a missing link is more likely than a wrong one.
+  - Details and the script to rerun it: [`eval/scale/results.md`](eval/scale/results.md).
 
 ## Status
 

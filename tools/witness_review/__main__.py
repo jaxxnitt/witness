@@ -364,6 +364,11 @@ def cli(argv=None):
         from . import lock
         lock.main_check(argv[1:])
         return
+    if argv[:1] in (["impact"], ["context"]):  # witness-review impact FILE[:FUNC] / witness-review context [--base REF]
+        from . import codemap
+        rest = argv[1:]
+        codemap.main((["--impact"] + rest) if argv[0] == "impact" else (["--context"] + rest))
+        return
     if argv[:1] == ["codemap"]:
         from . import codemap
         codemap.main(argv[1:])

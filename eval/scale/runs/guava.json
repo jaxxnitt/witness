@@ -1,0 +1,199 @@
+[
+ {
+  "repo": "guava",
+  "head": "2e8ff114fd",
+  "files": 3214,
+  "loc": 713965,
+  "functions": 50420,
+  "calls": 39334,
+  "buildSeconds": 11.8,
+  "pageSeconds": 0.3,
+  "pageMB": 15.4,
+  "repoTokens": 7400791,
+  "edgeSample": [
+   {
+    "caller": "guava-testlib/src/com/google/common/collect/testing/MapTestSuiteBuilder.java::MapTestSuiteBuilder.createDerivedSuites",
+    "line": "if (parentBuilder.getFeatures().contains(CollectionFeature.SERIALIZABLE)) {",
+    "target": "guava-testlib/src/com/google/common/collect/testing/FeatureSpecificTestSuiteBuilder.java::FeatureSpecificTestSuiteBuilder.getFeatures"
+   },
+   {
+    "caller": "android/guava-tests/test/com/google/common/base/ThrowablesTest.java::ThrowablesTest.testPropagateIfPossible_oneDeclared_checkedDifferent",
+    "line": "propagateIfPossible(new SomeOtherCheckedException(), SomeCheckedException.class);",
+    "target": "android/guava-tests/test/com/google/common/base/TestExceptions.java::SomeOtherCheckedException"
+   },
+   {
+    "caller": "android/guava-testlib/src/com/google/common/collect/testing/features/FeatureUtil.java::FeatureUtil.impliedFeatures",
+    "line": "for (Feature<?> implied : feature.getImpliedFeatures()) {",
+    "target": "android/guava-testlib/src/com/google/common/collect/testing/features/Feature.java::Feature.getImpliedFeatures"
+   },
+   {
+    "caller": "guava-tests/test/com/google/common/util/concurrent/MonitorTestCase.java::MonitorTestCase.checkSystemStateMethods",
+    "line": "thread1.callAndAssertReturns(enterCount != 0, \"isOccupied\");",
+    "target": "guava-tests/test/com/google/common/util/concurrent/TestThread.java::TestThread.callAndAssertReturns"
+   },
+   {
+    "caller": "android/guava-tests/test/com/google/common/collect/SetViewTest.java::SetViewTest.testEquals",
+    "line": "new EqualsTester()",
+    "target": "android/guava-testlib/src/com/google/common/testing/EqualsTester.java::EqualsTester"
+   },
+   {
+    "caller": "android/guava-tests/test/com/google/common/collect/ListsTest.java::ListsTest.suite",
+    "line": "ListTestSuiteBuilder.using(new CharactersOfStringGenerator())",
+    "target": "android/guava-testlib/src/com/google/common/collect/testing/google/ListGenerators.java::CharactersOfStringGenerator"
+   },
+   {
+    "caller": "android/guava-tests/test/com/google/common/collect/ImmutableSetMultimapTest.java::ImmutableSetMultimapTest.testBuilderWithExpectedValuesPerKeyPositiveOrderValuesBy",
+    "line": "builder.put(\"key\", \"value\");",
+    "target": "android/guava/src/com/google/common/collect/ImmutableSetMultimap.java::ImmutableSetMultimap.Builder.put"
+   },
+   {
+    "caller": "android/guava-tests/test/com/google/common/cache/CacheLoadingTest.java::CacheLoadingTest.testStoreLoadedValueClobberingConcurrentLoadUnblocksWaiterWhenEvictThrows",
+    "line": "releaseL1.set(\"v1\");",
+    "target": "android/guava/src/com/google/common/util/concurrent/SettableFuture.java::SettableFuture.set"
+   }
+  ],
+  "commits": [
+   {
+    "sha": "2e8ff114fd",
+    "subject": "Make more members `final`.",
+    "files": 15,
+    "changedFns": 103,
+    "impacted": 2,
+    "untested": 101,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.72,
+    "reviewSeconds": 0.51,
+    "tokensDiffOnly": 8167,
+    "tokensFilesAndDiff": 138166,
+    "tokensPack": 9285
+   },
+   {
+    "sha": "9bb21b31fe",
+    "subject": "Delete `BigIntegerMathBenchmark`, `DoubleMathBenchmark`, `IntMathBenchmark`, `Le",
+    "files": 10,
+    "changedFns": 66,
+    "impacted": 0,
+    "untested": 0,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.69,
+    "reviewSeconds": 0.17,
+    "tokensDiffOnly": 9778,
+    "tokensFilesAndDiff": 9778,
+    "tokensPack": 2444
+   },
+   {
+    "sha": "c5ba4c0ae6",
+    "subject": "Weigh and allocate LocalCache entries before mutating segment state.",
+    "files": 11,
+    "changedFns": 23,
+    "impacted": 71,
+    "untested": 10,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.7,
+    "reviewSeconds": 0.84,
+    "tokensDiffOnly": 43368,
+    "tokensFilesAndDiff": 254237,
+    "tokensPack": 8890
+   },
+   {
+    "sha": "899f6bfe64",
+    "subject": "Delete `com.google.common.math` rounding Caliper benchmarks (`BigIntegerMathRoun",
+    "files": 8,
+    "changedFns": 42,
+    "impacted": 0,
+    "untested": 0,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.73,
+    "reviewSeconds": 0.14,
+    "tokensDiffOnly": 6434,
+    "tokensFilesAndDiff": 6434,
+    "tokensPack": 1709
+   },
+   {
+    "sha": "7c32333146",
+    "subject": "Optimize `ImmutableSortedSet` binary search, sorting, and deduplication by deleg",
+    "files": 9,
+    "changedFns": 20,
+    "impacted": 35,
+    "untested": 15,
+    "callersOutsideDiff": 9,
+    "rebuildSeconds": 1.64,
+    "reviewSeconds": 0.32,
+    "tokensDiffOnly": 11135,
+    "tokensFilesAndDiff": 86361,
+    "tokensPack": 4803
+   },
+   {
+    "sha": "46f72acff8",
+    "subject": "Delete `FuturesGetCheckedBenchmark` and `SingleThreadAbstractFutureBenchmark` (r",
+    "files": 10,
+    "changedFns": 50,
+    "impacted": 6,
+    "untested": 0,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.7,
+    "reviewSeconds": 0.17,
+    "tokensDiffOnly": 17782,
+    "tokensFilesAndDiff": 26635,
+    "tokensPack": 4725
+   },
+   {
+    "sha": "7f9c9a4e4b",
+    "subject": "Avoid using a package-private, Android-only class as a return type for a `public",
+    "files": 1,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.71,
+    "reviewSeconds": 0.06,
+    "tokensDiffOnly": 164,
+    "tokensFilesAndDiff": 5601,
+    "tokensPack": 137
+   },
+   {
+    "sha": "32ac5a2897",
+    "subject": "Delete `JoinerBenchmark`, `SplitterBenchmark`, `StringsRepeatBenchmark`, and `To",
+    "files": 8,
+    "changedFns": 34,
+    "impacted": 0,
+    "untested": 0,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.66,
+    "reviewSeconds": 0.14,
+    "tokensDiffOnly": 8384,
+    "tokensFilesAndDiff": 8384,
+    "tokensPack": 1296
+   },
+   {
+    "sha": "e1489a6df3",
+    "subject": "Delete `EventBusBenchmark`, which has been replaced internally with a JMH benchm",
+    "files": 2,
+    "changedFns": 6,
+    "impacted": 0,
+    "untested": 0,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.7,
+    "reviewSeconds": 0.07,
+    "tokensDiffOnly": 822,
+    "tokensFilesAndDiff": 822,
+    "tokensPack": 264
+   },
+   {
+    "sha": "29f08bd48d",
+    "subject": "Fast-path `ImmediateFuture` and `AbstractFuture.Trusted` in `Futures.getDone`.",
+    "files": 7,
+    "changedFns": 6,
+    "impacted": 0,
+    "untested": 6,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 1.69,
+    "reviewSeconds": 0.19,
+    "tokensDiffOnly": 3565,
+    "tokensFilesAndDiff": 61725,
+    "tokensPack": 1155
+   }
+  ],
+  "peakMemoryMB": 401
+ }
+]

@@ -1,0 +1,199 @@
+[
+ {
+  "repo": "vscode",
+  "head": "469102559f",
+  "files": 17054,
+  "loc": 4930442,
+  "functions": 208356,
+  "calls": 523660,
+  "buildSeconds": 112.3,
+  "pageSeconds": 1.7,
+  "pageMB": 53.2,
+  "repoTokens": 60310060,
+  "edgeSample": [
+   {
+    "caller": "src/vs/workbench/contrib/debug/browser/callStackView.ts::ErrorsRenderer.renderTemplate",
+    "line": "const label = dom.append(container, $('.error'));",
+    "target": "src/vs/base/browser/dom.ts::$"
+   },
+   {
+    "caller": "src/vs/editor/common/services/editorWebWorker.ts::EditorWorker.$computeMoreMinimalEdits",
+    "line": "onUnexpectedError(e);",
+    "target": "src/vs/base/common/errors.ts::onUnexpectedError"
+   },
+   {
+    "caller": "extensions/copilot/src/extension/mcp/test/vscode-node/commands.spec.ts::get MCP server info > pip returns package metadata",
+    "line": "const fetcherService = new FixtureFetcherService(new Map([",
+    "target": "extensions/copilot/src/extension/mcp/test/vscode-node/util.ts::FixtureFetcherService"
+   },
+   {
+    "caller": "src/vs/workbench/contrib/sessions/test/browser/agentsView/agentsChatViewHost.test.ts::AgentsChatViewHost > a new session that did not run is not shown: a composer of its provider\\'s type shows instead, which gets the request back",
+    "line": "const untitled = URI.parse('agent-host-copilot:/untitled-1');",
+    "target": "src/vs/base/common/uri.ts::URI.parse"
+   },
+   {
+    "caller": "src/vs/platform/agentHost/test/node/copilotApprovalPolicy.test.ts::Copilot approval policy > unresolved policy retains the legacy clamp without claiming a runtime availability report",
+    "line": "report: policy.getAppliedConfig('manual'),",
+    "target": "src/vs/platform/agentHost/node/copilot/copilotApprovalPolicy.ts::CopilotSessionApprovalPolicy.getAppliedConfig"
+   },
+   {
+    "caller": "src/vs/platform/agentHost/test/node/agentHostTurnTelemetry.test.ts::AgentSideEffects \u2014 turn tracker telemetry > records an admitted send before its outcome and does not recount terminal actions",
+    "line": "fire(chatTurnComplete('turn-1', 1000));",
+    "target": "src/vs/platform/agentHost/test/common/chatActionBuilders.ts::chatTurnComplete"
+   },
+   {
+    "caller": "src/vs/platform/agentHost/test/node/agentHostChangesetStrategy.test.ts::AgentHostChangesetStrategy > uncommitted availability > unavailable changesets are scoped to their owner, including peer chats",
+    "line": "const fixture = createRootFixture({ peer: { resource: peer, db: new TestSessionDatabase(), turnId: 'peer-turn' } });",
+    "target": "src/vs/platform/agentHost/test/common/sessionTestHelpers.ts::TestSessionDatabase"
+   },
+   {
+    "caller": "src/vs/editor/test/browser/viewModel/viewModelImpl.test.ts::ViewModel > view models react first to model changes",
+    "line": "const ed1 = disposables.add(instantiateTestCodeEditor(instantiationService, model));",
+    "target": "src/vs/editor/test/browser/testCodeEditor.ts::instantiateTestCodeEditor"
+   }
+  ],
+  "commits": [
+   {
+    "sha": "469102559f",
+    "subject": "automations: resolve folder branches via Agent Host instead of IGitService (#353",
+    "files": 9,
+    "changedFns": 19,
+    "impacted": 0,
+    "untested": 18,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.55,
+    "reviewSeconds": 1.81,
+    "tokensDiffOnly": 15043,
+    "tokensFilesAndDiff": 486173,
+    "tokensPack": 4947
+   },
+   {
+    "sha": "86cb8036e2",
+    "subject": "agentHost: offer sign-in when SAML SSO refuses a plugin marketplace (#353309)",
+    "files": 12,
+    "changedFns": 11,
+    "impacted": 47,
+    "untested": 8,
+    "callersOutsideDiff": 9,
+    "rebuildSeconds": 12.69,
+    "reviewSeconds": 1.54,
+    "tokensDiffOnly": 9505,
+    "tokensFilesAndDiff": 300837,
+    "tokensPack": 3158
+   },
+   {
+    "sha": "b761d86e2c",
+    "subject": "sessions: search sessions by title and message from the command center (#353179)",
+    "files": 54,
+    "changedFns": 112,
+    "impacted": 72,
+    "untested": 94,
+    "callersOutsideDiff": 4,
+    "rebuildSeconds": 12.73,
+    "reviewSeconds": 6.06,
+    "tokensDiffOnly": 40471,
+    "tokensFilesAndDiff": 1496029,
+    "tokensPack": 26246
+   },
+   {
+    "sha": "ecdea5e3f9",
+    "subject": "chat: include deleted text width in the horizontal scroll width (#353251)",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 1,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.64,
+    "reviewSeconds": 0.34,
+    "tokensDiffOnly": 1358,
+    "tokensFilesAndDiff": 16605,
+    "tokensPack": 231
+   },
+   {
+    "sha": "f3e4640e9f",
+    "subject": "stopAll compound: command center should default to Stop (#353249)",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 12,
+    "untested": 0,
+    "callersOutsideDiff": 3,
+    "rebuildSeconds": 12.75,
+    "reviewSeconds": 0.32,
+    "tokensDiffOnly": 701,
+    "tokensFilesAndDiff": 7759,
+    "tokensPack": 480
+   },
+   {
+    "sha": "6ca2c60260",
+    "subject": "Add a quick way to remove a breakpoint condition (#353252)",
+    "files": 3,
+    "changedFns": 3,
+    "impacted": 4,
+    "untested": 3,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.49,
+    "reviewSeconds": 0.41,
+    "tokensDiffOnly": 1643,
+    "tokensFilesAndDiff": 37188,
+    "tokensPack": 815
+   },
+   {
+    "sha": "22a2e246ff",
+    "subject": "serverReadyAction pattern has no regex validation (#353246)",
+    "files": 1,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.41,
+    "reviewSeconds": 0.55,
+    "tokensDiffOnly": 261,
+    "tokensFilesAndDiff": 3520,
+    "tokensPack": 220
+   },
+   {
+    "sha": "36dc023bab",
+    "subject": "sessions: migrate SessionsAICustomizationWorkspaceService to ILocalGitService (#",
+    "files": 8,
+    "changedFns": 27,
+    "impacted": 17,
+    "untested": 16,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.34,
+    "reviewSeconds": 0.74,
+    "tokensDiffOnly": 16503,
+    "tokensFilesAndDiff": 53832,
+    "tokensPack": 9079
+   },
+   {
+    "sha": "2c97a274c5",
+    "subject": "chat: spin only the plugin update icon (#353237)",
+    "files": 2,
+    "changedFns": 2,
+    "impacted": 2,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.8,
+    "reviewSeconds": 0.41,
+    "tokensDiffOnly": 1795,
+    "tokensFilesAndDiff": 45495,
+    "tokensPack": 476
+   },
+   {
+    "sha": "96eb08902d",
+    "subject": "git: serialize local git operations and recover from pull failures (#353067)",
+    "files": 3,
+    "changedFns": 22,
+    "impacted": 6,
+    "untested": 5,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 12.59,
+    "reviewSeconds": 0.38,
+    "tokensDiffOnly": 17197,
+    "tokensFilesAndDiff": 46982,
+    "tokensPack": 12695
+   }
+  ],
+  "peakMemoryMB": 2004
+ }
+]

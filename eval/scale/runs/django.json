@@ -1,0 +1,199 @@
+[
+ {
+  "repo": "django",
+  "head": "f608b2407e",
+  "files": 2990,
+  "loc": 468646,
+  "functions": 32719,
+  "calls": 29853,
+  "buildSeconds": 11.3,
+  "pageSeconds": 0.2,
+  "pageMB": 12.9,
+  "repoTokens": 4974082,
+  "edgeSample": [
+   {
+    "caller": "tests/queries/tests.py::DisjunctionPromotionTests.test_disjunction_promotion_fexpression",
+    "line": "qs = BaseA.objects.filter(Q(a__f1=F(\"b__f1\")) | Q(b__f1=\"foo\"))",
+    "target": "django/db/models/expressions.py::F"
+   },
+   {
+    "caller": "django/db/models/sql/query.py::Query.set_group_by",
+    "line": "group_by.append(Ref(alias, annotation))",
+    "target": "django/db/models/expressions.py::Ref"
+   },
+   {
+    "caller": "django/contrib/auth/models.py::_auser_get_permissions",
+    "line": "for backend in auth.get_backends():",
+    "target": "django/contrib/auth/__init__.py::get_backends"
+   },
+   {
+    "caller": "tests/template_tests/test_library.py::SimpleBlockTagRegistrationTests.test_simple_block_tag_invalid",
+    "line": "self.library.simple_block_tag(\"invalid\")",
+    "target": "django/template/library.py::Library.simple_block_tag"
+   },
+   {
+    "caller": "tests/bash_completion/tests.py::BashCompletionTests._run_autocomplete",
+    "line": "util.autocomplete()",
+    "target": "django/core/management/__init__.py::ManagementUtility.autocomplete"
+   },
+   {
+    "caller": "tests/auth_tests/test_hashers.py::TestUtilsHashPass.test_no_upgrade_on_incorrect_pass",
+    "line": "encoded = make_password(\"l\u00e8tmein\", hasher=algo)",
+    "target": "django/contrib/auth/hashers.py::make_password"
+   },
+   {
+    "caller": "tests/asgi/tests.py::ASGITest.test_disconnect_both_return",
+    "line": "application = get_asgi_application()",
+    "target": "django/core/asgi.py::get_asgi_application"
+   },
+   {
+    "caller": "django/templatetags/tz.py::do_timezone",
+    "line": "default_timezone = timezone.get_default_timezone()",
+    "target": "django/utils/timezone.py::get_default_timezone"
+   }
+  ],
+  "commits": [
+   {
+    "sha": "f608b2407e",
+    "subject": "Fixed #37519, Refs #31317 -- Preserved unrelated deferred SQL when removing uniq",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 2,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.16,
+    "reviewSeconds": 0.36,
+    "tokensDiffOnly": 1513,
+    "tokensFilesAndDiff": 99733,
+    "tokensPack": 208
+   },
+   {
+    "sha": "6fa1a5a554",
+    "subject": "Fixed #37578 -- Fixed timesince() and timeuntil() when the pivot falls in Februa",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 25,
+    "untested": 0,
+    "callersOutsideDiff": 1,
+    "rebuildSeconds": 4.16,
+    "reviewSeconds": 0.13,
+    "tokensDiffOnly": 525,
+    "tokensFilesAndDiff": 5074,
+    "tokensPack": 805
+   },
+   {
+    "sha": "27c5302811",
+    "subject": "Adjusted docs linter to cope with sphinx-lint 1.1.0.",
+    "files": 1,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.16,
+    "reviewSeconds": 0.13,
+    "tokensDiffOnly": 285,
+    "tokensFilesAndDiff": 2099,
+    "tokensPack": 240
+   },
+   {
+    "sha": "ef01962285",
+    "subject": "Fixed #36307 -- Added a depth argument to the naturaltime template filter.",
+    "files": 2,
+    "changedFns": 2,
+    "impacted": 1,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.17,
+    "reviewSeconds": 0.13,
+    "tokensDiffOnly": 1187,
+    "tokensFilesAndDiff": 10388,
+    "tokensPack": 463
+   },
+   {
+    "sha": "de37857e23",
+    "subject": "Fixed #37372 -- Made handling of NULL values in __in lookups consistent.",
+    "files": 3,
+    "changedFns": 3,
+    "impacted": 6,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.17,
+    "reviewSeconds": 0.27,
+    "tokensDiffOnly": 1794,
+    "tokensFilesAndDiff": 62712,
+    "tokensPack": 1193
+   },
+   {
+    "sha": "1d2ebc1a66",
+    "subject": "Fixed #37574 -- Handled a missing package in DJANGO_SETTINGS_MODULE.",
+    "files": 3,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.17,
+    "reviewSeconds": 0.26,
+    "tokensDiffOnly": 1197,
+    "tokensFilesAndDiff": 46183,
+    "tokensPack": 257
+   },
+   {
+    "sha": "53155300b4",
+    "subject": "Fixed #37521, Refs #36496 -- Prevented the SQLite backend from creating director",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.19,
+    "reviewSeconds": 0.13,
+    "tokensDiffOnly": 677,
+    "tokensFilesAndDiff": 8946,
+    "tokensPack": 226
+   },
+   {
+    "sha": "b8c2100892",
+    "subject": "Fixed #13680 -- Reported unknown fixture formats when no extension was specified",
+    "files": 2,
+    "changedFns": 2,
+    "impacted": 3,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.13,
+    "reviewSeconds": 0.14,
+    "tokensDiffOnly": 1591,
+    "tokensFilesAndDiff": 15164,
+    "tokensPack": 779
+   },
+   {
+    "sha": "6cd96370d2",
+    "subject": "Fixed #37498 -- Improved GEOSGeometry.tuple performance.",
+    "files": 4,
+    "changedFns": 10,
+    "impacted": 0,
+    "untested": 10,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.15,
+    "reviewSeconds": 0.15,
+    "tokensDiffOnly": 1211,
+    "tokensFilesAndDiff": 7245,
+    "tokensPack": 1235
+   },
+   {
+    "sha": "0b6188682a",
+    "subject": "Refs #37498 -- Improved performance of GEOSCoordSeq.tuple.",
+    "files": 3,
+    "changedFns": 2,
+    "impacted": 0,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 4.19,
+    "reviewSeconds": 0.14,
+    "tokensDiffOnly": 634,
+    "tokensFilesAndDiff": 3926,
+    "tokensPack": 379
+   }
+  ],
+  "peakMemoryMB": 326
+ }
+]
