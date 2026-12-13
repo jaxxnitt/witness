@@ -1074,3 +1074,154 @@ class AgentCheckTest(unittest.TestCase):
         self.assertIn("existing calls still fit", text)
         self.assertTrue(agent.compatible("(a: int)", "(a: int, b?: string)"))
         self.assertFalse(agent.compatible("(a, b)", "(b, a)"))
+
+
+class ContractsTest(unittest.TestCase):
+    """Links between services: a call is linked only when it matches exactly one route, rpc or message."""
+
+    mk = AgentCheckTest.repo
+    edit = AgentCheckTest.edit
+
+    ORDERS = {  # a Java service with a class-level prefix
+        "Dockerfile": "FROM x\n",
+        "src/main/java/o/OrderController.java": """\
+            package o;
+            @RestController
+            @RequestMapping("/api/orders")
+            public class OrderController {
+                @GetMapping("/{id}")
+                public Order get(@PathVariable String id) { return null; }
+                @GetMapping("/size")
+                public int size() { return 0; }
+                @DeleteMapping("/{id}")
+                public void remove(@PathVariable String id) { }
+                @PostMapping
+                public Order create(@RequestBody Order o) { return o; }
+            }
+            """,
+    }
+    SHOP = {  # a Node service calling it, with the URL built from a constants module
+        "package.json": '{"name": "shop"}',
+        "endpoints.js": """\
+            module.exports = {
+              ordersUrl: "http://orders/api/orders",
+            };
+            """,
+        "api.js": """\
+            var axios = require("axios"), endpoints = require("./endpoints");
+            function getOrder(id) {
+              return axios.get(endpoints.ordersUrl + "/" + id);
+            }
+            function orderCount() {
+              return axios.get(endpoints.ordersUrl + "/size");
+            }
+            function newOrder(o) {
+              return axios.post(endpoints.ordersUrl, o);
+            }
+            function cancel(id) {
+              return axios.put(endpoints.ordersUrl + "/" + id, {});
+            }
+            function weather() {
+              return axios.get("https://api.weather.example/today");
+            }
+            """,
+    }
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.orders = self.mk_at("orders", self.ORDERS)
+        self.shop = self.mk_at("shop", self.SHOP)
+
+    def mk_at(self, name, files):
+        d = os.path.join(self.root, name)
+        os.makedirs(d)
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p) or "."), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(textwrap.dedent(t))
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", d] + c, check=True)
+        return d
+
+    def joined(self):
+        from witness_review import contracts as K
+        return K.join([K.extract(self.orders), K.extract(self.shop)])
+
+    def test_links_calls_to_routes_by_host_path_and_method(self):
+        j = self.joined()
+        got = {(l["from"]["fn"], l["key"], l["to"][0]["fn"]) for l in j["links"]}
+        self.assertIn(("getOrder", "GET /api/orders/{}", "OrderController.get"), got)
+        self.assertIn(("orderCount", "GET /api/orders/size", "OrderController.size"), got)  # the fixed word wins
+        self.assertIn(("newOrder", "POST /api/orders", "OrderController.create"), got)
+        self.assertEqual(len(j["links"]), 3)
+
+    def test_wrong_method_is_reported_and_outside_hosts_are_ignored(self):
+        j = self.joined()
+        bad = [u for u in j["unlinked"] if u.get("mismatch")]
+        self.assertEqual(len(bad), 1)
+        self.assertEqual(bad[0]["consumer"]["fn"], "cancel")
+        self.assertIn("sends PUT", bad[0]["reason"])
+        self.assertIn("DELETE, GET", bad[0]["reason"])
+        self.assertFalse(any("weather" in json.dumps(u) for u in j["unlinked"]))
+
+    def test_grpc_links_client_calls_to_the_implementing_method(self):
+        from witness_review import contracts as K
+        proto = "syntax = \"proto3\";\npackage shop;\nservice Cart {\n  rpc AddItem(AddReq) returns (Empty) {}\n}\n"
+        srv = self.mk_at("cart", {"go.mod": "module cart\n", "cart.proto": proto, "main.go": """\
+            package main
+            type server struct{}
+            func (s *server) AddItem(ctx context.Context, r *pb.AddReq) (*pb.Empty, error) { return nil, nil }
+            func main() { pb.RegisterCartServer(grpcServer, &server{}) }
+            """})
+        cli = self.mk_at("web", {"go.mod": "module web\n", "cart.proto": proto, "rpc.go": """\
+            package main
+            func add(ctx context.Context) {
+                resp, err := pb.NewCartClient(conn).AddItem(ctx, &pb.AddReq{})
+                _ = resp.GetItems()
+            }
+            """})
+        j = K.join([K.extract(srv), K.extract(cli)])
+        self.assertEqual([(l["from"]["fn"], l["key"], l["to"][0]["fn"]) for l in j["links"]],
+                         [("add", "Cart/AddItem", "server.AddItem")])
+
+    def test_events_link_publisher_to_handler(self):
+        from witness_review import contracts as K
+        a = self.mk_at("ordering", {"Ordering.csproj": "<Project/>", "Pay.cs": """\
+            namespace Ordering {
+              public class Paid {
+                public void Handle() { var e = new OrderPaidIntegrationEvent(1); bus.Publish(e); }
+              }
+            }
+            """})
+        b = self.mk_at("basket", {"Basket.csproj": "<Project/>", "H.cs": """\
+            namespace Basket {
+              public class OrderPaidHandler : IIntegrationEventHandler<OrderPaidIntegrationEvent> {
+                public Task Handle(OrderPaidIntegrationEvent e) { return null; }
+              }
+            }
+            """})
+        j = K.join([K.extract(a), K.extract(b)])
+        self.assertEqual([(l["from"]["fn"], l["to"][0]["fn"]) for l in j["links"]],
+                         [("Paid.Handle", "OrderPaidHandler.Handle")])
+
+    def test_agent_brief_names_callers_in_other_repositories(self):
+        from witness_review import agent
+        os.makedirs(os.path.join(self.orders, ".witness"), exist_ok=True)
+        with open(os.path.join(self.orders, ".witness", "workspace.json"), "w") as fh:
+            json.dump({"repos": ["../shop"]}, fh)
+        p = "src/main/java/o/OrderController.java"
+        with open(os.path.join(self.orders, p)) as fh:
+            src = fh.read()
+        self.edit(self.orders, p, src.replace('@GetMapping("/{id}")', '@GetMapping("/by-id/{id}")'))
+        text, facts = agent.brief(self.orders)
+        self.assertIn("ROUTE REMOVED OR CHANGED", text)
+        self.assertIn("GET /api/orders/{}", text)
+        self.assertIn("shop/api.js:3", text)
+        self.assertEqual(facts["routesGoneButCalled"], 1)
+
+    def test_functions_inside_csharp_namespaces_and_js_iifes_are_found(self):
+        from witness_review import codemap
+        cs = codemap.scan_file("A.cs", "namespace N {\n  public class A {\n    public int F(int x) { return x; }\n  }\n}\n")
+        self.assertEqual([f["qual"] for f in cs["funcs"]], ["A.F"])
+        js = codemap.scan_file("a.js", "(function () {\n  helpers.get = function (url) { return url; };\n}());\n")
+        self.assertEqual([f["name"] for f in js["funcs"]], ["get"])

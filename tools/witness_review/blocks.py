@@ -149,7 +149,8 @@ class _P:
                 continue
             if t in ("class_body", "declaration_list", "body", "block", "enum_body", "interface_body",
                      "object_declaration_body", "class_declaration_body", "field_declaration_list",
-                     "program", "module", "source_file", "namespace_body", "compilation_unit", "statement_block"):
+                     "program", "module", "source_file", "namespace_body", "compilation_unit", "statement_block",
+                     "namespace_declaration", "internal_module"):
                 self.collect(c, scope, out, imports)
 
     def find_anon(self, n, depth=0):
@@ -206,6 +207,10 @@ class _P:
             return
         nm = self.name_of(n) if t not in L.ANON_FUNCTIONS else self.bound_name(n)
         if not nm:
+            if t in L.ANON_FUNCTIONS:  # (function () { ... }()) and callbacks: their named functions still count
+                body = n.child_by_field_name("body")
+                if body is not None and body.type in ("statement_block", "block"):
+                    self.collect(body, scope, out, imports)
             return
         f = self.make_func(n, scope, ".".join(scope + [nm]), outer=outer)
         f.name = nm

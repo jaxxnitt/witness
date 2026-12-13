@@ -1,0 +1,113 @@
+{
+ "Online Boutique": {
+  "layout": "one repository, 11 services, 5 languages, gRPC",
+  "commits": [
+   "d2e4dbd"
+  ],
+  "services": 12,
+  "provides": 42,
+  "consumes": 35,
+  "links": 20,
+  "linksByKind": {
+   "grpc": 20
+  },
+  "servicePairs": 14,
+  "serviceLevelOnly": 0,
+  "unlinked": 0,
+  "problems": [],
+  "seconds": 0.4
+ },
+ "Sock Shop": {
+  "layout": "8 separate repositories, Node / Java / Go, HTTP and RabbitMQ",
+  "commits": [
+   "52dee65",
+   "f4e8005",
+   "546a10c",
+   "925e08e",
+   "384e334",
+   "e1a79e7",
+   "9c0fbfa",
+   "7dc3372"
+  ],
+  "services": 8,
+  "provides": 76,
+  "consumes": 33,
+  "links": 32,
+  "linksByKind": {
+   "http": 31,
+   "topic": 1
+  },
+  "servicePairs": 5,
+  "serviceLevelOnly": 3,
+  "unlinked": 0,
+  "problems": [],
+  "seconds": 0.6
+ },
+ "train-ticket": {
+  "layout": "one repository, 41 Java services, HTTP",
+  "commits": [
+   "313886e"
+  ],
+  "services": 50,
+  "provides": 271,
+  "consumes": 162,
+  "links": 153,
+  "linksByKind": {
+   "http": 153
+  },
+  "servicePairs": 89,
+  "serviceLevelOnly": 0,
+  "unlinked": 2,
+  "problems": [
+   {
+    "file": "ts-rebook-service/src/main/java/rebook/service/RebookServiceImpl.java",
+    "line": 371,
+    "reason": "method mismatch: sends POST, /api/v1/orderservice/order/{} accepts DELETE, GET"
+   },
+   {
+    "file": "ts-rebook-service/src/main/java/rebook/service/RebookServiceImpl.java",
+    "line": 371,
+    "reason": "method mismatch: sends POST, /api/v1/orderOtherService/orderOther/{} accepts DELETE, GET"
+   }
+  ],
+  "seconds": 3.0
+ },
+ "eShop": {
+  "layout": "one repository, .NET services, HTTP + gRPC + event bus",
+  "commits": [
+   "f75cb1d"
+  ],
+  "services": 19,
+  "provides": 89,
+  "consumes": 64,
+  "links": 31,
+  "linksByKind": {
+   "event": 18,
+   "grpc": 6,
+   "http": 7
+  },
+  "servicePairs": 14,
+  "serviceLevelOnly": 0,
+  "unlinked": 0,
+  "problems": [],
+  "seconds": 1.0
+ },
+ "PetClinic": {
+  "layout": "one repository, Spring Cloud services",
+  "commits": [
+   "13ada3c"
+  ],
+  "services": 8,
+  "provides": 15,
+  "consumes": 3,
+  "links": 3,
+  "linksByKind": {
+   "http": 3
+  },
+  "servicePairs": 3,
+  "serviceLevelOnly": 0,
+  "unlinked": 0,
+  "problems": [],
+  "seconds": 0.2
+ }
+}

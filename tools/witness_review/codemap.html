@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Code map</title>
 <style>
-:root{--bg:#f7f7f5;--panel:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e3e0;--chg:#e8590c;--add:#2f9e44;--del:#c92a2a;--imp:#e0a800;--sel:#1c7ed6;--use:#1c7ed6;--usedby:#9c36b5}
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e3e0;--chg:#e8590c;--add:#2f9e44;--del:#c92a2a;--imp:#e0a800;--sel:#1c7ed6;--use:#1c7ed6;--usedby:#9c36b5;--svc:#e8590c}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
 #top{height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
@@ -69,7 +69,9 @@ g.n text{font-size:13px;dominant-baseline:central}
 g.n .sz{font-size:10.5px;fill:#8a8a8f}
 g.dim{opacity:.28}
 .dep{fill:none;stroke-width:1.8;opacity:.75}
-.dep.u{stroke:var(--use)}.dep.b{stroke:var(--usedby);stroke-dasharray:5 4}
+.dep.u{stroke:var(--use)}.dep.b{stroke:var(--usedby);stroke-dasharray:5 4}.dep.x{stroke:var(--svc);stroke-dasharray:none}
+.row.ct{display:block}.row.ct .sub{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svc{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--svc);margin-right:6px}
 .deplabel{font-size:10.5px;font-weight:600}
 </style>
 </head>
@@ -139,7 +141,10 @@ ROOT.kids.forEach((c, i) => { (function paint(n) { n.color = COLORS[i % COLORS.l
 ROOT.color = "#1d1d1f";
 const byKey = {}; N.forEach(n => byKey[keyOf(n)] = n);
 const out = {}, inc = {};
-DATA.edges.forEach(([a, b, w]) => { (out[a] = out[a] || []).push([b, w]); (inc[b] = inc[b] || []).push([a, w]); });
+DATA.edges.forEach(([a, b, w, x]) => { (out[a] = out[a] || []).push([b, w, x]); (inc[b] = inc[b] || []).push([a, w, x]); });
+// contracts between services (workspace maps): HTTP routes, gRPC methods, messages
+const CT = DATA.contracts || [], CK = {};
+CT.forEach(c => { (CK[c.a + ">" + c.b] = CK[c.a + ">" + c.b] || []).push(c); });
 function realNode(id) { let n = N[id]; while (n.folded != null) n = N[n.folded]; return n; } // folded chains point to the deepest
 function fileOf(n) { while (n && n.kind !== "file") n = n.parent != null ? N[n.parent] : null; return n; }
 
@@ -272,17 +277,19 @@ function visibleAnc(n) {
 function depTargets() {
   if (!selected) return [];
   const s = selected, agg = new Map();
-  const add = (n, w, dir) => {
+  const add = (n, w, dir, x, keys) => {
     const v = visibleAnc(n); if (!v || inside(v, s) || inside(s, v)) return;
-    const k = v.id + dir; const cur = agg.get(k) || {n: v, w: 0, dir}; cur.w += Math.max(1, w); agg.set(k, cur);
+    const k = v.id + dir; const cur = agg.get(k) || {n: v, w: 0, dir, keys: new Set()}; cur.w += Math.max(1, w);
+    if (x) { cur.x = true; (keys || []).forEach(c => cur.keys.add(c.key)); }
+    agg.set(k, cur);
   };
   for (let i = s.pre; ; ) { break; }
   N.forEach(x => {
     if (!inside(x, s)) return;
-    (out[x.id] || []).forEach(([b, w]) => { if (!inside(N[b], s)) add(N[b], w, "u"); });
-    (inc[x.id] || []).forEach(([a, w]) => { if (!inside(N[a], s)) add(N[a], w, "b"); });
+    (out[x.id] || []).forEach(([b, w, f]) => { if (!inside(N[b], s)) add(N[b], w, "u", f, CK[x.id + ">" + b]); });
+    (inc[x.id] || []).forEach(([a, w, f]) => { if (!inside(N[a], s)) add(N[a], w, "b", f, CK[a + ">" + x.id]); });
   });
-  const all = [...agg.values()].sort((a, b) => b.w - a.w);
+  const all = [...agg.values()].sort((a, b) => (b.x ? 1e6 : 0) + b.w - (a.x ? 1e6 : 0) - a.w);
   const pickDir = d => all.filter(x => x.dir === d).slice(0, MAX_ARROWS);
   return (arrowMode === "both" || arrowMode === "uses" ? pickDir("u") : []).concat(arrowMode === "both" || arrowMode === "usedby" ? pickDir("b") : []);
 }
@@ -302,9 +309,10 @@ function drawDeps() {
     const ax = a.x + (b.x >= a.x ? a.w / 2 : -a.w / 2), bx = b.x + (a.x > b.x ? b.w / 2 : -b.w / 2);
     const bend = Math.max(60, Math.abs(bx - ax) * .35);
     const c1 = ax + (b.x >= a.x ? bend : -bend), c2 = bx + (a.x > b.x ? bend : -bend);
-    el("path", {class: "dep " + d.dir, d: `M${ax},${a.y}C${c1},${a.y - 30} ${c2},${b.y - 30} ${bx},${b.y}`, "marker-end": `url(#a${d.dir})`, "stroke-width": Math.min(5, 1.4 + Math.log2(d.w))}, g);
-    const lt = el("text", {x: (ax + bx) / 2, y: (a.y + b.y) / 2 - 26, class: "deplabel", fill: d.dir === "u" ? "#1c7ed6" : "#9c36b5", "text-anchor": "middle"}, g);
-    lt.textContent = d.w > 1 ? d.w + " calls" : "";
+    el("path", {class: "dep " + d.dir + (d.x ? " x" : ""), d: `M${ax},${a.y}C${c1},${a.y - 30} ${c2},${b.y - 30} ${bx},${b.y}`, "marker-end": `url(#a${d.dir})`, "stroke-width": Math.min(5, 1.4 + Math.log2(d.w))}, g);
+    const lt = el("text", {x: (ax + bx) / 2, y: (a.y + b.y) / 2 - 26, class: "deplabel", fill: d.x ? "#e8590c" : d.dir === "u" ? "#1c7ed6" : "#9c36b5", "text-anchor": "middle"}, g);
+    const ks = d.x ? [...d.keys] : [];
+    lt.textContent = d.x ? (ks.length === 1 ? ks[0] : ks.length + " contracts") : d.w > 1 ? d.w + " calls" : "";
   });
 }
 
@@ -386,6 +394,28 @@ function grouped(list) { // [{n, w}] grouped by file
   });
   return h || '<p class="sub">None found.</p>';
 }
+function contractsHtml(n) {
+  const o = CT.filter(c => inside(N[c.a], n) && !inside(N[c.b], n)), i = CT.filter(c => inside(N[c.b], n) && !inside(N[c.a], n));
+  if (!o.length && !i.length) return "";
+  const nm = x => x.kind === "fn" ? (x.qual || x.name) + "()" : (x.path || label(x));
+  const key = k => esc(k.replace(/\{\*\*\}/g, "…").replace("(path known only at run time)", "path set at run time"));
+  const section = (list, out) => {
+    const by = new Map(); list.forEach(c => { const s = out ? c.dst : c.src; if (!by.has(s)) by.set(s, []); by.get(s).push(c); });
+    let h = "";
+    [...by.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([svc, cs]) => {
+      h += `<div class="file">${out ? "→" : "←"} ${esc(svc)} · ${cs.length}</div>` + cs.slice(0, 25).map(c => {
+        const here = out ? N[c.a] : N[c.b], there = out ? N[c.b] : N[c.a];
+        const where = out ? nm(here) + ":" + c.line : nm(here);
+        return `<div class="row ct" onclick="goTo(${there.id})" title="${esc(c.key)}"><div><span class="svc">${key(c.call || c.key)}</span></div><div class="sub">${esc(where)} ${out ? "→" : "←"} ${esc(nm(there))}</div></div>`;
+      }).join("") + (cs.length > 25 ? `<div class="sub">… ${cs.length - 25} more</div>` : "");
+    });
+    return h;
+  };
+  let h = "";
+  if (o.length) h += `<h3><span style="color:var(--svc)">→</span> Calls other services (${o.length})</h3>` + section(o, true);
+  if (i.length) h += `<h3><span style="color:var(--svc)">←</span> Called by other services (${i.length})</h3>` + section(i, false);
+  return h;
+}
 function findingsHtml(n) {
   const fs = []; N.forEach(x => { if (inside(x, n)) (x.findings || []).forEach(f => fs.push([x, f])); });
   if (!fs.length) return "";
@@ -419,6 +449,7 @@ function panel() {
   const uniq = l => { const m = new Map(); l.forEach(x => { const c = m.get(x.n.id); if (c) c.w += x.w; else m.set(x.n.id, {n: x.n, w: x.w}); }); return [...m.values()]; };
   const U = uniq(deps), B = uniq(usedBy);
   if (n.kind === "fn" || n.kind === "class") h += codeSection(n, n.line, n.end);
+  if (CT.length) h += contractsHtml(n);
   h += `<h3><span style="color:var(--use)">→</span> Uses (${U.length})</h3>` + grouped(U);
   h += `<h3><span style="color:var(--usedby)">←</span> Used by (${B.length})</h3>` + grouped(B);
   if (n.kind === "file") {
@@ -500,6 +531,13 @@ function overview() {
   const used = new Map(); DATA.edges.forEach(([a, b]) => { const fa = fileOf(N[a]), fb = fileOf(N[b]); if (fa && fb && fa !== fb) { if (!used.has(fb.id)) used.set(fb.id, new Set()); used.get(fb.id).add(fa.id); } });
   const hubs = [...used.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 10);
   let h = `<h2>${esc(DATA.root)}</h2><div class="sub">${fmt(s.files)} files · ${fmt(s.loc)} lines · ${fmt(s.functions)} functions · ${fmt(s.calls)} calls linked</div>`;
+  if (CT.length) {
+    const pairs = new Map(); CT.forEach(c => { const k = c.src + " → " + c.dst; pairs.set(k, (pairs.get(k) || 0) + 1); });
+    const probs = []; N.forEach(x => (x.findings || []).forEach(f => { if (f.detector === "contract") probs.push([x, f]); }));
+    h += `<div class="cards"><div class="card"><div class="big">${(DATA.services || []).length}</div><span>services</span></div><div class="card"><div class="big">${CT.length}</div><span>calls between services, linked to the line</span></div><div class="card"><div class="big ${probs.length ? "warn" : ""}">${probs.length}</div><span>calls that can't reach what they ask for</span></div></div>`;
+    if (probs.length) h += `<h3>Calls that can't reach what they ask for</h3>` + probs.map(([x, f]) => `<div class="find ${esc(f.severity)}" style="cursor:pointer" onclick="goTo(${x.id})"><b>${esc(pathOf(x) || "")}</b> · line ${f.line}<br>${esc(f.text)}</div>`).join("");
+    h += `<h3>Who calls whom</h3>` + [...pairs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `<div class="row"><span class="nm" style="white-space:normal">${esc(k)}</span><span class="rt">${v}</span></div>`).join("") + (pairs.size > 25 ? `<div class="sub">… ${pairs.size - 25} more pairs. Click a service to see all of its calls.</div>` : "");
+  }
   h += `<h3>Where to start</h3><p class="sub">Files the most other files depend on. Changes here travel furthest.</p>` + hubs.map(([id, set]) => rowFor(N[id], "used by " + set.size + " files")).join("");
   h += `<h3>Biggest folders</h3>` + ROOT.kids.filter(c => c.kind === "dir").sort((a, b) => b.sumLoc - a.sumLoc).map(c => rowFor(c, fmt(c.sumLoc) + " lines")).join("");
   h += `<p class="tip">Click any box to open it and see what it uses and what uses it. Press / to search.${R ? "" : " No change to review: commit something or run with --base main."}</p>`;

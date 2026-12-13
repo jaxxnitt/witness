@@ -2,7 +2,7 @@
 
 **Witness catches the mistakes AI coding agents make, before they're merged.** It checks a change, and the agent session that produced it, for things like deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the session log doesn't back up.
 
-It also works *inside* the agent's loop. Before the agent finishes a turn, Witness tells it what its edit touches in files it didn't open: callers left behind, deleted functions still in use, and the tests to run. It works on codebases of millions of lines.
+It also works *inside* the agent's loop. Before the agent finishes a turn, Witness tells it what its edit touches in files it didn't open: callers left behind, deleted functions still in use, and the tests to run. It works on codebases of millions of lines, and across services: when a change touches an HTTP route, gRPC method or message, Witness names the calls to it in other services and other repositories.
 
 The checks are deterministic and local. No language model is involved, nothing leaves your machine or CI runner, and the same change always gives the same findings. (The code map can optionally ask Claude to explain code; that is the only AI part, and it is off unless you use it.)
 
@@ -63,6 +63,29 @@ The brief covers:
 
 Each brief is given once, so the agent can never get stuck in a loop. On Django (469k lines) the check takes about 5 s; the first run takes about 11 s, because it caches what it parses. This is real output from adding a required parameter in Django. Run `witness-review agent-check` yourself to see the same brief. Other agents can run that command too.
 
+**Across services and repositories:**
+
+```bash
+witness-review workspace ../front-end ../carts ../orders ../user   # one map of all of them
+witness-review contracts                                          # what this repo serves and calls, as JSON
+```
+
+Services talk through contracts, not function calls. Witness reads them from the code:
+- HTTP routes and the URLs that call them (Spring, JAX-RS, ASP.NET, Express, Flask, FastAPI, Go routers; RestTemplate, WebClient, Feign, HttpClient, fetch, axios, requests, `http.NewRequest`);
+- gRPC services from `.proto` files, with the servers that implement them and the clients that call them;
+- queues, topics and event types.
+
+It links each call to the function that serves it, in another repository or another service folder. A call is linked only when the host, path and method match one route exactly.
+
+`workspace` draws every repository on one map, with calls between services as orange arrows labelled with the route. It also lists calls that can't reach what they ask for: a wrong HTTP method, or a path no service serves. A repository you can't clone can be given as the `contracts.json` its team published.
+
+To use it inside the agent's loop, list the other repositories in `.witness/workspace.json`, for example `{"repos": ["../front-end", "../orders"]}`. The agent check then also reports:
+- a route the change removed that another service still calls;
+- other services' calls to code the change altered;
+- calls the change makes that reach no route.
+
+Without that file, it does the same across the service folders of one repository.
+
 **Pre-commit hook** (checks every commit, from any agent or person):
 
 ```bash
@@ -121,6 +144,11 @@ We publish what we measure, including where Witness doesn't win.
   - `witness-review context` gave an AI reviewer the diff, those callers and the tests that reach the change in a median 26× fewer tokens than the changed files plus the diff. The repositories themselves are 1.7M–60M tokens, beyond any model's context window.
   - We checked 48 random links between files by hand: all 48 pointed to the right definition. Witness leaves a call unlinked when it can't be sure, so a missing link is more likely than a wrong one.
   - Details and the script to rerun it: [`eval/scale/results.md`](eval/scale/results.md).
+- **Across services:** on five open-source microservice systems, Witness linked 239 calls between services. These were Google's Online Boutique, Weaveworks' Sock Shop (8 separate repositories), train-ticket (41 services), Microsoft's eShop and Spring PetClinic. Each system took 0.2–3 s.
+  - We checked 126 links by hand, every link in four systems and 40 at random in train-ticket. All 126 were right.
+  - It found all 14 connections in Online Boutique's published architecture, and 145 of 146 HTTP calls in train-ticket.
+  - It also found a real bug. train-ticket's rebook service sends POST to two order routes that only accept GET and DELETE.
+  - Details: [`eval/multirepo/results.md`](eval/multirepo/results.md).
 
 ## Status
 

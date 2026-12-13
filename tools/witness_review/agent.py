@@ -21,6 +21,7 @@ import subprocess
 import sys
 
 from . import codemap as C
+from . import contracts as K
 
 MAX_CHARS = 6000          # about 1,500 tokens: the brief is read on every turn that changes code
 MAX_PER_FN = 6            # call sites shown for one function
@@ -162,11 +163,14 @@ def brief(root, base="HEAD"):
         else:
             body.append((i, outside, "parameters %s -> %s; existing calls still fit" % (old, new)
                          if old and new and old != new else None))
+    xs = _cross(root, g, base, changed, changed_files)
     tests = sorted({g.nodes[t]["path"] for i in changed for t in g.nodes[i].get("reachedBy") or []})
     untested = [i for i in changed if g.nodes[i]["status"] in ("A", "M") and not g.nodes[i].get("reachedBy")]
     facts = {"changed": len(changed), "removedStillCalled": len(removed), "signatureChanged": len(sig),
-             "bodyChangedCalledElsewhere": len(body), "tests": len(tests), "untested": len(untested)}
-    if not (removed or sig or body):
+             "bodyChangedCalledElsewhere": len(body), "tests": len(tests), "untested": len(untested),
+             "otherServicesCalling": len(xs["callers"]), "routesGoneButCalled": len(xs["gone"]),
+             "callsReachingNoRoute": len(xs["broken"])}
+    if not (removed or sig or body or xs["callers"] or xs["gone"] or xs["broken"]):
         return None, facts
 
     L = ["Witness checked your uncommitted change against the call graph of the whole repository. "
@@ -192,6 +196,24 @@ def brief(root, base="HEAD"):
             L += ["    " + _site(g, c, ln) for c, ln in outside[:MAX_PER_FN]]
             if len(outside) > MAX_PER_FN:
                 L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
+    if xs["gone"]:
+        L.append("\nROUTE REMOVED OR CHANGED, OTHER SERVICES STILL CALL THE OLD ONE (these calls will fail):")
+        for what, sites in xs["gone"]:
+            L.append("- " + what)
+            L += ["    " + x for x in sites[:MAX_PER_FN]]
+            if len(sites) > MAX_PER_FN:
+                L.append("    … and %d more" % (len(sites) - MAX_PER_FN))
+    if xs["broken"]:
+        L.append("\nYOUR CALLS TO OTHER SERVICES THAT REACH NO ROUTE:")
+        L += ["- " + x for x in xs["broken"][:MAX_PER_FN * 2]]
+    if xs["callers"]:
+        L.append("\nOTHER SERVICES CALL WHAT YOU CHANGED (code outside this repository or service; does it still get "
+                 "what it expects?):")
+        for what, sites in xs["callers"]:
+            L.append("- " + what)
+            L += ["    " + x for x in sites[:MAX_PER_FN]]
+            if len(sites) > MAX_PER_FN:
+                L.append("    … and %d more" % (len(sites) - MAX_PER_FN))
     if tests:
         L.append("\nTESTS THAT REACH YOUR CHANGE (run them): " + ", ".join(tests[:15]) +
                  (" and %d more" % (len(tests) - 15) if len(tests) > 15 else ""))
@@ -203,6 +225,103 @@ def brief(root, base="HEAD"):
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS].rsplit("\n", 1)[0] + "\n… (cut to stay short; run `witness-review agent-check` for all of it)"
     return text, facts
+
+
+def _contract_key(r):
+    if r["kind"] == "http":
+        return ("http", r.get("method"), r.get("path"))
+    return (r["kind"], r.get("key"), r.get("rpc"))
+
+
+def _label(r):
+    if r["kind"] == "http":
+        return "%s %s" % (r.get("method") or "ANY", (r.get("path") or "").replace("{**}", "…"))
+    if r["kind"] == "grpc":
+        return "gRPC %s/%s" % (r["key"].split(".")[-1], r.get("rpc") or "*")
+    return "%s %s" % (r["kind"], r["key"])
+
+
+def _peer_line(roots, mf_repo, c):
+    root = roots.get(mf_repo)
+    code = ""
+    if root:
+        lines = C._lines(root, c["file"])
+        code = lines[c["line"] - 1].strip()[:120] if 0 < c["line"] <= len(lines) else ""
+    where = "%s/%s:%d" % (mf_repo, c["file"], c["line"]) if mf_repo != roots.get("__self__") else "%s:%d" % (c["file"], c["line"])
+    return where + ("  `%s`" % code if code else "")
+
+
+def _cross(root, g, base, changed, changed_files):
+    """Contracts the change touches: routes / rpcs / messages it serves that other services call, routes it removed
+    that are still called, and calls it makes that reach no route. Other services are the other services in this
+    repository and the repositories listed in .witness/workspace.json."""
+    out = {"callers": [], "gone": [], "broken": []}
+    files = [p for p in changed_files if p in g.files]
+    if not files:
+        return out
+    try:
+        sub_now = C.build(root, sources={p: C.read_text(os.path.join(root, p)) or "" for p in files})
+        now = K.extract(root, sub_now, all_files=list(g.files))
+        base_src = {p: t for p, t in ((p, C._show(root, "%s:%s" % (base, p))) for p in files) if t}
+        sub_base = C.build(root, sources=base_src)
+        before = K.extract(root, sub_base, all_files=list(g.files), sources=base_src)
+    except Exception:
+        return out
+    if not (now["provides"] or now["consumes"] or before["provides"]):
+        return out  # the change touches no contract: skip the whole-repository scan
+    peers = K.peers(root)
+    full = K.extract(root, g)
+    me = full["repo"]
+    roots = {me: root, "__self__": me}
+    for pm in peers:
+        roots.setdefault(pm["repo"], pm.get("root"))
+    consumers = [dict(full, provides=[])] + [dict(pm, provides=[]) for pm in peers]
+
+    def callers_of(provs, svc_manifest):
+        probe = dict(svc_manifest, consumes=[], provides=provs)
+        j = K.join([probe] + consumers)
+        return [l for l in j["links"] if l["dst"][0] == me and l["to"]]
+
+    changed_qual = {(g.nodes[i]["path"], g.nodes[i].get("qual")) for i in changed}
+    now_keys = {(_contract_key(r), r["service"]) for r in now["provides"]}
+    gone = [r for r in before["provides"] if (_contract_key(r), r["service"]) not in now_keys and r.get("kind") != "event"]
+    if gone:
+        per = {}
+        stale = callers_of(gone, full)
+        # a call that still reaches a route as the code is now (its method unknown, say) is not broken
+        j = K.join([dict(full, consumes=[])] + [dict(m, provides=[], consumes=[l["from"] for l in stale
+                                                                              if l["from"]["repo"] == m["repo"]])
+                                                 for m in consumers])
+        still = {(l["from"]["repo"], l["from"]["file"], l["from"]["line"]) for l in j["links"] if l["dst"][0] == me}
+        for l in stale:
+            if (l["from"]["repo"], l["from"]["file"], l["from"]["line"]) in still:
+                continue
+            r = l["to"][0]
+            per.setdefault((_label(r), r.get("fn"), r["file"], r["service"]), []).append(
+                _peer_line(roots, l["from"]["repo"], l["from"]))
+        for (lab, fn, f, svc), sites in per.items():
+            new = [r for r in now["provides"] if r.get("fn") == fn and r["file"] == f]
+            now_txt = (" (it now serves %s)" % ", ".join(sorted({_label(r) for r in new}))) if new else ""
+            out["gone"].append(("%s, served by %s in %s, is gone%s. Still called from:" % (lab, fn or "?", f, now_txt), sites))
+    touched = [r for r in now["provides"] if (r["file"], r.get("fn")) in changed_qual]
+    if touched:
+        per = {}
+        for l in callers_of(touched, full):
+            r = l["to"][0]
+            k = (_label(r), r.get("fn"))
+            per.setdefault(k, []).append(_peer_line(roots, l["from"]["repo"], l["from"]))
+        out["callers"] = [("%s, served by %s which you changed, is called from:" % (lab, fn or "?"), sites)
+                          for (lab, fn), sites in per.items()]
+    mine = [c for c in now["consumes"] if (c["file"], c.get("fn")) in changed_qual]
+    if mine:
+        everyone = [dict(full, consumes=[])] + [dict(pm, consumes=[]) for pm in peers]
+        j = K.join([dict(now, provides=[], consumes=mine)] + everyone)
+        for u in j["unlinked"]:
+            if u.get("mismatch") or u["reason"].startswith("no matching route"):
+                c = u["consumer"]
+                out["broken"].append("%s:%d calls %s %s, but %s" % (c["file"], c["line"], c.get("method") or "",
+                                                                    c.get("raw"), u["reason"]))
+    return out
 
 
 def _base_line(before, n):

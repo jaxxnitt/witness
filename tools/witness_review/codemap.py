@@ -145,7 +145,7 @@ def _import_tokens(text):
 _SCAN_CACHE = {}
 
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 
 def _cache_path(root):
@@ -240,6 +240,8 @@ def _scan_file(path, source):
             m = re.search(r"(\w+)(?:\[[^\]]*\])?\s*\)\s*$", p.text(rcv)) if rcv is not None else None
             if m and "." not in f.qual:
                 f.qual = m.group(1) + "." + f.qual
+    # every function's lines, overloads included (the list below keeps one entry per name)
+    info["spans"] = [{"qual": f.qual, "name": f.name, "start": f.start, "end": f.end} for f in funcs]
     seen = set()
     for f in funcs:
         if f.qual in seen:
