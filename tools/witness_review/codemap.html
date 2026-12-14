@@ -531,17 +531,23 @@ function designFile(n) {
   return h;
 }
 
+// a helper in the same file says little by its name: show what it calls in turn
+function subCalls(n, x) {
+  if (fileOf(x) !== fileOf(n) || x.brief) return "";
+  const sub = (out[x.id] || []).map(([b]) => N[b]).filter(y => y && y.kind === "fn" && !y.test && y !== n).slice(0, 4);
+  return sub.length ? `<div class="sub">which calls ${sub.map(y => `<a onclick="goTo(${y.id})">${esc(y.qual || y.name)}()</a>${(y.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[y.io[0]] || y.io[0])}</span>` : ""}${y.brief ? `: ${ticks(y.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}` : ""}`).join("; ")}</div>` : "";
+}
 function doesHtml(n) {
   const d = n.does || {}, calls = (out[n.id] || []).map(([b]) => N[b]).filter(x => x && x.kind === "fn" && !x.test);
   if (!d.role && !d.ret && !d.throws && !calls.length && !n.brief) return "";
-  let h = `<div class="does"><div class="hd">What it does <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· read from the code, no AI</span></div>`;
+  let h = `<div class="does"><div class="hd">What it does <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· read from the code</span></div>`;
   if (n.brief) h += `<p>${ticks(n.brief.replace(/^runs the query /, "Runs the query `") + (n.brief.startsWith("runs the query ") ? "`" : ""))}</p>`;
   if (d.role) h += `<p><b>When:</b> ${ticks(d.role)}</p>`;
   if ((d.tags || []).length) h += `<p>${d.tags.map(t => `<span class="pill pI">${esc(t)}</span>`).join("")}</p>`;
   if ((d.before || []).length) h += `<p><b>Before it, Spring runs:</b> ${d.before.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(its @ModelAttribute methods, on every request)</span></p>`;
   if ((d.binders || []).length) h += `<p><b>Form fields are filtered by:</b> ${d.binders.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(@InitBinder)</span></p>`;
   if ((d.params || []).length) h += `<p><b>Takes:</b> ${d.params.map(([p, src]) => `<code>${esc(p)}</code>${src ? ` <span class="sub">${esc(src)}</span>` : ""}`).join(", ")}</p>`;
-  if (calls.length) h += `<p><b>Calls:</b></p><ul>` + calls.slice(0, 12).map(x => `<li><a onclick="goTo(${x.id})">${esc(x.qual || x.name)}()</a>${(x.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[x.io[0]] || x.io[0])}</span>` : ""}${((x.does || {}).tags || []).map(t => ` <span class="pill pI">${esc(t)}</span>`).join("")}${x.brief ? `<div class="sub">${ticks(x.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}</div>` : ""}</li>`).join("") + `</ul>`;
+  if (calls.length) h += `<p><b>Calls:</b></p><ul>` + calls.slice(0, 12).map(x => `<li><a onclick="goTo(${x.id})">${esc(x.qual || x.name)}()</a>${(x.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[x.io[0]] || x.io[0])}</span>` : ""}${((x.does || {}).tags || []).map(t => ` <span class="pill pI">${esc(t)}</span>`).join("")}${x.brief ? `<div class="sub">${ticks(x.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}</div>` : ""}${subCalls(n, x)}</li>`).join("") + `</ul>`;
   if ((d.ret || []).length) {
     let prevCond = false;
     h += `<p><b>Gives back:</b></p><ul>` + d.ret.map(([l, e, c]) => { const t = `<code>${esc(e)}</code> ${c ? `when <code>${esc(c)}</code>` : prevCond ? "otherwise" : ""} <a class="sub" onclick="jumpLine(${l})">line ${l}</a>`; prevCond = !!c; return `<li>${t}</li>`; }).join("") + `</ul>`;
@@ -605,7 +611,7 @@ function panel() {
 // ---- AI explanations -----------------------------------------------------------------------
 const lineCache = {};
 function codeSection(n, from, to) {
-  const btn = LIVE && n.path ? `<button class="btn lb" id="lbBtn">✦ Explain line by line</button>` : "";
+  const btn = n.path ? `<button class="btn lb" id="lbBtn">✦ Explain line by line</button>` : "";
   const notes = lineCache[n.id] && !lineCache[n.id].hidden ? lineCache[n.id].notes : null;
   return `<h3 class="ch">Code ${btn}</h3><div id="lbMsg" class="sub"></div><div id="codeBox">${codeBlock(n, from, to, notes)}</div>`;
 }
@@ -628,7 +634,7 @@ function wireLines(n) {
       lineCache[n.id] = d; render();
     }).catch(() => { b.disabled = false; document.getElementById("lbMsg").innerHTML = '<span class="warn">The map server stopped.</span>'; });
   };
-  b.onclick = () => { const c = lineCache[n.id]; if (c) { c.hidden = !c.hidden; render(); } else load(false); };
+  b.onclick = () => { if (!LIVE) { document.getElementById("lbMsg").innerHTML = "Line-by-line notes need the live map: run <code>witness-review codemap</code> in the repository."; return; } const c = lineCache[n.id]; if (c) { c.hidden = !c.hidden; render(); } else load(false); };
   if (lineCache[n.id]) render();
 }
 const aiCache = {};
@@ -643,11 +649,14 @@ function md(t) {
   });
   return h + (inList ? "</ul>" : "");
 }
-function explainInto(n, refresh) {
+function explainInto(n, refresh, go) {
   const box = document.getElementById("ai"); if (!box || selected !== n) return;
   const title = n.status && n.kind === "fn" ? "What this change does" : "What this is";
   const head = (extra) => `<div class="hd">✦ ${title}${extra || ""}</div>`;
-  if (!LIVE) { box.style.display = "none"; return; }
+  const offline = `<p class="sub">This page is a saved copy of the map, so it can't reach Claude. For AI explanations and line-by-line notes, open the live map: run <code>witness-review codemap</code> in the repository and open the address it prints.</p>`;
+  const askBtn = () => { if (selected !== n || !document.body.contains(box)) return; box.innerHTML = head() + `<p style="margin:6px 0 2px"><button class="btn" id="aiGo">✦ Explain with AI</button> <span class="sub">Claude reads this ${n.kind === "fn" ? "function" : n.kind === "file" ? "file" : n.kind === "dir" ? "folder" : "class"} and what it connects to. Saved after the first time.</span></p>`;
+    document.getElementById("aiGo").onclick = () => { if (!LIVE) { box.innerHTML = head() + offline; return; } explainInto(n, false, true); }; };
+  if (!LIVE) { askBtn(); return; }
   const k = n.id + (refresh ? "r" : "");
   const show = d => {
     if (selected !== n) return;
@@ -657,6 +666,10 @@ function explainInto(n, refresh) {
     document.getElementById("aiRe").onclick = () => explainInto(n, true);
   };
   if (aiCache[n.id] && !refresh) return show(aiCache[n.id]);
+  if (!refresh && !go) {  // show a saved explanation at once; otherwise wait for the button (each new one costs a call)
+    fetch(`/explain?id=${n.id}&stamp=${DATA.stamp}&saved=1`).then(r => r.json()).then(d => { if (d.none) askBtn(); else { if (!d.error) aiCache[n.id] = d; show(d); } }).catch(askBtn);
+    return;
+  }
   box.innerHTML = head() + `<p class="sub"><span class="spin"></span> Claude is reading ${esc(n.kind === "dir" ? "this folder" : n.kind === "file" ? "this file" : "this code")}…</p>`;
   fetch(`/explain?id=${n.id}&stamp=${DATA.stamp}${refresh ? "&refresh=1" : ""}`).then(r => r.json())
     .then(d => { if (!d.error) aiCache[n.id] = d; show(d); })

@@ -1321,3 +1321,13 @@ class DesignTest(unittest.TestCase):
         self.assertEqual(d["params"], [["ownerId", "from the URL path"], ["petId", "from the URL path, optional"]])
         self.assertEqual(d["ret"], [[6, "new Pet()", "petId == null"], [10, "o.getPet(petId)", None]])
         self.assertEqual(d["throws"], [[8, "IllegalArgumentException", "Owner not found"]])
+
+    def test_spring_data_names_in_plain_words(self):
+        from witness_review import design
+        q = design.spring_data_query
+        self.assertEqual(q("findByLastNameStartingWith", "Owner", True), "Finds Owner rows whose lastName starts with "
+                         "the given value, one page at a time. Spring Data writes this query from the method's name.")
+        self.assertIn("whose email equals the given value (ignoring case) and whose active is true",
+                      q("findByEmailIgnoreCaseAndActiveTrue", "User", False))
+        self.assertIsNone(q("findAll", "Owner", False))
+        self.assertIsNone(q("save", "Owner", False))

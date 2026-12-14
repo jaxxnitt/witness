@@ -1115,14 +1115,14 @@ def render_html(data, live=False):
     return page.replace("/*__DATA__*/null", blob).replace("/*__LIVE__*/false", "true" if live else "false")
 
 
-def serve(root, port, base):
+def serve(root, port, base, review_mode=True):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     cache = {}
 
     def page():
         s = stamp(root)
         if cache.get("stamp") != s:
-            d = make(root, base)
+            d = make(root, base, review_mode)
             d["stamp"] = s
             cache.update(stamp=s, data=d, html=render_html(d, live=True),
                          files={n["path"] for n in d["nodes"] if n["kind"] == "file"})
@@ -1149,7 +1149,7 @@ def serve(root, port, base):
         if q.get("mode", [""])[0] == "lines":
             return X.explain_lines(root, cache["data"], nid, refresh)
         prompt = X.prompt_for(cache["data"], nid, q.get("mode", ["auto"])[0])
-        return X.ask(root, prompt, refresh=q.get("refresh", ["0"])[0] == "1")
+        return X.ask(root, prompt, refresh=refresh, saved_only=q.get("saved", ["0"])[0] == "1")
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -1236,7 +1236,7 @@ def main(argv=None):
               file=sys.stderr)
         return
     if a.serve is not None or (a.html is None and a.json is None):
-        serve(root, a.serve or 8771, a.base)
+        serve(root, a.serve or 8771, a.base, not a.no_review)
         return
     d = make(root, a.base, not a.no_review, not a.no_findings, embed=a.html is not None)
     if a.json:

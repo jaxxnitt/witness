@@ -152,8 +152,8 @@ def _ask_claude(prompt):
     return (out.get("result") or "").strip(), round(out.get("total_cost_usd") or 0, 4), model
 
 
-def ask(root, prompt, refresh=False):
-    """{"text", "cost", "model", "cached", "seconds"} or {"error"}."""
+def ask(root, prompt, refresh=False, saved_only=False):
+    """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
     key = hashlib.sha256((SYSTEM + "\0" + prompt).encode()).hexdigest()[:32]
     path = os.path.join(_cache_dir(root), key + ".json")
     if not refresh and os.path.exists(path):
@@ -161,6 +161,8 @@ def ask(root, prompt, refresh=False):
             d = json.load(fh)
         d["cached"] = True
         return d
+    if saved_only:
+        return {"none": True}
     b = backend()
     if b is None:
         return {"error": "No AI available. Install Claude Code (the `claude` command) and sign in, "

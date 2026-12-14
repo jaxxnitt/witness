@@ -1176,7 +1176,7 @@ def function_facts(lang, lines, f, routes_here, class_methods):
         if r and r.group(1):
             cond = None
             ind = len(ln) - len(ln.lstrip())
-            for j in range(i - 1, max(0, i - 4) - 1, -1):
+            for j in range(i - 1, max(0, i - 12) - 1, -1):
                 prev = body[j]
                 if prev.strip() in ("", "{"):
                     continue
@@ -1227,6 +1227,11 @@ def describe_functions(g, files_info, routes):
             nid = g.fn_ids.get((path, f["qual"]))
             if kind and nid is not None:
                 pre[f["qual"].rsplit(".", 1)[0]].append((kind, nid))
+        mrepo = SPRING_REPO.search(text) if lang in ("java", "kotlin") else None
+        repo_entity = None
+        if mrepo:
+            me = re.search(r"Repository\s*<\s*(\w+)", text)
+            repo_entity = me.group(1) if me else ""
         overloads = defaultdict(int)
         for sp in info.get("spans") or info["funcs"]:
             overloads[sp["qual"]] += 1
@@ -1241,5 +1246,77 @@ def describe_functions(g, files_info, routes):
             if d:
                 g.nodes[nid]["does"] = d
             b = None if overloads[f["qual"]] > 1 else _brief(lang, lines, f["start"])  # which overload is called isn't known
+            if repo_entity is not None and not (b or "").startswith("runs the query"):
+                head = " ".join(lines[f["start"] - 1:f["start"] + 2])
+                sd = spring_data_query(f["name"], repo_entity, "Pageable" in head)
+                if sd:
+                    b = sd
             if b:
                 g.nodes[nid]["brief"] = b
+
+
+# ---- Spring Data: a repository method's name is its query -----------------------------------------
+
+SD_OPS = [("IsStartingWith|StartingWith|StartsWith", "starts with"), ("IsEndingWith|EndingWith|EndsWith", "ends with"),
+          ("IsContaining|Containing|Contains", "contains"), ("IsNotLike|NotLike", "does not match the pattern"),
+          ("IsLike|Like", "matches the pattern"), ("IsBetween|Between", "is between"),
+          ("IsLessThanEqual|LessThanEqual", "is at most"), ("IsLessThan|LessThan", "is less than"),
+          ("IsGreaterThanEqual|GreaterThanEqual", "is at least"), ("IsGreaterThan|GreaterThan", "is more than"),
+          ("IsBefore|Before", "is before"), ("IsAfter|After", "is after"), ("IsNotNull|NotNull", "is set"),
+          ("IsNull|Null", "is empty (null)"), ("IsNotIn|NotIn", "is not one of"), ("IsIn|In", "is one of"),
+          ("IsTrue|True", "is true"), ("IsFalse|False", "is false"), ("IsNot|Not", "is not"),
+          ("Is|Equals", "equals")]
+SD_NAME = re.compile(r"^(find|read|get|query|search|stream|count|exists|delete|remove)(Distinct)?(?:All)?"
+                     r"(First|Top)?(\d*)(\w*?)By([A-Z]\w*)$")
+
+
+def spring_data_query(name, entity, pageable):
+    """Plain words for a derived query: findByLastNameStartingWith -> 'Finds Owner rows whose lastName starts
+    with the given value.' None when the name isn't one."""
+    m = SD_NAME.match(name)
+    if not m:
+        return None
+    verb, distinct, first, num, _subject, rest = m.groups()
+    order = None
+    if "OrderBy" in rest:
+        rest, order = rest.split("OrderBy", 1)
+    conds = []
+    joins = []
+    for part in re.split(r"(?<=[a-z0-9])(And|Or)(?=[A-Z])", rest):
+        if part in ("And", "Or"):
+            joins.append(part.lower())
+            continue
+        if not part:
+            continue
+        ic = part.endswith("IgnoreCase") or part.endswith("IgnoringCase")
+        part = re.sub(r"(AllIgnoreCase|IgnoreCase|IgnoringCase)$", "", part)
+        op = "equals"
+        for pat, words in SD_OPS:
+            mm = re.match(r"^(\w+?)(%s)$" % pat, part)
+            if mm and mm.group(1):
+                part, op = mm.group(1), words
+                break
+        field = part[:1].lower() + part[1:]
+        conds.append("%s %s%s" % (field, op, "" if op.startswith(("is set", "is empty", "is true", "is false"))
+                                  else " the given value") + (" (ignoring case)" if ic else ""))
+    if not conds:
+        return None
+    what = "%s rows" % entity if entity else "rows"
+    if first:
+        what = "the first %s %s" % (num, what) if num and num != "1" else "the first %s row" % (entity or "")
+    if distinct:
+        what = "distinct " + what
+    if conds == ["id equals the given value"] and not first:
+        return "Finds the %s row with the given id." % (entity or "") + \
+            " Spring Data writes this query from the method's name."
+    lead = {"count": "Counts", "exists": "Checks whether there are any", "delete": "Deletes",
+            "remove": "Deletes"}.get(verb, "Finds")
+    text = "%s %s whose %s" % (lead, what, conds[0])
+    for j, c in zip(joins, conds[1:]):
+        text += " %s whose %s" % (j, c)
+    if order:
+        o = re.sub(r"(Asc|Desc)$", "", order)
+        text += ", sorted by %s%s" % (o[:1].lower() + o[1:], " (newest/largest first)" if order.endswith("Desc") else "")
+    if pageable:
+        text += ", one page at a time"
+    return text + ". Spring Data writes this query from the method's name."
