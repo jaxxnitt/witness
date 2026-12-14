@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "witness-review"
 version = "0.3.2"
-description = "Deterministic review of AI-agent code changes: catches deleted or weakened tests, removed checks, swallowed errors, false 'tests pass' claims and more, in 19 languages."
+description = "Shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system. Built for code written by AI coding agents."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
@@ -20,3 +20,6 @@ Homepage = "https://github.com/jaxxnitt/witness"
 [tool.setuptools]
 package-dir = { "" = "tools" }
 packages = ["witness_review"]
+
+[tool.setuptools.package-data]
+witness_review = ["*.html"]

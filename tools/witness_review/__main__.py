@@ -8,6 +8,9 @@
   witness-review contracts [--repo .]           what this repo's services provide and call (HTTP, gRPC, messages)
   witness-review workspace REPO...             one map across many repos: which service calls which, down to the line
   witness-review agent-check [--install]       what an agent's uncommitted edits touch elsewhere (Claude Code Stop hook)
+  witness-review codemap [--base REF]          the code map in your browser, at http://localhost:8771
+  witness-review impact FILE[:FUNCTION]        who calls it, up to three steps away, and which tests reach it
+  witness-review context [--base REF]          a short review brief for an AI reviewer
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)

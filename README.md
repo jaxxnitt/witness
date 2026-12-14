@@ -1,25 +1,63 @@
 # Witness
 
-**Witness catches the mistakes AI coding agents make, before they're merged.** It checks a change, and the agent session that produced it, for things like deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the session log doesn't back up.
+**Witness shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system.**
 
-It also works *inside* the agent's loop. Before the agent finishes a turn, Witness tells it what its edit touches in files it didn't open: callers left behind, deleted functions still in use, and the tests to run. It works on codebases of millions of lines, and across services: when a change touches an HTTP route, gRPC method or message, Witness names the calls to it in other services and other repositories.
+It is built for code written by AI coding agents, and it works in three ways:
 
-The checks are deterministic and local. No language model is involved, nothing leaves your machine or CI runner, and the same change always gives the same findings. (The code map can optionally ask Claude to explain code; that is the only AI part, and it is off unless you use it.)
+- **It checks every change** for the mistakes agents make: deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the agent's session log doesn't back up.
+- **It tells the agent what its edit breaks** before the agent finishes, including callers in files the agent never opened and other services that call the code it changed.
+- **It maps the codebase** so a person can understand it: how it is built, where requests come in, what each function does, and the parts of each language that are easy to misread.
 
-## Why
+The checks are deterministic and run on your machine. The same change always gives the same findings, and no code leaves your machine or CI runner. The code map can also explain code with AI, but only when you ask it to.
 
-Coding agents now write more code than people can read line by line, and they grade their own work. An agent says "done, all tests pass", and the reviewer has to decide whether to believe it. The reviewer often can't tell whether the agent deleted the failing test, weakened an assertion, or never ran the tests at all.
+## Contents
 
-Witness is the independent check in that loop:
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Checking changes](#checking-changes)
+- [Checking inside the agent's loop](#checking-inside-the-agents-loop)
+- [Exploring a codebase](#exploring-a-codebase)
+- [Across services and repositories](#across-services-and-repositories)
+- [Context for AI reviewers](#context-for-ai-reviewers)
+- [How well it works](#how-well-it-works)
+- [Status](#status)
+- [Development](#development)
 
-- **It doesn't trust the agent's summary.** It compares what the agent *claimed* with what git and the session log *show*.
-- **It doesn't depend on which agent you use.** Claude Code, Cursor, Copilot, Codex or a person: every change ends up as a git commit, and that's where Witness runs.
-- **The agent can't talk its way past it.** Git runs the pre-commit hook and CI runs the check again from scratch. The agent can't edit the result, and if it skips the hook, that shows up as a finding.
-- **Every finding is a question a reviewer can answer**, tied to a line. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
-- **It sees what the agent can't.** An agent reads a few files; Witness has the call graph of the whole repository. In 10 of 52 real commits to large codebases, a changed function was called from a file the diff didn't touch.
-- **It prefers saying nothing to crying wolf.** A check that fires on ordinary human commits gets fixed or removed.
+## Install
 
-## What it catches
+Witness needs Python 3.9 or later and git.
+
+```bash
+pipx install git+https://github.com/jaxxnitt/witness
+```
+
+This installs the `witness-review` command. To run Witness from a clone instead, see [Development](#development).
+
+## Quick start
+
+Run these from inside a git repository.
+
+Check your uncommitted changes, or your branch if everything is committed:
+
+```bash
+witness-review --repo .
+```
+
+Open the code map in your browser:
+
+```bash
+witness-review codemap
+```
+
+Check every commit before it is made, whether an agent or a person makes it:
+
+```bash
+witness-review --install-hook
+```
+
+## Checking changes
+
+### What it catches
 
 | Area | Examples |
 |---|---|
@@ -32,18 +70,55 @@ Witness is the independent check in that loop:
 | Leftovers | Placeholders, stubs, debug output |
 | Risky actions | `rm -rf`, `git reset --hard`, force pushes, reading `.env` files, skipping git hooks |
 
-26 checks are built today, in 19 languages (via tree-sitter). The full list, with how each one works, is in [`docs/detectors.md`](docs/detectors.md).
+26 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
 
-## Use it
+Each finding points to a line and is written as a question a reviewer can answer. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
 
-**Inside the agent's loop** (Claude Code):
+Witness doesn't take the agent's word for anything. It compares what the agent *said* it did with what git and the session log *show*. It works the same with any agent (Claude Code, Cursor, Copilot, Codex) or with a person, because every change ends up as a git commit.
+
+### From the command line
 
 ```bash
-cd your-repo
-witness-review agent-check --install     # adds a Stop hook to .claude/settings.local.json
+witness-review --repo .
 ```
 
-When Claude Code is about to finish a turn that changed code, Witness checks the uncommitted change against the whole repository's call graph. If the change reaches code the agent didn't edit, the agent gets a short brief, with the exact lines, before it can finish:
+Compares your working copy with `HEAD`, or with the point where your branch started if nothing is uncommitted. The results are written to `.witness/review.json`, which the editor extensions read.
+
+| Option | Effect |
+|---|---|
+| `--base REF` | Compare with this branch or commit, for example `main` |
+| `--staged` | Check only what is staged for the next commit |
+| `--fail-on LEVEL` | Exit with status 2 on a finding of this severity or worse: `critical`, `high`, `medium`, `low` or `none` |
+| `--registry` | Check that new dependencies exist in their package registry (uses the network) |
+| `--session PATH` | The agent session log to check claims against. `auto` (the default) finds the latest Claude Code session; `none` skips this |
+
+### Before every commit
+
+```bash
+witness-review --install-hook
+```
+
+Installs a git pre-commit hook that checks exactly what is staged and blocks the commit on high-severity findings. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
+
+If you use [pre-commit](https://pre-commit.com), add the `witness` hook from this repository instead.
+
+### On every pull request
+
+Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary. A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
+
+### In your editor (prototypes)
+
+A [VS Code extension](vscode/), which also works in Cursor and Windsurf, and an [IntelliJ plugin](intellij/) show findings next to the code.
+
+## Checking inside the agent's loop
+
+For Claude Code, run this once in your repository:
+
+```bash
+witness-review agent-check --install
+```
+
+This adds a Stop hook to `.claude/settings.local.json`. When the agent is about to finish a turn that changed code, Witness checks the change against the whole repository. If the change reaches code the agent didn't edit, the agent gets a short brief with the exact lines before it can finish:
 
 ```text
 PARAMETERS CHANGED, CALLERS NOT UPDATED (files you did not edit):
@@ -55,114 +130,159 @@ PARAMETERS CHANGED, CALLERS NOT UPDATED (files you did not edit):
 TESTS THAT REACH YOUR CHANGE (run them): tests/utils_tests/test_text.py, tests/admin_views/tests.py, …
 ```
 
-The brief covers:
+This is real output from adding a required parameter to a function in Django. The brief reports:
+
 - deleted or renamed functions that are still called;
-- parameter changes whose callers weren't updated (adding an optional parameter is reported as safe);
+- parameter changes whose callers weren't updated (an added optional parameter is reported as safe);
 - changed behaviour that other files rely on;
-- the tests that reach the change, and changed functions no test reaches.
+- routes and calls between services that the change breaks (see [Across services and repositories](#across-services-and-repositories));
+- the tests that reach the change, and changed functions that no test reaches.
 
-Each brief is given once, so the agent can never get stuck in a loop. On Django (469k lines) the check takes about 5 s; the first run takes about 11 s, because it caches what it parses. This is real output from adding a required parameter in Django. Run `witness-review agent-check` yourself to see the same brief. Other agents can run that command too.
+Each brief is given only once, so the agent can't get stuck in a loop. On Django (469k lines) the check takes about 5 seconds. The first run takes about 11 seconds while Witness builds its cache. Other agents can run `witness-review agent-check` directly and read the same brief.
 
-**Across services and repositories:**
+## Exploring a codebase
 
 ```bash
-witness-review workspace ../front-end ../carts ../orders ../user   # one map of all of them
-witness-review contracts                                          # what this repo serves and calls, as JSON
+witness-review codemap
 ```
 
-Services talk through contracts, not function calls. Witness reads them from the code:
-- HTTP routes and the URLs that call them (Spring, JAX-RS, ASP.NET, Express, Flask, FastAPI, Go routers; RestTemplate, WebClient, Feign, HttpClient, fetch, axios, requests, `http.NewRequest`);
-- gRPC services from `.proto` files, with the servers that implement them and the clients that call them;
-- queues, topics and event types.
+Starts the code map at [http://localhost:8771](http://localhost:8771). The page updates itself when files change.
 
-It links each call to the function that serves it, in another repository or another service folder. A call is linked only when the host, path and method match one route exactly.
+The map shows the codebase as a tree you open folder by folder, down to single functions. Select any item to see what it uses and what uses it, with arrows on the map and its code beside it.
 
-`workspace` draws every repository on one map, with calls between services as orange arrows labelled with the route. It also lists calls that can't reach what they ask for: a wrong HTTP method, or a path no service serves. A repository you can't clone can be given as the `contracts.json` its team published.
+**How it's built.** The overview shows the design of the whole codebase:
+- the main parts of the code, in layers, each part using the parts below it;
+- where the program starts: web routes, gRPC methods, message handlers, `main` functions and command-line entry points;
+- how a request travels, from a route to the first code that reads or writes the database or calls another service;
+- the data it works with: database tables and data classes, with their fields;
+- what it talks to outside itself: databases, other services, files, message queues, and the settings it reads;
+- the packages it depends on, and how much of the code its tests reach.
 
-To use it inside the agent's loop, list the other repositories in `.witness/workspace.json`, for example `{"repos": ["../front-end", "../orders"]}`. The agent check then also reports:
+**Each file** shows its purpose, the routes it serves, what it talks to, its classes and what they extend, what other code can call, shared state, how often it has changed, and the test files that cover it.
+
+**Each function** has a *What it does* summary, read from the code: when it runs, what the framework runs before it, what it takes, what it calls, what it returns and when, and what errors it raises. Spring Data repository methods are explained in words. For example, `findByLastNameStartingWith` reads as "Finds Owner rows whose lastName starts with the given value, one page at a time."
+
+**Reading notes** point out language features that are easy to misread, on the lines where they appear. For example:
+- `@Transactional` is skipped when a method calls another method in the same class;
+- a `defer` inside a loop waits until the whole function ends;
+- a Python default argument of `[]` is shared between calls.
+
+There are notes for Python, JavaScript, TypeScript, Java (including Spring), Kotlin, Go, C# and Rust.
+
+**Search** finds files and functions by name, and routes by URL. Searching for `GET /owners/1/pets/new` finds the handler for `/owners/{ownerId}/pets/new`.
+
+**Reviewing a change.** With `--base main`, the map colours what the current branch changed, added and deleted. It also outlines the code that calls changed code, because that code can break too. Each changed function shows its diff, the callers that depend on it, and whether any test reaches it.
+
+**AI explanations (optional).** *Explain with AI* asks Claude to explain a folder, file or function in plain English: what it's for, how it works, and what to watch out for. For a changed function, it explains what the change does and what could break. *Explain line by line* adds a short note above each group of lines.
+- Witness uses your Claude Code login, or the Anthropic API if the `anthropic` package and a key are set up.
+- Nothing is sent until you press a button.
+- Answers are saved in `.witness/explain/` and reused until the code changes.
+- Set `WITNESS_EXPLAIN=off` to turn this off.
+
+| Option | Effect |
+|---|---|
+| `--base REF` | Review the current branch against this branch or commit |
+| `--no-review` | Show the map without a change review |
+| `--serve PORT` | Use a different port |
+| `--html [FILE]` | Write a single page you can share, instead of starting the map. A saved page can't call Claude, so AI explanations need the running map |
+| `--json [FILE]` | Write the map's data as JSON |
+
+A call is drawn only when Witness can tell exactly which function it reaches, so a missing arrow is more likely than a wrong one.
+
+## Across services and repositories
+
+Services call each other through routes and messages, not function calls. Witness reads those from the code and links each call to the code that serves it:
+
+- **HTTP:** routes in Spring, JAX-RS, ASP.NET, Express, Flask, FastAPI and Go routers, and calls made with RestTemplate, WebClient, Feign, HttpClient, fetch, axios, requests and `http.NewRequest`;
+- **gRPC:** services defined in `.proto` files, the servers that implement them, and the clients that call them;
+- **Messages:** queues, topics and event types.
+
+A call is linked only when its host, path and method match exactly one route.
+
+To see several repositories on one map:
+
+```bash
+witness-review workspace ../front-end ../carts ../orders ../user
+```
+
+This writes `witness-workspace.html`. Calls between services are drawn as orange arrows labelled with the route. The page also lists calls that can't reach what they ask for: a wrong HTTP method, or a path no service serves. For a repository you can't clone, use the `contracts.json` file its team produces with `witness-review contracts`.
+
+To use this in the agent check, list the other repositories in `.witness/workspace.json`:
+
+```json
+{"repos": ["../front-end", "../orders"]}
+```
+
+The agent check then also reports:
 - a route the change removed that another service still calls;
 - other services' calls to code the change altered;
 - calls the change makes that reach no route.
 
-Without that file, it does the same across the service folders of one repository.
+Without that file, it does the same across the service folders of a single repository.
 
-**Pre-commit hook** (checks every commit, from any agent or person):
-
-```bash
-pipx install git+https://github.com/jaxxnitt/witness
-cd your-repo
-witness-review --install-hook
-```
-
-It reviews exactly what's staged and blocks the commit on high-severity findings (`--fail-on` changes the level). It won't overwrite an existing hook. [pre-commit](https://pre-commit.com) users can add the `witness` hook from this repository instead.
-
-**GitHub Action** (checks every pull request):
-
-Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then mark the `witness` check as required in branch protection. Findings appear as annotations on the changed lines and as a table in the job summary. A reviewer can let a flagged pull request through with the `witness-accepted` label.
-
-**Command line:**
+## Context for AI reviewers
 
 ```bash
-witness-review --repo .                 # working copy vs HEAD, or vs the branch point
-witness-review --repo . --base main     # vs main
+witness-review impact src/payments.py:charge
 ```
 
-It writes `.witness/review.json`, which the editor extensions read.
-
-**Code map:**
+Prints who calls a function, up to three steps away and with the calling line, and which tests reach it.
 
 ```bash
-witness-review codemap                  # live page at http://localhost:8771
-witness-review codemap --base main      # review this branch against main
+witness-review context --base main
 ```
 
-The whole codebase as a mind map. You open it folder by folder, down to single functions. Pick any box to see arrows to what it uses and what uses it, with its code beside the map. In review mode, changed, new and deleted code is coloured on the map. Code that calls the changed code is outlined, because it can break too. Each changed function shows its diff, the callers that depend on it, and whether any test reaches it. A call is drawn only when its target is unambiguous, so a missing arrow is more likely than a wrong one. Pass `--html FILE` to write a single page you can share.
-
-Pick any folder, file or function and Claude explains it in plain English: what it's for, how it works, and what to watch out for. For a changed function, it explains what the change does, what could break, what to check, and whether each Witness warning looks real. It uses your Claude Code login (`claude`), or the Anthropic API if the `anthropic` package and a key are set up. **Explain line by line** adds a short note above each group of lines in the code view, and flags lines that look like bugs. Answers are saved in `.witness/explain/` and reused until the code changes. Set `WITNESS_EXPLAIN=off` to turn this off.
-
-**Impact and context for AI reviewers:**
-
-```bash
-witness-review impact src/payments.py:charge   # who calls it (up to 3 hops, with the calling line) and which tests reach it
-witness-review context --base main             # a short review brief for an AI model, printed to stdout
-```
-
-`context` builds what an AI reviewer needs and a diff leaves out: each changed function's diff, every line in the repository that calls it, the tests that reach it, and Witness's warnings, within a token budget (`--budget`, default 8000). Pipe it into any model or agent instead of whole files. On real commits to large repositories it was a median 26× smaller than the changed files plus the diff (see [How well it works](#how-well-it-works)).
-
-**Editors (prototypes):** a [VS Code extension](vscode/) (also for Cursor and Windsurf) and an [IntelliJ plugin](intellij/) show the findings and questions next to the code.
+Prints a short brief for an AI reviewer, within a token budget (`--budget`, 8,000 by default). The brief contains each changed function's diff, every line in the repository that calls it, the tests that reach it, and Witness's findings. On real commits to large repositories, the brief was a median 26 times smaller than the changed files plus the diff.
 
 ## How well it works
 
-We publish what we measure, including where Witness doesn't win.
+We publish what we measure, including where Witness doesn't come out ahead.
 
-- **On real human commits:** across 50 recent commits in Django, Nest, Spring PetClinic, Gin and Tokio, Witness raised 8 findings in total. Median time per commit was 74–731 ms; the slowest single commit took 1.6 s. Details in [`eval/results/perf.md`](eval/results/perf.md).
-- **On planted agent mistakes:** Witness caught 22 of 22 in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest.
-- **Compared with an LLM code review:** Claude's review (Opus 5.5) caught the same planted mistakes, and found other real bugs too. Witness's differences are that it is free, takes about a second instead of a minute, keeps the code on your machine, gives the same answer every time, and can't be skipped or argued with by the agent it's checking. Details in [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
-
-- **On large real codebases:** we mapped six big open-source repositories from Microsoft (VS Code, TypeScript), Salesforce (Lightning Web Components), Google (Guava), Meta (React) and Django: 130k to 4.9M lines each. VS Code (4.9M lines, 208k functions) maps in under 2 minutes; the others in 2–31 s. We then replayed 52 recent real commits. Reviewing one took a median 0.6–13 s after the first build, because only changed files are parsed again.
-  - In 10 of the 52 commits, a changed function is called from a file the diff doesn't show (34 call sites). A reviewer, human or AI, that sees only the diff can't see those callers. Witness lists each one with its line.
-  - `witness-review context` gave an AI reviewer the diff, those callers and the tests that reach the change in a median 26× fewer tokens than the changed files plus the diff. The repositories themselves are 1.7M–60M tokens, beyond any model's context window.
-  - We checked 48 random links between files by hand: all 48 pointed to the right definition. Witness leaves a call unlinked when it can't be sure, so a missing link is more likely than a wrong one.
-  - Details and the script to rerun it: [`eval/scale/results.md`](eval/scale/results.md).
-- **Across services:** on five open-source microservice systems, Witness linked 239 calls between services. These were Google's Online Boutique, Weaveworks' Sock Shop (8 separate repositories), train-ticket (41 services), Microsoft's eShop and Spring PetClinic. Each system took 0.2–3 s.
-  - We checked 126 links by hand, every link in four systems and 40 at random in train-ticket. All 126 were right.
-  - It found all 14 connections in Online Boutique's published architecture, and 145 of 146 HTTP calls in train-ticket.
-  - It also found a real bug. train-ticket's rebook service sends POST to two order routes that only accept GET and DELETE.
+- **Few false alarms.** Each check is tested on real commits from open-source projects, and a check that flags code that is actually fine gets fixed or removed. Across 50 recent commits to Django, Nest, Spring PetClinic, Gin and Tokio, Witness raised 8 findings in total. The median time per commit was 74–731 ms, and the slowest commit took 1.6 s. Details: [`eval/results/perf.md`](eval/results/perf.md).
+- **Planted mistakes.** Witness caught 22 of 22 mistakes planted in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest.
+- **Compared with an AI code review.** A Claude review (Opus 5.5) caught the same planted mistakes and found other real bugs as well. Where Witness differs: it is free, takes about a second instead of a minute, keeps the code on your machine, gives the same answer every time, and can't be skipped or talked out of a finding by the agent it checks. Details: [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
+- **Large codebases.** We mapped six large open-source repositories, from 130k to 4.9M lines each: VS Code, TypeScript, Lightning Web Components, Guava, React and Django. VS Code (4.9M lines, 208k functions) maps in under 2 minutes, and the others in 2–31 s. After that first map, reviewing each of 52 recent real commits took a median 0.6–13 s, because only changed files are read again.
+  - In 10 of the 52 commits, a changed function was called from a file the diff didn't include (34 call sites in all). A reviewer who sees only the diff can't see those callers. Witness lists each one with its line.
+  - We checked 48 links between files, chosen at random, by hand. All 48 pointed to the right definition.
+  - Details, and the script to run it again: [`eval/scale/results.md`](eval/scale/results.md).
+- **Across services.** On five open-source microservice systems, Witness linked 239 calls between services, taking 0.2–3 s per system. The systems were Google's Online Boutique, Weaveworks' Sock Shop (8 repositories), train-ticket (41 services), Microsoft's eShop and Spring PetClinic.
+  - We checked 126 links by hand: every link in four of the systems, and 40 chosen at random in train-ticket. All 126 were right.
+  - It found all 14 connections in Online Boutique's published architecture, and 145 of the 146 HTTP calls in train-ticket.
+  - It found a real bug: train-ticket's rebook service sends POST requests to two routes that accept only GET and DELETE.
   - Details: [`eval/multirepo/results.md`](eval/multirepo/results.md).
 
 ## Status
 
-Early. The engine, the pre-commit hook and the GitHub Action work and are tested. The editor extensions are prototypes. Some checks are planned rather than built; [`docs/detectors.md`](docs/detectors.md) says which.
+Witness is early-stage software.
 
-Witness began as a research engine for Java that explains a change through typed, evidence-backed claims, test runs on both versions, and a mutation-sensitivity experiment. That work is in [`docs/vbe.md`](docs/vbe.md).
+- **Tested and in use:** the change checks, the pre-commit hook and the GitHub Action.
+- **New:** the agent check, the code map with its design view, and the map across services. They work on the codebases above but have had less use.
+- **Prototypes:** the editor extensions.
+
+Some checks are planned rather than built. [`docs/detectors.md`](docs/detectors.md) says which.
 
 ## Development
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
-tools/witness-review --repo .                                   # run from a clone
+git clone https://github.com/jaxxnitt/witness
+cd witness
+python3 -m venv .venv
+.venv/bin/pip install -r tools/requirements.txt
+```
+
+Run Witness from the clone:
+
+```bash
+tools/witness-review --repo .
+```
+
+Run the tests:
+
+```bash
 cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors
 ```
+
+Witness began as a research engine for Java that explains a change through typed, evidence-backed claims, test runs on both versions, and a mutation-sensitivity experiment. That work is described in [`docs/vbe.md`](docs/vbe.md).
 
 ## Licence
 
