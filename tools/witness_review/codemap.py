@@ -1057,16 +1057,26 @@ def stamp(root):
     return h.hexdigest()
 
 
-def make(root, base=None, review_mode=True, findings=True, embed=True):
+def make(root, base=None, review_mode=True, findings=True, embed=True, design=True):
     g = build(root)
     rv = None
+    des = None
+    if design:
+        from . import design as DZ
+        try:
+            des = DZ.analyze(g)
+        except Exception as ex:  # the map still works without the design view
+            print("design view skipped: %s" % ex, file=sys.stderr)
     if review_mode:
         b = base or pick_base(root)
         if b:
             rv = review(g, b)
             if findings and rv["files"]:
                 rv["findings"] = attach_findings(g, b)
-    return to_json(g, rv, embed)
+    data = to_json(g, rv, embed)
+    if des:
+        data["design"] = des
+    return data
 
 
 KIND_CODE = {"dir": "d", "file": "f", "class": "c", "fn": "m"}

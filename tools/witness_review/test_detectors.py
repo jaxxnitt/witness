@@ -1225,3 +1225,99 @@ class ContractsTest(unittest.TestCase):
         self.assertEqual([f["qual"] for f in cs["funcs"]], ["A.F"])
         js = codemap.scan_file("a.js", "(function () {\n  helpers.get = function (url) { return url; };\n}());\n")
         self.assertEqual([f["name"] for f in js["funcs"]], ["get"])
+
+
+class DesignTest(unittest.TestCase):
+    """The design view: parts in layers, ways in, request flows, data shapes, reading notes."""
+
+    mk = AgentCheckTest.repo
+    APP = {
+        "app/api/routes.py": '''\
+            """Web routes for orders."""
+            from flask import Flask
+            from app.core.orders import place
+            app = Flask(__name__)
+
+            @app.route("/orders", methods=["POST"])
+            def create():
+                return place(1)
+            ''',
+        "app/core/orders.py": '''\
+            from app.db.store import save
+
+            def place(n, seen=[]):
+                seen.append(n)
+                return save(n)
+            ''',
+        "app/db/store.py": '''\
+            import sqlite3
+            from dataclasses import dataclass
+
+            @dataclass
+            class Order:
+                id: int
+                total: int
+
+            def save(n):
+                cur = sqlite3.connect("x").cursor()
+                cur.execute("INSERT INTO orders VALUES (?)", (n,))
+                return Order(n, 0)
+            ''',
+        "tests/test_orders.py": '''\
+            from app.core.orders import place
+
+            def test_place():
+                assert place(2)
+            ''',
+    }
+
+    def test_design_of_a_small_app(self):
+        from witness_review import codemap, design
+        d = self.mk(self.APP)
+        g = codemap.build(d)
+        z = design.analyze(g)
+        parts = {p["name"]: p for p in z["parts"]}
+        self.assertEqual(set(parts), {"api", "core", "db"})
+        self.assertGreater(parts["api"]["layer"], parts["core"]["layer"])
+        self.assertGreater(parts["core"]["layer"], parts["db"]["layer"])
+        self.assertEqual(parts["db"]["role"], "stores and loads data")
+        self.assertEqual([r["label"] for r in z["entries"]["routes"]], ["POST /orders"])
+        flow = z["flows"][0]
+        self.assertEqual([g.nodes[i]["qual"] for i in flow["steps"]], ["create", "place", "save"])
+        self.assertTrue(flow["reaches"])
+        self.assertEqual([(m["name"], m["fields"]) for m in z["models"]], [("Order", ["id", "total"])])
+        f = z["files"]["app/core/orders.py"]
+        self.assertIn("py-mutdef", [k for k, _, _ in f["notes"]])
+        self.assertEqual(f["testFiles"], ["tests/test_orders.py"])
+        self.assertEqual(f["nTested"], 1)
+        self.assertEqual(z["files"]["app/api/routes.py"]["purpose"], "Web routes for orders.")
+        self.assertEqual(z["files"]["app/db/store.py"]["io"]["database"], [11])
+
+    def test_reading_notes_by_language(self):
+        from witness_review import design
+        keys = lambda lang, t: [k for k, _, _ in design.reading_notes(lang, t)]
+        self.assertEqual(keys("go", "func f() {\n\tdefer x.Close()\n\tif err != nil {\n\t}\n}\n"), ["go-err", "go-defer"])
+        self.assertEqual(keys("javascript", "// a == b in a comment\nconst y = a == b;\n"), ["js-eq"])
+        self.assertIn("jv-tx", keys("java", "class A {\n  @Transactional\n  void f() {}\n}\n"))
+        self.assertEqual(keys("python", "x = 1\n"), [])
+
+    def test_what_a_function_does(self):
+        from witness_review import design
+        src = '''class C {
+    @ModelAttribute("pet")
+    public Pet findPet(@PathVariable("ownerId") int ownerId,
+            @PathVariable(name = "petId", required = false) Integer petId) {
+        if (petId == null) {
+            return new Pet();
+        }
+        Owner o = owners.findById(ownerId).orElseThrow(() -> new IllegalArgumentException(
+                "Owner not found"));
+        return o.getPet(petId);
+    }
+}
+'''
+        d = design.function_facts("java", src.splitlines(), {"start": 2, "end": 11, "name": "findPet"}, [], [])
+        self.assertIn('as "pet"', d["role"])
+        self.assertEqual(d["params"], [["ownerId", "from the URL path"], ["petId", "from the URL path, optional"]])
+        self.assertEqual(d["ret"], [[6, "new Pet()", "petId == null"], [10, "o.getPet(petId)", None]])
+        self.assertEqual(d["throws"], [[8, "IllegalArgumentException", "Owner not found"]])

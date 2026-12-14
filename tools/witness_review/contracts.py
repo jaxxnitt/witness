@@ -464,6 +464,12 @@ def _call_args(text, m_end):
     return split_top(text[m_end:e - 1]), e
 
 
+def _in_comment(text, pos):
+    """True when pos sits in a // line comment or on a line of a /* */ block that starts with *."""
+    head = text[text.rfind("\n", 0, pos) + 1:pos].lstrip()
+    return head.startswith(("*", "//", "/*", "#"))
+
+
 SPRING_MAP = re.compile(r"@(Request|Get|Post|Put|Delete|Patch)Mapping\b(\s*\()?")
 JAXRS = re.compile(r"@(Path|GET|POST|PUT|DELETE|PATCH|HEAD)\b(\s*\()?")
 ASPNET_ATTR = re.compile(r"\[(Route|Http(Get|Post|Put|Delete|Patch))\b(\s*\()?")
@@ -546,6 +552,8 @@ def _routes(path, lang, text, strs, funcs, fn_by_name):
         prefix_by_class = []  # (line of class, prefix)
         anns = []
         for m in list(SPRING_MAP.finditer(text)) + list(JAXRS.finditer(text)):
+            if _in_comment(text, m.start()):
+                continue
             args = None
             if m.group(2):
                 args, _ = _call_args(text, m.end())
@@ -820,7 +828,7 @@ def _clients(path, lang, text, strs, funcs, typed_hosts, wrappers=None, found_wr
         pre = re.search(r"path\s*=\s*\"([^\"]*)\"", fm.group(1))
         host = (nm.group(1) or nm.group(2)) if nm else None
         for m in SPRING_MAP.finditer(text):
-            if not m.group(2):
+            if not m.group(2) or _in_comment(text, m.start()):
                 continue
             args, _ = _call_args(text, m.end())
             line = strs.line_of(m.start())

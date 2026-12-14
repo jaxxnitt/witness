@@ -73,12 +73,25 @@ g.dim{opacity:.28}
 .row.ct{display:block}.row.ct .sub{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .svc{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--svc);margin-right:6px}
 .deplabel{font-size:10.5px;font-weight:600}
+.does{margin:14px 0 4px;border:1px solid var(--line);background:#fafafa;border-radius:9px;padding:10px 12px;font-size:13px}.does .hd{font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:#495057}.does p{margin:6px 0}.does ul{margin:2px 0 6px;padding-left:18px}.does li{margin:3px 0}.does a{cursor:pointer;text-decoration:underline dotted}.does code{font:11.5px ui-monospace,Menlo,monospace;background:#eef0f3;padding:0 4px;border-radius:4px}
+.flow{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0;font-size:12.5px}
+.flow .st{display:inline-block;font:11.5px ui-monospace,Menlo,monospace;background:#f1f3f5;border-radius:5px;padding:1px 6px;margin:3px 0;cursor:pointer}
+.flow .st:hover{background:#e7f0ff}.flow .ar{color:var(--mute);margin:0 4px}.flow .pt{font-family:-apple-system,system-ui,sans-serif;font-size:10.5px;color:var(--svc)}
+.rn{border-left:3px solid #91a7ff;background:#f5f7ff;padding:6px 9px;margin:6px 0;border-radius:0 6px 6px 0;font-size:12.5px}
+.rn.w{border-color:var(--imp);background:#fffbea}.rn .ln{color:var(--mute);font-size:11.5px;margin-left:8px}
+.rn a,.dz a{cursor:pointer;text-decoration:underline dotted}
+.rn code,.dz code,.sub code{word-break:break-all;font:11.5px ui-monospace,Menlo,monospace;background:#eef0f3;padding:0 4px;border-radius:4px}
+.chip{display:inline-block;font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0;background:#fff}
+pre.code span.flash{background:#fff3bf}
+pre.code span.rnl b{box-shadow:inset -3px 0 #91a7ff}pre.code span.rnl.w b{box-shadow:inset -3px 0 var(--imp)}
+svg.layers{margin:6px 0 4px;height:auto;max-width:440px}svg.layers text{font-size:11.5px}
 </style>
 </head>
 <body>
 <div id="top">
   <h1 id="title">Code map</h1>
   <span class="stats" id="stats"></span>
+  <button class="btn" id="homeBtn" title="The design of the whole codebase">How it's built</button>
   <button class="btn" id="reviewBtn" style="display:none"></button>
   <button class="btn" id="onlyBtn" style="display:none" title="Hide everything the change does not touch">Only the change</button>
   <div id="search"><input id="q" placeholder="Find a file or function  ( / )" autocomplete="off"><div id="results"></div></div>
@@ -371,10 +384,13 @@ function codeBlock(n, from, to, notes) {
   const fl = new Set((n.findings || []).map(f => f.line));
   N.forEach(x => { if (x.path === n.path && inside(x, n)) (x.findings || []).forEach(f => fl.add(f.line)); });
   const at = {}; (notes || []).forEach(x => at[x.from] = x);
+  const rts = {}; if (DZ && file) DZ.entries.routes.forEach(r => { if (r.path === file.path) (rts[r.line] = rts[r.line] || []).push(r.label); });
+  const rn = {}; const D = DZ && file && DZ.files[file.path]; if (D) (D.notes || []).forEach(([k, ls]) => ls.forEach(l => { const t = DZ.notes[k]; rn[l] = rn[l] ? [rn[l][0] + " · " + t[0], rn[l][1] || t[2]] : [t[0], t[2]]; }));
   let h = "", cap = Math.min(to, from + (notes ? 599 : 399));
   for (let i = from; i <= cap; i++) {
+    if (rts[i]) h += `<span class="nt"><b>request</b>${esc(rts[i].join(", "))}</span>`;
     if (at[i]) { const x = at[i], warn = /^(bug\?|risky:)/i.test(x.note); h += `<span class="nt${warn ? " w" : ""}"><b>${x.to > x.from ? x.from + "–" + x.to : x.from}</b>${esc(x.note)}</span>`; }
-    h += `<span class="${fl.has(i) ? "f" : added.has(i) ? "a" : ""}"><b>${i}</b>${esc(lines[i - 1])}</span>`;
+    h += `<span data-l="${i}" class="${fl.has(i) ? "f" : added.has(i) ? "a" : ""}${rn[i] ? " rnl" + (rn[i][1] ? " w" : "") : ""}"${rn[i] ? ` title="Reading note: ${esc(rn[i][0])}"` : ""}><b>${i}</b>${esc(lines[i - 1])}</span>`;
   }
   if (cap < to) h += `<span class="h">… ${to - cap} more lines</span>`;
   return `<pre class="code">${h}</pre>`;
@@ -421,6 +437,125 @@ function findingsHtml(n) {
   if (!fs.length) return "";
   return `<h3>Possible problems Witness spotted (${fs.length})</h3>` + fs.slice(0, 30).map(([x, f]) => `<div class="find ${esc(f.severity)}"><b>${esc(f.severity)}</b> · line ${f.line} ${x !== n ? "· " + esc(x.qual || label(x)) : ""}<br>${esc(f.text)}</div>`).join("");
 }
+// ---- design: how the code is built (from design.py; no AI) ---------------------------------
+const DZ = DATA.design || null;
+const IO_LABEL = {database: "the database", network: "other services or the web", files: "files on disk", messages: "message queues", processes: "other programs"};
+const byPath = new Map(); N.forEach(x => { if (x.kind === "file") byPath.set(x.path, x); });
+const ticks = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const fnName = id => { const x = N[id]; return x ? (x.qual || x.name) + "()" : "?"; };
+const partOf = k => DZ && DZ.parts.find(p => p.key === k);
+const goPath = p => { const f = byPath.get(p); return f ? `goTo(${f.id})` : ""; };
+function classNode(path, name) { const f = byPath.get(path); if (!f) return null; let hit = null; (function r(x) { if (hit) return; if (x.kind === "class" && x.name === name) hit = x; else x.kids.forEach(r); })(f); return hit || f; }
+function linesLinks(ls, more) { return ls.map(l => `<a onclick="jumpLine(${l})">${l}</a>`).join(", ") + (more > ls.length ? ` … (${more} in all)` : ""); }
+function jumpLine(i) {
+  const s = document.querySelector(`#codeBox span[data-l="${i}"]`); if (!s) return;
+  s.scrollIntoView({block: "center", behavior: "smooth"}); s.classList.add("flash"); setTimeout(() => s.classList.remove("flash"), 1600);
+}
+function layersSvg() {
+  const parts = DZ.parts.filter(p => p.role !== "tests" && p.role !== "examples and docs");
+  if (parts.length < 2) return "";
+  const byL = new Map(); parts.forEach(p => { if (!byL.has(p.layer)) byL.set(p.layer, []); byL.get(p.layer).push(p); });
+  const levels = [...byL.keys()].sort((a, b) => b - a), W = 440, BH = 40, GAP = 34, pos = {};
+  levels.forEach((lv, r) => { const row = byL.get(lv), bw = Math.min(140, (W - (row.length - 1) * 8) / row.length), x0 = (W - (row.length * bw + (row.length - 1) * 8)) / 2;
+    row.forEach((p, i) => pos[p.key] = {x: x0 + i * (bw + 8), y: r * (BH + GAP) + 4, w: bw}); });
+  const H = levels.length * (BH + GAP) - GAP + 10;
+  let s = `<svg class="layers" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="xMidYMin meet"><defs><marker id="lm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#adb5bd"/></marker></defs>`;
+  parts.forEach(p => p.uses.forEach(([k]) => { const a = pos[p.key], b = pos[k]; if (!a || !b) return;
+    const x1 = a.x + a.w / 2, y1 = a.y + BH, x2 = b.x + b.w / 2, y2 = b.y;
+    s += y2 > y1 ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2 - 2}" stroke="#adb5bd" marker-end="url(#lm)"/>` : `<path d="M${x1},${a.y + BH / 2} C${x1 + 30},${a.y - 20} ${x2 + 30},${b.y - 20} ${x2},${b.y}" fill="none" stroke="#e8590c" stroke-dasharray="3 3" marker-end="url(#lm)"/>`; }));
+  parts.forEach(p => { const q = pos[p.key], max = Math.floor(q.w / 7); const nm = p.name.length > max ? p.name.slice(0, max - 1) + "…" : p.name;
+    s += `<g style="cursor:pointer" onclick="${p.node != null ? `goTo(${p.node})` : ""}"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${BH}" rx="7" fill="#fff" stroke="${p.routes ? "#1c7ed6" : "#ced4da"}"/><text x="${q.x + q.w / 2}" y="${q.y + 16}" text-anchor="middle" font-weight="600">${esc(nm)}</text><text x="${q.x + q.w / 2}" y="${q.y + 31}" text-anchor="middle" fill="#868e96" font-size="10.5">${p.files} files · ${fmt(p.loc)} lines</text><title>${esc(p.name + (p.role ? ": " + p.role : ""))}</title></g>`; });
+  return s + "</svg>";
+}
+function flowHtml(f) {
+  const steps = f.steps.map((id, i) => { const pt = partOf(f.parts[i]); const prev = i && f.parts[i - 1] !== f.parts[i];
+    return `${i ? `<span class="ar">${prev ? "⟶" : "→"}</span>` : ""}<span class="st" onclick="goTo(${id})" title="${esc((pt ? pt.name : "") + " · " + (N[id].path || ""))}">${esc(fnName(id))}${(i === 0 || prev) && pt ? `<span class="pt"> ${esc(pt.name)}</span>` : ""}</span>`; }).join("");
+  const last = N[f.steps[f.steps.length - 1]], io = (last && last.io) || [];
+  return `<div class="flow"><b>${esc(f.from)}</b>${f.reaches && io.length ? ` <span class="pill pT">reaches ${esc(IO_LABEL[io[0]] || io[0])}</span>` : ""}<div>${steps}</div></div>`;
+}
+function designOverview() {
+  if (!DZ) return "";
+  let h = `<h3>How it's built</h3><p class="sub">The main parts of the code, in layers: each part uses the parts below it. Requests come in at the top.${DZ.prefix ? " Code lives under <code>" + esc(DZ.prefix) + "</code>." : ""}</p>` + layersSvg();
+  h += DZ.parts.map(p => `<div class="row" ${p.node != null ? `onclick="goTo(${p.node})"` : ""} style="display:block"><b>${esc(p.name)}</b> <span class="sub">${esc(p.role || "")}</span><span class="rt" style="float:right">${p.files} files${p.routes ? " · " + p.routes + " routes" : ""}</span>${p.uses.length ? `<div class="sub">uses ${p.uses.map(([k]) => esc((partOf(k) || {name: k}).name)).join(", ")}</div>` : ""}</div>`).join("");
+  if (DZ.cycles.length) h += DZ.cycles.map(c => `<div class="find medium">These parts use each other, so none of them can be changed or tested alone: ${c.map(k => esc((partOf(k) || {name: k}).name)).join(" ↔ ")}</div>`).join("");
+  const E = DZ.entries;
+  if (E.mains.length || E.nRoutes) {
+    h += `<h3>Where it starts</h3>`;
+    h += E.mains.map(m => `<div class="row" onclick="${m.fn != null ? `goTo(${m.fn})` : goPath(m.path)}"><span class="nm">${esc(m.label)}</span><span class="rt">${esc(m.path.split("/").pop())}:${m.line}</span></div>`).join("");
+    if (E.nRoutes) h += `<div class="sub" style="margin-top:6px">${E.nRoutes} ways in from outside (web routes, gRPC methods, message handlers):</div>` + E.routes.slice(0, 14).map(r => `<div class="row" onclick="${r.fn != null ? `goTo(${r.fn})` : goPath(r.path)}"><span class="nm" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px">${esc(r.label)}</span><span class="rt">${esc(r.path.split("/").pop())}:${r.line}</span></div>`).join("") + (E.nRoutes > 14 ? `<div class="sub">… ${E.nRoutes - 14} more. Click a file to see its routes.</div>` : "");
+  }
+  if (DZ.flows.length) h += `<h3>How a request travels</h3><p class="sub">From a way in, through the calls, to the first code that talks to the outside. ⟶ marks a step into another part.</p>` + DZ.flows.map(flowHtml).join("");
+  if (DZ.models.length) h += `<h3>The data it works with</h3>` + DZ.models.slice(0, 30).map(m => { const c = classNode(m.path, m.name); return `<div class="row" style="display:block" ${c ? `onclick="goTo(${c.id})"` : ""}><b>${esc(m.name)}</b> <span class="sub">${esc(m.kind)}</span>${m.fields.length ? `<div class="sub" style="font-family:ui-monospace,Menlo,monospace;font-size:11px">${esc(m.fields.join(", "))}${m.nFields > m.fields.length ? ", …" : ""}</div>` : ""}</div>`; }).join("") + (DZ.models.length > 30 ? `<div class="sub">… ${DZ.models.length - 30} more</div>` : "");
+  const O = DZ.outside, ks = Object.keys(O);
+  if (ks.length || DZ.env.length || DZ.callsOut.length) {
+    h += `<h3>What it talks to outside itself</h3>`;
+    ks.forEach(k => { h += `<div class="sub" style="margin-top:6px"><b style="color:var(--ink)">${esc(IO_LABEL[k] || k)}</b> · from ${O[k].files} file${O[k].files > 1 ? "s" : ""}</div>` + O[k].top.slice(0, 4).map(p => { const f = byPath.get(p); return f ? rowFor(f, "") : ""; }).join(""); });
+    if (DZ.callsOut.length) h += `<div class="sub" style="margin-top:6px"><b style="color:var(--ink)">calls to other services</b> · ${DZ.callsOut.length}</div>` + DZ.callsOut.slice(0, 6).map(c => `<div class="row" onclick="${goPath(c.path)}"><span class="nm" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px">${esc(c.label)}</span><span class="rt">${esc(c.path.split("/").pop())}:${c.line}</span></div>`).join("");
+    if (DZ.env.length) h += `<div class="sub" style="margin-top:6px"><b style="color:var(--ink)">settings it reads</b> (environment and config)</div><div>` + DZ.env.slice(0, 40).map(([k, w]) => `<span class="chip" title="${esc(w.map(x => x[0] + ":" + x[1]).join("\n"))}" onclick="${goPath(w[0][0])}" style="cursor:pointer">${esc(k)}</span>`).join("") + `</div>`;
+  }
+  if (DZ.packages.length) h += `<h3>Built on</h3>` + DZ.packages.slice(0, 8).map(p => `<div class="sub" style="margin-top:4px">${esc(p.dir === "." ? "the repository" : p.dir)} · ${p.count} packages</div><div>${p.packages.slice(0, 24).map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>`).join("");
+  const T = DZ.tests; if (T.funcs) h += `<h3>Tests</h3><p class="sub">${T.files} test files. They call ${T.funcsReached} of ${T.funcs} functions (${Math.round(100 * T.funcsReached / T.funcs)}%), directly or through other calls.${T.namedOnly ? ` ${T.namedOnly} more file${T.namedOnly > 1 ? "s are" : " is"} named in tests but never called directly (web tests often go through HTTP instead).` : ""} A function no test reaches can change without any test noticing.</p>`;
+  return h;
+}
+function notesHtml(D, lang, from, to) {
+  const list = (D.notes || []).map(([k, ls, cnt]) => [k, from ? ls.filter(l => l >= from && l <= to) : ls, from ? null : cnt]).filter(x => x[1].length);
+  if (!list.length) return "";
+  list.sort((a, b) => (DZ.notes[b[0]][2] ? 1 : 0) - (DZ.notes[a[0]][2] ? 1 : 0));
+  return `<h3>Reading notes · ${esc({python: "Python", javascript: "JavaScript", typescript: "TypeScript", tsx: "TypeScript", java: "Java", kotlin: "Kotlin", go: "Go", csharp: "C#", rust: "Rust"}[lang] || lang)}</h3><p class="sub">Things in this ${from ? "function" : "file"} that this language makes easy to misread. Orange ones are common traps.</p>` +
+    list.map(([k, ls, cnt]) => { const [t, x, w] = DZ.notes[k]; return `<div class="rn${w ? " w" : ""}"><b>${esc(t)}</b><span class="ln">line${ls.length > 1 ? "s" : ""} ${linesLinks(ls, cnt || ls.length)}</span><div>${ticks(x)}</div></div>`; }).join("");
+}
+function designFile(n) {
+  const D = DZ && DZ.files[n.path]; if (!D) return "";
+  const pt = partOf(D.part);
+  let h = `<h3>What this file is</h3><div class="dz">`;
+  if (D.purpose) h += `<p style="margin:4px 0 6px">${ticks(D.purpose)}</p>`;
+  if (pt) h += `<div class="sub">Part of <a style="cursor:pointer;text-decoration:underline dotted" onclick="${pt.node != null ? `goTo(${pt.node})` : ""}">${esc(pt.name)}</a>${pt.role ? " (" + esc(pt.role) + ")" : ""}.</div>`;
+  h += `<div style="margin-top:6px">`;
+  if (D.routes) h += `<span class="pill pT">serves ${D.routes} route${D.routes > 1 ? "s" : ""}</span>`;
+  Object.entries(D.io || {}).forEach(([k, ls]) => h += `<span class="pill pI" title="lines ${ls.join(", ")}">talks to ${esc(IO_LABEL[k] || k)}</span>`);
+  if (D.nFuncs) h += D.nTested ? `<span class="pill pT">tests call ${D.nTested} of ${D.nFuncs} functions</span>` : D.nTestFiles ? `<span class="pill pI">no test calls it directly</span>` : `<span class="pill pW">no test reaches it</span>`;
+  if (D.churn) h += `<span class="pill" style="background:#f1f3f5">changed in ${D.churn[0]} commit${D.churn[0] > 1 ? "s" : ""} · last ${new Date(D.churn[1] * 1000).toISOString().slice(0, 10)}</span>`;
+  h += `</div>`;
+  if (D.io) h += `<div class="sub" style="margin-top:4px">${Object.entries(D.io).map(([k, ls]) => esc(IO_LABEL[k] || k) + ": line" + (ls.length > 1 ? "s " : " ") + linesLinks(ls.slice(0, 6), (D.ioCount || {})[k])).join(" · ")}</div>`;
+  if (D.testFiles) h += `<div class="sub" style="margin-top:4px">Named in ${D.nTestFiles} test file${D.nTestFiles > 1 ? "s" : ""}: ${D.testFiles.map(t => `<a onclick="${goPath(t)}">${esc(t.split("/").pop())}</a>`).join(", ")}${D.nTestFiles > D.testFiles.length ? ", …" : ""}</div>`;
+  const myRoutes = DZ.entries.routes.filter(r => r.path === n.path);
+  if (myRoutes.length) h += `<h3>Ways in (${myRoutes.length})</h3><p class="sub">The framework calls these when a request arrives, so they have no callers in the code.</p>` + myRoutes.map(r => `<div class="row" onclick="${r.fn != null ? `goTo(${r.fn})` : `jumpLine(${r.line})`}"><span class="nm" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px;white-space:normal;word-break:break-all">${esc(r.label)}</span><span class="rt">${r.fn != null ? esc(N[r.fn].name) + "()" : "line " + r.line}</span></div>`).join("");
+  const parts = [];
+  (D.classes || []).forEach(c => parts.push(`<div class="row" onclick="jumpLine(${c.line})"><span class="nm">◆ ${esc(c.name)}${c.bases.length ? ` <span class="sub">extends ${esc(c.bases.join(", "))}</span>` : ""}</span><span class="rt">line ${c.line}</span></div>`));
+  if (parts.length) h += `<h3>Classes</h3>` + parts.join("");
+  if (D.models) h += `<h3>Data it defines</h3>` + D.models.map(m => `<div class="row" style="display:block" onclick="jumpLine(${m.line})"><b>${esc(m.name)}</b> <span class="sub">${esc(m.kind)}</span>${m.fields.length ? `<div class="sub" style="font-family:ui-monospace,Menlo,monospace;font-size:11px">${esc(m.fields.join(", "))}</div>` : ""}</div>`).join("");
+  if (D.nFuncs) h += `<h3>Used from outside (${D.nPublic} of ${D.nFuncs + (D.classes || []).length})</h3><p class="sub">What other code can call. Everything else is internal and safer to change.</p>` + (D.public.length ? D.public.map(([q, l, k]) => `<div class="row" onclick="jumpLine(${l})"><span class="nm">${k === "fn" ? "ƒ " + esc(q) + "()" : "◆ " + esc(q)}</span><span class="rt">line ${l}</span></div>`).join("") : `<p class="sub">Nothing is marked public. In this language that means only code in the same package or file can call it${D.routes ? ", or the framework, through its routes" : ""}.</p>`);
+  if (D.state) h += `<h3>Shared state</h3><p class="sub">Values kept at file or class level that every caller shares, so one call can change what the next one sees.</p>` + D.state.map(([nm, l]) => `<div class="row" onclick="jumpLine(${l})"><span class="nm">${esc(nm)}</span><span class="rt">line ${l}</span></div>`).join("");
+  if (D.errors) h += `<div class="sub" style="margin-top:8px">Errors: ${[D.errors[0] ? `raised or returned in ${D.errors[0]} place${D.errors[0] === 1 ? "" : "s"}` : "", D.errors[1] ? `caught in ${D.errors[1]}` : ""].filter(Boolean).join(", ")}.</div>`;
+  h += `</div>` + notesHtml(D, n.lang);
+  return h;
+}
+
+function doesHtml(n) {
+  const d = n.does || {}, calls = (out[n.id] || []).map(([b]) => N[b]).filter(x => x && x.kind === "fn" && !x.test);
+  if (!d.role && !d.ret && !d.throws && !calls.length && !n.brief) return "";
+  let h = `<div class="does"><div class="hd">What it does <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· read from the code, no AI</span></div>`;
+  if (n.brief) h += `<p>${ticks(n.brief.replace(/^runs the query /, "Runs the query `") + (n.brief.startsWith("runs the query ") ? "`" : ""))}</p>`;
+  if (d.role) h += `<p><b>When:</b> ${ticks(d.role)}</p>`;
+  if ((d.before || []).length) h += `<p><b>Before it, Spring runs:</b> ${d.before.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(its @ModelAttribute methods, on every request)</span></p>`;
+  if ((d.binders || []).length) h += `<p><b>Form fields are filtered by:</b> ${d.binders.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(@InitBinder)</span></p>`;
+  if ((d.params || []).length) h += `<p><b>Takes:</b> ${d.params.map(([p, src]) => `<code>${esc(p)}</code>${src ? ` <span class="sub">${esc(src)}</span>` : ""}`).join(", ")}</p>`;
+  if (calls.length) h += `<p><b>Calls:</b></p><ul>` + calls.slice(0, 12).map(x => `<li><a onclick="goTo(${x.id})">${esc(x.qual || x.name)}()</a>${(x.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[x.io[0]] || x.io[0])}</span>` : ""}${x.brief ? `<div class="sub">${ticks(x.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}</div>` : ""}</li>`).join("") + `</ul>`;
+  if ((d.ret || []).length) {
+    let prevCond = false;
+    h += `<p><b>Gives back:</b></p><ul>` + d.ret.map(([l, e, c]) => { const t = `<code>${esc(e)}</code> ${c ? `when <code>${esc(c)}</code>` : prevCond ? "otherwise" : ""} <a class="sub" onclick="jumpLine(${l})">line ${l}</a>`; prevCond = !!c; return `<li>${t}</li>`; }).join("") + `</ul>`;
+  }
+  if ((d.throws || []).length) h += `<p><b>Fails with:</b></p><ul>` + d.throws.map(([l, t, m]) => `<li><code>${esc(t)}</code>${m ? ` "${esc(m)}…"` : ""} <a class="sub" onclick="jumpLine(${l})">line ${l}</a></li>`).join("") + `</ul>`;
+  return h + `</div>`;
+}
+function designFn(n) {
+  const f = fileOf(n), D = DZ && f && DZ.files[f.path]; if (!D) return "";
+  let h = "";
+  if ((n.io || []).length || n.kind === "fn") {
+    h += `<div style="margin-top:6px">` + (n.io || []).map(k => `<span class="pill pI">talks to ${esc(IO_LABEL[k] || k)}</span>`).join("") + (n.kind === "fn" && !n.test && !n.status ? (n.tested ? `<span class="pill pT">a test calls it</span>` : D.nTestFiles ? `<span class="pill pI">no test calls it directly</span>` : `<span class="pill pW">no test reaches it</span>`) : "") + `</div>`;
+  }
+  return h + notesHtml(D, f.lang, n.line, n.end);
+}
 function panel() {
   if (!selected) return reviewOpen && R ? reviewPanel() : overview();
   const n = selected;
@@ -434,6 +569,7 @@ function panel() {
   h += `</div>`;
   h += `<div id="ai" class="ai"></div>`;
   h += findingsHtml(n);
+  h += n.kind === "file" ? designFile(n) : n.kind === "fn" ? doesHtml(n) + designFn(n) : "";
   if (n.kind === "fn" && n.diff && n.diff.length) h += `<h3>What the change did</h3>` + diffBlock(n.diff);
   if (n.kind === "fn" && n.status && n.status !== "D") {
     h += `<h3>Callers it can break (${(n.callers || []).length})</h3>` + ((n.callers || []).length ? grouped(n.callers.map(i => ({n: N[i], w: 1}))) : '<p class="sub">Nothing in the repository calls it (an entry point, or called by name from outside).</p>');
@@ -510,7 +646,7 @@ function explainInto(n, refresh) {
   const box = document.getElementById("ai"); if (!box || selected !== n) return;
   const title = n.status && n.kind === "fn" ? "What this change does" : "What this is";
   const head = (extra) => `<div class="hd">✦ ${title}${extra || ""}</div>`;
-  if (!LIVE) { box.innerHTML = head() + `<p class="sub">Run <code>witness-review codemap</code> to get AI explanations here.</p>`; return; }
+  if (!LIVE) { box.style.display = "none"; return; }
   const k = n.id + (refresh ? "r" : "");
   const show = d => {
     if (selected !== n) return;
@@ -538,7 +674,8 @@ function overview() {
     if (probs.length) h += `<h3>Calls that can't reach what they ask for</h3>` + probs.map(([x, f]) => `<div class="find ${esc(f.severity)}" style="cursor:pointer" onclick="goTo(${x.id})"><b>${esc(pathOf(x) || "")}</b> · line ${f.line}<br>${esc(f.text)}</div>`).join("");
     h += `<h3>Who calls whom</h3>` + [...pairs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `<div class="row"><span class="nm" style="white-space:normal">${esc(k)}</span><span class="rt">${v}</span></div>`).join("") + (pairs.size > 25 ? `<div class="sub">… ${pairs.size - 25} more pairs. Click a service to see all of its calls.</div>` : "");
   }
-  h += `<h3>Where to start</h3><p class="sub">Files the most other files depend on. Changes here travel furthest.</p>` + hubs.map(([id, set]) => rowFor(N[id], "used by " + set.size + " files")).join("");
+  h += designOverview();
+  h += `<h3>Most depended-on files</h3><p class="sub">Files the most other files depend on. Changes here travel furthest.</p>` + hubs.map(([id, set]) => rowFor(N[id], "used by " + set.size + " files")).join("");
   h += `<h3>Biggest folders</h3>` + ROOT.kids.filter(c => c.kind === "dir").sort((a, b) => b.sumLoc - a.sumLoc).map(c => rowFor(c, fmt(c.sumLoc) + " lines")).join("");
   h += `<p class="tip">Click any box to open it and see what it uses and what uses it. Press / to search.${R ? "" : " No change to review: commit something or run with --base main."}</p>`;
   P.innerHTML = h;
@@ -574,7 +711,7 @@ $("#title").textContent = DATA.root;
 document.title = DATA.root + " · code map";
 $("#stats").textContent = `${fmt(DATA.stats.files)} files · ${fmt(DATA.stats.loc)} lines · ${fmt(DATA.stats.functions)} functions`;
 $("#legend").innerHTML = (R && R.functions ? `<span><i style="background:var(--chg)"></i>changed</span><span><i style="background:var(--add)"></i>new</span><span><i style="background:var(--del)"></i>deleted</span><span><i style="background:var(--imp)"></i>calls changed code</span>` : "") +
-  `<span><b style="color:var(--use)">→</b> uses</span><span><b style="color:var(--usedby)">⇢</b> used by</span><span>ƒ function · ◆ class · ✓ test</span>`;
+  `<span><b style="color:var(--use)">→</b> uses</span><span><b style="color:var(--usedby)">⇢</b> used by</span><span>ƒ function · ◆ class · ✓ test</span><span>— a plain line means "contains": folder → file → class → function</span><span>numbers = lines of code</span>`;
 if (R && R.functions) {
   const rb = $("#reviewBtn"); rb.style.display = ""; $("#onlyBtn").style.display = "";
   const sync = () => { rb.textContent = `Review this change`; rb.classList.toggle("on", reviewOpen); $("#onlyBtn").classList.toggle("on", onlyChange); };
@@ -587,9 +724,12 @@ const searchable = N.filter(n => n.pre != null && (n.kind !== "dir" || n.kids.le
 q.addEventListener("input", () => {
   const s = q.value.trim().toLowerCase(); hi = 0;
   if (!s) { res.style.display = "none"; return; }
-  hits = searchable.filter(n => (n.qual || n.name).toLowerCase().includes(s) || (n.kind === "file" && n.path.toLowerCase().includes(s)))
+  const words = s.split(/\s+/).filter(Boolean);
+  const routeHits = routeSearch(q.value.trim());
+  const named = searchable.filter(n => { const t = ((n.qual || n.name) + " " + (n.kind === "file" ? n.path : "")).toLowerCase(); return words.every(w => t.includes(w)) || t.includes(s); })
     .sort((a, b) => ((a.name.toLowerCase() === s) ? -1 : 0) - ((b.name.toLowerCase() === s) ? -1 : 0) || (a.name.length - b.name.length)).slice(0, 40);
-  res.innerHTML = hits.map((n, i) => `<div data-i="${i}" class="${i === hi ? "on" : ""}">${n.kind === "fn" ? "ƒ" : n.kind === "class" ? "◆" : n.kind === "file" ? "▤" : "▸"} ${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : label(n))}<small>${esc(n.path || "")}</small></div>`).join("") || '<div class="sub">No match</div>';
+  hits = routeHits.concat(named).slice(0, 50);
+  res.innerHTML = hits.map((n, i) => n.route ? `<div data-i="${i}" class="${i === hi ? "on" : ""}">⇥ <span style="font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(n.route.label)}</span><small>${esc(n.id != null ? (N[n.id].qual || N[n.id].name) + "()" : n.route.path.split("/").pop())}</small></div>` : `<div data-i="${i}" class="${i === hi ? "on" : ""}">${n.kind === "fn" ? "ƒ" : n.kind === "class" ? "◆" : n.kind === "file" ? "▤" : "▸"} ${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : label(n))}<small>${esc(n.path || "")}</small></div>`).join("") || '<div class="sub">No match</div>';
   res.style.display = "block";
 });
 res.addEventListener("click", e => { const d = e.target.closest("[data-i]"); if (d) pick(+d.dataset.i); });
@@ -598,14 +738,36 @@ q.addEventListener("keydown", e => {
   if (e.key === "Enter" && hits.length) pick(hi);
   if (e.key === "Escape") { q.value = ""; res.style.display = "none"; q.blur(); }
 });
-function pick(i) { const n = hits[i]; res.style.display = "none"; q.value = ""; q.blur(); goTo(n.id); }
+function pick(i) { const n = hits[i]; res.style.display = "none"; q.value = ""; q.blur(); if (n.id != null) goTo(n.id); else { const f = byPath.get(n.route.path); if (f) goTo(f.id); } }
+// "GET /owners/1/pets/new" finds the route /owners/{ownerId}/pets/new; a partial path finds routes that start with it
+function routeSearch(text) {
+  if (!DZ || !DZ.entries.routes.length) return [];
+  const m = /^(get|post|put|delete|patch|head|options)?\s*(\S*)$/i.exec(text); if (!m || (!m[1] && !m[2].includes("/"))) return [];
+  const method = (m[1] || "").toUpperCase(), qs = m[2].replace(/^https?:\/\/[^/]+/, "").split("?")[0].split("/").filter(Boolean);
+  const wild = seg => /^[{:<*]/.test(seg);
+  const out = [];
+  DZ.entries.routes.forEach(r => {
+    const sp = r.label.indexOf(" "), rm = sp > 0 ? r.label.slice(0, sp).toUpperCase() : "", rp = (sp > 0 ? r.label.slice(sp + 1) : r.label).split("?")[0].split("/").filter(Boolean);
+    if (method && rm && rm !== method) return;
+    if (qs.length > rp.length) return;
+    let score = 0;
+    for (let i = 0; i < qs.length; i++) {
+      const a = qs[i].toLowerCase(), b = rp[i].toLowerCase(), last = i === qs.length - 1;
+      if (a === b) score += 2; else if (wild(b)) score += 1; else if (last && b.startsWith(a)) score += 1; else return;
+    }
+    out.push({route: r, id: r.fn, score: score + (qs.length === rp.length ? 3 : 0)});
+  });
+  return out.sort((a, b) => b.score - a.score).slice(0, 20);
+}
 document.addEventListener("keydown", e => {
   if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); }
   if (e.key === "Escape" && document.activeElement !== q) { selected = null; draw(); panel(); }
 });
 
+$("#homeBtn").onclick = () => { selected = null; reviewOpen = false; draw(); panel(); };
 draw(); panel();
 if (!saved) fit(); else apply();
+{ const m = /#open=([^&]+)/.exec(location.hash); if (m) { const f = byPath.get(decodeURIComponent(m[1])); if (f) setTimeout(() => goTo(f.id), 50); } }
 window.addEventListener("resize", () => apply());
 if (LIVE && DATA.stamp) setInterval(() => fetch("/stamp").then(r => r.text()).then(s => { if (s.trim() && s.trim() !== DATA.stamp) { persist(); location.reload(); } }).catch(() => {}), 2000);
 </script>
