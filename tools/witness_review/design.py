@@ -194,6 +194,13 @@ NOTES = [
     (JV | KT, "jv-initbinder", r"^\s*@InitBinder\b", "@InitBinder",
      "Runs before form fields are copied into objects. `setAllowedFields` limits which fields a request may set, so "
      "a field missing from that list is silently ignored.", True, None),
+    (JV | KT, "jv-body", r"@ResponseBody\b|@RestController\b", "Returns data, not a page",
+     "With `@ResponseBody` (or in a `@RestController`) the returned object is sent back as data, usually JSON, "
+     "instead of being the name of a page template.", False, None),
+    (JV | KT, "jv-cache", r"@Cacheable\b|@CacheEvict\b|@CachePut\b", "Cached results",
+     "`@Cacheable` keeps what the method returns: later calls with the same arguments get the saved value and the "
+     "method (and its query) doesn't run. Changes in the database won't show until the cache is cleared.", True,
+     None),
     (JV | KT, "jv-tx", r"@Transactional\b", "@Transactional", "Runs the method inside a database transaction that is "
      "rolled back on an unchecked exception. It works through a proxy, so calling the method from inside the same "
      "class skips the transaction.", True, None),
@@ -1133,6 +1140,14 @@ def function_facts(lang, lines, f, routes_here, class_methods):
         out["role"] = "A test fixture: tests that name it as a parameter get what it returns."
     elif re.search(r"@property", deco):
         out["role"] = "Runs whenever the attribute is read."
+    tags = []
+    for rx, tag in ((r"@Cacheable\b", "cached: repeat calls skip it"), (r"@Transactional\b", "runs in a transaction"),
+                    (r"@Async\b", "runs in the background"), (r"@ResponseBody\b", "returns data, not a page"),
+                    (r"@Valid\b", "checks @Valid input first")):
+        if re.search(rx, deco + "\n" + sig):
+            tags.append(tag)
+    if tags:
+        out["tags"] = tags
     # inputs
     m = re.search(r"\((.*)\)", sig)
     params = []

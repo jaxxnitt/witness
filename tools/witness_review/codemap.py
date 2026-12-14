@@ -145,7 +145,7 @@ def _import_tokens(text):
 _SCAN_CACHE = {}
 
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 
 def _cache_path(root):

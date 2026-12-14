@@ -336,7 +336,7 @@ class _P:
         s = re.sub(r"^(this|self|\$this)(\.|->)", "", s)
         parts = re.split(r"\.|->|::", s)
         s = ".".join(parts[-2:]) if len(parts) > 1 else s
-        return short(s + "()", 32) if s else None
+        return short(s + "()", 120) if s else None  # long names stay whole: a cut name links to nothing
 
     def cond_text(self, n):
         c = n.child_by_field_name("condition") or n.child_by_field_name("value") or n.child_by_field_name("subject")

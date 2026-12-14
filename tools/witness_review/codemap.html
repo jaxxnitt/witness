@@ -537,10 +537,11 @@ function doesHtml(n) {
   let h = `<div class="does"><div class="hd">What it does <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· read from the code, no AI</span></div>`;
   if (n.brief) h += `<p>${ticks(n.brief.replace(/^runs the query /, "Runs the query `") + (n.brief.startsWith("runs the query ") ? "`" : ""))}</p>`;
   if (d.role) h += `<p><b>When:</b> ${ticks(d.role)}</p>`;
+  if ((d.tags || []).length) h += `<p>${d.tags.map(t => `<span class="pill pI">${esc(t)}</span>`).join("")}</p>`;
   if ((d.before || []).length) h += `<p><b>Before it, Spring runs:</b> ${d.before.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(its @ModelAttribute methods, on every request)</span></p>`;
   if ((d.binders || []).length) h += `<p><b>Form fields are filtered by:</b> ${d.binders.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(@InitBinder)</span></p>`;
   if ((d.params || []).length) h += `<p><b>Takes:</b> ${d.params.map(([p, src]) => `<code>${esc(p)}</code>${src ? ` <span class="sub">${esc(src)}</span>` : ""}`).join(", ")}</p>`;
-  if (calls.length) h += `<p><b>Calls:</b></p><ul>` + calls.slice(0, 12).map(x => `<li><a onclick="goTo(${x.id})">${esc(x.qual || x.name)}()</a>${(x.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[x.io[0]] || x.io[0])}</span>` : ""}${x.brief ? `<div class="sub">${ticks(x.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}</div>` : ""}</li>`).join("") + `</ul>`;
+  if (calls.length) h += `<p><b>Calls:</b></p><ul>` + calls.slice(0, 12).map(x => `<li><a onclick="goTo(${x.id})">${esc(x.qual || x.name)}()</a>${(x.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[x.io[0]] || x.io[0])}</span>` : ""}${((x.does || {}).tags || []).map(t => ` <span class="pill pI">${esc(t)}</span>`).join("")}${x.brief ? `<div class="sub">${ticks(x.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}</div>` : ""}</li>`).join("") + `</ul>`;
   if ((d.ret || []).length) {
     let prevCond = false;
     h += `<p><b>Gives back:</b></p><ul>` + d.ret.map(([l, e, c]) => { const t = `<code>${esc(e)}</code> ${c ? `when <code>${esc(c)}</code>` : prevCond ? "otherwise" : ""} <a class="sub" onclick="jumpLine(${l})">line ${l}</a>`; prevCond = !!c; return `<li>${t}</li>`; }).join("") + `</ul>`;
