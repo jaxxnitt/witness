@@ -87,8 +87,11 @@ INSECURE = re.compile(
     r"(verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED|"
     r"CURLOPT_SSL_VERIFY(PEER|HOST)\s*,\s*(0|false)|TrustAll|ALLOW_ALL_HOSTNAME|setHostnameVerifier|@csrf_exempt|"
     r"csrf\(\)\.disable\(\)|\.permitAll\(\)|@PermitAll|Access-Control-Allow-Origin[\"']?\s*[:,]\s*[\"']\*|"
-    r"cors\(\s*\)|DEBUG\s*=\s*True|allowAll|chmod\s+(-R\s+)?777|md5\(|sha1\(|Math\.random\(\).*(token|secret|password))",
+    r"cors\(\s*\)|DEBUG\s*=\s*True|allowAll|chmod\s+(-R\s+)?777|Math\.random\(\).*(token|secret|password))",
     re.I)
+# md5/sha1 are weak only where they protect something; as a cache key or a content id they're fine
+WEAK_HASH = re.compile(r"\b(md5|sha1)\(", re.I)
+PROTECTS = re.compile(r"passw|secret|token|signature|\bsign|hmac|salt|credential|\bauth|session|nonce", re.I)
 AUTH_WORDS = re.compile(
     r"(authori[sz]|authenticat|permission|isAdmin|is_admin|hasRole|has_role|requireAuth|require_auth|login_required|"
     r"csrf|verify_?token|verifyToken|checkAccess|check_access|@PreAuthorize|@Secured|@RolesAllowed|ensure_auth|"
@@ -141,6 +144,10 @@ def line_detectors(fc, out):
                                        "New code uses %s (%s): %s. Can any part of it come from user input?" % (what, cwe, code(s))))
                     break
             m = INSECURE.search(t)
+            if not m:
+                w = WEAK_HASH.search(t)
+                if w and PROTECTS.search(t) and "usedforsecurity=False" not in t:
+                    m = w
             if m and not in_string(t, m):
                 out.append(finding("D-S3", "high", path, ln, "Security setting weakened: %s. Is this meant for production?" % code(s)))
         if fc.is_migration or MIGRATION.search(path):

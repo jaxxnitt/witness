@@ -298,6 +298,13 @@ class PrecisionTest(unittest.TestCase):
         head = {"app/net.py": "import requests\n\ndef get(url):\n    return requests.get(url, verify=False)\n"}
         self.assertIn("D-S3", detectors(review(base, head)))
 
+    def test_weak_hash_only_where_it_protects_something(self):
+        base = {"app/h.py": "import hashlib\n"}
+        key = {"app/h.py": "import hashlib\n\ndef key(body):\n    return hashlib.sha1(body.encode()).hexdigest()\n"}
+        pw = {"app/h.py": "import hashlib\n\ndef store(password):\n    return hashlib.md5(password.encode()).hexdigest()\n"}
+        self.assertNotIn("D-S3", detectors(review(base, key)))
+        self.assertIn("D-S3", detectors(review(base, pw)))
+
 
 class GateTest(unittest.TestCase):
     """The pre-commit hook and CI gate: staged mode, exit status, annotations, hook install."""
