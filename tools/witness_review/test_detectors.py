@@ -1429,6 +1429,9 @@ class ProofsTest(unittest.TestCase):
     def fake(self, claims, test):
         def ask(root, prompt, system=None, model=None, **kw):
             from witness_review import proofs
+            if system == proofs.REVIEW_SYSTEM:
+                return {"text": json.dumps({"bugs": [dict(c, file=c.get("file", "app/pricing.py"))
+                                                     for c in claims]}), "cost": 0.01}
             return {"text": json.dumps(claims if system == proofs.PROPOSE_SYSTEM else test), "cost": 0.01}
         return ask
 

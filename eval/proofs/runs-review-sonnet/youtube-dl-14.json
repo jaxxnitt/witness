@@ -1,0 +1,108 @@
+{
+ "case": "youtube-dl-14",
+ "fixed": "84213ea8d41d5fe1608333a16ac578dccdf9a915",
+ "truth": [
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_description",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters`**\n\n**Behaviour changed:**\n- Parameter `video_id` removed\n- Parameter `webpage` removed\n- No longer returns `(self._extract_chapters_from_json(webpage, video_id, duration)`\n- Now returns `None` when `not chapter_lines`\n- Now returns `None` when `not description`\n- Now returns `chapters`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::3dece094",
+    "risk": 50
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1690,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._real_extract`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract::7ce2bc99",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0208
+  },
+  "diffs": [],
+  "seconds": 10.3,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1745,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters`**\n\n**Behaviour changed:**\n- New parameter `webpage`\n- New parameter `video_id`\n- No longer returns `None` when `not chapter_lines`\n- No longer returns `None` when `not description`\n- No longer returns `chapters`\n- Now returns `(self._extract_chapters_from_json(webpage, video_id, duration)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_extract_chapters(webpage, description,\u2026`: `if not description \u2192 return None`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::4dd6e233",
+    "risk": 150
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters_from_json`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json::c87eeb73",
+    "risk": 20
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1684,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters_from_json.chapter_time`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time::219688b8",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `YoutubeIE._extract_chapters_from_json` \u00b7 A video whose watch_next_response JSON chapters list has an entry lacking a valid int timeRangeStartMillis, e.g. chapters_list[1] missing, so chapter_time(chapters_list[next_num]) returns None for the next chapter: The previous chapter gets end_time None and is silently skipped with `continue`, dropping a valid chapter. Also, if duration is None (video_\n\n**Also worth a look:**\n- `youtube_dl/extractor/youtube.py:1749` **`YoutubeIE._real_extract`**\n\n**Not verified by any test:** `YoutubeIE._extract_chapters_from_json`, `YoutubeIE._extract_chapters_from_json.chapter_time`, `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "youtube_dl/extractor/youtube.py",
+     "line": 1685,
+     "trigger": "A video whose watch_next_response JSON chapters list has an entry lacking a valid int timeRangeStartMillis, e.g. chapters_list[1] missing, so chapter_time(chapters_list[next_num]) returns None for the next chapter",
+     "consequence": "The previous chapter gets end_time None and is silently skipped with `continue`, dropping a valid chapter. Also, if duration is None (video_duration unavailable), the last chapter is dropped as well.",
+     "expect": "Skip only the malformed chapter, or fall back to duration for end_time, instead of dropping the neighbouring valid chapter.",
+     "symbols": [
+      "_extract_chapters_from_json",
+      "chapter_time",
+      "duration"
+     ],
+     "reached_from": "youtube_dl/extractor/youtube.py:2384",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "test/test_youtube_chapters_malformed.py",
+       "content": "import json\nimport unittest\n\nfrom youtube_dl.extractor.youtube import YoutubeIE\n\n\nclass TestYoutubeChaptersMalformed(unittest.TestCase):\n    def test_malformed_chapter_does_not_drop_neighbour(self):\n        chapters_list = [\n            {'chapterRenderer': {'title': {'simpleText': 'Intro'}, 'timeRangeStartMillis': 0}},\n            {'chapterRenderer': {'title': {'simpleText': 'Broken'}}},\n            {'chapterRenderer': {'title': {'simpleText': 'Main'}, 'timeRangeStartMillis': 60000}},\n        ]\n        response = {'playerOverlays': {'playerOverlayRenderer': {'decoratedPlayerBarRenderer': {'decoratedPlayerBarRenderer': {'playerBar': {'chapteredPlayerBarRenderer': {'chapters': chapters_list}}}}}}}\n        player_args = {'watch_next_response': json.dumps(response)}\n        webpage = 'RELATED_PLAYER_ARGS\": %s\\n' % json.dumps(player_args)\n        chapters = YoutubeIE()._extract_chapters_from_json(webpage, 'test', 120) or []\n        self.assertIn(0.0, [c['start_time'] for c in chapters])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "esponse\": \"{\\\\\"playerOverlays\\\\\": {\\\\\"playerOverlayRenderer\\\\\": {\\\\\"decoratedPlay... {\\\\\"chapterRenderer\\\\\": {\\\\\"title\\\\\": {\\\\\"simpleText\\\\\": \\\\\"Main\\\\\"}, \\\\\"timeRangeStartMillis\\\\\": 60000}}]}}}}}}}\"}\\n'\nname = 'player args', default = '{}', fatal = True, flags = 0, group = None\n\n    def _search_regex(self, pattern, string, name, default=NO_DEFAULT, fatal=True, flags=0, group=None):\n        \"\"\"\n        Perform a regex search on the given string, using a single or a list of\n        patterns returning the first matching group.\n        In case of failure return a default value or raise a WARNING or a\n        RegexNotFoundError, depending on fatal, specifying the field name.\n        \"\"\"\n        if isinstance(pattern, (str, compat_str, compiled_regex_type)):\n            mobj = re.search(pattern, string, flags)\n        else:\n            for p in pattern:\n                mobj = re.search(p, string, flags)\n                if mobj:\n                    break\n    \n>       if not self._downloader.params.get('no_color') and compat_os_name != 'nt' and sys.stderr.isatty():\nE       AttributeError: 'NoneType' object has no attribute 'params'\n\nyoutube_dl/extractor/common.py:991: AttributeError\n=========================== short test summary info ============================\nFAILED test/test_youtube_chapters_malformed.py::TestYoutubeChaptersMalformed::test_malformed_chapter_does_not_drop_neighbour\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.46s\n",
+      "cost": 0.0017,
+      "verdict": "fails"
+     },
+     "function": "YoutubeIE._extract_chapters_from_json"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.026
+  },
+  "diffs": [],
+  "seconds": 10.3,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\nwitness: youtube_dl/extractor/youtube.py:1685 fails ()\n"
+ }
+}

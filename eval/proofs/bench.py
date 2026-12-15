@@ -106,8 +106,9 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--cases", nargs="+", required=True, help="project:first-last")
     ap.add_argument("--ai", action="store_true")
+    ap.add_argument("--out", help="folder name under eval/proofs (default runs or runs-ai)")
     a = ap.parse_args()
-    runs = os.path.join(HERE, "runs" + ("-ai" if a.ai else ""))
+    runs = os.path.join(HERE, a.out or "runs" + ("-ai" if a.ai else ""))
     os.makedirs(runs, exist_ok=True)
     for spec in a.cases:
         proj, rng = spec.split(":")

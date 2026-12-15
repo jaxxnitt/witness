@@ -22,39 +22,79 @@ def _hits(dirn):
     return hits, fps
 
 
-def _baseline_note():
-    """The same PRs reviewed the plain way: a strong model reads the diff and lists bugs (runs-baseline)."""
-    if not os.path.isdir(os.path.join(HERE, "runs-baseline")):
-        return []
-    wit, wfp = _hits("runs-ai")
-    hit, cases, off, onbug, clean_f, clean_prs, cost = set(), 0, 0, 0, 0, 0, 0.0
-    for f in glob.glob(os.path.join(HERE, "runs-baseline", "*.json")):
+def _alone(dirn):
+    """A plain AI review: (cases, caught, off-target, reported, bugs on clean PRs, clean PRs flagged, cost)."""
+    c = dict(cases=0, caught=0, off=0, reported=0, clean=0, clean_prs=0, cost=0.0)
+    for f in glob.glob(os.path.join(HERE, dirn, "*.json")):
         d = json.load(open(f))
         truth = {t.split("::")[-1] for t in d.get("truth", [])}
         if d.get("error") or not truth:
             continue
-        cases += 1
         on = lambda fn: bool(fn) and (fn in truth or fn.split(".")[-1] in truth)  # noqa: E731
         bb, cb = (d.get("bug") or {}).get("bugs") or [], (d.get("clean") or {}).get("bugs") or []
-        if any(on(x.get("function")) for x in bb):
-            hit.add(d["case"])
-        onbug += len(bb)
-        off += sum(1 for x in bb if not on(x.get("function")))
-        clean_f += len(cb)
-        clean_prs += bool(cb)
-        cost += (d.get("bug") or {}).get("cost", 0) + (d.get("clean") or {}).get("cost", 0)
-    model = json.load(open(glob.glob(os.path.join(HERE, "runs-baseline", "*.json"))[0])).get("model", "")
-    return ["## Compared with a plain AI review", "",
-            "`runs-baseline`: %s reads each diff (30 lines of context) and lists bugs, the way AI review bots "
-            "work at heart. Same PRs, same scoring." % model, "",
-            "| | Witness | Plain AI review |", "|---|---:|---:|",
-            "| Bugs caught (of %d) | %d | %d |" % (cases, len(wit), len(hit)),
-            "| Caught only by this one | %d | %d |" % (len(wit - hit), len(hit - wit)),
-            "| Bugs reported on clean PRs (false alarms) | %d | %d (on %d PRs) |" % (wfp, clean_f, clean_prs),
-            "| Bugs reported on bug PRs that aren't the bug | 0 | %d of %d |" % (off, onbug),
-            "| Each reported bug comes with a failing test or a run | yes | no |",
-            "| AI cost for all reviews | see above | $%.2f |" % cost, "",
-            "Caveat: these bugs come from old, public projects that the model may have seen, and each bug PR "
+        c["cases"] += 1
+        c["caught"] += any(on(x.get("function")) for x in bb)
+        c["off"] += sum(1 for x in bb if not on(x.get("function")))
+        c["reported"] += len(bb)
+        c["clean"] += len(cb)
+        c["clean_prs"] += bool(cb)
+        c["cost"] += (d.get("bug") or {}).get("cost", 0) + (d.get("clean") or {}).get("cost", 0)
+    return c
+
+
+def _with(dirn):
+    """Witness with an AI reviewer: proven (inline) and shown at all, and what reached clean PRs."""
+    c = dict(cases=0, proven=0, shown=0, off=0, clean_proven=0, clean_shown=0, cost=0.0)
+    for f in glob.glob(os.path.join(HERE, dirn, "*.json")):
+        d = json.load(open(f))
+        truth = {t.split("::")[-1] for t in d.get("truth", [])}
+        if d.get("error") or not truth:
+            continue
+        on = lambda fn: bool(fn) and (fn in truth or fn.split(".")[-1] in truth)  # noqa: E731
+        b, cl = d["bug"], d["clean"]
+        ba, ca = b.get("ai") or {}, cl.get("ai") or {}
+        sure = [x["function"] for x in (b.get("diffs") or []) + (ba.get("proven") or [])]
+        maybe = [x["function"] for k in ("edges", "unproven") for x in ba.get(k) or []]
+        c["cases"] += 1
+        c["proven"] += any(on(x) for x in sure)
+        c["shown"] += any(on(x) for x in sure + maybe)
+        c["off"] += sum(1 for x in ba.get("proven") or [] if not on(x["function"]))
+        c["clean_proven"] += len(ca.get("proven") or [])
+        c["clean_shown"] += bool(sum(len(ca.get(k) or []) for k in ("proven", "edges", "unproven", "loose")))
+        c["cost"] += (ba.get("cost") or 0) + (ca.get("cost") or 0)
+    return c
+
+
+def _baseline_note():
+    """Each model alone (runs-baseline*) against the same model with Witness (runs-review-*)."""
+    cols = [(m, "runs-baseline" + ("" if m == "Sonnet" else "-" + m.lower()), "runs-review-" + m.lower())
+            for m in ("Sonnet", "Opus")]
+    cols = [x for x in cols if os.path.isdir(os.path.join(HERE, x[1])) and os.path.isdir(os.path.join(HERE, x[2]))]
+    if not cols:
+        return []
+    A = {m: _alone(a) for m, a, _ in cols}
+    W = {m: _with(w) for m, _, w in cols}
+    head = "| | " + " | ".join("%s alone | %s + Witness" % (m, m) for m, _, _ in cols) + " |"
+    row = lambda name, f: "| %s | %s |" % (name, " | ".join("%s | %s" % f(m) for m, _, _ in cols))  # noqa: E731
+    n = A[cols[0][0]]["cases"]
+    return ["## A model alone vs the same model with Witness", "",
+            "*Alone*: the model reads each diff (30 lines of context) and lists bugs, the way AI review bots work "
+            "at heart (`eval/proofs/baseline.py`). *With Witness*: the same model gets the diff plus Witness's facts "
+            "(callers, tests, behaviour changes) and proposes bugs. Witness runs code to prove them: proven bugs are "
+            "posted on the line, and unproven ones go in the summary, marked as unproven. Same %d bugs, same scoring." % n, "",
+            head, "|---|" + "---:|" * (2 * len(cols)),
+            row("Bugs shown to the reviewer", lambda m: (A[m]["caught"], W[m]["shown"])),
+            row("…proven by a test or a run, posted on the line", lambda m: ("—", W[m]["proven"])),
+            row("Reported bugs that aren't the bug", lambda m: ("%d of %d" % (A[m]["off"], A[m]["reported"]),
+                                                               "%d proven" % W[m]["off"])),
+            row("Bugs claimed on correct changes", lambda m: ("%d (on %d PRs)" % (A[m]["clean"], A[m]["clean_prs"]),
+                                                              "%d proven, %d PRs with an unproven note" % (
+                                                                  W[m]["clean_proven"], W[m]["clean_shown"]))),
+            row("AI cost, all %d reviews" % (2 * n), lambda m: ("$%.2f" % A[m]["cost"], "$%.2f" % W[m]["cost"])),
+            "",
+            "The one proven bug on a correct change (Opus, youtube-dl-7) is real: that upstream fix turns the valid "
+            "JavaScript string `\"a\\\\'\"` into invalid JSON, and `json.loads` fails on it.", "",
+            "Caveat: these bugs come from old, public projects that the models may have seen, and each bug PR "
             "undoes a known fix, which is easier to spot than a new bug.", ""]
 
 

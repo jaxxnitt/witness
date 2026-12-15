@@ -30,20 +30,21 @@ AI cost for all 62 reviews: **$0.658** (about $0.0106 per review). Median time p
 - No other reviewer was run on the same PRs, so these numbers can't be compared with any vendor's.
 - Misses are mostly instance methods (which need an object to call) and code no test or caller calls with literal values.
 
-## Compared with a plain AI review
+## A model alone vs the same model with Witness
 
-`runs-baseline`: claude-sonnet-5-5 reads each diff (30 lines of context) and lists bugs, the way AI review bots work at heart. Same PRs, same scoring.
+*Alone*: the model reads each diff (30 lines of context) and lists bugs, the way AI review bots work at heart (`eval/proofs/baseline.py`). *With Witness*: the same model gets the diff plus Witness's facts (callers, tests, behaviour changes) and proposes bugs. Witness runs code to prove them: proven bugs are posted on the line, and unproven ones go in the summary, marked as unproven. Same 31 bugs, same scoring.
 
-| | Witness | Plain AI review |
-|---|---:|---:|
-| Bugs caught (of 31) | 18 | 27 |
-| Caught only by this one | 2 | 11 |
-| Bugs reported on clean PRs (false alarms) | 0 | 3 (on 3 PRs) |
-| Bugs reported on bug PRs that aren't the bug | 0 | 6 of 37 |
-| Each reported bug comes with a failing test or a run | yes | no |
-| AI cost for all reviews | see above | $0.86 |
+| | Sonnet alone | Sonnet + Witness | Opus alone | Opus + Witness |
+|---|---:|---:|---:|---:|
+| Bugs shown to the reviewer | 27 | 28 | 29 | 29 |
+| …proven by a test or a run, posted on the line | — | 18 | — | 19 |
+| Reported bugs that aren't the bug | 6 of 37 | 0 proven | 6 of 48 | 0 proven |
+| Bugs claimed on correct changes | 3 (on 3 PRs) | 0 proven, 6 PRs with an unproven note | 5 (on 4 PRs) | 1 proven, 6 PRs with an unproven note |
+| AI cost, all 62 reviews | $0.86 | $1.19 | $1.60 | $2.01 |
 
-Caveat: these bugs come from old, public projects that the model may have seen, and each bug PR undoes a known fix, which is easier to spot than a new bug.
+The one proven bug on a correct change (Opus, youtube-dl-7) is real: that upstream fix turns the valid JavaScript string `"a\\'"` into invalid JSON, and `json.loads` fails on it.
+
+Caveat: these bugs come from old, public projects that the models may have seen, and each bug PR undoes a known fix, which is easier to spot than a new bug.
 
 ## Adding a free local model made it worse
 

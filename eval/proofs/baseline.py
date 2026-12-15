@@ -62,7 +62,7 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--cases", nargs="+", required=True)
     a = ap.parse_args()
-    runs = os.path.join(HERE, "runs-baseline")
+    runs = os.path.join(HERE, os.environ.get("BASELINE_OUT", "runs-baseline"))
     os.makedirs(runs, exist_ok=True)
     for spec in a.cases:
         proj, rng = spec.split(":")

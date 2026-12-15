@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-4",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.format_meter"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_tqdm.py",
+    "line": 323,
+    "issue": "Removing the `if total:` guard makes `total *= unit_scale` raise a TypeError when total is None (unknown total, or reset to None by the n > total sanity check).",
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "cost": 0.0189
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0167
+ }
+}

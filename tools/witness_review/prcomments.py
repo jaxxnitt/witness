@@ -295,7 +295,8 @@ def _plain(ai):
     """The AI results without the graph objects, for --json."""
     if not ai:
         return None
-    strip = lambda cl: {k: v for k, v in cl.items() if k != "fn"} | {"function": cl["fn"]["name"]}  # noqa: E731
+    strip = lambda cl: {k: v for k, v in cl.items() if k != "fn"} | (  # noqa: E731
+        {"function": cl["fn"]["name"]} if "fn" in cl else {})
     return {k: ([strip(c) for c in v] if isinstance(v, list) else v) for k, v in ai.items()}
 
 
@@ -371,6 +372,13 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S.append("\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or "
                  "test passes these, so they're not posted as bugs):")
         S += ["- `%s` · %s: %s" % (e["fn"]["name"], e["trigger"], e["consequence"][:140]) for e in ai["edges"]]
+    if ai and (ai["unproven"][1:] or ai.get("loose")):
+        S.append("\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running "
+                 "code; check them yourself):")
+        S += ["- `%s:%s` · %s" % (u["fn"]["path"], u.get("line"), str(u.get("consequence"))[:160])
+              for u in ai["unproven"][1:]]
+        S += ["- `%s:%s` · %s" % (u.get("file"), u.get("line"), str(u.get("consequence") or u.get("issue"))[:160])
+              for u in ai.get("loose") or []]
     if rest:
         S.append("\n**Also worth a look:**")
         S += ["- `%s:%d` %s" % (c["path"], c["line"], c["body"].split("\n")[0][:160]) for c in rest]

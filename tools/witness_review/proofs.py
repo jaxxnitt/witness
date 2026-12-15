@@ -21,7 +21,7 @@ from . import codemap as C
 from . import explain as X
 
 K = 5            # functions sent to the AI
-MAX_CLAIMS = 3   # claims we try to prove
+MAX_CLAIMS = 4   # claims we try to prove
 TRIES = 2        # attempts at a working test per claim
 # A cheap model proposes and writes tests: a wrong guess costs little, because nothing is posted as a bug unless
 # a test proves it. The stronger model is used only when the cheap one's test won't run.
@@ -52,6 +52,24 @@ per function, or [] when you see no bug.
 
 Be strict about reached_from: a caller that only passes a variable through does not count unless you can see where
 the value comes from. A bug that needs an input nothing passes is still worth reporting, with reached_from 'none'."""
+
+# The reviewer: a strong model reads the whole diff, with the facts Witness read from the code, and proposes bugs.
+# What it proposes is proven or demoted by Witness, never posted on its word alone.
+REVIEWER = os.environ.get("WITNESS_REVIEW_REVIEWER", "claude-sonnet-5-5")
+REVIEW_SYSTEM = """You are an expert code reviewer. Find the real bugs this pull request introduces: logic errors,
+wrong behaviour, crashes, regressions, broken callers. Not style, naming, performance or suggestions.
+Witness read facts from the whole repository (who calls each changed function, which tests reach it, how its
+behaviour changed); use them, they are exact.
+
+Answer with JSON only: {"bugs": [
+ {"file": "<path>", "line": <line number in the new version>,
+  "trigger": "<a concrete input or situation, e.g. discount(100, 'SAVE10')>",
+  "consequence": "<what goes wrong, concretely>",
+  "expect": "<what correct code would do for that input>",
+  "symbols": ["<every function, class or variable name your claim relies on>"],
+  "reached_from": "<a 'path:line' that calls this code with that input, or 'entry' if the code receives outside
+   input directly, or 'none'>"}]}
+Use an empty list if the change looks correct."""
 
 TEST_SYSTEM = """You write one small automated test that proves or disproves a suspected bug. The test must call the
 code with the claim's trigger and assert the expected (correct) behaviour, so it FAILS if the bug is real and PASSES
@@ -170,6 +188,47 @@ def propose(ctx, fs, ask=X.ask, model=None):
             c["fn"] = fs[k]
             out.append(c)
     return out, None, r.get("cost") or 0
+
+
+def _facts_text(ctx):
+    out = []
+    for f in ctx["facts"]:
+        bits = ["%s `%s` (%s:%d)" % ({"A": "new", "M": "changed", "D": "removed"}.get(f["status"], f["status"]),
+                                      f["name"], f["path"], f["line"])]
+        if f["behaviour"]:
+            bits.append("behaviour: " + "; ".join(map(str, f["behaviour"]))[:300])
+        if f["outside"]:
+            g = ctx["g"]
+            bits.append("called from outside this PR: " + ", ".join(
+                "%s:%s" % (g.nodes[c]["path"], ln) for c, ln in f["outside"][:4]))
+        bits.append("tests reaching it: %d" % (len(f["tests"]) + len(f["routeTests"])) if f["tests"] or f["routeTests"]
+                    else "no test reaches it")
+        out.append("- " + " · ".join(bits))
+    return "\n".join(out)
+
+
+def review_propose(ctx, ask=X.ask, model=None):
+    """One call: the reviewer reads the diff plus Witness's facts. Each bug is tied to the changed function its line
+    falls in; bugs outside every changed function are kept apart (shown, never proven)."""
+    diff = C.git(ctx["root"], "diff", "-U30", ctx["base"], "--")
+    prompt = "FACTS WITNESS READ FROM THE CODE:\n%s\n\nPULL REQUEST DIFF:\n%s" % (_facts_text(ctx), diff[:150000])
+    r = ask(ctx["root"], prompt, system=REVIEW_SYSTEM, model=model or REVIEWER)
+    if r.get("error"):
+        return [], [], r["error"], 0
+    j = _json(r.get("text"))
+    bugs = j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []
+    claims, loose = [], []
+    for b in bugs or []:
+        if not isinstance(b, dict):
+            continue
+        ln = _int(b.get("line"))
+        f = next((f for f in ctx["facts"] if f["path"] == b.get("file") and
+                  ctx["g"].nodes[f["id"]]["line"] <= ln <= ctx["g"].nodes[f["id"]]["end"]), None)
+        if f:
+            claims.append(dict(b, fn=f))
+        else:
+            loose.append(b)
+    return claims, loose, None, r.get("cost") or 0
 
 
 # ---- 3. check --------------------------------------------------------------------------------------
@@ -346,6 +405,9 @@ def prove(ctx, claim, ask=X.ask, run=_run):
                 if writers[attempt] == LOCAL:  # a weak test proves nothing either way: let a hosted model try
                     continue
                 return dict(last, verdict="not proven", why="the test passes on this change")
+            why = _wrong_failure(ctx, claim, out)
+            if why:
+                return dict(last, verdict="not proven", why=why)
             if f["status"] == "A":
                 return dict(last, verdict="fails")  # new code: no base to compare with
             if wt is None:
@@ -366,6 +428,28 @@ def prove(ctx, claim, ask=X.ask, run=_run):
         if wt:
             C.git(root, "worktree", "remove", "--force", wt)
             shutil.rmtree(wt, ignore_errors=True)
+
+
+EXC = re.compile(r"\b([A-Z]\w*(?:Error|Exception))\b")
+
+
+def _wrong_failure(ctx, claim, out):
+    """Why a failing test still proves nothing, or None. The failure must be the one the claim predicted (a claim
+    that names an exception must see it raised), and an error the change raises on purpose is not a bug."""
+    said = set(EXC.findall(str(claim.get("consequence") or ""))) - {"AssertionError"}
+    seen = set(EXC.findall(out)) - {"AssertionError", "DeprecationWarning"}
+    if said and seen and not (said & seen):  # it crashed, but with another error than the claim predicted
+        return "the test failed, but not with %s as claimed" % "/".join(sorted(said))
+    added = [ln[1:] for ln in C.git(ctx["root"], "diff", "-U0", ctx["base"], "--", claim["fn"]["path"]).splitlines()
+             if ln.startswith("+") and not ln.startswith("+++")]
+    for m in re.finditer(r"\b([A-Z]\w*(?:Error|Exception))\b:? ?([^\n]{0,60})", out):
+        exc, msg = m.group(1), m.group(2).strip()
+        for i, ln in enumerate(added):
+            if re.search(r"\braise\s+%s\b|\bthrow\s+new\s+%s\b" % (exc, exc), ln):
+                near = " ".join(added[i:i + 3])
+                if not msg or msg[:20].strip("'\" ") in near:
+                    return "the change raises %s on purpose" % exc
+    return None
 
 
 def _with_file(root, path, content, fn):
@@ -390,9 +474,19 @@ def _with_file(root, path, content, fn):
 
 def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=()):
     """{'proven': [claim+proof], 'unproven': [claim+why], 'cost'} for the change in ctx."""
-    claims, cost, dropped = [], 0, []
+    claims, cost, dropped, loose = [], 0, [], []
     fs = triage(ctx, skip=skip)
-    if fs:
+    if REVIEWER and ctx["facts"]:
+        cs, loose, err, cost = review_propose(ctx, ask)
+        if err:
+            log("witness: AI unavailable: %s" % err)
+            return {"proven": [], "edges": [], "unproven": [], "dropped": [], "loose": [], "cost": cost, "error": err}
+        for cl in cs:
+            if cl["fn"]["id"] in skip:  # already shown by running both versions
+                continue
+            ok, why = check(ctx, cl)
+            (claims if ok else dropped).append(cl if ok else dict(cl, why=why))
+    elif fs:
         cs, err, c = propose(ctx, fs, ask)
         cost += c
         if LOCAL and not err:  # a second, free proposer: more claims, all still have to be proven
@@ -424,7 +518,8 @@ def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=()):
             (proven if p["verdict"] in ("regression", "fails") else unproven).append(dict(cl, proof=p))
         log("witness: %s:%s %s (%s)" % (cl["fn"]["path"], cl.get("line"), p["verdict"], p.get("why", "")))
     unproven += [dict(cl, proof={"verdict": "not tried"}) for cl in claims[MAX_CLAIMS:]]
-    return {"proven": proven, "edges": edges, "unproven": unproven, "dropped": dropped, "cost": round(cost, 4)}
+    return {"proven": proven, "edges": edges, "unproven": unproven, "dropped": dropped, "loose": loose,
+            "cost": round(cost, 4)}
 
 
 FENCE = {".py": "python", ".java": "java", ".kt": "kotlin", ".go": "go", ".ts": "ts", ".js": "js"}

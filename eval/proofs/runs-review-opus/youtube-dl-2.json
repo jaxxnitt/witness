@@ -1,0 +1,84 @@
+{
+ "case": "youtube-dl-2",
+ "fixed": "9d6ac71c27b1dfb662c795ef598dbfd0286682da",
+ "truth": [
+  "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2010,
+    "side": "RIGHT",
+    "body": "**`InfoExtractor._parse_mpd_formats`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::6322afbd",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `InfoExtractor._parse_mpd_formats` \u00b7 An MPD manifest with no mpd_id where two Representations share the same @id but are different streams. The spec allows this: Representation @id need not be unique within a Period (issues #15111, #13919). Example: two AdaptationSets each containing Representation id=\"1\", one video and one audio, or two different bitrates.: The second Representation is merged into the first format dict through `existing_format.update(f)` instead of being added as its own format.\n\n**Not verified by any test:** `InfoExtractor._parse_mpd_formats`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "youtube_dl/extractor/common.py",
+     "line": 2011,
+     "trigger": "An MPD manifest with no mpd_id where two Representations share the same @id but are different streams. The spec allows this: Representation @id need not be unique within a Period (issues #15111, #13919). Example: two AdaptationSets each containing Representation id=\"1\", one video and one audio, or two different bitrates.",
+     "consequence": "The second Representation is merged into the first format dict through `existing_format.update(f)` instead of being added as its own format. The first stream's url, fragments, codecs, bitrate and dimensions are overwritten, so one format is silently lost and the remaining entry describes the wrong stream. Before this PR, each Representation became its own format entry.",
+     "expect": "Each Representation should produce a separate entry in `formats`, as the previous code did with `full_info = formats_dict.get(...).copy(); full_info.update(f); formats.append(full_info)`.",
+     "symbols": [
+      "InfoExtractor._parse_mpd_formats",
+      "existing_format",
+      "representation_id",
+      "formats",
+      "formats_dict",
+      "full_info"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "test/test_mpd_duplicate_representation_ids.py",
+       "content": "#!/usr/bin/env python\n# -*- coding: utf-8 -*-\n\nfrom __future__ import unicode_literals\n\nimport sys\nimport os\nimport unittest\n\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.compat import compat_etree_fromstring\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass TestMpdDuplicateRepresentationIds(unittest.TestCase):\n    def test_representations_with_same_id_in_different_adaptation_sets(self):\n        mpd = compat_etree_fromstring(b'''<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\">\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"1\" bandwidth=\"1000000\" width=\"640\" height=\"360\">\n        <BaseURL>video.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n    <AdaptationSet mimeType=\"audio/mp4\">\n      <Representation id=\"1\" bandwidth=\"128000\">\n        <BaseURL>audio.m4a</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>''')\n        ie = InfoExtractor(FakeYDL())\n        formats = ie._parse_mpd_formats(mpd)\n        self.assertEqual(len(formats), 2)\n        self.assertEqual(sorted(f['url'] for f in formats), ['audio.m4a', 'video.mp4'])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "etree_fromstring(b'''<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\">\n      <Period>\n        <AdaptationSet mimeType=\"video/mp4\">\n          <Representation id=\"1\" bandwidth=\"1000000\" width=\"640\" height=\"360\">\n            <BaseURL>video.mp4</BaseURL>\n          </Representation>\n        </AdaptationSet>\n        <AdaptationSet mimeType=\"audio/mp4\">\n          <Representation id=\"1\" bandwidth=\"128000\">\n            <BaseURL>audio.m4a</BaseURL>\n          </Representation>\n        </AdaptationSet>\n      </Period>\n    </MPD>''')\n            ie = InfoExtractor(FakeYDL())\n            formats = ie._parse_mpd_formats(mpd)\n>           self.assertEqual(len(formats), 2)\nE           AssertionError: 1 != 2\n\ntest/test_mpd_duplicate_representation_ids.py:35: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_mpd_duplicate_representation_ids.py::TestMpdDuplicateRepresentationIds::test_representations_with_same_id_in_different_adaptation_sets\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 warning in 0.37s\n",
+      "cost": 0.0038,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <tmp>/witness-base-c489ht0u/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.34s\n"
+     },
+     "function": "InfoExtractor._parse_mpd_formats"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0377
+  },
+  "diffs": [],
+  "seconds": 9.4,
+  "log": "witness: _parse_mpd_formats: no literal calls to start from\nwitness: youtube_dl/extractor/common.py:2011 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2010,
+    "side": "RIGHT",
+    "body": "**`InfoExtractor._parse_mpd_formats`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::6322afbd",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `InfoExtractor._parse_mpd_formats`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0248
+  },
+  "diffs": [],
+  "seconds": 8.3,
+  "log": "witness: _parse_mpd_formats: no literal calls to start from\n"
+ }
+}

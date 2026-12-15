@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-5",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_tqdm.py",
+    "line": 755,
+    "issue": "The disabled early-return path no longer sets self.total (and total is no longer computed before it), so accessing .total or calling __len__ on a disabled tqdm raises AttributeError, which is a regression.",
+    "function": "tqdm.__init__"
+   }
+  ],
+  "cost": 0.0204
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0188
+ }
+}

@@ -1,0 +1,169 @@
+{
+ "case": "tqdm-9",
+ "fixed": "d877c1dfb4739852105f7b967a8fceb869ac5042",
+ "truth": [
+  "tqdm/_tqdm.py::format_sizeof",
+  "tqdm/_tqdm.py::tqdm.__init__",
+  "tqdm/_tqdm.py::tqdm.__iter__",
+  "tqdm/_tqdm.py::tqdm.__len__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `format_sizeof` (Witness ran both versions, no AI): for `format_meter(1, 9999, 1, unit_scale=True)`, the old code returns `'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'` and this change returns `'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:52. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs. `format_meter` calls `format_sizeof`, which is what this change touched.",
+    "key": "tqdm/_tqdm.py::format_sizeof::diff::9314ae40",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 9.995 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "tqdm/_tqdm.py::format_sizeof::4fd43ae1",
+    "risk": 150
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 362,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `tqdm.__len__` \u00b7 len(tqdm(total=100)) with iterable=None: Raises TypeError: object of type 'NoneType' has no len(), where it used to return the total.\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 363,
+     "trigger": "len(tqdm(total=100)) with iterable=None",
+     "consequence": "Raises TypeError: object of type 'NoneType' has no len(), where it used to return the total.",
+     "expect": "return self.total (100)",
+     "symbols": [
+      "tqdm.__len__",
+      "tqdm.iterable",
+      "tqdm.total"
+     ],
+     "reached_from": "none",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_tqdm_len.py",
+       "content": "from __future__ import unicode_literals\n\nfrom tqdm import tqdm\n\n\ndef test_len_without_iterable():\n    progressbar = tqdm(total=100)\n    assert len(progressbar) == 100\n    progressbar.close()\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n__________________________ test_len_without_iterable ___________________________\n\n    def test_len_without_iterable():\n        progressbar = tqdm(total=100)\n>       assert len(progressbar) == 100\n\ntqdm/tests/tests_tqdm_len.py:8: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <tqdm._tqdm.tqdm object at 0x108b4e460>\n\n    def __len__(self):\n>       return len(self.iterable)\nE       TypeError: object of type 'NoneType' has no len()\n\ntqdm/_tqdm.py:363: TypeError\n----------------------------- Captured stderr call -----------------------------\n\n  0%|          | 0/100 [00:00<?, ?it/s]\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_tqdm_len.py::test_len_without_iterable - TypeError: o...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.0007,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "tqdm.__len__"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0474
+  },
+  "diffs": [
+   {
+    "call": "format_meter(1, 9999, 1, unit_scale=True)",
+    "before": [
+     "ok",
+     "'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "after": [
+     "ok",
+     "'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "how": "called like this at tqdm/tests/tests_tqdm.py:52",
+    "tried": 60,
+    "via": "format_meter",
+    "function": "format_sizeof"
+   }
+  ],
+  "seconds": 0.9,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:363 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `format_sizeof` (Witness ran both versions, no AI): for `format_meter(1, 9999, 1, unit_scale=True)`, the old code returns `'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'` and this change returns `'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:52. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs. `format_meter` calls `format_sizeof`, which is what this change touched.",
+    "key": "tqdm/_tqdm.py::format_sizeof::diff::ff8838b4",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 10.0 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "tqdm/_tqdm.py::format_sizeof::349c5a61",
+    "risk": 150
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 362,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `tqdm/_tqdm.py:362` \u2753 **Possible bug, not proven** in `tqdm.__len__`: `if self.iterable` evaluates the truth value of a multi-element numpy array, which raises `ValueError: The tru\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 362,
+     "trigger": "len(tqdm(numpy.array([1, 2, 3])))",
+     "consequence": "`if self.iterable` evaluates the truth value of a multi-element numpy array, which raises `ValueError: The truth value of an array with more than one element is ambiguous`. Before this change the same call returned 3.",
+     "expect": "Return 3. The check should be `self.iterable is not None` rather than a truthiness test.",
+     "symbols": [
+      "tqdm.__len__",
+      "tqdm.iterable",
+      "tqdm.total"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0007
+     },
+     "function": "tqdm.__len__"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.05
+  },
+  "diffs": [
+   {
+    "call": "format_meter(1, 9999, 1, unit_scale=True)",
+    "before": [
+     "ok",
+     "'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "after": [
+     "ok",
+     "'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "how": "called like this at tqdm/tests/tests_tqdm.py:52",
+    "tried": 60,
+    "via": "format_meter",
+    "function": "format_sizeof"
+   }
+  ],
+  "seconds": 0.6,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:362 not proven (no test written)\n"
+ }
+}

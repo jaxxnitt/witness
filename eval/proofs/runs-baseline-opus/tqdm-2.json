@@ -1,0 +1,35 @@
+{
+ "case": "tqdm-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tqdm/std.py::tqdm.format_meter",
+  "tqdm/utils.py::disp_trim"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/std.py",
+    "line": 490,
+    "issue": "When ncols is falsy the function no longer returns `res`, so format_meter returns None for bars with a total and no ncols.",
+    "function": "tqdm.format_meter"
+   },
+   {
+    "file": "tqdm/std.py",
+    "line": 508,
+    "issue": "When ncols is falsy with a user bar_format and no total, the function falls through and returns None instead of `res`.",
+    "function": "tqdm.format_meter"
+   },
+   {
+    "file": "tqdm/utils.py",
+    "line": 365,
+    "issue": "A reset code is now always appended, even when the trimmed string already ends with \\033[0m, which duplicates the reset sequence.",
+    "function": "disp_trim"
+   }
+  ],
+  "cost": 0.0268
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0258
+ }
+}

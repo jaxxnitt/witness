@@ -1,0 +1,28 @@
+{
+ "case": "youtube-dl-20",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::get_elements_by_attribute"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 367,
+    "issue": "Removing the empty alternative from the attribute group means attributes without a value (e.g. `<input disabled id=\"x\">`) no longer match, so elements that have boolean attributes before the target attribute are silently skipped.",
+    "function": "get_elements_by_attribute"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 369,
+    "issue": "Same regression for attributes after the target: a valueless attribute such as `<div class=\"foo\" hidden>` now makes the element fail to match.",
+    "function": "get_elements_by_attribute"
+   }
+  ],
+  "cost": 0.0213
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0176
+ }
+}

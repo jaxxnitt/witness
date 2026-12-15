@@ -1,0 +1,137 @@
+{
+ "case": "tqdm-3",
+ "fixed": "73962a47026dd980ac0758820efc9c41cbf938e0",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__bool__",
+  "tqdm/_tqdm.py::tqdm.__nonzero__"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0
+  },
+  "diffs": [],
+  "seconds": 0.6,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 950,
+    "side": "RIGHT",
+    "body": "**`tqdm.__bool__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__bool__::c2bca1e3",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 958,
+    "side": "RIGHT",
+    "body": "**`tqdm.__nonzero__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__nonzero__::47aed86f",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 951,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.__bool__`: When `disable=True`, `__init__` returns early before `self.total` is assigned. `__bool__` then reads `self.total` and raises AttributeError. Before this change, `bool(bar)` was always True. when bool(tqdm(iterable=None, disable=True)), or `if pbar:` on a disabled bar. Witness couldn't prove this with a test (the change raises TypeError on purpose), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.__bool__::q::e1d5d2cc",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `tqdm.__bool__` \u00b7 pbar = tqdm(total=0) or tqdm([]); if pbar: pbar.close(): The bar is now falsy, so `if pbar:` checks skip cleanup or updates. This is a behaviour regression from the previous always-truthy objects.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `tqdm/_tqdm.py:953` \u00b7 Raises TypeError. Existing code like `if pbar:` or `pbar or default` used to treat any bar as truthy and now crashes.\n\n**Not verified by any test:** `tqdm.__bool__`, `tqdm.__nonzero__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 952,
+     "trigger": "pbar = tqdm(total=0) or tqdm([]); if pbar: pbar.close()",
+     "consequence": "The bar is now falsy, so `if pbar:` checks skip cleanup or updates. This is a behaviour regression from the previous always-truthy objects.",
+     "expect": "Existence checks on a bar object still succeed.",
+     "symbols": [
+      "tqdm.__bool__"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_bool.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_bool_zero_total_bar_is_truthy():\n    pbar = tqdm(total=0)\n    try:\n        assert bool(pbar) is True\n    finally:\n        pbar.close()\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n______________________ test_bool_zero_total_bar_is_truthy ______________________\n\n    def test_bool_zero_total_bar_is_truthy():\n        pbar = tqdm(total=0)\n        try:\n>           assert bool(pbar) is True\nE           assert False is True\nE            +  where False = bool(0it [00:00, ?it/s])\n\ntqdm/tests/tests_bool.py:7: AssertionError\n----------------------------- Captured stderr call -----------------------------\n\n0it [00:00, ?it/s]\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_bool.py::test_bool_zero_total_bar_is_truthy - assert ...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0008,
+      "verdict": "fails"
+     },
+     "function": "tqdm.__bool__"
+    }
+   ],
+   "unproven": [
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 951,
+     "trigger": "bool(tqdm(iterable=None, disable=True)), or `if pbar:` on a disabled bar",
+     "consequence": "When `disable=True`, `__init__` returns early before `self.total` is assigned. `__bool__` then reads `self.total` and raises AttributeError. Before this change, `bool(bar)` was always True.",
+     "expect": "Return a sensible truth value (or True, as before) without crashing on disabled bars.",
+     "symbols": [
+      "tqdm.__bool__",
+      "tqdm.__init__",
+      "total",
+      "disable"
+     ],
+     "reached_from": "entry",
+     "reach": "named None",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_bool.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_bool_disabled_no_crash():\n    assert bool(tqdm(iterable=None, disable=True)) is True\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n_________________________ test_bool_disabled_no_crash __________________________\n\n    def test_bool_disabled_no_crash():\n>       assert bool(tqdm(iterable=None, disable=True)) is True\n\ntqdm/tests/tests_bool.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <[AttributeError(\"'tqdm' object has no attribute 'dynamic_ncols'\") raised in repr()] tqdm object at 0x109fd9040>\n\n    def __bool__(self):\n        if self.total is not None:\n            return self.total > 0\n        if self.iterable is None:\n>           raise TypeError('Boolean cast is undefined'\n                            ' for tqdm objects that have no iterable or total')\nE           TypeError: Boolean cast is undefined for tqdm objects that have no iterable or total\n\ntqdm/_tqdm.py:954: TypeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_bool.py::test_bool_disabled_no_crash - TypeError: Boo...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0005,
+      "verdict": "not proven",
+      "why": "the change raises TypeError on purpose"
+     },
+     "function": "tqdm.__bool__"
+    },
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 953,
+     "trigger": "pbar = tqdm(); if pbar: ... (a manual bar with no total and no iterable)",
+     "consequence": "Raises TypeError. Existing code like `if pbar:` or `pbar or default` used to treat any bar as truthy and now crashes.",
+     "expect": "Remain truthy, as before, instead of raising.",
+     "symbols": [
+      "tqdm.__bool__",
+      "tqdm.__nonzero__"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_bool.py",
+       "content": "import io\n\nfrom tqdm import tqdm\n\n\ndef test_bool_manual_bar_without_total_or_iterable():\n    fp = io.StringIO()\n    pbar = tqdm(file=fp)\n    try:\n        assert bool(pbar) is True\n    finally:\n        pbar.close()\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n________________ test_bool_manual_bar_without_total_or_iterable ________________\n\n    def test_bool_manual_bar_without_total_or_iterable():\n        fp = io.StringIO()\n        pbar = tqdm(file=fp)\n        try:\n>           assert bool(pbar) is True\n\ntqdm/tests/tests_bool.py:10: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = 0it [00:00, ?it/s]\n\n    def __bool__(self):\n        if self.total is not None:\n            return self.total > 0\n        if self.iterable is None:\n>           raise TypeError('Boolean cast is undefined'\n                            ' for tqdm objects that have no iterable or total')\nE           TypeError: Boolean cast is undefined for tqdm objects that have no iterable or total\n\ntqdm/_tqdm.py:954: TypeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_bool.py::test_bool_manual_bar_without_total_or_iterable\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0148,
+      "verdict": "not proven",
+      "why": "the change raises TypeError on purpose"
+     },
+     "function": "tqdm.__bool__"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0526
+  },
+  "diffs": [],
+  "seconds": 1.4,
+  "log": "witness: tqdm/_tqdm.py:951 not proven (the change raises TypeError on purpose)\nwitness: tqdm/_tqdm.py:953 not proven (the change raises TypeError on purpose)\nwitness: tqdm/_tqdm.py:952 fails ()\n"
+ }
+}
