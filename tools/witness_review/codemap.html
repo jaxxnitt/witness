@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code map</title>
+<style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e3e0;--chg:#e8590c;--add:#2f9e44;--del:#c92a2a;--imp:#e0a800;--sel:#1c7ed6;--use:#1c7ed6;--usedby:#9c36b5;--svc:#e8590c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+#top{height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+#top h1{font-size:15px;margin:0;font-weight:650}
+#top .stats{color:var(--mute);font-size:12px}
+#search{margin-left:auto;position:relative}
+#search input{width:min(280px,22vw);padding:6px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;background:var(--bg)}
+#results{position:absolute;right:0;top:34px;width:420px;max-height:60vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);display:none;z-index:20}
+#results div{padding:6px 10px;cursor:pointer;display:flex;gap:8px}
+#results div:hover,#results div.on{background:#eef4ff}
+#results small{color:var(--mute);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font:inherit;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f0f0ee}.btn.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+#main{position:absolute;top:48px;left:0;right:0;bottom:0;display:flex}
+#stage{flex:1;position:relative;overflow:hidden;cursor:grab}
+#stage.drag{cursor:grabbing}
+svg{width:100%;height:100%;display:block;user-select:none}
+#zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:6px}
+#legend{position:absolute;left:12px;top:10px;font-size:11px;color:var(--mute);background:rgba(255,255,255,.85);padding:6px 9px;border-radius:7px;border:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap;max-width:70%}
+#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+#panel{width:clamp(300px,38vw,480px);border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 40px}
+#panel h2{font-size:16px;margin:0 0 2px;word-break:break-all}
+#panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:18px 0 6px}
+.sub{color:var(--mute);font-size:12px}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;font-weight:600;margin-right:4px}
+.pA{background:#e6f4ea;color:var(--add)}.pM{background:#fdeee4;color:var(--chg)}.pD{background:#fde8e8;color:var(--del)}
+.pI{background:#fff6d6;color:#8a6a00}.pT{background:#eef4ff;color:#1c5fb8}.pW{background:#fde8e8;color:var(--del)}
+.row{display:flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:6px;cursor:pointer}
+.row:hover{background:#f3f3f0}
+.row .nm{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .rt{margin-left:auto;color:var(--mute);font-size:11.5px;white-space:nowrap}
+.file{font-size:12px;color:var(--mute);margin:10px 0 2px;font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+pre.code{margin:6px 0;background:#fbfbfa;border:1px solid var(--line);border-radius:7px;font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:520px;padding:6px 0}
+pre.code span{display:block;padding:0 10px;white-space:pre}
+pre.code span b{display:inline-block;width:38px;color:#aaa;font-weight:400;user-select:none}
+pre.code .a{background:#e6f4ea}.pre.code .r{background:#fde8e8}
+pre.code .r{background:#fde8e8}pre.code .h{color:#888;background:#f3f3f0}
+pre.code .f{background:#fff1f0;box-shadow:inset 3px 0 var(--del)}
+.find{border-left:3px solid var(--del);background:#fff7f7;padding:6px 9px;margin:6px 0;border-radius:0 6px 6px 0;font-size:12.5px}
+.find.medium,.find.low{border-color:var(--imp);background:#fffbea}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.big{font-size:22px;font-weight:650}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card span{display:block;font-size:11.5px;color:var(--mute)}
+.warn{color:var(--del)}
+.tip{color:var(--mute);font-size:12px;margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.ai{margin:14px 0 4px;border:1px solid #dbe4ff;background:#f5f8ff;border-radius:9px;padding:10px 12px;font-size:13px}
+.ai .hd{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#4c6ef5;font-weight:650;text-transform:uppercase;letter-spacing:.04em}
+.ai .hd button{margin-left:auto;font-size:11px;padding:2px 8px}
+.ai p{margin:6px 0}.ai ul{margin:4px 0 6px;padding-left:18px}.ai li{margin:2px 0}
+.ai code{font:11.5px ui-monospace,Menlo,monospace;background:#e7edff;padding:0 4px;border-radius:4px}
+.ai .meta{color:var(--mute);font-size:11px;margin-top:6px}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid #bac8ff;border-top-color:#4c6ef5;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+pre.code span.nt{white-space:normal;background:#eef3ff;color:#2f4aa8;font-family:-apple-system,system-ui,sans-serif;font-size:12px;padding:4px 10px 4px 10px;border-top:1px solid #dbe4ff;margin-top:2px}
+pre.code span.nt b{color:#7b8fd6;width:auto;margin-right:8px;font-size:10.5px}
+pre.code span.nt.w{background:#fff1f0;color:#b42318;border-color:#ffd6d3}
+h3.ch{display:flex;align-items:center}h3.ch .lb{margin-left:auto;text-transform:none;letter-spacing:0;font-size:11.5px;padding:3px 9px;color:#4c6ef5;border-color:#dbe4ff}
+g.n{cursor:pointer}
+g.n text{font-size:13px;dominant-baseline:central}
+g.n .sz{font-size:10.5px;fill:#8a8a8f}
+g.dim{opacity:.28}
+.dep{fill:none;stroke-width:1.8;opacity:.75}
+.dep.u{stroke:var(--use)}.dep.b{stroke:var(--usedby);stroke-dasharray:5 4}.dep.x{stroke:var(--svc);stroke-dasharray:none}
+.row.ct{display:block}.row.ct .sub{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svc{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--svc);margin-right:6px}
+.deplabel{font-size:10.5px;font-weight:600}
+.does{margin:14px 0 4px;border:1px solid var(--line);background:#fafafa;border-radius:9px;padding:10px 12px;font-size:13px}.does .hd{font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:#495057}.does p{margin:6px 0}.does ul{margin:2px 0 6px;padding-left:18px}.does li{margin:3px 0}.does a{cursor:pointer;text-decoration:underline dotted}.does code{font:11.5px ui-monospace,Menlo,monospace;background:#eef0f3;padding:0 4px;border-radius:4px}
+.flow{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0;font-size:12.5px}
+.flow .st{display:inline-block;font:11.5px ui-monospace,Menlo,monospace;background:#f1f3f5;border-radius:5px;padding:1px 6px;margin:3px 0;cursor:pointer}
+.flow .st:hover{background:#e7f0ff}.flow .ar{color:var(--mute);margin:0 4px}.flow .pt{font-family:-apple-system,system-ui,sans-serif;font-size:10.5px;color:var(--svc)}
+.rn{border-left:3px solid #91a7ff;background:#f5f7ff;padding:6px 9px;margin:6px 0;border-radius:0 6px 6px 0;font-size:12.5px}
+.rn.w{border-color:var(--imp);background:#fffbea}.rn .ln{color:var(--mute);font-size:11.5px;margin-left:8px}
+.rn a,.dz a{cursor:pointer;text-decoration:underline dotted}
+.rn code,.dz code,.sub code{word-break:break-all;font:11.5px ui-monospace,Menlo,monospace;background:#eef0f3;padding:0 4px;border-radius:4px}
+.chip{display:inline-block;font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0;background:#fff}
+pre.code span.flash{background:#fff3bf}
+pre.code span.rnl b{box-shadow:inset -3px 0 #91a7ff}pre.code span.rnl.w b{box-shadow:inset -3px 0 var(--imp)}
+svg.layers{margin:6px 0 4px;height:auto;max-width:440px}svg.layers text{font-size:11.5px}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1 id="title">Code map</h1>
+  <span class="stats" id="stats"></span>
+  <button class="btn" id="homeBtn" title="The design of the whole codebase">How it's built</button>
+  <button class="btn" id="reviewBtn" style="display:none"></button>
+  <button class="btn" id="onlyBtn" style="display:none" title="Hide everything the change does not touch">Only the change</button>
+  <div id="search"><input id="q" placeholder="Find a file or function  ( / )" autocomplete="off"><div id="results"></div></div>
+</div>
+<div id="main">
+  <div id="stage">
+    <svg id="svg"><defs>
+      <marker id="au" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1c7ed6"/></marker>
+      <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#9c36b5"/></marker>
+    </defs><g id="world"><g id="links"></g><g id="deps"></g><g id="nodes"></g></g></svg>
+    <div id="legend"></div>
+    <div id="zoom"><button class="btn" id="zin">+</button><button class="btn" id="zout">−</button><button class="btn" id="fit">Fit</button><button class="btn" id="collapse">Collapse all</button><button class="btn" id="arrows" title="Which arrows to draw for the selected box"></button></div>
+  </div>
+  <div id="panel"></div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const LIVE = /*__LIVE__*/false;
+const N = DATA.nodes, R = DATA.review;
+// the page gets a compact copy: restore ids, kinds, inherited paths and quals
+const KIND = {d: "dir", f: "file", c: "class", m: "fn"};
+N.forEach((n, i) => { n.id = i; n.kind = KIND[n.kind] || n.kind; if (n.path == null && n.parent != null) n.path = N[n.parent].path; if ((n.kind === "fn" || n.kind === "class") && n.qual == null) n.qual = n.name; });
+DATA.sources = DATA.sources || {};
+const srcPending = {};
+const COLORS = ["#3b5bdb","#7048e8","#0c8599","#ae3ec9","#1971c2","#5f3dc4","#0b7285","#862e9c","#364fc7","#495057"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const keyOf = n => n.kind + "|" + (n.path || "") + "|" + (n.qual || n.name);
+const fmt = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + "k" : String(v);
+
+// ---- tree ---------------------------------------------------------------------------------
+N.forEach(n => { n.kids = []; });
+const ROOT = N.find(n => n.parent == null);
+N.forEach(n => { if (n.parent != null) N[n.parent].kids.push(n); });
+const order = {dir: 0, file: 1, class: 2, fn: 2};
+N.forEach(n => n.kids.sort((a, b) => order[a.kind] - order[b.kind] || (a.line || 0) - (b.line || 0) || a.name.localeCompare(b.name)));
+// fold folder chains with one child folder: src/main/java/dev
+function fold(n) {
+  n.kids.forEach(fold);
+  n.kids = n.kids.map(c => {
+    while (c.kind === "dir" && c.kids.length === 1 && c.kids[0].kind === "dir") {
+      const g = c.kids[0]; g.label = (c.label || c.name) + "/" + (g.label || g.name); g.parent = c.parent; c.folded = g.id; c = g;
+    }
+    return c;
+  });
+  n.kids.forEach(c => c.parent = n.id);
+}
+fold(ROOT);
+let clock = 0;
+(function dfs(n, depth) {
+  n.pre = clock++; n.depth = depth;
+  n.sumLoc = n.kind === "file" ? (n.loc || 0) : n.kind === "dir" ? 0 : (n.loc || 0);
+  n.nChanged = (n.status && n.kind !== "dir") ? 1 : 0;
+  n.nFind = (n.findings || []).length; n.nImpact = n.impact ? 1 : 0;
+  n.kids.forEach(c => { dfs(c, depth + 1); if (n.kind === "dir") n.sumLoc += c.sumLoc; n.nChanged += c.nChanged; n.nFind += c.nFind; n.nImpact += c.nImpact; });
+  n.post = clock++;
+})(ROOT, 0);
+const inside = (x, s) => x.pre >= s.pre && x.post <= s.post;
+ROOT.kids.forEach((c, i) => { (function paint(n) { n.color = COLORS[i % COLORS.length]; n.kids.forEach(paint); })(c); });
+ROOT.color = "#1d1d1f";
+const byKey = {}; N.forEach(n => byKey[keyOf(n)] = n);
+const out = {}, inc = {};
+DATA.edges.forEach(([a, b, w, x]) => { (out[a] = out[a] || []).push([b, w, x]); (inc[b] = inc[b] || []).push([a, w, x]); });
+// contracts between services (workspace maps): HTTP routes, gRPC methods, messages
+const CT = DATA.contracts || [], CK = {};
+CT.forEach(c => { (CK[c.a + ">" + c.b] = CK[c.a + ">" + c.b] || []).push(c); });
+function realNode(id) { let n = N[id]; while (n.folded != null) n = N[n.folded]; return n; } // folded chains point to the deepest
+function fileOf(n) { while (n && n.kind !== "file") n = n.parent != null ? N[n.parent] : null; return n; }
+
+// ---- state --------------------------------------------------------------------------------
+let expanded = new Set([ROOT.id]), selected = null, onlyChange = false, reviewOpen = !!(R && R.functions);
+let T = {x: 0, y: 0, k: 1};
+function expandTo(n) { let p = n.parent; while (p != null) { expanded.add(p); p = N[p].parent; } }
+const saved = LIVE ? JSON.parse(sessionStorage.getItem("codemap") || "null") : null;
+if (saved) {
+  saved.exp.forEach(k => byKey[k] && expanded.add(byKey[k].id));
+  if (saved.sel && byKey[saved.sel]) selected = byKey[saved.sel];
+  T = saved.T; onlyChange = saved.only; reviewOpen = saved.rev;
+} else if (R && R.functions) {
+  N.forEach(n => { if (n.status && n.kind === "file") expandTo(n); });
+} else {
+  ROOT.kids.forEach(c => { if (ROOT.kids.length <= 6 && c.kind === "dir") expanded.add(c.id); });
+}
+function persist() {
+  if (!LIVE) return;
+  sessionStorage.setItem("codemap", JSON.stringify({exp: [...expanded].map(i => keyOf(N[i])), sel: selected && keyOf(selected), T, only: onlyChange, rev: reviewOpen}));
+}
+
+// ---- layout -------------------------------------------------------------------------------
+const ctx = document.createElement("canvas").getContext("2d");
+function textW(s, bold) { ctx.font = (bold ? "600 " : "") + "13px -apple-system,system-ui,sans-serif"; return ctx.measureText(s).width; }
+const ROW = 30, GAP = 46;
+function relevant(n) { return !onlyChange || n.nChanged > 0 || n.nImpact > 0 || n === ROOT; }
+function visKids(n) { return expanded.has(n.id) ? n.kids.filter(relevant) : []; }
+function label(n) { return n.label || n.name; }
+function sizeText(n) {
+  if (n.kind === "dir") return fmt(n.sumLoc) + " lines";
+  if (n.kind === "file") return fmt(n.loc || 0);
+  return n.loc ? n.loc + "" : "";
+}
+let vis = [];
+function layout() {
+  vis = [];
+  const measure = n => {
+    n.lab = (n.kind === "fn" ? label(n) + "()" : label(n));
+    n.w = textW(n.lab, n.depth <= 1) + 30 + (n.kind !== "fn" ? textW(sizeText(n)) * .82 + 8 : 0) + (n.kids.length ? 10 : 0);
+    n.h = n.depth === 0 ? 40 : n.depth === 1 ? 30 : 24;
+  };
+  const leaves = n => { const k = visKids(n); n.leaf = k.length ? k.reduce((s, c) => s + leaves(c), 0) : 1; return n.leaf; };
+  measure(ROOT); leaves(ROOT);
+  ROOT.x = 0; ROOT.y = 0; ROOT.side = 0; vis.push(ROOT);
+  const top = visKids(ROOT), total = top.reduce((s, c) => s + c.leaf, 0);
+  let acc = 0; const right = [], left = [];
+  top.forEach(c => { (acc < total / 2 ? right : left).push(c); acc += c.leaf; });
+  if (!left.length && right.length > 1) left.push(right.pop());
+  const place = (list, side) => {
+    let y = 0;
+    const rec = (n, parent) => {
+      measure(n); n.side = side;
+      n.x = side > 0 ? parent.x + parent.w / 2 * (parent === ROOT ? 1 : 1) + GAP + n.w / 2 : parent.x - parent.w / 2 - GAP - n.w / 2;
+      if (parent !== ROOT && side > 0) n.x = parent.x + parent.w / 2 + GAP + n.w / 2;
+      vis.push(n);
+      const k = visKids(n);
+      if (!k.length) { n.y = y; y += ROW + (n.depth === 1 ? 8 : 0); return; }
+      k.forEach(c => rec(c, n));
+      n.y = (k[0].y + k[k.length - 1].y) / 2;
+    };
+    list.forEach(c => { rec(c, ROOT); y += 14; });
+    const mid = (y - 14 - ROW) / 2;
+    vis.filter(n => n.side === side).forEach(n => n.y -= mid);
+  };
+  place(right, 1); place(left, -1);
+}
+
+// ---- drawing ------------------------------------------------------------------------------
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const statusColor = {A: "var(--add)", M: "var(--chg)", D: "var(--del)"};
+function draw() {
+  layout();
+  const links = $("#links"), nodes = $("#nodes");
+  links.innerHTML = ""; nodes.innerHTML = "";
+  const focus = selected && arrowMode !== "off" ? new Set(depTargets().map(d => d.n.id)) : null;
+  vis.forEach(n => {
+    if (n.parent == null) return;
+    const p = N[n.parent];
+    const x1 = n.side > 0 ? p.x + p.w / 2 : p.x - p.w / 2, x2 = n.side > 0 ? n.x - n.w / 2 : n.x + n.w / 2, mx = (x1 + x2) / 2;
+    el("path", {d: `M${x1},${p.y}C${mx},${p.y} ${mx},${n.y} ${x2},${n.y}`, fill: "none", stroke: n.color, "stroke-width": Math.max(1.3, 4.5 - n.depth), opacity: .55}, links);
+  });
+  vis.forEach(n => {
+    const g = el("g", {class: "n", transform: `translate(${n.x - n.w / 2},${n.y - n.h / 2})`}, nodes);
+    if (selected && focus && !focus.has(n.id) && n !== selected && !inside(n, selected) && !inside(selected, n)) g.classList.add("dim");
+    const isRoot = n === ROOT, d1 = n.depth === 1;
+    const fill = isRoot ? "#1d1d1f" : d1 ? n.color : "#fff";
+    const rect = el("rect", {width: n.w, height: n.h, rx: n.h / 2, fill, stroke: isRoot ? "#1d1d1f" : n.color, "stroke-width": d1 || isRoot ? 0 : 1.2, "stroke-opacity": .55}, g);
+    if (n.impact && !n.status) { rect.setAttribute("stroke", "var(--imp)"); rect.setAttribute("stroke-width", 2.2); rect.setAttribute("stroke-dasharray", "4 3"); rect.setAttribute("stroke-opacity", 1); }
+    if (n.status) { rect.setAttribute("stroke", statusColor[n.status]); rect.setAttribute("stroke-width", 2.4); rect.setAttribute("stroke-opacity", 1); if (!d1 && !isRoot) rect.setAttribute("fill", n.status === "A" ? "#effaf1" : n.status === "D" ? "#fff0f0" : "#fff4ec"); }
+    if (n === selected) el("rect", {x: -4, y: -4, width: n.w + 8, height: n.h + 8, rx: n.h / 2 + 4, fill: "none", stroke: "var(--sel)", "stroke-width": 2.5}, g);
+    const tc = isRoot || d1 ? "#fff" : "#1d1d1f";
+    let x = 12;
+    const icon = n.kind === "dir" ? (n.kids.length ? (expanded.has(n.id) ? "▾" : "▸") : "·") : n.kind === "file" ? (n.test ? "✓" : "▤") : n.kind === "class" ? "◆" : (n.test ? "✓" : "ƒ");
+    el("text", {x, y: n.h / 2, fill: isRoot || d1 ? "rgba(255,255,255,.8)" : n.test ? "#2b8a3e" : n.color, "font-size": 11}, g).textContent = icon;
+    x += 14;
+    const t = el("text", {x, y: n.h / 2, fill: tc, "font-weight": isRoot || d1 ? 600 : 400}, g);
+    t.textContent = n.lab;
+    if (n.status === "D") t.setAttribute("text-decoration", "line-through");
+    x += textW(n.lab, isRoot || d1) + 6;
+    if (n.kind !== "fn") { const s = el("text", {x, y: n.h / 2 + 1, class: "sz"}, g); s.textContent = sizeText(n); if (isRoot || d1) s.setAttribute("fill", "rgba(255,255,255,.7)"); }
+    // badges on the right
+    let bx = n.w + 6;
+    const collapsed = !expanded.has(n.id) && n.kids.length;
+    if (n.nFind && (collapsed || (n.findings || []).length)) { const c = collapsed ? n.nFind : n.findings.length; badge(g, bx, n.h, c + (c === 1 ? " finding" : " findings"), "var(--del)", "#fff"); bx += textW(c + " findings") * .8 + 18; }
+    if (collapsed && n.nChanged) { badge(g, bx, n.h, n.nChanged + " changed", "var(--chg)", "#fff"); bx += textW(n.nChanged + " changed") * .8 + 18; }
+    if (n.kind === "fn" && n.status && n.status !== "D" && !(n.reachedBy || []).length && !n.test) badge(g, bx, n.h, "no test reaches it", "#fff", "var(--del)", "var(--del)");
+    g.addEventListener("click", e => { e.stopPropagation(); clickNode(n); });
+    g.addEventListener("dblclick", e => { e.stopPropagation(); expandAll(n); });
+  });
+  drawDeps();
+  apply();
+  persist();
+}
+function badge(g, x, h, txt, bg, fg, stroke) {
+  const w = textW(txt) * .8 + 12;
+  el("rect", {x, y: h / 2 - 9, width: w, height: 18, rx: 9, fill: bg, stroke: stroke || "none"}, g);
+  const t = el("text", {x: x + w / 2, y: h / 2 + .5, fill: fg, "font-size": 10.5, "font-weight": 600, "text-anchor": "middle"}, g);
+  t.textContent = txt;
+}
+function visibleAnc(n) {
+  let best = n;
+  for (let p = n; p; p = p.parent != null ? N[p.parent] : null) { if (p !== n && !expanded.has(p.id)) best = p; }
+  // best = highest collapsed ancestor's child chain: walk again to find first ancestor whose parents are all expanded
+  let chain = []; for (let p = n; p; p = p.parent != null ? N[p.parent] : null) chain.unshift(p);
+  for (let i = 0; i < chain.length; i++) { if (!relevant(chain[i])) return null; if (!expanded.has(chain[i].id)) return chain[i]; }
+  return n;
+}
+function depTargets() {
+  if (!selected) return [];
+  const s = selected, agg = new Map();
+  const add = (n, w, dir, x, keys) => {
+    const v = visibleAnc(n); if (!v || inside(v, s) || inside(s, v)) return;
+    const k = v.id + dir; const cur = agg.get(k) || {n: v, w: 0, dir, keys: new Set()}; cur.w += Math.max(1, w);
+    if (x) { cur.x = true; (keys || []).forEach(c => cur.keys.add(c.key)); }
+    agg.set(k, cur);
+  };
+  for (let i = s.pre; ; ) { break; }
+  N.forEach(x => {
+    if (!inside(x, s)) return;
+    (out[x.id] || []).forEach(([b, w, f]) => { if (!inside(N[b], s)) add(N[b], w, "u", f, CK[x.id + ">" + b]); });
+    (inc[x.id] || []).forEach(([a, w, f]) => { if (!inside(N[a], s)) add(N[a], w, "b", f, CK[a + ">" + x.id]); });
+  });
+  const all = [...agg.values()].sort((a, b) => (b.x ? 1e6 : 0) + b.w - (a.x ? 1e6 : 0) - a.w);
+  const pickDir = d => all.filter(x => x.dir === d).slice(0, MAX_ARROWS);
+  return (arrowMode === "both" || arrowMode === "uses" ? pickDir("u") : []).concat(arrowMode === "both" || arrowMode === "usedby" ? pickDir("b") : []);
+}
+const MAX_ARROWS = 5;
+let arrowMode = (LIVE && sessionStorage.getItem("codemapArrows")) || "both";
+const ARROW_LABEL = {both: "Arrows: both ways", uses: "Arrows: uses →", usedby: "Arrows: used by ←", off: "Arrows: off"};
+function syncArrows() { $("#arrows").textContent = ARROW_LABEL[arrowMode]; }
+$("#arrows").onclick = () => { const o = ["both", "uses", "usedby", "off"]; arrowMode = o[(o.indexOf(arrowMode) + 1) % 4]; if (LIVE) sessionStorage.setItem("codemapArrows", arrowMode); syncArrows(); draw(); };
+syncArrows();
+function drawDeps() {
+  const g = $("#deps"); g.innerHTML = "";
+  if (!selected || !vis.includes(selected)) return;
+  const s = selected;
+  depTargets().forEach(d => {
+    const t = d.n; if (!vis.includes(t)) return;
+    const a = d.dir === "u" ? s : t, b = d.dir === "u" ? t : s;
+    const ax = a.x + (b.x >= a.x ? a.w / 2 : -a.w / 2), bx = b.x + (a.x > b.x ? b.w / 2 : -b.w / 2);
+    const bend = Math.max(60, Math.abs(bx - ax) * .35);
+    const c1 = ax + (b.x >= a.x ? bend : -bend), c2 = bx + (a.x > b.x ? bend : -bend);
+    el("path", {class: "dep " + d.dir + (d.x ? " x" : ""), d: `M${ax},${a.y}C${c1},${a.y - 30} ${c2},${b.y - 30} ${bx},${b.y}`, "marker-end": `url(#a${d.dir})`, "stroke-width": Math.min(5, 1.4 + Math.log2(d.w))}, g);
+    const lt = el("text", {x: (ax + bx) / 2, y: (a.y + b.y) / 2 - 26, class: "deplabel", fill: d.x ? "#e8590c" : d.dir === "u" ? "#1c7ed6" : "#9c36b5", "text-anchor": "middle"}, g);
+    const ks = d.x ? [...d.keys] : [];
+    lt.textContent = d.x ? (ks.length === 1 ? ks[0] : ks.length + " contracts") : d.w > 1 ? d.w + " calls" : "";
+  });
+}
+
+// ---- pan / zoom ---------------------------------------------------------------------------
+const stage = $("#stage"), world = $("#world");
+function apply() { world.setAttribute("transform", `translate(${T.x},${T.y}) scale(${T.k})`); }
+function fit() {
+  if (!vis.length) return;
+  const xs = vis.map(n => [n.x - n.w / 2, n.x + n.w / 2 + 120]), ys = vis.map(n => n.y);
+  const x0 = Math.min(...xs.map(v => v[0])), x1 = Math.max(...xs.map(v => v[1])), y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  T.k = Math.min(1.3, Math.max(.15, Math.min(W / (x1 - x0 + 40), H / (y1 - y0 + 40))));
+  T.x = W / 2 - (x0 + x1) / 2 * T.k; T.y = H / 2 - (y0 + y1) / 2 * T.k; apply(); persist();
+}
+function centerOn(n) { const W = stage.clientWidth, H = stage.clientHeight; if (T.k < .7) T.k = .9; T.x = W / 2 - n.x * T.k; T.y = H / 2 - n.y * T.k; apply(); persist(); }
+function zoomAt(f, cx, cy) { const k = Math.min(3, Math.max(.08, T.k * f)); T.x = cx - (cx - T.x) * k / T.k; T.y = cy - (cy - T.y) * k / T.k; T.k = k; apply(); persist(); }
+stage.addEventListener("wheel", e => { e.preventDefault(); const r = stage.getBoundingClientRect(); if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * .01), e.clientX - r.left, e.clientY - r.top); else { T.x -= e.deltaX; T.y -= e.deltaY; apply(); persist(); } }, {passive: false});
+let dragging = null;
+stage.addEventListener("mousedown", e => { dragging = {x: e.clientX, y: e.clientY, tx: T.x, ty: T.y, moved: false}; stage.classList.add("drag"); });
+window.addEventListener("mousemove", e => { if (!dragging) return; const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; if (Math.abs(dx) + Math.abs(dy) > 3) dragging.moved = true; T.x = dragging.tx + dx; T.y = dragging.ty + dy; apply(); });
+window.addEventListener("mouseup", () => { if (dragging) { persist(); } stage.classList.remove("drag"); setTimeout(() => dragging = null, 0); });
+$("#svg").addEventListener("click", () => { if (dragging && dragging.moved) return; selected = null; draw(); panel(); });
+$("#zin").onclick = () => zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2);
+$("#zout").onclick = () => zoomAt(.8, stage.clientWidth / 2, stage.clientHeight / 2);
+$("#fit").onclick = fit;
+$("#collapse").onclick = () => { expanded = new Set([ROOT.id]); draw(); fit(); };
+
+// ---- interaction --------------------------------------------------------------------------
+function clickNode(n) {
+  if (dragging && dragging.moved) return;
+  if (selected === n && n.kids.length) { if (expanded.has(n.id)) expanded.delete(n.id); else expanded.add(n.id); }
+  else if (n.kids.length && !expanded.has(n.id)) expanded.add(n.id);
+  selected = n; draw(); panel();
+}
+function expandAll(n) { (function r(x) { if (x.kind === "dir" || x === n) { expanded.add(x.id); x.kids.forEach(r); } })(n); draw(); }
+function goTo(id) { const n = realNode(id); expandTo(n); selected = n; draw(); centerOn(n); panel(); }
+window.goTo = goTo;
+
+// ---- panel --------------------------------------------------------------------------------
+const P = $("#panel");
+function pathOf(n) { const parts = []; for (let p = n; p && p !== ROOT; p = p.parent != null ? N[p.parent] : null) parts.unshift(label(p)); return parts.join(" / "); }
+function srcLines(path) {
+  const s = DATA.sources[path];
+  if (s != null) return s.split("\n");
+  if (LIVE && path && !srcPending[path]) {
+    srcPending[path] = 1;
+    fetch("/src?p=" + encodeURIComponent(path)).then(r => r.ok ? r.text() : null).then(t => {
+      if (t == null) return; DATA.sources[path] = t; if (selected && selected.path === path) panel();
+    }).catch(() => {});
+  }
+  return null;
+}
+function codeBlock(n, from, to, notes) {
+  const lines = srcLines(n.path); if (!lines) return LIVE ? '<p class="sub"><span class="spin"></span> Loading code…</p>' : '<p class="sub">Source not included in this page.</p>';
+  const file = fileOf(n), added = new Set((file && file.added) || (file && file.status === "A" ? [...Array(lines.length).keys()].map(i => i + 1) : []));
+  const fl = new Set((n.findings || []).map(f => f.line));
+  N.forEach(x => { if (x.path === n.path && inside(x, n)) (x.findings || []).forEach(f => fl.add(f.line)); });
+  const at = {}; (notes || []).forEach(x => at[x.from] = x);
+  const rts = {}; if (DZ && file) DZ.entries.routes.forEach(r => { if (r.path === file.path) (rts[r.line] = rts[r.line] || []).push(r.label); });
+  const rn = {}; const D = DZ && file && DZ.files[file.path]; if (D) (D.notes || []).forEach(([k, ls]) => ls.forEach(l => { const t = DZ.notes[k]; rn[l] = rn[l] ? [rn[l][0] + " · " + t[0], rn[l][1] || t[2]] : [t[0], t[2]]; }));
+  let h = "", cap = Math.min(to, from + (notes ? 599 : 399));
+  for (let i = from; i <= cap; i++) {
+    if (rts[i]) h += `<span class="nt"><b>request</b>${esc(rts[i].join(", "))}</span>`;
+    if (at[i]) { const x = at[i], warn = /^(bug\?|risky:)/i.test(x.note); h += `<span class="nt${warn ? " w" : ""}"><b>${x.to > x.from ? x.from + "–" + x.to : x.from}</b>${esc(x.note)}</span>`; }
+    h += `<span data-l="${i}" class="${fl.has(i) ? "f" : added.has(i) ? "a" : ""}${rn[i] ? " rnl" + (rn[i][1] ? " w" : "") : ""}"${rn[i] ? ` title="Reading note: ${esc(rn[i][0])}"` : ""}><b>${i}</b>${esc(lines[i - 1])}</span>`;
+  }
+  if (cap < to) h += `<span class="h">… ${to - cap} more lines</span>`;
+  return `<pre class="code">${h}</pre>`;
+}
+function diffBlock(d) {
+  return `<pre class="code">${d.map(l => `<span class="${l[0] === "+" ? "a" : l[0] === "-" ? "r" : l.startsWith("@@") ? "h" : ""}">${esc(l)}</span>`).join("")}</pre>`;
+}
+function rowFor(n, right) {
+  return `<div class="row" onclick="goTo(${n.id})">${n.status ? `<span class="pill p${n.status}">${{A: "new", M: "changed", D: "deleted"}[n.status]}</span>` : ""}<span class="nm" title="${esc(n.path || "")}">${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : n.kind === "file" ? n.path : label(n))}</span><span class="rt">${right || ""}</span></div>`;
+}
+function grouped(list) { // [{n, w}] grouped by file
+  const by = new Map();
+  list.forEach(x => { const f = fileOf(x.n) || x.n; const k = f.path || label(f); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+  let h = "";
+  [...by.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([f, xs]) => {
+    h += `<div class="file">${esc(f)}</div>` + xs.slice(0, 12).map(x => rowFor(x.n, x.w > 1 ? x.w + "×" : "")).join("") + (xs.length > 12 ? `<div class="sub">… ${xs.length - 12} more</div>` : "");
+  });
+  return h || '<p class="sub">None found.</p>';
+}
+function contractsHtml(n) {
+  const o = CT.filter(c => inside(N[c.a], n) && !inside(N[c.b], n)), i = CT.filter(c => inside(N[c.b], n) && !inside(N[c.a], n));
+  if (!o.length && !i.length) return "";
+  const nm = x => x.kind === "fn" ? (x.qual || x.name) + "()" : (x.path || label(x));
+  const key = k => esc(k.replace(/\{\*\*\}/g, "…").replace("(path known only at run time)", "path set at run time"));
+  const section = (list, out) => {
+    const by = new Map(); list.forEach(c => { const s = out ? c.dst : c.src; if (!by.has(s)) by.set(s, []); by.get(s).push(c); });
+    let h = "";
+    [...by.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([svc, cs]) => {
+      h += `<div class="file">${out ? "→" : "←"} ${esc(svc)} · ${cs.length}</div>` + cs.slice(0, 25).map(c => {
+        const here = out ? N[c.a] : N[c.b], there = out ? N[c.b] : N[c.a];
+        const where = out ? nm(here) + ":" + c.line : nm(here);
+        return `<div class="row ct" onclick="goTo(${there.id})" title="${esc(c.key)}"><div><span class="svc">${key(c.call || c.key)}</span></div><div class="sub">${esc(where)} ${out ? "→" : "←"} ${esc(nm(there))}</div></div>`;
+      }).join("") + (cs.length > 25 ? `<div class="sub">… ${cs.length - 25} more</div>` : "");
+    });
+    return h;
+  };
+  let h = "";
+  if (o.length) h += `<h3><span style="color:var(--svc)">→</span> Calls other services (${o.length})</h3>` + section(o, true);
+  if (i.length) h += `<h3><span style="color:var(--svc)">←</span> Called by other services (${i.length})</h3>` + section(i, false);
+  return h;
+}
+function findingsHtml(n) {
+  const fs = []; N.forEach(x => { if (inside(x, n)) (x.findings || []).forEach(f => fs.push([x, f])); });
+  if (!fs.length) return "";
+  return `<h3>Possible problems Witness spotted (${fs.length})</h3>` + fs.slice(0, 30).map(([x, f]) => `<div class="find ${esc(f.severity)}"><b>${esc(f.severity)}</b> · line ${f.line} ${x !== n ? "· " + esc(x.qual || label(x)) : ""}<br>${esc(f.text)}</div>`).join("");
+}
+// ---- design: how the code is built (from design.py; no AI) ---------------------------------
+const DZ = DATA.design || null;
+const IO_LABEL = {database: "the database", network: "other services or the web", files: "files on disk", messages: "message queues", processes: "other programs"};
+const byPath = new Map(); N.forEach(x => { if (x.kind === "file") byPath.set(x.path, x); });
+const ticks = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const fnName = id => { const x = N[id]; return x ? (x.qual || x.name) + "()" : "?"; };
+const partOf = k => DZ && DZ.parts.find(p => p.key === k);
+const goPath = p => { const f = byPath.get(p); return f ? `goTo(${f.id})` : ""; };
+function classNode(path, name) { const f = byPath.get(path); if (!f) return null; let hit = null; (function r(x) { if (hit) return; if (x.kind === "class" && x.name === name) hit = x; else x.kids.forEach(r); })(f); return hit || f; }
+function linesLinks(ls, more) { return ls.map(l => `<a onclick="jumpLine(${l})">${l}</a>`).join(", ") + (more > ls.length ? ` … (${more} in all)` : ""); }
+function jumpLine(i) {
+  const s = document.querySelector(`#codeBox span[data-l="${i}"]`); if (!s) return;
+  s.scrollIntoView({block: "center", behavior: "smooth"}); s.classList.add("flash"); setTimeout(() => s.classList.remove("flash"), 1600);
+}
+function layersSvg() {
+  const parts = DZ.parts.filter(p => p.role !== "tests" && p.role !== "examples and docs");
+  if (parts.length < 2) return "";
+  const byL = new Map(); parts.forEach(p => { if (!byL.has(p.layer)) byL.set(p.layer, []); byL.get(p.layer).push(p); });
+  const levels = [...byL.keys()].sort((a, b) => b - a), W = 440, BH = 40, GAP = 34, pos = {};
+  levels.forEach((lv, r) => { const row = byL.get(lv), bw = Math.min(140, (W - (row.length - 1) * 8) / row.length), x0 = (W - (row.length * bw + (row.length - 1) * 8)) / 2;
+    row.forEach((p, i) => pos[p.key] = {x: x0 + i * (bw + 8), y: r * (BH + GAP) + 4, w: bw}); });
+  const H = levels.length * (BH + GAP) - GAP + 10;
+  let s = `<svg class="layers" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="xMidYMin meet"><defs><marker id="lm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#adb5bd"/></marker></defs>`;
+  parts.forEach(p => p.uses.forEach(([k]) => { const a = pos[p.key], b = pos[k]; if (!a || !b) return;
+    const x1 = a.x + a.w / 2, y1 = a.y + BH, x2 = b.x + b.w / 2, y2 = b.y;
+    s += y2 > y1 ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2 - 2}" stroke="#adb5bd" marker-end="url(#lm)"/>` : `<path d="M${x1},${a.y + BH / 2} C${x1 + 30},${a.y - 20} ${x2 + 30},${b.y - 20} ${x2},${b.y}" fill="none" stroke="#e8590c" stroke-dasharray="3 3" marker-end="url(#lm)"/>`; }));
+  parts.forEach(p => { const q = pos[p.key], max = Math.floor(q.w / 7); const nm = p.name.length > max ? p.name.slice(0, max - 1) + "…" : p.name;
+    s += `<g style="cursor:pointer" onclick="${p.node != null ? `goTo(${p.node})` : ""}"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${BH}" rx="7" fill="#fff" stroke="${p.routes ? "#1c7ed6" : "#ced4da"}"/><text x="${q.x + q.w / 2}" y="${q.y + 16}" text-anchor="middle" font-weight="600">${esc(nm)}</text><text x="${q.x + q.w / 2}" y="${q.y + 31}" text-anchor="middle" fill="#868e96" font-size="10.5">${p.files} files · ${fmt(p.loc)} lines</text><title>${esc(p.name + (p.role ? ": " + p.role : ""))}</title></g>`; });
+  return s + "</svg>";
+}
+function flowHtml(f) {
+  const steps = f.steps.map((id, i) => { const pt = partOf(f.parts[i]); const prev = i && f.parts[i - 1] !== f.parts[i];
+    return `${i ? `<span class="ar">${prev ? "⟶" : "→"}</span>` : ""}<span class="st" onclick="goTo(${id})" title="${esc((pt ? pt.name : "") + " · " + (N[id].path || ""))}">${esc(fnName(id))}${(i === 0 || prev) && pt ? `<span class="pt"> ${esc(pt.name)}</span>` : ""}</span>`; }).join("");
+  const last = N[f.steps[f.steps.length - 1]], io = (last && last.io) || [];
+  return `<div class="flow"><b>${esc(f.from)}</b>${f.reaches && io.length ? ` <span class="pill pT">reaches ${esc(IO_LABEL[io[0]] || io[0])}</span>` : ""}<div>${steps}</div></div>`;
+}
+function designOverview() {
+  if (!DZ) return "";
+  let h = `<h3>How it's built</h3><p class="sub">The main parts of the code, in layers: each part uses the parts below it. Requests come in at the top.${DZ.prefix ? " Code lives under <code>" + esc(DZ.prefix) + "</code>." : ""}</p>` + layersSvg();
+  h += DZ.parts.map(p => `<div class="row" ${p.node != null ? `onclick="goTo(${p.node})"` : ""} style="display:block"><b>${esc(p.name)}</b> <span class="sub">${esc(p.role || "")}</span><span class="rt" style="float:right">${p.files} files${p.routes ? " · " + p.routes + " routes" : ""}</span>${p.uses.length ? `<div class="sub">uses ${p.uses.map(([k]) => esc((partOf(k) || {name: k}).name)).join(", ")}</div>` : ""}</div>`).join("");
+  if (DZ.cycles.length) h += DZ.cycles.map(c => `<div class="find medium">These parts use each other, so none of them can be changed or tested alone: ${c.map(k => esc((partOf(k) || {name: k}).name)).join(" ↔ ")}</div>`).join("");
+  const E = DZ.entries;
+  if (E.mains.length || E.nRoutes) {
+    h += `<h3>Where it starts</h3>`;
+    h += E.mains.map(m => `<div class="row" onclick="${m.fn != null ? `goTo(${m.fn})` : goPath(m.path)}"><span class="nm">${esc(m.label)}</span><span class="rt">${esc(m.path.split("/").pop())}:${m.line}</span></div>`).join("");
+    if (E.nRoutes) h += `<div class="sub" style="margin-top:6px">${E.nRoutes} ways in from outside (web routes, gRPC methods, message handlers):</div>` + E.routes.slice(0, 14).map(r => `<div class="row" onclick="${r.fn != null ? `goTo(${r.fn})` : goPath(r.path)}"><span class="nm" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px">${esc(r.label)}</span><span class="rt">${esc(r.path.split("/").pop())}:${r.line}</span></div>`).join("") + (E.nRoutes > 14 ? `<div class="sub">… ${E.nRoutes - 14} more. Click a file to see its routes.</div>` : "");
+  }
+  if (DZ.flows.length) h += `<h3>How a request travels</h3><p class="sub">From a way in, through the calls, to the first code that talks to the outside. ⟶ marks a step into another part.</p>` + DZ.flows.map(flowHtml).join("");
+  if (DZ.models.length) h += `<h3>The data it works with</h3>` + DZ.models.slice(0, 30).map(m => { const c = classNode(m.path, m.name); return `<div class="row" style="display:block" ${c ? `onclick="goTo(${c.id})"` : ""}><b>${esc(m.name)}</b> <span class="sub">${esc(m.kind)}</span>${m.fields.length ? `<div class="sub" style="font-family:ui-monospace,Menlo,monospace;font-size:11px">${esc(m.fields.join(", "))}${m.nFields > m.fields.length ? ", …" : ""}</div>` : ""}</div>`; }).join("") + (DZ.models.length > 30 ? `<div class="sub">… ${DZ.models.length - 30} more</div>` : "");
+  const O = DZ.outside, ks = Object.keys(O);
+  if (ks.length || DZ.env.length || DZ.callsOut.length) {
+    h += `<h3>What it talks to outside itself</h3>`;
+    ks.forEach(k => { h += `<div class="sub" style="margin-top:6px"><b style="color:var(--ink)">${esc(IO_LABEL[k] || k)}</b> · from ${O[k].files} file${O[k].files > 1 ? "s" : ""}</div>` + O[k].top.slice(0, 4).map(p => { const f = byPath.get(p); return f ? rowFor(f, "") : ""; }).join(""); });
+    if (DZ.callsOut.length) h += `<div class="sub" style="margin-top:6px"><b style="color:var(--ink)">calls to other services</b> · ${DZ.callsOut.length}</div>` + DZ.callsOut.slice(0, 6).map(c => `<div class="row" onclick="${goPath(c.path)}"><span class="nm" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px">${esc(c.label)}</span><span class="rt">${esc(c.path.split("/").pop())}:${c.line}</span></div>`).join("");
+    if (DZ.env.length) h += `<div class="sub" style="margin-top:6px"><b style="color:var(--ink)">settings it reads</b> (environment and config)</div><div>` + DZ.env.slice(0, 40).map(([k, w]) => `<span class="chip" title="${esc(w.map(x => x[0] + ":" + x[1]).join("\n"))}" onclick="${goPath(w[0][0])}" style="cursor:pointer">${esc(k)}</span>`).join("") + `</div>`;
+  }
+  if (DZ.packages.length) h += `<h3>Built on</h3>` + DZ.packages.slice(0, 8).map(p => `<div class="sub" style="margin-top:4px">${esc(p.dir === "." ? "the repository" : p.dir)} · ${p.count} packages</div><div>${p.packages.slice(0, 24).map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>`).join("");
+  const T = DZ.tests; if (T.funcs) h += `<h3>Tests</h3><p class="sub">${T.files} test files. They call ${T.funcsReached} of ${T.funcs} functions (${Math.round(100 * T.funcsReached / T.funcs)}%), directly or through other calls.${T.namedOnly ? ` ${T.namedOnly} more file${T.namedOnly > 1 ? "s are" : " is"} named in tests but never called directly (web tests often go through HTTP instead).` : ""} A function no test reaches can change without any test noticing.</p>`;
+  return h;
+}
+function notesHtml(D, lang, from, to) {
+  const list = (D.notes || []).map(([k, ls, cnt]) => [k, from ? ls.filter(l => l >= from && l <= to) : ls, from ? null : cnt]).filter(x => x[1].length);
+  if (!list.length) return "";
+  list.sort((a, b) => (DZ.notes[b[0]][2] ? 1 : 0) - (DZ.notes[a[0]][2] ? 1 : 0));
+  return `<h3>Reading notes · ${esc({python: "Python", javascript: "JavaScript", typescript: "TypeScript", tsx: "TypeScript", java: "Java", kotlin: "Kotlin", go: "Go", csharp: "C#", rust: "Rust"}[lang] || lang)}</h3><p class="sub">Things in this ${from ? "function" : "file"} that this language makes easy to misread. Orange ones are common traps.</p>` +
+    list.map(([k, ls, cnt]) => { const [t, x, w] = DZ.notes[k]; return `<div class="rn${w ? " w" : ""}"><b>${esc(t)}</b><span class="ln">line${ls.length > 1 ? "s" : ""} ${linesLinks(ls, cnt || ls.length)}</span><div>${ticks(x)}</div></div>`; }).join("");
+}
+function designFile(n) {
+  const D = DZ && DZ.files[n.path]; if (!D) return "";
+  const pt = partOf(D.part);
+  let h = `<h3>What this file is</h3><div class="dz">`;
+  if (D.purpose) h += `<p style="margin:4px 0 6px">${ticks(D.purpose)}</p>`;
+  if (pt) h += `<div class="sub">Part of <a style="cursor:pointer;text-decoration:underline dotted" onclick="${pt.node != null ? `goTo(${pt.node})` : ""}">${esc(pt.name)}</a>${pt.role ? " (" + esc(pt.role) + ")" : ""}.</div>`;
+  h += `<div style="margin-top:6px">`;
+  if (D.routes) h += `<span class="pill pT">serves ${D.routes} route${D.routes > 1 ? "s" : ""}</span>`;
+  Object.entries(D.io || {}).forEach(([k, ls]) => h += `<span class="pill pI" title="lines ${ls.join(", ")}">talks to ${esc(IO_LABEL[k] || k)}</span>`);
+  if (D.nFuncs) h += D.nTested ? `<span class="pill pT">tests call ${D.nTested} of ${D.nFuncs} functions</span>` : D.nTestFiles ? `<span class="pill pI">no test calls it directly</span>` : `<span class="pill pW">no test reaches it</span>`;
+  if (D.churn) h += `<span class="pill" style="background:#f1f3f5">changed in ${D.churn[0]} commit${D.churn[0] > 1 ? "s" : ""} · last ${new Date(D.churn[1] * 1000).toISOString().slice(0, 10)}</span>`;
+  h += `</div>`;
+  if (D.io) h += `<div class="sub" style="margin-top:4px">${Object.entries(D.io).map(([k, ls]) => esc(IO_LABEL[k] || k) + ": line" + (ls.length > 1 ? "s " : " ") + linesLinks(ls.slice(0, 6), (D.ioCount || {})[k])).join(" · ")}</div>`;
+  if (D.testFiles) h += `<div class="sub" style="margin-top:4px">Named in ${D.nTestFiles} test file${D.nTestFiles > 1 ? "s" : ""}: ${D.testFiles.map(t => `<a onclick="${goPath(t)}">${esc(t.split("/").pop())}</a>`).join(", ")}${D.nTestFiles > D.testFiles.length ? ", …" : ""}</div>`;
+  const myRoutes = DZ.entries.routes.filter(r => r.path === n.path);
+  if (myRoutes.length) h += `<h3>Ways in (${myRoutes.length})</h3><p class="sub">The framework calls these when a request arrives, so they have no callers in the code.</p>` + myRoutes.map(r => `<div class="row" onclick="${r.fn != null ? `goTo(${r.fn})` : `jumpLine(${r.line})`}"><span class="nm" style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px;white-space:normal;word-break:break-all">${esc(r.label)}</span><span class="rt">${r.fn != null ? esc(N[r.fn].name) + "()" : "line " + r.line}</span></div>`).join("");
+  const parts = [];
+  (D.classes || []).forEach(c => parts.push(`<div class="row" onclick="jumpLine(${c.line})"><span class="nm">◆ ${esc(c.name)}${c.bases.length ? ` <span class="sub">extends ${esc(c.bases.join(", "))}</span>` : ""}</span><span class="rt">line ${c.line}</span></div>`));
+  if (parts.length) h += `<h3>Classes</h3>` + parts.join("");
+  if (D.models) h += `<h3>Data it defines</h3>` + D.models.map(m => `<div class="row" style="display:block" onclick="jumpLine(${m.line})"><b>${esc(m.name)}</b> <span class="sub">${esc(m.kind)}</span>${m.fields.length ? `<div class="sub" style="font-family:ui-monospace,Menlo,monospace;font-size:11px">${esc(m.fields.join(", "))}</div>` : ""}</div>`).join("");
+  if (D.nFuncs) h += `<h3>Used from outside (${D.nPublic} of ${D.nFuncs + (D.classes || []).length})</h3><p class="sub">What other code can call. Everything else is internal and safer to change.</p>` + (D.public.length ? D.public.map(([q, l, k]) => `<div class="row" onclick="jumpLine(${l})"><span class="nm">${k === "fn" ? "ƒ " + esc(q) + "()" : "◆ " + esc(q)}</span><span class="rt">line ${l}</span></div>`).join("") : `<p class="sub">Nothing is marked public. In this language that means only code in the same package or file can call it${D.routes ? ", or the framework, through its routes" : ""}.</p>`);
+  if (D.state) h += `<h3>Shared state</h3><p class="sub">Values kept at file or class level that every caller shares, so one call can change what the next one sees.</p>` + D.state.map(([nm, l]) => `<div class="row" onclick="jumpLine(${l})"><span class="nm">${esc(nm)}</span><span class="rt">line ${l}</span></div>`).join("");
+  if (D.errors) h += `<div class="sub" style="margin-top:8px">Errors: ${[D.errors[0] ? `raised or returned in ${D.errors[0]} place${D.errors[0] === 1 ? "" : "s"}` : "", D.errors[1] ? `caught in ${D.errors[1]}` : ""].filter(Boolean).join(", ")}.</div>`;
+  h += `</div>` + notesHtml(D, n.lang);
+  return h;
+}
+
+// a helper in the same file says little by its name: show what it calls in turn
+function subCalls(n, x) {
+  if (fileOf(x) !== fileOf(n) || x.brief) return "";
+  const sub = (out[x.id] || []).map(([b]) => N[b]).filter(y => y && y.kind === "fn" && !y.test && y !== n).slice(0, 4);
+  return sub.length ? `<div class="sub">which calls ${sub.map(y => `<a onclick="goTo(${y.id})">${esc(y.qual || y.name)}()</a>${(y.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[y.io[0]] || y.io[0])}</span>` : ""}${y.brief ? `: ${ticks(y.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}` : ""}`).join("; ")}</div>` : "";
+}
+function doesHtml(n) {
+  const d = n.does || {}, calls = (out[n.id] || []).map(([b]) => N[b]).filter(x => x && x.kind === "fn" && !x.test);
+  if (!d.role && !d.ret && !d.throws && !calls.length && !n.brief) return "";
+  let h = `<div class="does"><div class="hd">What it does <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400">· read from the code</span></div>`;
+  if (n.brief) h += `<p>${ticks(n.brief.replace(/^runs the query /, "Runs the query `") + (n.brief.startsWith("runs the query ") ? "`" : ""))}</p>`;
+  if (d.role) h += `<p><b>When:</b> ${ticks(d.role)}</p>`;
+  if ((d.tags || []).length) h += `<p>${d.tags.map(t => `<span class="pill pI">${esc(t)}</span>`).join("")}</p>`;
+  if ((d.before || []).length) h += `<p><b>Before it, Spring runs:</b> ${d.before.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(its @ModelAttribute methods, on every request)</span></p>`;
+  if ((d.binders || []).length) h += `<p><b>Form fields are filtered by:</b> ${d.binders.map(id => `<a onclick="goTo(${id})">${esc(N[id].name)}()</a>`).join(", ")} <span class="sub">(@InitBinder)</span></p>`;
+  if ((d.params || []).length) h += `<p><b>Takes:</b> ${d.params.map(([p, src]) => `<code>${esc(p)}</code>${src ? ` <span class="sub">${esc(src)}</span>` : ""}`).join(", ")}</p>`;
+  if (calls.length) h += `<p><b>Calls:</b></p><ul>` + calls.slice(0, 12).map(x => `<li><a onclick="goTo(${x.id})">${esc(x.qual || x.name)}()</a>${(x.io || []).length ? ` <span class="pill pI">${esc(IO_LABEL[x.io[0]] || x.io[0])}</span>` : ""}${((x.does || {}).tags || []).map(t => ` <span class="pill pI">${esc(t)}</span>`).join("")}${x.brief ? `<div class="sub">${ticks(x.brief.replace(/^runs the query (.*)$/, "runs the query `$1`"))}</div>` : ""}${subCalls(n, x)}</li>`).join("") + `</ul>`;
+  if ((d.ret || []).length) {
+    let prevCond = false;
+    h += `<p><b>Gives back:</b></p><ul>` + d.ret.map(([l, e, c]) => { const t = `<code>${esc(e)}</code> ${c ? `when <code>${esc(c)}</code>` : prevCond ? "otherwise" : ""} <a class="sub" onclick="jumpLine(${l})">line ${l}</a>`; prevCond = !!c; return `<li>${t}</li>`; }).join("") + `</ul>`;
+  }
+  if ((d.throws || []).length) h += `<p><b>Fails with:</b></p><ul>` + d.throws.map(([l, t, m]) => `<li><code>${esc(t)}</code>${m ? ` "${esc(m)}…"` : ""} <a class="sub" onclick="jumpLine(${l})">line ${l}</a></li>`).join("") + `</ul>`;
+  return h + `</div>`;
+}
+function designFn(n) {
+  const f = fileOf(n), D = DZ && f && DZ.files[f.path]; if (!D) return "";
+  let h = "";
+  if ((n.io || []).length || n.kind === "fn") {
+    h += `<div style="margin-top:6px">` + (n.io || []).map(k => `<span class="pill pI">talks to ${esc(IO_LABEL[k] || k)}</span>`).join("") + (n.kind === "fn" && !n.test && !n.status ? (n.tested ? `<span class="pill pT">a test calls it</span>` : D.nTestFiles ? `<span class="pill pI">no test calls it directly</span>` : `<span class="pill pW">no test reaches it</span>`) : "") + `</div>`;
+  }
+  return h + notesHtml(D, f.lang, n.line, n.end);
+}
+function panel() {
+  if (!selected) return reviewOpen && R ? reviewPanel() : overview();
+  const n = selected;
+  let h = `<div class="sub">${esc(pathOf(n) || DATA.root)}</div><h2>${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : label(n))}</h2>`;
+  const kindName = {dir: "folder", file: "file", class: "class", fn: n.test ? "test" : "function"}[n.kind];
+  h += `<div class="sub">${kindName}${n.line ? " · lines " + n.line + "–" + n.end : ""} · ${fmt(n.kind === "dir" ? n.sumLoc : n.loc || 0)} lines${n.lang ? " · " + n.lang : ""}</div><div style="margin-top:6px">`;
+  if (n.status) h += `<span class="pill p${n.status}">${{A: "new in this change", M: "changed in this change", D: "deleted by this change"}[n.status]}</span>`;
+  if (n.impact) h += `<span class="pill pI">calls changed code (${n.impact === 1 ? "directly" : "2 steps away"})</span>`;
+  if (n.kind === "fn" && n.status && n.status !== "D") h += (n.reachedBy || []).length ? `<span class="pill pT">${n.reachedBy.length} test${n.reachedBy.length > 1 ? "s" : ""} reach it</span>` : `<span class="pill pW">no test reaches it</span>`;
+  if (n.kind !== "fn" && n.nChanged) h += `<span class="pill pM">${n.nChanged} changed inside</span>`;
+  h += `</div>`;
+  h += `<div id="ai" class="ai"></div>`;
+  h += findingsHtml(n);
+  h += n.kind === "file" ? designFile(n) : n.kind === "fn" ? doesHtml(n) + designFn(n) : "";
+  if (n.kind === "fn" && n.diff && n.diff.length) h += `<h3>What the change did</h3>` + diffBlock(n.diff);
+  if (n.kind === "fn" && n.status && n.status !== "D") {
+    h += `<h3>Callers it can break (${(n.callers || []).length})</h3>` + ((n.callers || []).length ? grouped(n.callers.map(i => ({n: N[i], w: 1}))) : '<p class="sub">Nothing in the repository calls it (an entry point, or called by name from outside).</p>');
+    if ((n.reachedBy || []).length) h += `<h3>Tests that reach it</h3>` + grouped(n.reachedBy.slice(0, 40).map(i => ({n: N[i], w: 1})));
+  }
+  // uses / used by
+  const deps = []; const usedBy = [];
+  N.forEach(x => {
+    if (!inside(x, n)) return;
+    (out[x.id] || []).forEach(([b, w]) => { if (!inside(N[b], n)) deps.push({n: N[b], w}); });
+    (inc[x.id] || []).forEach(([a, w]) => { if (!inside(N[a], n)) usedBy.push({n: N[a], w}); });
+  });
+  const uniq = l => { const m = new Map(); l.forEach(x => { const c = m.get(x.n.id); if (c) c.w += x.w; else m.set(x.n.id, {n: x.n, w: x.w}); }); return [...m.values()]; };
+  const U = uniq(deps), B = uniq(usedBy);
+  if (n.kind === "fn" || n.kind === "class") h += codeSection(n, n.line, n.end);
+  if (CT.length) h += contractsHtml(n);
+  h += `<h3><span style="color:var(--use)">→</span> Uses (${U.length})</h3>` + grouped(U);
+  h += `<h3><span style="color:var(--usedby)">←</span> Used by (${B.length})</h3>` + grouped(B);
+  if (n.kind === "file") {
+    h += `<h3>Inside</h3>` + n.kids.map(c => rowFor(c, c.loc ? c.loc + " lines" : "")).join("");
+    h += codeSection(n, 1, n.lines || 1);
+  }
+  if (n.kind === "dir") {
+    const files = []; N.forEach(x => { if (x.kind === "file" && inside(x, n)) files.push(x); });
+    files.sort((a, b) => (b.loc || 0) - (a.loc || 0));
+    h += `<h3>Biggest files</h3>` + files.slice(0, 15).map(f => rowFor(f, fmt(f.loc || 0) + " lines")).join("");
+  }
+  setTimeout(() => { explainInto(n); wireLines(n); }, 0);
+  h += `<p class="tip">Click a box to open it · click again to close · double-click a folder to open everything in it. The map draws the ${MAX_ARROWS} strongest links each way; the lists above have all of them.</p>`;
+  P.innerHTML = h; P.scrollTop = 0;
+}
+// ---- AI explanations -----------------------------------------------------------------------
+const lineCache = {};
+function codeSection(n, from, to) {
+  const btn = n.path ? `<button class="btn lb" id="lbBtn">✦ Explain line by line</button>` : "";
+  const notes = lineCache[n.id] && !lineCache[n.id].hidden ? lineCache[n.id].notes : null;
+  return `<h3 class="ch">Code ${btn}</h3><div id="lbMsg" class="sub"></div><div id="codeBox">${codeBlock(n, from, to, notes)}</div>`;
+}
+function wireLines(n) {
+  const b = document.getElementById("lbBtn"); if (!b) return;
+  const range = n.kind === "file" ? [1, n.lines || 1] : [n.line, n.end];
+  const render = () => {
+    const c = lineCache[n.id], on = c && !c.hidden;
+    document.getElementById("codeBox").innerHTML = codeBlock(n, range[0], range[1], on ? c.notes : null);
+    b.textContent = on ? "Hide line notes" : c ? "Show line notes" : "✦ Explain line by line";
+    document.getElementById("lbMsg").innerHTML = on ? `${c.notes.length} notes · ${c.cached ? "saved" : "written just now"}${c.cost ? " · $" + c.cost.toFixed(3) : ""}${c.truncated ? " · first 600 lines only" : ""} · <a href="#" id="lbRe">Redo</a>` : "";
+    const re = document.getElementById("lbRe"); if (re) re.onclick = e => { e.preventDefault(); load(true); };
+  };
+  const load = refresh => {
+    b.disabled = true;
+    document.getElementById("lbMsg").innerHTML = `<span class="spin"></span> Claude is annotating ${range[1] - range[0] + 1} lines…`;
+    fetch(`/explain?mode=lines&id=${n.id}&stamp=${DATA.stamp}${refresh ? "&refresh=1" : ""}`).then(r => r.json()).then(d => {
+      b.disabled = false; if (selected !== n) return;
+      if (d.error) { document.getElementById("lbMsg").innerHTML = `<span class="warn">${esc(d.error)}</span>`; return; }
+      lineCache[n.id] = d; render();
+    }).catch(() => { b.disabled = false; document.getElementById("lbMsg").innerHTML = '<span class="warn">The map server stopped.</span>'; });
+  };
+  b.onclick = () => { if (!LIVE) { document.getElementById("lbMsg").innerHTML = "Line-by-line notes need the live map: run <code>witness-review codemap</code> in the repository."; return; } const c = lineCache[n.id]; if (c) { c.hidden = !c.hidden; render(); } else load(false); };
+  if (lineCache[n.id]) render();
+}
+const aiCache = {};
+function md(t) {
+  const lines = esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").split("\n");
+  let h = "", inList = false;
+  lines.forEach(l => {
+    const m = l.match(/^\s*[-*•]\s+(.*)/);
+    if (m) { if (!inList) { h += "<ul>"; inList = true; } h += `<li>${m[1]}</li>`; return; }
+    if (inList) { h += "</ul>"; inList = false; }
+    if (l.trim()) h += `<p>${l.replace(/^#+\s*/, "")}</p>`;
+  });
+  return h + (inList ? "</ul>" : "");
+}
+function explainInto(n, refresh, go) {
+  const box = document.getElementById("ai"); if (!box || selected !== n) return;
+  const title = n.status && n.kind === "fn" ? "What this change does" : "What this is";
+  const head = (extra) => `<div class="hd">✦ ${title}${extra || ""}</div>`;
+  const offline = `<p class="sub">This page is a saved copy of the map, so it can't reach Claude. For AI explanations and line-by-line notes, open the live map: run <code>witness-review codemap</code> in the repository and open the address it prints.</p>`;
+  const askBtn = () => { if (selected !== n || !document.body.contains(box)) return; box.innerHTML = head() + `<p style="margin:6px 0 2px"><button class="btn" id="aiGo">✦ Explain with AI</button> <span class="sub">Claude reads this ${n.kind === "fn" ? "function" : n.kind === "file" ? "file" : n.kind === "dir" ? "folder" : "class"} and what it connects to. Saved after the first time.</span></p>`;
+    document.getElementById("aiGo").onclick = () => { if (!LIVE) { box.innerHTML = head() + offline; return; } explainInto(n, false, true); }; };
+  if (!LIVE) { askBtn(); return; }
+  const k = n.id + (refresh ? "r" : "");
+  const show = d => {
+    if (selected !== n) return;
+    if (d.error) { box.innerHTML = head() + `<p class="warn">${esc(d.error)}</p>`; return; }
+    box.innerHTML = head(` <button class="btn" id="aiRe" title="Ask again">Redo</button>`) + md(d.text) +
+      `<div class="meta">${d.cached ? "Saved explanation" : "Written just now"} · ${esc(d.model || d.backend || "Claude")}${d.cost ? " · $" + d.cost.toFixed(3) : ""}${d.created ? " · " + esc(d.created) : ""}. AI can be wrong: the code is below.</div>`;
+    document.getElementById("aiRe").onclick = () => explainInto(n, true);
+  };
+  if (aiCache[n.id] && !refresh) return show(aiCache[n.id]);
+  if (!refresh && !go) {  // show a saved explanation at once; otherwise wait for the button (each new one costs a call)
+    fetch(`/explain?id=${n.id}&stamp=${DATA.stamp}&saved=1`).then(r => r.json()).then(d => { if (d.none) askBtn(); else { if (!d.error) aiCache[n.id] = d; show(d); } }).catch(askBtn);
+    return;
+  }
+  box.innerHTML = head() + `<p class="sub"><span class="spin"></span> Claude is reading ${esc(n.kind === "dir" ? "this folder" : n.kind === "file" ? "this file" : "this code")}…</p>`;
+  fetch(`/explain?id=${n.id}&stamp=${DATA.stamp}${refresh ? "&refresh=1" : ""}`).then(r => r.json())
+    .then(d => { if (!d.error) aiCache[n.id] = d; show(d); })
+    .catch(() => show({error: "The map server stopped. Start it again with witness-review codemap."}));
+}
+function overview() {
+  const s = DATA.stats;
+  const files = N.filter(n => n.kind === "file").sort((a, b) => (inc[b.id] || []).length - (inc[a.id] || []).length);
+  const used = new Map(); DATA.edges.forEach(([a, b]) => { const fa = fileOf(N[a]), fb = fileOf(N[b]); if (fa && fb && fa !== fb) { if (!used.has(fb.id)) used.set(fb.id, new Set()); used.get(fb.id).add(fa.id); } });
+  const hubs = [...used.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 10);
+  let h = `<h2>${esc(DATA.root)}</h2><div class="sub">${fmt(s.files)} files · ${fmt(s.loc)} lines · ${fmt(s.functions)} functions · ${fmt(s.calls)} calls linked</div>`;
+  if (CT.length) {
+    const pairs = new Map(); CT.forEach(c => { const k = c.src + " → " + c.dst; pairs.set(k, (pairs.get(k) || 0) + 1); });
+    const probs = []; N.forEach(x => (x.findings || []).forEach(f => { if (f.detector === "contract") probs.push([x, f]); }));
+    h += `<div class="cards"><div class="card"><div class="big">${(DATA.services || []).length}</div><span>services</span></div><div class="card"><div class="big">${CT.length}</div><span>calls between services, linked to the line</span></div><div class="card"><div class="big ${probs.length ? "warn" : ""}">${probs.length}</div><span>calls that can't reach what they ask for</span></div></div>`;
+    if (probs.length) h += `<h3>Calls that can't reach what they ask for</h3>` + probs.map(([x, f]) => `<div class="find ${esc(f.severity)}" style="cursor:pointer" onclick="goTo(${x.id})"><b>${esc(pathOf(x) || "")}</b> · line ${f.line}<br>${esc(f.text)}</div>`).join("");
+    h += `<h3>Who calls whom</h3>` + [...pairs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `<div class="row"><span class="nm" style="white-space:normal">${esc(k)}</span><span class="rt">${v}</span></div>`).join("") + (pairs.size > 25 ? `<div class="sub">… ${pairs.size - 25} more pairs. Click a service to see all of its calls.</div>` : "");
+  }
+  h += designOverview();
+  h += `<h3>Most depended-on files</h3><p class="sub">Files the most other files depend on. Changes here travel furthest.</p>` + hubs.map(([id, set]) => rowFor(N[id], "used by " + set.size + " files")).join("");
+  h += `<h3>Biggest folders</h3>` + ROOT.kids.filter(c => c.kind === "dir").sort((a, b) => b.sumLoc - a.sumLoc).map(c => rowFor(c, fmt(c.sumLoc) + " lines")).join("");
+  h += `<p class="tip">Click any box to open it and see what it uses and what uses it. Press / to search.${R ? "" : " No change to review: commit something or run with --base main."}</p>`;
+  P.innerHTML = h;
+}
+function reviewPanel() {
+  const fns = R.changedFns.map(i => N[i]).filter(Boolean);
+  const code = fns.filter(n => !n.test), tests = fns.filter(n => n.test);
+  const untested = code.filter(n => n.status !== "D" && !(n.reachedBy || []).length);
+  const risk = n => (n.findings || []).length * 100 + ((n.status !== "D" && !(n.reachedBy || []).length) ? 10 : 0) + (n.callers || []).length;
+  const nFind = N.reduce((s, n) => s + (n.findings || []).length, 0);
+  let h = `<div class="sub">Reviewing ${esc(R.baseLabel)}</div><h2>${R.files} files changed</h2>`;
+  h += `<div class="cards"><div class="card"><div class="big">${code.length}</div><span>functions changed</span></div><div class="card"><div class="big">${R.impacted}</div><span>unchanged functions that call them</span></div>` +
+    `<div class="card"><div class="big ${untested.length ? "warn" : ""}">${untested.length}</div><span>changed, and no test reaches them</span></div><div class="card"><div class="big ${nFind ? "warn" : ""}">${nFind}</div><span>possible problems spotted</span></div></div>`;
+  h += `<h3>Read these first</h3><p class="sub">Ordered by risk: findings, then no test, then how many callers can break.</p>`;
+  const byFile = new Map();
+  code.sort((a, b) => risk(b) - risk(a)).forEach(n => { const f = fileOf(n); if (!byFile.has(f.id)) byFile.set(f.id, []); byFile.get(f.id).push(n); });
+  byFile.forEach((list, fid) => {
+    h += `<div class="file" style="cursor:pointer" onclick="goTo(${fid})">${esc(N[fid].path)}</div>` + list.map(n => {
+      const bits = [];
+      if ((n.findings || []).length) bits.push(`<span class="warn">${n.findings.length} finding${n.findings.length > 1 ? "s" : ""}</span>`);
+      if (n.status !== "D") bits.push((n.reachedBy || []).length ? n.reachedBy.length + " tests" : '<span class="warn">no test</span>');
+      bits.push((n.callers || []).length + " callers");
+      return rowFor(n, bits.join(" · "));
+    }).join("");
+  });
+  if (tests.length) h += `<h3>Tests changed (${tests.length})</h3>` + tests.map(n => rowFor(n, esc(fileOf(n).name))).join("");
+  h += `<p class="tip">Orange boxes changed, green are new, red were deleted. A yellow dashed box calls changed code, so it can break too. Click a function to see its diff, its callers and the tests that reach it.</p>`;
+  P.innerHTML = h;
+}
+
+// ---- top bar, search ----------------------------------------------------------------------
+$("#title").textContent = DATA.root;
+document.title = DATA.root + " · code map";
+$("#stats").textContent = `${fmt(DATA.stats.files)} files · ${fmt(DATA.stats.loc)} lines · ${fmt(DATA.stats.functions)} functions`;
+$("#legend").innerHTML = (R && R.functions ? `<span><i style="background:var(--chg)"></i>changed</span><span><i style="background:var(--add)"></i>new</span><span><i style="background:var(--del)"></i>deleted</span><span><i style="background:var(--imp)"></i>calls changed code</span>` : "") +
+  `<span><b style="color:var(--use)">→</b> uses</span><span><b style="color:var(--usedby)">⇢</b> used by</span><span>ƒ function · ◆ class · ✓ test</span><span>— a plain line means "contains": folder → file → class → function</span><span>numbers = lines of code</span>`;
+if (R && R.functions) {
+  const rb = $("#reviewBtn"); rb.style.display = ""; $("#onlyBtn").style.display = "";
+  const sync = () => { rb.textContent = `Review this change`; rb.classList.toggle("on", reviewOpen); $("#onlyBtn").classList.toggle("on", onlyChange); };
+  rb.onclick = () => { reviewOpen = true; selected = null; sync(); draw(); panel(); };
+  $("#onlyBtn").onclick = () => { onlyChange = !onlyChange; if (onlyChange) N.forEach(n => { if (n.status && n.kind === "file") expandTo(n); }); sync(); draw(); fit(); };
+  sync();
+}
+const q = $("#q"), res = $("#results"); let hits = [], hi = 0;
+const searchable = N.filter(n => n.pre != null && (n.kind !== "dir" || n.kids.length));
+q.addEventListener("input", () => {
+  const s = q.value.trim().toLowerCase(); hi = 0;
+  if (!s) { res.style.display = "none"; return; }
+  const words = s.split(/\s+/).filter(Boolean);
+  const routeHits = routeSearch(q.value.trim());
+  const named = searchable.filter(n => { const t = ((n.qual || n.name) + " " + (n.kind === "file" ? n.path : "")).toLowerCase(); return words.every(w => t.includes(w)) || t.includes(s); })
+    .sort((a, b) => ((a.name.toLowerCase() === s) ? -1 : 0) - ((b.name.toLowerCase() === s) ? -1 : 0) || (a.name.length - b.name.length)).slice(0, 40);
+  hits = routeHits.concat(named).slice(0, 50);
+  res.innerHTML = hits.map((n, i) => n.route ? `<div data-i="${i}" class="${i === hi ? "on" : ""}">⇥ <span style="font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(n.route.label)}</span><small>${esc(n.id != null ? (N[n.id].qual || N[n.id].name) + "()" : n.route.path.split("/").pop())}</small></div>` : `<div data-i="${i}" class="${i === hi ? "on" : ""}">${n.kind === "fn" ? "ƒ" : n.kind === "class" ? "◆" : n.kind === "file" ? "▤" : "▸"} ${esc(n.kind === "fn" ? (n.qual || n.name) + "()" : label(n))}<small>${esc(n.path || "")}</small></div>`).join("") || '<div class="sub">No match</div>';
+  res.style.display = "block";
+});
+res.addEventListener("click", e => { const d = e.target.closest("[data-i]"); if (d) pick(+d.dataset.i); });
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { hi = Math.max(0, Math.min(hits.length - 1, hi + (e.key === "ArrowDown" ? 1 : -1))); [...res.children].forEach((c, i) => c.classList.toggle("on", i === hi)); e.preventDefault(); }
+  if (e.key === "Enter" && hits.length) pick(hi);
+  if (e.key === "Escape") { q.value = ""; res.style.display = "none"; q.blur(); }
+});
+function pick(i) { const n = hits[i]; res.style.display = "none"; q.value = ""; q.blur(); if (n.id != null) goTo(n.id); else { const f = byPath.get(n.route.path); if (f) goTo(f.id); } }
+// "GET /owners/1/pets/new" finds the route /owners/{ownerId}/pets/new; a partial path finds routes that start with it
+function routeSearch(text) {
+  if (!DZ || !DZ.entries.routes.length) return [];
+  const m = /^(get|post|put|delete|patch|head|options)?\s*(\S*)$/i.exec(text); if (!m || (!m[1] && !m[2].includes("/"))) return [];
+  const method = (m[1] || "").toUpperCase(), qs = m[2].replace(/^https?:\/\/[^/]+/, "").split("?")[0].split("/").filter(Boolean);
+  const wild = seg => /^[{:<*]/.test(seg);
+  const out = [];
+  DZ.entries.routes.forEach(r => {
+    const sp = r.label.indexOf(" "), rm = sp > 0 ? r.label.slice(0, sp).toUpperCase() : "", rp = (sp > 0 ? r.label.slice(sp + 1) : r.label).split("?")[0].split("/").filter(Boolean);
+    if (method && rm && rm !== method) return;
+    if (qs.length > rp.length) return;
+    let score = 0;
+    for (let i = 0; i < qs.length; i++) {
+      const a = qs[i].toLowerCase(), b = rp[i].toLowerCase(), last = i === qs.length - 1;
+      if (a === b) score += 2; else if (wild(b)) score += 1; else if (last && b.startsWith(a)) score += 1; else return;
+    }
+    out.push({route: r, id: r.fn, score: score + (qs.length === rp.length ? 3 : 0)});
+  });
+  return out.sort((a, b) => b.score - a.score).slice(0, 20);
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+  if (e.key === "Escape" && document.activeElement !== q) { selected = null; draw(); panel(); }
+});
+
+$("#homeBtn").onclick = () => { selected = null; reviewOpen = false; draw(); panel(); };
+draw(); panel();
+if (!saved) fit(); else apply();
+{ const m = /#open=([^&]+)/.exec(location.hash); if (m) { const f = byPath.get(decodeURIComponent(m[1])); if (f) setTimeout(() => goTo(f.id), 50); } }
+window.addEventListener("resize", () => apply());
+if (LIVE && DATA.stamp) setInterval(() => fetch("/stamp").then(r => r.text()).then(s => { if (s.trim() && s.trim() !== DATA.stamp) { persist(); location.reload(); } }).catch(() => {}), 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+[
+ {
+  "repo": "TypeScript",
+  "head": "9cb19ed126",
+  "files": 32844,
+  "loc": 2048959,
+  "functions": 64413,
+  "calls": 30247,
+  "buildSeconds": 30.9,
+  "pageSeconds": 1.2,
+  "pageMB": 23.7,
+  "repoTokens": 19906423,
+  "edgeSample": [
+   {
+    "caller": "packages/typescript/test/sync/api.test.ts::getDefaultProjectForFile > finds inferred project for d.ts in node_modules after openFiles",
+    "line": "using api = spawnAPI({",
+    "target": "packages/typescript/test/sync/api.testUtils.ts::spawnAPI"
+   },
+   {
+    "caller": "packages/typescript/src/api/sync/api.ts::Checker.getParentOfSymbol",
+    "line": "const data = yield* apiRequest(\"getParentOfSymbolForChecker\", {",
+    "target": "packages/typescript/src/api/sync/generatorSupport.ts::apiRequest"
+   },
+   {
+    "caller": "tsc/internal/fourslash/tests/codeFixUnusedLabel_noSuggestionIfDisabled_test.go::TestCodeFixUnusedLabel_noSuggestionIfDisabled",
+    "line": "f, done := fourslash.NewFourslash(t, nil /*capabilities*/, content)",
+    "target": "tsc/internal/fourslash/fourslash.go::NewFourslash"
+   },
+   {
+    "caller": "tsc/internal/fourslash/tests/asConstRefsNoErrors3_test.go::TestAsConstRefsNoErrors3",
+    "line": "f, done := fourslash.NewFourslash(t, nil /*capabilities*/, content)",
+    "target": "tsc/internal/fourslash/fourslash.go::NewFourslash"
+   },
+   {
+    "caller": "tsc/internal/checker/flow.go::Checker.getInitialTypeOfBindingElement",
+    "line": "case !hasDotDotDotToken(node):",
+    "target": "tsc/internal/checker/utilities.go::hasDotDotDotToken"
+   },
+   {
+    "caller": "tools/scripts/tsc/generate-ts-ast.ts::declaredAstNames",
+    "line": "for (const listAlias of api.listAliases()) declared.add(listAlias.name);",
+    "target": "tools/scripts/tsc/schema.ts::SchemaAPI.listAliases"
+   },
+   {
+    "caller": "packages/typescript/test/sync/api.test.ts::Checker - getBaseTypes > returns base types of an interface",
+    "line": "using api = spawnAPI({",
+    "target": "packages/typescript/test/sync/api.testUtils.ts::spawnAPI"
+   },
+   {
+    "caller": "tsc/internal/lsp/lsproto/lsp_generated.go::CallHierarchyOptions.UnmarshalJSONFrom",
+    "line": "return unmarshalStruct(s, dec)",
+    "target": "tsc/internal/lsp/lsproto/structcodec.go::unmarshalStruct"
+   }
+  ],
+  "commits": [
+   {
+    "sha": "9cb19ed126",
+    "subject": "Harden getExePath.js against other users (#65911)",
+    "files": 4,
+    "changedFns": 5,
+    "impacted": 15,
+    "untested": 0,
+    "callersOutsideDiff": 3,
+    "rebuildSeconds": 2.73,
+    "reviewSeconds": 0.23,
+    "tokensDiffOnly": 6139,
+    "tokensFilesAndDiff": 18669,
+    "tokensPack": 3861
+   },
+   {
+    "sha": "69791f6a09",
+    "subject": "[api] Add checker.getSymbolFlags, sf.commonJsModuleIndicator, @deprecated/@inter",
+    "files": 31,
+    "changedFns": 21,
+    "impacted": 27,
+    "untested": 15,
+    "callersOutsideDiff": 1,
+    "rebuildSeconds": 2.79,
+    "reviewSeconds": 3.12,
+    "tokensDiffOnly": 9407,
+    "tokensFilesAndDiff": 781474,
+    "tokensPack": 4911
+   },
+   {
+    "sha": "d9c192340f",
+    "subject": "Use VS Code with ELECTRON_RUN_AS_NODE for content mappers that exec `node` (#659",
+    "files": 6,
+    "changedFns": 2,
+    "impacted": 0,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 2.76,
+    "reviewSeconds": 2.0,
+    "tokensDiffOnly": 1864,
+    "tokensFilesAndDiff": 18252,
+    "tokensPack": 252
+   },
+   {
+    "sha": "fce9666bc5",
+    "subject": "Add tests for path edge cases in resolution, emit, and builds (#65667)",
+    "files": 39,
+    "changedFns": 2,
+    "impacted": 0,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 2.75,
+    "reviewSeconds": 0.77,
+    "tokensDiffOnly": 4280,
+    "tokensFilesAndDiff": 140482,
+    "tokensPack": 211
+   },
+   {
+    "sha": "ce2c30e3a5",
+    "subject": "Fix discriminant maps for enums and literals with the same value (#65914)",
+    "files": 2,
+    "changedFns": 2,
+    "impacted": 0,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 2.67,
+    "reviewSeconds": 0.54,
+    "tokensDiffOnly": 492,
+    "tokensFilesAndDiff": 61470,
+    "tokensPack": 251
+   },
+   {
+    "sha": "146917f312",
+    "subject": "Additional test coverage (#65894)",
+    "files": 20,
+    "changedFns": 2,
+    "impacted": 0,
+    "untested": 2,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 2.81,
+    "reviewSeconds": 0.47,
+    "tokensDiffOnly": 2052,
+    "tokensFilesAndDiff": 3017,
+    "tokensPack": 178
+   },
+   {
+    "sha": "63f31c4ee7",
+    "subject": "Disallow runExternalCode in response files (#65906)",
+    "files": 2,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 2.71,
+    "reviewSeconds": 0.22,
+    "tokensDiffOnly": 1221,
+    "tokensFilesAndDiff": 11224,
+    "tokensPack": 186
+   },
+   {
+    "sha": "c567069899",
+    "subject": "Let the API build orchestrator run content mappers in trusted sessions (#65670)",
+    "files": 5,
+    "changedFns": 5,
+    "impacted": 2,
+    "untested": 4,
+    "callersOutsideDiff": 1,
+    "rebuildSeconds": 2.76,
+    "reviewSeconds": 1.56,
+    "tokensDiffOnly": 3758,
+    "tokensFilesAndDiff": 347171,
+    "tokensPack": 712
+   },
+   {
+    "sha": "ae1da0d290",
+    "subject": "Preserve dependency invalidation after large watch batches (#65718)",
+    "files": 3,
+    "changedFns": 1,
+    "impacted": 0,
+    "untested": 1,
+    "callersOutsideDiff": 0,
+    "rebuildSeconds": 2.77,
+    "reviewSeconds": 0.22,
+    "tokensDiffOnly": 2427,
+    "tokensFilesAndDiff": 16924,
+    "tokensPack": 172
+   }
+  ],
+  "peakMemoryMB": 692
+ }
+]
