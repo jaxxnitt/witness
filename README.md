@@ -117,7 +117,29 @@ The comments are read from the code, without AI. A function that's tested and us
 
 ```bash
 witness-review pr-comments --base main
-``` A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
+```
+
+A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
+
+#### Proven bugs (optional, uses AI)
+
+With `ai: "true"`, an AI looks at the few changed functions most worth checking: behaviour changed, used elsewhere, or reached by no test. It proposes bugs, each with a concrete input. Witness drops any claim about lines outside the change or names that aren't in the code. For the rest, the AI writes a test and Witness runs it on the base branch and on the change. A bug is posted only when the test passes on the base branch and fails on the change (or fails on new code), with the test and its output attached. Other claims are not posted as bugs.
+
+At most three comments go on the changed lines, proven bugs first; the rest are listed in the review summary, with the changed code no test reaches. It needs an `ANTHROPIC_API_KEY` secret and the project's test dependencies installed before the Witness step:
+
+```yaml
+      - uses: jaxxnitt/witness@v0.4.0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          ai: "true"
+```
+
+Locally, it uses your Claude Code login if there's no key:
+
+```bash
+witness-review pr-comments --base main --ai
+```
 
 ### In your editor (prototypes)
 

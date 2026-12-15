@@ -117,12 +117,12 @@ def _cache_dir(root):
     return d
 
 
-def _ask_api(prompt):
+def _ask_api(prompt, system=None, model=None):
     import anthropic
     client = anthropic.Anthropic()
     # Server-side fallback: if the model declines, the API reruns the request on a fallback model.
     r = client.beta.messages.create(
-        model=MODEL, max_tokens=4000, system=SYSTEM,
+        model=model or MODEL, max_tokens=4000, system=system or SYSTEM,
         betas=["server-side-fallback-2026-07-01"], fallbacks="default",
         output_config={"effort": "low"},
         messages=[{"role": "user", "content": prompt}],
@@ -135,11 +135,11 @@ def _ask_api(prompt):
     return text, round(cost, 4), r.model
 
 
-def _ask_claude(prompt):
+def _ask_claude(prompt, system=None, model=None):
     cmd = ["claude", "-p", "--tools", "", "--no-session-persistence", "--output-format", "json",
-           "--effort", os.environ.get("WITNESS_EXPLAIN_EFFORT", "low"), "--system-prompt", SYSTEM]
-    if os.environ.get("WITNESS_EXPLAIN_MODEL"):
-        cmd += ["--model", MODEL]
+           "--effort", os.environ.get("WITNESS_EXPLAIN_EFFORT", "low"), "--system-prompt", system or SYSTEM]
+    if model or os.environ.get("WITNESS_EXPLAIN_MODEL"):
+        cmd += ["--model", model or MODEL]
     r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300,
                        cwd=os.path.expanduser("~"))
     try:
@@ -152,9 +152,11 @@ def _ask_claude(prompt):
     return (out.get("result") or "").strip(), round(out.get("total_cost_usd") or 0, 4), model
 
 
-def ask(root, prompt, refresh=False, saved_only=False):
+def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None):
     """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
-    key = hashlib.sha256((SYSTEM + "\0" + prompt).encode()).hexdigest()[:32]
+    seed = SYSTEM + "\0" + prompt if system is None and model is None else \
+        system + "\0" + (model or "") + "\0" + prompt  # saved explanations keep their old key
+    key = hashlib.sha256(seed.encode()).hexdigest()[:32]
     path = os.path.join(_cache_dir(root), key + ".json")
     if not refresh and os.path.exists(path):
         with open(path) as fh:
@@ -169,7 +171,7 @@ def ask(root, prompt, refresh=False, saved_only=False):
                          "or `pip install anthropic` and run `ant auth login` (or set ANTHROPIC_API_KEY)."}
     t0 = time.time()
     try:
-        text, cost, model = _ask_api(prompt) if b == "api" else _ask_claude(prompt)
+        text, cost, model = _ask_api(prompt, system, model) if b == "api" else _ask_claude(prompt, system, model)
     except subprocess.TimeoutExpired:
         return {"error": "Claude took too long to answer."}
     except Exception as e:  # noqa: BLE001 - shown to the user as is

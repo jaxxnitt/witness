@@ -181,8 +181,9 @@ def _route_tests(g, i, routes, slug, sha, new_lines=None):
     return out
 
 
-def comments(root, base, slug=None, sha=None):
-    """[{path, line, side, body, key}] for the change from base to the working copy, most important first."""
+def comments(root, base, slug=None, sha=None, ctx=None):
+    """[{path, line, side, body, key}] for the change from base to the working copy, most important first.
+    With ctx (a dict), also fills ctx with the graph and the facts about every changed function, for proofs."""
     C.load_scan_cache(root)
     g = C.build(root)
     routes = []
@@ -199,6 +200,10 @@ def comments(root, base, slug=None, sha=None):
     changed_files.update(C.git(root, "diff", "--name-only", base, "--").splitlines())
     hunks = {}
     out = []
+    facts = []
+    if ctx is not None:
+        ctx.update(g=g, routes=routes, rv=rv, changed_files=changed_files, hunks=hunks, facts=facts, root=root,
+                   base=base, slug=slug, sha=sha)
     for i in rv["changedFns"]:
         n = g.nodes[i]
         if n.get("test"):
@@ -246,6 +251,7 @@ def comments(root, base, slug=None, sha=None):
                          "expect?" % (ncall, "" if ncall == 1 else "s"))
                 L += _sites(g, slug, sha, outside)
                 risk += 50 + ncall
+            ch = []
             if st == "M":
                 ch = _behaviour_change(g, root, base, n)
                 if sig_changed:  # already said, with the callers
@@ -266,6 +272,10 @@ def comments(root, base, slug=None, sha=None):
             else:
                 L.append("\n⚠️ **No test reaches this function.**")
                 risk += 20
+        if st != "D":
+            facts.append({"id": i, "path": path, "name": name, "status": st, "line": line,
+                          "behaviour": ch if st == "M" else [], "outside": outside, "tests": tests,
+                          "routeTests": hits, "sigChanged": sig_changed})
         fs = [f for f in n.get("findings") or [] if not (st == "M" and sig_changed and f["text"].startswith("Signature of"))]
         if fs:
             L.append("")
@@ -281,6 +291,14 @@ def comments(root, base, slug=None, sha=None):
     return out[:MAX_COMMENTS]
 
 
+def _plain(ai):
+    """The AI results without the graph objects, for --json."""
+    if not ai:
+        return None
+    strip = lambda cl: {k: v for k, v in cl.items() if k != "fn"} | {"function": cl["fn"]["name"]}  # noqa: E731
+    return {k: ([strip(c) for c in v] if isinstance(v, list) else v) for k, v in ai.items()}
+
+
 def _api(method, url, token, data=None):
     req = urllib.request.Request(url, method=method, data=json.dumps(data).encode() if data is not None else None,
                                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
@@ -289,7 +307,7 @@ def _api(method, url, token, data=None):
         return json.loads(r.read() or b"null")
 
 
-def post(cs, slug, pr, sha, token, api="https://api.github.com"):
+def post(cs, slug, pr, sha, token, api="https://api.github.com", summary=None):
     """Post the comments not already on the pull request, as one review. Returns how many were posted."""
     base = "%s/repos/%s/pulls/%s" % (api, slug, pr)
     seen, page = set(), 1
@@ -305,7 +323,7 @@ def post(cs, slug, pr, sha, token, api="https://api.github.com"):
         return 0
     def one(c):
         return {"path": c["path"], "line": c["line"], "side": c["side"], "body": c["body"] + "\n\n" + MARK % c["key"]}
-    body = "**Witness** found %d thing%s worth checking outside the diff. Read from the code, without AI." % (
+    body = summary or "**Witness** found %d thing%s worth checking outside the diff. Read from the code, without AI." % (
         len(new), "" if len(new) == 1 else "s")
     try:
         _api("POST", base + "/reviews", token, {"commit_id": sha, "event": "COMMENT", "body": body,
@@ -324,6 +342,37 @@ def post(cs, slug, pr, sha, token, api="https://api.github.com"):
     return n
 
 
+def plan(cs, ctx=None, ai=None, max_inline=3):
+    """(inline comments, review summary). Proven bugs first, then the strongest facts, then at most one unproven
+    question; past the budget, one line each in the summary, with the risky changed code no test reaches."""
+    from . import proofs as P
+    ordered = []
+    if ai:
+        ordered += [P.comment_for(ctx, cl) for cl in ai["proven"]]
+    ordered += cs
+    if ai and ai["unproven"]:
+        ordered.append(P.question_for(ctx, ai["unproven"][0]))
+    inline, rest = ordered[:max_inline], ordered[max_inline:]
+    S = []
+    if ai:
+        S.append("**Witness** proved %d bug%s with a test%s. Facts are read from the code; bugs are proposed by AI "
+                 "and posted only when a test Witness ran proves them." % (
+                     len(ai["proven"]), "" if len(ai["proven"]) == 1 else "s",
+                     " (AI cost $%.2f)" % ai["cost"] if ai.get("cost") else ""))
+    else:
+        S.append("**Witness** read these from the code, without AI.")
+    if rest:
+        S.append("\n**Also worth a look:**")
+        S += ["- `%s:%d` %s" % (c["path"], c["line"], c["body"].split("\n")[0][:160]) for c in rest]
+    if ctx:
+        untested = [f["name"] for f in ctx.get("facts", []) if not f["tests"] and not f["routeTests"]]
+        if untested:
+            S.append("\n**Not verified by any test:** " + ", ".join("`%s`" % x for x in untested[:10]) +
+                     (" and %d more" % (len(untested) - 10) if len(untested) > 10 else "") +
+                     ". Witness's silence about them is not approval.")
+    return inline, "\n".join(S)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="witness-review pr-comments", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -334,17 +383,26 @@ def main(argv):
     ap.add_argument("--pr", help="pull request number, with --post")
     ap.add_argument("--post", action="store_true", help="post as a review; the token is read from $GITHUB_TOKEN")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--ai", action="store_true", help="have an AI propose bugs; post only those a test proves "
+                                                      "(uses your Claude login or ANTHROPIC_API_KEY)")
+    ap.add_argument("--max-inline", type=int, default=3, help="comments on lines; the rest go in the summary")
     a = ap.parse_args(argv)
     root = os.path.abspath(a.repo)
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
-    cs = comments(root, a.base, a.slug, sha)
+    ctx = {}
+    allc = comments(root, a.base, a.slug, sha, ctx)
+    ai = None
+    if a.ai and ctx.get("facts") is not None:
+        from . import proofs as P
+        ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr))
+    cs, summary = plan(allc, ctx, ai, a.max_inline)
     if a.post:
         token = os.environ.get("GITHUB_TOKEN")
         if not (token and a.slug and a.pr):
             print("witness: --post needs --slug, --pr and $GITHUB_TOKEN", file=sys.stderr)
             return 1
         try:
-            n = post(cs, a.slug, a.pr, sha, token)
+            n = post(cs, a.slug, a.pr, sha, token, summary=summary)
         except urllib.error.HTTPError as e:
             hint = " (the workflow needs `permissions: pull-requests: write`; pull requests from forks get a " \
                    "read-only token)" if e.code in (401, 403, 404) else ""
@@ -353,10 +411,11 @@ def main(argv):
         print("witness: posted %d review comment%s (%d already there)" % (n, "" if n == 1 else "s", len(cs) - n))
         return 0
     if a.json:
-        print(json.dumps(cs, indent=2))
+        print(json.dumps({"inline": cs, "summary": summary, "ai": _plain(ai)}, indent=2))
     else:
         for c in cs:
             print("── %s:%d (%s)\n%s\n" % (c["path"], c["line"], c["side"], c["body"]))
         if not cs:
             print("Nothing outside the diff worth a comment.")
+        print("── summary\n" + summary)
     return 0

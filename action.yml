@@ -20,6 +20,12 @@ inputs:
   comments:
     description: On a pull request, post review comments on the changed lines with what the diff doesn't show (callers outside the pull request, changed behaviour, tests that reach it). Needs the pull-requests write permission.
     default: "true"
+  ai:
+    description: Have an AI propose bugs in the riskiest changed functions, and post only those a test proves (the test is written by the AI and run by Witness on the base branch and on the change). Needs an ANTHROPIC_API_KEY secret passed as env, and the project's test dependencies installed before this step.
+    default: "false"
+  test-command:
+    description: With ai, how to run one test file, with {file} for its path. Default, worked out from the project (pytest, Maven, Gradle, go test, vitest/jest).
+    default: ""
   python-version:
     description: Python used to run Witness.
     default: "3.12"
@@ -103,9 +109,17 @@ runs:
         PR_NUMBER: ${{ github.event.pull_request.number }}
         PR_HEAD: ${{ github.event.pull_request.head.sha }}
         SLUG: ${{ github.repository }}
+        AI: ${{ inputs.ai }}
+        WITNESS_TEST_CMD: ${{ inputs.test-command }}
       run: |
         mb="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || echo "$PR_BASE")"
-        witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" || true
+        extra=()
+        if [ "$AI" = "true" ]; then
+          python -m pip install --quiet anthropic
+          extra+=(--ai)
+        fi
+        [ -z "$WITNESS_TEST_CMD" ] && unset WITNESS_TEST_CMD
+        witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" || true
 
     - name: Keep review.json
       if: always()

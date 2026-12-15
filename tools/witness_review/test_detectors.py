@@ -1400,3 +1400,70 @@ class PRCommentsTest(AgentCheckTest):
         self.assertTrue(review[1].endswith("/repos/o/r/pulls/7/reviews"))
         self.assertEqual([c["line"] for c in review[2]["comments"]], [5])
         self.assertIn("<!-- witness:a.py::g::2 -->", review[2]["comments"][0]["body"])
+
+
+class ProofsTest(unittest.TestCase):
+    """Proof-carrying review: an AI proposes, Witness checks and runs a test on base and head."""
+
+    BASE = {
+        "app/__init__.py": "",
+        "app/pricing.py": "def discount(total, code):\n    if code == 'SAVE10':\n        return total * 0.9\n"
+                          "    return total\n",
+        "app/cart.py": "from app.pricing import discount\n\ndef checkout(total, code):\n"
+                       "    return round(discount(total, code), 2)\n",
+        "tests/__init__.py": "",
+        "tests/test_pricing.py": "from app.pricing import discount\n\ndef test_no_code():\n"
+                                 "    assert discount(50, '') == 50\n",
+    }
+    HEAD = "def discount(total, code):\n    if code.upper() == 'SAVE10':\n        return total * 0.1\n    return total\n"
+    TEST = ("from app.pricing import discount\n\ndef test_save10():\n    assert discount(100, 'SAVE10') == 90\n")
+
+    def setUp(self):
+        self.d = AgentCheckTest.repo(self, self.BASE)
+        AgentCheckTest.edit(self, self.d, "app/pricing.py", self.HEAD)
+        os.environ["WITNESS_TEST_CMD"] = "%s -m pytest -q -x -p no:cacheprovider {file}" % sys.executable
+
+    def tearDown(self):
+        os.environ.pop("WITNESS_TEST_CMD", None)
+
+    def fake(self, claims, test):
+        def ask(root, prompt, system=None, model=None, **kw):
+            from witness_review import proofs
+            return {"text": json.dumps(claims if system == proofs.PROPOSE_SYSTEM else test), "cost": 0.01}
+        return ask
+
+    def ctx(self):
+        from witness_review import prcomments
+        ctx = {}
+        prcomments.comments(self.d, "HEAD", ctx=ctx)
+        return ctx
+
+    def test_a_regression_is_proven_on_base_and_head(self):
+        from witness_review import proofs, prcomments
+        claim = {"line": 3, "trigger": "discount(100, 'SAVE10')", "consequence": "returns 10 instead of 90",
+                 "expect": "90", "symbols": ["discount", "total"]}
+        ctx = self.ctx()
+        r = proofs.run_all(ctx, ask=self.fake([claim], {"path": "tests/test_save10.py", "content": self.TEST}))
+        self.assertEqual([c["proof"]["verdict"] for c in r["proven"]], ["regression"])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "tests/test_save10.py")))  # the checkout is left as it was
+        inline, summary = prcomments.plan([], ctx, r)
+        self.assertIn("Proven bug", inline[0]["body"])
+        self.assertIn("passes on the base branch and fails", inline[0]["body"])
+        self.assertIn("proved 1 bug", summary)
+
+    def test_claims_that_are_not_grounded_are_dropped(self):
+        from witness_review import proofs
+        ctx = self.ctx()
+        f = proofs.triage(ctx)[0]
+        far = {"line": 99, "trigger": "x", "consequence": "y", "symbols": [], "fn": f}
+        ghost = {"line": 3, "trigger": "x", "consequence": "y", "symbols": ["apply_coupon"], "fn": f}
+        self.assertFalse(proofs.check(ctx, far)[0])
+        self.assertIn("apply_coupon", proofs.check(ctx, ghost)[1])
+
+    def test_a_test_that_passes_proves_nothing(self):
+        from witness_review import proofs
+        claim = {"line": 3, "trigger": "discount(50, '')", "consequence": "wrong", "symbols": ["discount"]}
+        ok = "from app.pricing import discount\n\ndef test_plain():\n    assert discount(50, '') == 50\n"
+        r = proofs.run_all(self.ctx(), ask=self.fake([claim], {"path": "tests/test_plain.py", "content": ok}))
+        self.assertEqual(r["proven"], [])
+        self.assertEqual(r["unproven"][0]["proof"]["why"], "the test passes on this change")
