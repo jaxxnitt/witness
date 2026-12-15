@@ -206,7 +206,7 @@ def comments(root, base, slug=None, sha=None):
         path, st = n["path"], n.get("status")
         h = hunks.setdefault(path, _hunk_lines(root, base, path))
         name = n.get("qual") or n["name"]
-        L, risk = [], 0
+        L, risk, sig_changed = [], 0, False
         if st == "D":
             calls = A._still_called(g, n, changed_files)
             if not calls:
@@ -229,7 +229,6 @@ def comments(root, base, slug=None, sha=None):
             L.append(head)
             outside = [(c, ln) for c in n.get("callers") or [] if g.nodes[c]["path"] not in changed_files
                        for ln in C._call_sites(g, c, i)[:2]]
-            sig_changed = False
             if st == "M" and outside:
                 before = C._show(root, "%s:%s" % (base, path)) or ""
                 old = A._params(before.splitlines(), A._base_line(before, n)) if before else None
@@ -249,6 +248,8 @@ def comments(root, base, slug=None, sha=None):
                 risk += 50 + ncall
             if st == "M":
                 ch = _behaviour_change(g, root, base, n)
+                if sig_changed:  # already said, with the callers
+                    ch = [x for x in ch if "arameter" not in x]
                 if ch:
                     L.append("\n**Behaviour changed:**")
                     L += ch
@@ -265,7 +266,7 @@ def comments(root, base, slug=None, sha=None):
             else:
                 L.append("\n⚠️ **No test reaches this function.**")
                 risk += 20
-        fs = n.get("findings") or []
+        fs = [f for f in n.get("findings") or [] if not (st == "M" and sig_changed and f["text"].startswith("Signature of"))]
         if fs:
             L.append("")
             L += ["%s %s" % (SEV.get(f.get("severity"), "•"), f["text"]) for f in fs[:4]]
