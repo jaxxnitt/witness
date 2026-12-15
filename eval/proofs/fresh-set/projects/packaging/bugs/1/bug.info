@@ -1,0 +1,4 @@
+buggy_commit_id="b80e6eb0a6c0f61dcaa9b1587f3aab370263dc65^"
+fixed_commit_id="b80e6eb0a6c0f61dcaa9b1587f3aab370263dc65"
+test_file="tests/test_pylock_select.py"
+subject="fix(pylock): respect explicitly empty environments in select() (#1362)"

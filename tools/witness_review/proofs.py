@@ -21,7 +21,7 @@ from . import codemap as C
 from . import explain as X
 
 K = 5            # functions sent to the AI
-MAX_CLAIMS = 4   # claims we try to prove
+MAX_CLAIMS = 5   # claims we try to prove
 TRIES = 2        # attempts at a working test per claim
 # A cheap model proposes and writes tests: a wrong guess costs little, because nothing is posted as a bug unless
 # a test proves it. The stronger model is used only when the cheap one's test won't run.
@@ -207,16 +207,52 @@ def _facts_text(ctx):
     return "\n".join(out)
 
 
-def review_propose(ctx, ask=X.ask, model=None):
-    """One call: the reviewer reads the diff plus Witness's facts. Each bug is tied to the changed function its line
-    falls in; bugs outside every changed function are kept apart (shown, never proven)."""
+def _runs_text(diffs):
+    if not diffs:
+        return ""
+    from . import diffexec as D
+    return "\n\nWITNESS RAN THE OLD AND NEW CODE ON INPUTS TAKEN FROM THE CODE, AND THE RESULTS DIFFER:\n" + \
+        "\n".join("- %s: old %s, new %s%s" % (d["call"], D._say(d["before"]), D._say(d["after"]),
+                                              " (through %s)" % d["via"] if d.get("via") else "") for d in diffs[:12])
+
+
+SECOND_SYSTEM = REVIEW_SYSTEM + """
+
+A first review already reported the bugs listed under FIRST REVIEW. Do not repeat them. Look for what it missed:
+callers that now get a different result, edge cases (empty, None, zero, negative, unicode, escapes, boundaries),
+changed defaults, error handling, and every other changed function in the diff."""
+
+
+def review_propose(ctx, ask=X.ask, model=None, diffs=None, passes=None):
+    """The reviewer reads the diff plus Witness's facts and what running the code showed. A second pass, told what the
+    first found, looks for what it missed. Each bug is tied to the changed function its line falls in; bugs outside
+    every changed function are kept apart (shown, never proven)."""
+    passes = passes or int(os.environ.get("WITNESS_REVIEW_PASSES", "2"))
     diff = C.git(ctx["root"], "diff", "-U30", ctx["base"], "--")
-    prompt = "FACTS WITNESS READ FROM THE CODE:\n%s\n\nPULL REQUEST DIFF:\n%s" % (_facts_text(ctx), diff[:150000])
-    r = ask(ctx["root"], prompt, system=REVIEW_SYSTEM, model=model or REVIEWER)
+    prompt = "FACTS WITNESS READ FROM THE CODE:\n%s%s\n\nPULL REQUEST DIFF:\n%s" % (
+        _facts_text(ctx), _runs_text(diffs), diff[:150000])
+    bugs, cost = [], 0
+    for k in range(passes):
+        if k == 0:
+            r = ask(ctx["root"], prompt, system=REVIEW_SYSTEM, model=model or REVIEWER)
+        else:
+            first = "\n".join("- %s:%s %s" % (b.get("file"), b.get("line"), b.get("consequence")) for b in bugs)
+            r = ask(ctx["root"], prompt + "\n\nFIRST REVIEW:\n" + (first or "(no bugs reported)"),
+                    system=SECOND_SYSTEM, model=model or REVIEWER)
+        if r.get("error"):
+            if k == 0:
+                return [], [], r["error"], 0
+            break
+        cost += r.get("cost") or 0
+        j = _json(r.get("text"))
+        more = j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []
+        for b in more or []:
+            if isinstance(b, dict):
+                b["pass"] = k + 1
+                bugs.append(b)
+    r = {"cost": cost}
     if r.get("error"):
         return [], [], r["error"], 0
-    j = _json(r.get("text"))
-    bugs = j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []
     claims, loose = [], []
     for b in bugs or []:
         if not isinstance(b, dict):
@@ -393,6 +429,10 @@ def prove(ctx, claim, ask=X.ask, run=_run):
             path = os.path.normpath(t["path"]).lstrip("/")
             if path.startswith("..") or not ASSERTS.search(t["content"]):
                 return {"verdict": "not proven", "why": "the test asserts nothing", "cost": cost}
+            if SWALLOWS.search(t["content"]):  # a test that hides an error can pass on base for the wrong reason
+                prompt = base_prompt + "\n\nYOUR LAST TEST CAUGHT AN ERROR TO PASS. Don't catch errors: a crash must " \
+                                       "fail the test.\n" + t["content"]
+                continue
             cmd = test_command(root, path)
             if not cmd:
                 return {"verdict": "not proven", "why": "don't know how to run %s" % path, "cost": cost}
@@ -430,6 +470,7 @@ def prove(ctx, claim, ask=X.ask, run=_run):
             shutil.rmtree(wt, ignore_errors=True)
 
 
+SWALLOWS = re.compile(r"except\b[^\n]*:\s*\n?\s*(return|pass)\b|catch\s*\([^)]*\)\s*\{\s*(return;?\s*)?\}")
 EXC = re.compile(r"\b([A-Z]\w*(?:Error|Exception))\b")
 
 
@@ -472,12 +513,12 @@ def _with_file(root, path, content, fn):
 
 # ---- the whole run ---------------------------------------------------------------------------------
 
-def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=()):
+def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=(), diffs=None):
     """{'proven': [claim+proof], 'unproven': [claim+why], 'cost'} for the change in ctx."""
     claims, cost, dropped, loose = [], 0, [], []
     fs = triage(ctx, skip=skip)
     if REVIEWER and ctx["facts"]:
-        cs, loose, err, cost = review_propose(ctx, ask)
+        cs, loose, err, cost = review_propose(ctx, ask, diffs=diffs)
         if err:
             log("witness: AI unavailable: %s" % err)
             return {"proven": [], "edges": [], "unproven": [], "dropped": [], "loose": [], "cost": cost, "error": err}

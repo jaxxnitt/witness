@@ -50,7 +50,7 @@ def main():
         repo = os.path.join(a.work, name)
         if not os.path.isdir(repo):
             try:
-                sh(["git", "clone", "-q", "--filter=blob:none", url, repo])
+                sh(["git", "clone", "-q", "--shallow-since", "2026-05-01", url, repo])
             except RuntimeError as e:
                 print("%s: clone failed %s" % (name, str(e)[:100]))
                 continue
@@ -61,7 +61,10 @@ def main():
             sha, subject = row.split("\t", 1)
             if not FIX.search(subject) or SKIP.search(subject):
                 continue
-            fs = files(repo, sha)
+            try:
+                fs = files(repo, sha)
+            except RuntimeError:
+                continue
             src = [(p, ad, dl) for p, ad, dl in fs if p.endswith(".py") and not TEST.search(p)]
             tests = [p for p, _, _ in fs if p.endswith(".py") and TEST.search(p)]
             other = [p for p, _, _ in fs if not p.endswith(".py") and not re.search(r"\.(md|rst|txt)$|^docs?/|changelog|news", p, re.I)]

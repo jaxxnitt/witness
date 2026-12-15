@@ -71,7 +71,7 @@ def functions_at(repo, lines):
 
 def review(repo, base, ai):
     env = dict(os.environ, PYTHONPATH=TOOLS,
-               WITNESS_TEST_CMD="%s -m pytest -q -x -p no:cacheprovider {file}" % sys.executable)
+               WITNESS_TEST_CMD="PYTHONPATH=.:src %s -m pytest -q -x -p no:cacheprovider {file}" % sys.executable)
     t0 = time.time()
     out = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json"] +
                        (["--ai"] if ai else []), cwd=repo, env=env, capture_output=True, text=True)

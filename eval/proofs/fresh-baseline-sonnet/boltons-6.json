@@ -1,0 +1,35 @@
+{
+ "case": "boltons-6",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/tableutils.py",
+    "line": 284,
+    "issue": "Removing `default=0` makes `max()` raise ValueError on an empty sequence when there are no headers and no data (e.g. `Table()` or `Table(headers=[])` with data that is non-empty-falsy), a regression.",
+    "function": null
+   },
+   {
+    "file": "boltons/tableutils.py",
+    "line": 592,
+    "issue": "to_text indexes `headers[idx]` for every column when with_headers is True, raising IndexError for tables with no headers or fewer headers than the width (the removed padding logic handled this), and the header row is also no longer padded/centered via to_text conversion so None or non-string headers break `.center`.",
+    "function": null
+   },
+   {
+    "file": "boltons/tableutils.py",
+    "line": 594,
+    "issue": "`max(cur_widths)` without default raises ValueError when there are no rows and with_headers is False (empty data), whereas it previously returned 0.",
+    "function": null
+   }
+  ],
+  "cost": 0.0135
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0129
+ }
+}

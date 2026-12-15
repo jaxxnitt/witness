@@ -1,0 +1,4 @@
+buggy_commit_id="189a76d54d64899adbca907c2a3efa5b6befdb28^"
+fixed_commit_id="189a76d54d64899adbca907c2a3efa5b6befdb28"
+test_file="tests/test_markers.py;tests/test_requirements.py"
+subject="fix(parser): require true end of input (#1345)"

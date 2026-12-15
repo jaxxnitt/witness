@@ -1,0 +1,91 @@
+{
+ "case": "tqdm-6",
+ "fixed": "6dad2e89019317e875c46d5a3a82a811ad6de2f9",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__len__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `tqdm.__len__`: The disabled early-return path in __init__ never sets self.total. The generator has no __len__, so the code now reads self.total and raises AttributeError. Previously getattr(self, 'total', None) returned None.\n\n**When:** len(tqdm(x for x in range(3), disable=True))\n**Expected:** No AttributeError from the attribute lookup. The old fallback to None should be kept, so len() behaves as it did before.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tqdm/tests/tests_len_disabled_generator.py</code></summary>\n\n```python\nfrom tqdm import tqdm\n\n\ndef test_len_disabled_generator_no_attribute_error():\n    gen = (x for x in range(3))\n    t = tqdm(gen, disable=True)\n    assert t.__len__() is None\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n================================= FAILURES ===================================\n________________ test_len_disabled_generator_no_attribute_error ________________\n\n    def test_len_disabled_generator_no_attribute_error():\n        gen = (x for x in range(3))\n        t = tqdm(gen, disable=True)\n>       assert t.__len__() is None\n\ntqdm/tests/tests_len_disabled_generator.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <[AttributeError(\"'tqdm' object has no attribute 'total'\") raised in repr()] tqdm object at 0x107d238e0>\n\n    def __len__(self):\n        return self.total if self.iterable is None else \\\n            (self.iterable.shape[0] if hasattr(self.iterable, \"shape\")\n             else len(self.iterable) if hasattr(self.iterable, \"__len__\")\n>            else self.total)\nE       AttributeError: 'tqdm' object has no attribute 'total'\n\ntqdm/_tqdm.py:856: AttributeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_len_disabled_generator.py::test_len_disabled_generator_no_attribute_error\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.04s\n```\n\n</details>",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::proof::fe854787",
+    "risk": 10000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 856,
+     "trigger": "len(tqdm(x for x in range(3), disable=True))",
+     "consequence": "The disabled early-return path in __init__ never sets self.total. The generator has no __len__, so the code now reads self.total and raises AttributeError. Previously getattr(self, 'total', None) returned None.",
+     "expect": "No AttributeError from the attribute lookup. The old fallback to None should be kept, so len() behaves as it did before.",
+     "symbols": [
+      "tqdm.__len__",
+      "tqdm.__init__",
+      "total",
+      "disable"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_len_disabled_generator.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_len_disabled_generator_no_attribute_error():\n    gen = (x for x in range(3))\n    t = tqdm(gen, disable=True)\n    assert t.__len__() is None\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n________________ test_len_disabled_generator_no_attribute_error ________________\n\n    def test_len_disabled_generator_no_attribute_error():\n        gen = (x for x in range(3))\n        t = tqdm(gen, disable=True)\n>       assert t.__len__() is None\n\ntqdm/tests/tests_len_disabled_generator.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <[AttributeError(\"'tqdm' object has no attribute 'total'\") raised in repr()] tqdm object at 0x107d238e0>\n\n    def __len__(self):\n        return self.total if self.iterable is None else \\\n            (self.iterable.shape[0] if hasattr(self.iterable, \"shape\")\n             else len(self.iterable) if hasattr(self.iterable, \"__len__\")\n>            else self.total)\nE       AttributeError: 'tqdm' object has no attribute 'total'\n\ntqdm/_tqdm.py:856: AttributeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_len_disabled_generator.py::test_len_disabled_generator_no_attribute_error\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.04s\n",
+      "cost": 0.0147,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "tqdm.__len__"
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0397
+  },
+  "diffs": [],
+  "seconds": 3.7,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:856 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0257
+  },
+  "diffs": [],
+  "seconds": 5.7,
+  "log": "witness: __len__: no literal calls to start from\n"
+ }
+}

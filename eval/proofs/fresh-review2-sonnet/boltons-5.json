@@ -1,0 +1,170 @@
+{
+ "case": "boltons-5",
+ "fixed": "f1034b07ddf71f4d9285134a47a4ade16fe40789",
+ "truth": [
+  "boltons/jsonutils.py::JSONLIterator.__init__",
+  "boltons/jsonutils.py::JSONLIterator._align_to_newline"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 184,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator._align_to_newline`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udfe0 Placeholder left in: `raise # TODO: seek to end?`. Is this finished?",
+    "key": "boltons/jsonutils.py::JSONLIterator._align_to_newline::6c7902b3",
+    "risk": 120
+   },
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 159,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/jsonutils.py::JSONLIterator.__init__::7d0f727e",
+    "risk": 20
+   },
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 155,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `JSONLIterator.__init__`: rel_seek becomes 1.0 - (-0.25) = 1.25, so the target seek position is beyond the end of the file (size*1.25). The iterator starts at/after EOF and yields nothing (or misaligns) instead of starting 25% from the end. when JSONLIterator(f, rel_seek=-0.25) on a file with content. Witness couldn't prove this with a test (the test did not run), so treat it as a question.",
+    "key": "boltons/jsonutils.py::JSONLIterator.__init__::q::d4ca04b6",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.07). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `boltons/jsonutils.py:155` \u00b7 rel_seek becomes 1.25, so the seek target is size*1.25, beyond EOF. Iteration starts past the end and yields nothing, or the alignment code runs off the end of \n- `boltons/jsonutils.py:184` \u00b7 fo.read returns '' at EOF and the loop `while '\\n' not in cur` never terminates, an infinite loop. If it did exit, cur.index would raise ValueError, which is re\n- `boltons/jsonutils.py:184` \u00b7 fo.read returns '' at EOF, so '\\n' not in cur stays true forever and the loop never terminates (total_read keeps growing). The removed EOF check was the only ex\n\n**Not verified by any test:** `JSONLIterator.__init__`, `JSONLIterator._align_to_newline`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "boltons/jsonutils.py",
+     "line": 155,
+     "trigger": "JSONLIterator(f, rel_seek=-0.25) on a file with content",
+     "consequence": "rel_seek becomes 1.0 - (-0.25) = 1.25, so the target seek position is beyond the end of the file (size*1.25). The iterator starts at/after EOF and yields nothing (or misaligns) instead of starting 25% from the end.",
+     "expect": "rel_seek = 1.0 + rel_seek = 0.75, starting at 75% of the file",
+     "symbols": [
+      "JSONLIterator.__init__",
+      "rel_seek",
+      "_init_rel_seek"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_jsonutils.py",
+       "content": "from boltons.jsonutils import JSONLIterator\n\n\ndef test_jsonl_negative_rel_seek_starts_25_percent_from_end(tmp_path):\n    path = tmp_path / 'data.jsonl'\n    lines = ['{\"n\": %03d}\\n' % i for i in range(100)]\n    path.write_text(''.join(lines), encoding='utf-8')\n\n    with open(path, 'r', encoding='utf-8') as f:\n        records = list(JSONLIterator(f, rel_seek=-0.25))\n\n    assert records, 'iterator yielded nothing; seek position is likely past EOF'\n    first_n = records[0]['n']\n    assert 70 <= first_n <= 80, 'expected start near 75%% of file, got record %r' % first_n\n"
+      },
+      "output": "timed out",
+      "cost": 0.0188,
+      "verdict": "not proven",
+      "why": "the test did not run"
+     },
+     "function": "JSONLIterator.__init__"
+    },
+    {
+     "file": "boltons/jsonutils.py",
+     "line": 155,
+     "trigger": "JSONLIterator(f, rel_seek=-0.25)",
+     "consequence": "rel_seek becomes 1.25, so the seek target is size*1.25, beyond EOF. Iteration starts past the end and yields nothing, or the alignment code runs off the end of the file, instead of starting 25% from the end.",
+     "expect": "rel_seek = 1.0 + rel_seek = 0.75, seeking to 75% of the file.",
+     "symbols": [
+      "JSONLIterator.__init__",
+      "rel_seek",
+      "_init_rel_seek"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0187
+     },
+     "function": "JSONLIterator.__init__"
+    },
+    {
+     "file": "boltons/jsonutils.py",
+     "line": 184,
+     "trigger": "JSONLIterator(f, rel_seek=0.5) where no newline exists after the seek point (e.g. last line is long or file lacks trailing newline)",
+     "consequence": "fo.read returns '' at EOF and the loop `while '\\n' not in cur` never terminates, an infinite loop. If it did exit, cur.index would raise ValueError, which is re-raised and crashes the constructor.",
+     "expect": "Stop at EOF: seek to end and return so iteration is simply empty.",
+     "symbols": [
+      "JSONLIterator._align_to_newline",
+      "_init_rel_seek",
+      "__init__"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0012
+     },
+     "function": "JSONLIterator._align_to_newline"
+    },
+    {
+     "file": "boltons/jsonutils.py",
+     "line": 184,
+     "trigger": "JSONLIterator(f, rel_seek=0.5) where no newline exists after the seek point, e.g. the last line has no trailing newline",
+     "consequence": "fo.read returns '' at EOF, so '\\n' not in cur stays true forever and the loop never terminates (total_read keeps growing). The removed EOF check was the only exit, and the later ValueError handler is unreachable.",
+     "expect": "On EOF with no newline, seek to the end of the file and return, so iteration yields nothing.",
+     "symbols": [
+      "JSONLIterator._align_to_newline",
+      "_init_rel_seek",
+      "JSONLIterator.__init__"
+     ],
+     "reached_from": "boltons/jsonutils.py:152",
+     "pass": 2,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0009
+     },
+     "function": "JSONLIterator._align_to_newline"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0719
+  },
+  "diffs": [],
+  "seconds": 652.3,
+  "log": "witness: __init__: does I/O, not run\nwitness: _align_to_newline: does I/O, not run\nwitness: boltons/jsonutils.py:155 not proven (the test did not run)\nwitness: boltons/jsonutils.py:155 not proven (no test written)\nwitness: boltons/jsonutils.py:184 not proven (no test written)\nwitness: boltons/jsonutils.py:184 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 159,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/jsonutils.py::JSONLIterator.__init__::7d0f727e",
+    "risk": 20
+   },
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 183,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator._align_to_newline`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/jsonutils.py::JSONLIterator._align_to_newline::5cd463a1",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `JSONLIterator.__init__`, `JSONLIterator._align_to_newline`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0332
+  },
+  "diffs": [],
+  "seconds": 13.4,
+  "log": "witness: __init__: does I/O, not run\nwitness: _align_to_newline: does I/O, not run\n"
+ }
+}

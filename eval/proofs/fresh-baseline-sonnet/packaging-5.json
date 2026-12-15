@@ -1,0 +1,22 @@
+{
+ "case": "packaging-5",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "src/packaging/requirements.py::Requirement.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "src/packaging/requirements.py",
+    "line": 84,
+    "issue": "The try/except around SpecifierSet construction was removed, so an invalid specifier now raises InvalidSpecifier rather than InvalidRequirement, breaking the documented contract that Requirement raises InvalidRequirement on malformed input (unless InvalidSpecifier subclasses InvalidRequirement, which it does not).",
+    "function": "Requirement.__init__"
+   }
+  ],
+  "cost": 0.0111
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0097
+ }
+}

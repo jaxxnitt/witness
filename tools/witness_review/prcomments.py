@@ -419,7 +419,8 @@ def main(argv):
             print("witness: %s" % m, file=sys.stderr)
     if a.ai and ctx.get("facts") is not None:
         from . import proofs as P
-        ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []})
+        ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []},
+                       diffs=diffs)
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if a.post:
         token = os.environ.get("GITHUB_TOKEN")

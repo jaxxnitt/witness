@@ -30,21 +30,33 @@ AI cost for all 62 reviews: **$0.658** (about $0.0106 per review). Median time p
 - No other reviewer was run on the same PRs, so these numbers can't be compared with any vendor's.
 - Misses are mostly instance methods (which need an object to call) and code no test or caller calls with literal values.
 
-## A model alone vs the same model with Witness
+## A model alone vs the same model with Witness (BugsInPy, old bugs)
 
-*Alone*: the model reads each diff (30 lines of context) and lists bugs, the way AI review bots work at heart (`eval/proofs/baseline.py`). *With Witness*: the same model gets the diff plus Witness's facts (callers, tests, behaviour changes) and proposes bugs. Witness runs code to prove them: proven bugs are posted on the line, and unproven ones go in the summary, marked as unproven. Same 31 bugs, same scoring.
+*Alone*: the model reads each diff (30 lines of context) and lists bugs, the way AI review bots work at heart (`eval/proofs/baseline.py`). *With Witness*: the same model gets the diff plus Witness's facts (callers, tests, behaviour changes) and proposes bugs (two passes, and it sees what running the old and new code showed). Witness runs code to prove them: proven bugs are posted on the line, and unproven ones go in the summary, marked as unproven. Same 31 bugs, same scoring.
 
 | | Sonnet alone | Sonnet + Witness | Opus alone | Opus + Witness |
 |---|---:|---:|---:|---:|
-| Bugs shown to the reviewer | 27 | 28 | 29 | 29 |
-| …proven by a test or a run, posted on the line | — | 18 | — | 19 |
+| Bugs shown to the reviewer | 27 | 29 | 29 | 29 |
+| …proven by a test or a run, posted on the line | — | 19 | — | 19 |
 | Reported bugs that aren't the bug | 6 of 37 | 0 proven | 6 of 48 | 0 proven |
-| Bugs claimed on correct changes | 3 (on 3 PRs) | 0 proven, 6 PRs with an unproven note | 5 (on 4 PRs) | 1 proven, 6 PRs with an unproven note |
-| AI cost, all 62 reviews | $0.86 | $1.19 | $1.60 | $2.01 |
+| Bugs claimed on correct changes | 3 (on 3 PRs) | 1 proven, 8 PRs with an unproven note | 5 (on 4 PRs) | 1 proven, 6 PRs with an unproven note |
+| AI cost, all 62 reviews | $0.86 | $2.27 | $1.60 | $2.01 |
 
-The one proven bug on a correct change (Opus, youtube-dl-7) is real: that upstream fix turns the valid JavaScript string `"a\\'"` into invalid JSON, and `json.loads` fails on it.
+Caveat: these bugs come from old, public projects that the models may have seen, and each bug PR undoes a known fix, which is easier to spot than a new bug. Opus + Witness was run before the second pass and execution evidence were added.
 
-Caveat: these bugs come from old, public projects that the models may have seen, and each bug PR undoes a known fix, which is easier to spot than a new bug.
+## On fresh bugs, newer than the models
+
+*Alone*: the model reads each diff (30 lines of context) and lists bugs, the way AI review bots work at heart (`eval/proofs/baseline.py`). *With Witness*: the same model gets the diff plus Witness's facts (callers, tests, behaviour changes) and proposes bugs (two passes, and it sees what running the old and new code showed). Witness runs code to prove them: proven bugs are posted on the line, and unproven ones go in the summary, marked as unproven. Same 20 bugs, same scoring.
+
+| | Sonnet alone | Sonnet + Witness |
+|---|---:|---:|
+| Bugs shown to the reviewer | 15 | 18 |
+| …proven by a test or a run, posted on the line | — | 8 |
+| Reported bugs that aren't the bug | 14 of 34 | 0 proven |
+| Bugs claimed on correct changes | 2 (on 2 PRs) | 2 proven, 4 PRs with an unproven note |
+| AI cost, all 40 reviews | $0.51 | $1.32 |
+
+Bugs fixed after July 2026 in boltons, tomlkit, packaging, pygments, toolz and dateutil, mined by `eval/proofs/mine.py`; no model can have seen them. The two proven bugs on a correct change (packaging-2) are false alarms: that fix folds every line boundary on purpose, which its title says but the code doesn't.
 
 ## Adding a free local model made it worse
 

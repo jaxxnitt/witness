@@ -1,0 +1,4 @@
+buggy_commit_id="8549c5a79686ebc733ed5970d27b9e9659bafe6f^"
+fixed_commit_id="8549c5a79686ebc733ed5970d27b9e9659bafe6f"
+test_file="tests/test_cmdline.py"
+subject="[Bug] Fail on invalid -L values (#3217)"

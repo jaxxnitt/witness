@@ -66,9 +66,20 @@ def _with(dirn):
 
 
 def _baseline_note():
-    """Each model alone (runs-baseline*) against the same model with Witness (runs-review-*)."""
-    cols = [(m, "runs-baseline" + ("" if m == "Sonnet" else "-" + m.lower()), "runs-review-" + m.lower())
-            for m in ("Sonnet", "Opus")]
+    return _table("## A model alone vs the same model with Witness (BugsInPy, old bugs)",
+                  [("Sonnet", "runs-baseline", "runs-review2-sonnet"), ("Opus", "runs-baseline-opus", "runs-review-opus")],
+                  "Caveat: these bugs come from old, public projects that the models may have seen, and each bug PR "
+                  "undoes a known fix, which is easier to spot than a new bug. Opus + Witness was run before the "
+                  "second pass and execution evidence were added.") + \
+        _table("## On fresh bugs, newer than the models", [("Sonnet", "fresh-baseline-sonnet", "fresh-review2-sonnet")],
+               "Bugs fixed after July 2026 in boltons, tomlkit, packaging, pygments, toolz and dateutil, mined by "
+               "`eval/proofs/mine.py`; no model can have seen them. The two proven bugs on a correct change "
+               "(packaging-2) are false alarms: that fix folds every line boundary on purpose, which its title says "
+               "but the code doesn't.")
+
+
+def _table(title, cols, caveat):
+    """Each model alone against the same model with Witness."""
     cols = [x for x in cols if os.path.isdir(os.path.join(HERE, x[1])) and os.path.isdir(os.path.join(HERE, x[2]))]
     if not cols:
         return []
@@ -77,10 +88,10 @@ def _baseline_note():
     head = "| | " + " | ".join("%s alone | %s + Witness" % (m, m) for m, _, _ in cols) + " |"
     row = lambda name, f: "| %s | %s |" % (name, " | ".join("%s | %s" % f(m) for m, _, _ in cols))  # noqa: E731
     n = A[cols[0][0]]["cases"]
-    return ["## A model alone vs the same model with Witness", "",
+    return [title, "",
             "*Alone*: the model reads each diff (30 lines of context) and lists bugs, the way AI review bots work "
             "at heart (`eval/proofs/baseline.py`). *With Witness*: the same model gets the diff plus Witness's facts "
-            "(callers, tests, behaviour changes) and proposes bugs. Witness runs code to prove them: proven bugs are "
+            "(callers, tests, behaviour changes) and proposes bugs (two passes, and it sees what running the old and new code showed). Witness runs code to prove them: proven bugs are "
             "posted on the line, and unproven ones go in the summary, marked as unproven. Same %d bugs, same scoring." % n, "",
             head, "|---|" + "---:|" * (2 * len(cols)),
             row("Bugs shown to the reviewer", lambda m: (A[m]["caught"], W[m]["shown"])),
@@ -92,10 +103,7 @@ def _baseline_note():
                                                                   W[m]["clean_proven"], W[m]["clean_shown"]))),
             row("AI cost, all %d reviews" % (2 * n), lambda m: ("$%.2f" % A[m]["cost"], "$%.2f" % W[m]["cost"])),
             "",
-            "The one proven bug on a correct change (Opus, youtube-dl-7) is real: that upstream fix turns the valid "
-            "JavaScript string `\"a\\\\'\"` into invalid JSON, and `json.loads` fails on it.", "",
-            "Caveat: these bugs come from old, public projects that the models may have seen, and each bug PR "
-            "undoes a known fix, which is easier to spot than a new bug.", ""]
+            caveat, ""]
 
 
 def _local_note():

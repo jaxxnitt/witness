@@ -1,0 +1,22 @@
+{
+ "case": "tomlkit-3",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "tomlkit/container.py::Container._validate_table_candidate"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 500,
+    "issue": "`current.value.item(k)` returns an `OutOfOrderTableProxy` when the key maps to multiple body indices (a tuple), which is not a `Table` or `AoT`; this makes the type check wrongly raise `KeyAlreadyPresent` and skips the per-part validation and recursion the old loop over all indices did.",
+    "function": "Container._validate_table_candidate"
+   }
+  ],
+  "cost": 0.0169
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0126
+ }
+}

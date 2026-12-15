@@ -1,0 +1,86 @@
+{
+ "case": "packaging-5",
+ "fixed": "fe18f139c5b3d73cd9fdd9b25f1eda1b6fd7ba15",
+ "truth": [
+  "src/packaging/requirements.py::Requirement.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/requirements.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "**`Requirement.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/requirements.py::Requirement.__init__::2989c6f5",
+    "risk": 20
+   },
+   {
+    "path": "src/packaging/requirements.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Requirement.__init__`: SpecifierSet raises InvalidSpecifier (a ValueError subclass, not InvalidRequirement) which now propagates out of Requirement.__init__ instead of being wrapped, so callers catching InvalidRequirement miss it when Requirement('foo>=1.0.*') or Requirement('name==1.0.0.invalid') where the parser yields a specifier string that SpecifierSet rejects. Witness couldn't prove this with a test (the test asserts nothing), so treat it as a question.",
+    "key": "src/packaging/requirements.py::Requirement.__init__::q::eed842c2",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Requirement.__init__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "src/packaging/requirements.py",
+     "line": 85,
+     "trigger": "Requirement('foo>=1.0.*') or Requirement('name==1.0.0.invalid') where the parser yields a specifier string that SpecifierSet rejects",
+     "consequence": "SpecifierSet raises InvalidSpecifier (a ValueError subclass, not InvalidRequirement) which now propagates out of Requirement.__init__ instead of being wrapped, so callers catching InvalidRequirement miss it",
+     "expect": "Raise InvalidRequirement with the specifier error message",
+     "symbols": [
+      "Requirement.__init__",
+      "SpecifierSet",
+      "InvalidSpecifier",
+      "InvalidRequirement"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "the test asserts nothing",
+      "cost": 0.0007
+     },
+     "function": "Requirement.__init__"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0255
+  },
+  "diffs": [],
+  "seconds": 12.2,
+  "log": "witness: __init__: no literal calls to start from\nwitness: src/packaging/requirements.py:85 not proven (the test asserts nothing)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/requirements.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "**`Requirement.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/requirements.py::Requirement.__init__::2989c6f5",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Requirement.__init__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0221
+  },
+  "diffs": [],
+  "seconds": 6.6,
+  "log": "witness: __init__: no literal calls to start from\n"
+ }
+}

@@ -1,0 +1,193 @@
+{
+ "case": "boltons-2",
+ "fixed": "4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d",
+ "truth": [
+  "boltons/ioutils.py::SpooledBytesIO.write",
+  "boltons/ioutils.py::SpooledStringIO.seek",
+  "boltons/ioutils.py::SpooledStringIO.write"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 302,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `SpooledBytesIO.write`: write now returns None instead of the byte count, and bytearray/memoryview inputs raise TypeError; this breaks file-like contract callers (e.g. shutil.copyfileobj, io wrappers) that rely on the returned count\n\n**When:** SpooledBytesIO().write(b'abc') or write(bytearray(b'abc')) / memoryview\n**Expected:** accept bytes-like objects and return the number of bytes written\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_spooled_bytes_io_write.py</code></summary>\n\n```python\nimport unittest\n\nfrom boltons.ioutils import SpooledBytesIO\n\n\nclass TestSpooledBytesIOWriteReturn(unittest.TestCase):\n    def test_write_returns_byte_count_for_bytes_like(self):\n        f = SpooledBytesIO()\n        self.assertEqual(f.write(b'abc'), 3)\n        self.assertEqual(f.write(bytearray(b'abc')), 3)\n        self.assertEqual(f.write(memoryview(b'abc')), 3)\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n__ TestSpooledBytesIOWriteReturn.test_write_returns_byte_count_for_bytes_like __\n\nself = <tests.test_spooled_bytes_io_write.TestSpooledBytesIOWriteReturn testMethod=test_write_returns_byte_count_for_bytes_like>\n\n    def test_write_returns_byte_count_for_bytes_like(self):\n        f = SpooledBytesIO()\n>       self.assertEqual(f.write(b'abc'), 3)\nE       AssertionError: None != 3\n\ntests/test_spooled_bytes_io_write.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_spooled_bytes_io_write.py::TestSpooledBytesIOWriteReturn::test_write_returns_byte_count_for_bytes_like\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n```\n\n</details>",
+    "key": "boltons/ioutils.py::SpooledBytesIO.write::proof::b7af1bd2",
+    "risk": 10000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 444,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `SpooledStringIO.seek`: The negative relative seek no longer restarts from the beginning. _traverse_codepoints with a negative n does not rewind the underlying buffer, so the buffer position stays at the old place while _tell is decremented. The two get out of sync and later reads return wrong data. A destination below 0 is also silently accepted instead of raising ValueError.\n\n**When:** f = SpooledStringIO(); f.write('hello'); f.seek(-1, os.SEEK_CUR)\n**Expected:** Compute the destination, raise ValueError if it is negative, otherwise seek from the start to the destination via seek(destination).\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_spooled_seek_bug.py</code></summary>\n\n```python\nimport os\nimport unittest\n\nfrom boltons.ioutils import SpooledStringIO\n\n\nclass TestSpooledStringIOSeekCurNegative(unittest.TestCase):\n\n    def test_negative_relative_seek_rereads_from_destination(self):\n        f = SpooledStringIO()\n        f.write('hello')\n        f.seek(-1, os.SEEK_CUR)\n        self.assertEqual(f.tell(), 4)\n        self.assertEqual(f.read(), 'o')\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n_ TestSpooledStringIOSeekCurNegative.test_negative_relative_seek_rereads_from_destination _\n\nself = <tests.test_spooled_seek_bug.TestSpooledStringIOSeekCurNegative testMethod=test_negative_relative_seek_rereads_from_destination>\n\n    def test_negative_relative_seek_rereads_from_destination(self):\n        f = SpooledStringIO()\n        f.write('hello')\n        f.seek(-1, os.SEEK_CUR)\n        self.assertEqual(f.tell(), 4)\n>       self.assertEqual(f.read(), 'o')\nE       AssertionError: '' != 'o'\nE       + o\n\ntests/test_spooled_seek_bug.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_spooled_seek_bug.py::TestSpooledStringIOSeekCurNegative::test_negative_relative_seek_rereads_from_destination\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n```\n\n</details>",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::proof::e40b601e",
+    "risk": 10000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 444,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.seek`**\n\n**Behaviour changed:**\n- No longer returns `self.seek(destination)` when `pos < 0`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `seek(pos, mode)`: `if pos < 0 \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?\n\ud83d\udd34 Check removed from `seek(pos, mode)`: `if destination < 0 \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?\n\ud83d\udd34 Check removed from `seek(pos, mode)`: `if pos < 0 \u2192 return self.seek(destination)`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::f7b72d3c",
+    "risk": 350
+   }
+  ],
+  "summary": "**Witness** proved 2 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `boltons/ioutils.py:412` \u00b7 write returns None instead of len(s). Negative seek in SEEK_SET traverses with a negative count and sets _tell to a negative value without ValueError. SEEK_CUR \n- `boltons/ioutils.py:432` \u00b7 The negative position check was removed, so the call does not raise ValueError and sets _tell to -5. tell() then returns a negative position.\n\n**Also worth a look:**\n- `boltons/ioutils.py:302` **`SpooledBytesIO.write`**\n- `boltons/ioutils.py:302` \u2753 **Possible bug, not proven** in `SpooledBytesIO.write`: Raises TypeError because only exact bytes instances pass the isinstance check; bytearray and memoryvie\n\n**Not verified by any test:** `SpooledBytesIO.write`, `SpooledStringIO.seek`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "boltons/ioutils.py",
+     "line": 302,
+     "trigger": "SpooledBytesIO().write(b'abc') or write(bytearray(b'abc')) / memoryview",
+     "consequence": "write now returns None instead of the byte count, and bytearray/memoryview inputs raise TypeError; this breaks file-like contract callers (e.g. shutil.copyfileobj, io wrappers) that rely on the returned count",
+     "expect": "accept bytes-like objects and return the number of bytes written",
+     "symbols": [
+      "SpooledBytesIO.write"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_spooled_bytes_io_write.py",
+       "content": "import unittest\n\nfrom boltons.ioutils import SpooledBytesIO\n\n\nclass TestSpooledBytesIOWriteReturn(unittest.TestCase):\n    def test_write_returns_byte_count_for_bytes_like(self):\n        f = SpooledBytesIO()\n        self.assertEqual(f.write(b'abc'), 3)\n        self.assertEqual(f.write(bytearray(b'abc')), 3)\n        self.assertEqual(f.write(memoryview(b'abc')), 3)\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n__ TestSpooledBytesIOWriteReturn.test_write_returns_byte_count_for_bytes_like __\n\nself = <tests.test_spooled_bytes_io_write.TestSpooledBytesIOWriteReturn testMethod=test_write_returns_byte_count_for_bytes_like>\n\n    def test_write_returns_byte_count_for_bytes_like(self):\n        f = SpooledBytesIO()\n>       self.assertEqual(f.write(b'abc'), 3)\nE       AssertionError: None != 3\n\ntests/test_spooled_bytes_io_write.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_spooled_bytes_io_write.py::TestSpooledBytesIOWriteReturn::test_write_returns_byte_count_for_bytes_like\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n",
+      "cost": 0.0007,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "SpooledBytesIO.write"
+    },
+    {
+     "file": "boltons/ioutils.py",
+     "line": 444,
+     "trigger": "f = SpooledStringIO(); f.write('hello'); f.seek(-1, os.SEEK_CUR)",
+     "consequence": "The negative relative seek no longer restarts from the beginning. _traverse_codepoints with a negative n does not rewind the underlying buffer, so the buffer position stays at the old place while _tell is decremented. The two get out of sync and later reads return wrong data. A destination below 0 is also silently accepted instead of raising ValueError.",
+     "expect": "Compute the destination, raise ValueError if it is negative, otherwise seek from the start to the destination via seek(destination).",
+     "symbols": [
+      "SpooledStringIO.seek",
+      "_traverse_codepoints",
+      "_tell"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_spooled_seek_bug.py",
+       "content": "import os\nimport unittest\n\nfrom boltons.ioutils import SpooledStringIO\n\n\nclass TestSpooledStringIOSeekCurNegative(unittest.TestCase):\n\n    def test_negative_relative_seek_rereads_from_destination(self):\n        f = SpooledStringIO()\n        f.write('hello')\n        f.seek(-1, os.SEEK_CUR)\n        self.assertEqual(f.tell(), 4)\n        self.assertEqual(f.read(), 'o')\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n_ TestSpooledStringIOSeekCurNegative.test_negative_relative_seek_rereads_from_destination _\n\nself = <tests.test_spooled_seek_bug.TestSpooledStringIOSeekCurNegative testMethod=test_negative_relative_seek_rereads_from_destination>\n\n    def test_negative_relative_seek_rereads_from_destination(self):\n        f = SpooledStringIO()\n        f.write('hello')\n        f.seek(-1, os.SEEK_CUR)\n        self.assertEqual(f.tell(), 4)\n>       self.assertEqual(f.read(), 'o')\nE       AssertionError: '' != 'o'\nE       + o\n\ntests/test_spooled_seek_bug.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_spooled_seek_bug.py::TestSpooledStringIOSeekCurNegative::test_negative_relative_seek_rereads_from_destination\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n",
+      "cost": 0.0009,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "SpooledStringIO.seek"
+    }
+   ],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "boltons/ioutils.py",
+     "line": 302,
+     "trigger": "SpooledBytesIO().write(bytearray(b'abc')) or write(memoryview(b'abc'))",
+     "consequence": "Raises TypeError because only exact bytes instances pass the isinstance check; bytearray and memoryview inputs, previously accepted, are now rejected.",
+     "expect": "Accept bytes-like objects (bytes, bytearray, memoryview) and write them to the buffer.",
+     "symbols": [
+      "SpooledBytesIO.write"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_spooled_bytes_bytes_like.py",
+       "content": "from unittest import TestCase\n\nfrom boltons.ioutils import SpooledBytesIO\n\n\nclass TestSpooledBytesBytesLikeWrite(TestCase):\n\n    def test_write_accepts_bytes_like(self):\n        for payload in (bytearray(b'abc'), memoryview(b'abc')):\n            f = SpooledBytesIO()\n            f.write(payload)\n            f.seek(0)\n            self.assertEqual(f.read(), b'abc')\n            f.close()\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n_________ TestSpooledBytesBytesLikeWrite.test_write_accepts_bytes_like _________\n\nself = <tests.test_spooled_bytes_bytes_like.TestSpooledBytesBytesLikeWrite testMethod=test_write_accepts_bytes_like>\n\n    def test_write_accepts_bytes_like(self):\n        for payload in (bytearray(b'abc'), memoryview(b'abc')):\n            f = SpooledBytesIO()\n>           f.write(payload)\n\ntests/test_spooled_bytes_bytes_like.py:11: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <boltons.ioutils.SpooledBytesIO object at 0x107ddc400>\ns = bytearray(b'abc')\n\n    def write(self, s):\n        self._checkClosed()\n        if not isinstance(s, bytes):\n>           raise TypeError(\"bytes expected, got {}\".format(\n                type(s).__name__\n            ))\nE           TypeError: bytes expected, got bytearray\n\nboltons/ioutils.py:305: TypeError\n=========================== short test summary info ============================\nFAILED tests/test_spooled_bytes_bytes_like.py::TestSpooledBytesBytesLikeWrite::test_write_accepts_bytes_like\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.0006,
+      "verdict": "not proven",
+      "why": "the change raises TypeError on purpose"
+     },
+     "function": "SpooledBytesIO.write"
+    }
+   ],
+   "dropped": [],
+   "loose": [
+    {
+     "file": "boltons/ioutils.py",
+     "line": 412,
+     "trigger": "SpooledStringIO.write('abc') returns None; also f.seek(-1) with SEEK_SET or seek(0, SEEK_CUR) with pos<0",
+     "consequence": "write returns None instead of len(s). Negative seek in SEEK_SET traverses with a negative count and sets _tell to a negative value without ValueError. SEEK_CUR with negative pos calls _traverse_codepoints with a negative offset: it does not rewind the buffer, so the buffer position and _tell become inconsistent (subsequent reads return wrong data), and a destination below 0 is accepted",
+     "expect": "write returns len(s); negative absolute seeks raise ValueError; relative backward seeks rewind by seeking from the start to start_pos+pos",
+     "symbols": [
+      "SpooledStringIO.write",
+      "SpooledStringIO.seek",
+      "_traverse_codepoints"
+     ],
+     "reached_from": "entry",
+     "pass": 1
+    },
+    {
+     "file": "boltons/ioutils.py",
+     "line": 432,
+     "trigger": "SpooledStringIO().seek(-5)",
+     "consequence": "The negative position check was removed, so the call does not raise ValueError and sets _tell to -5. tell() then returns a negative position.",
+     "expect": "Raise ValueError('negative seek position').",
+     "symbols": [
+      "SpooledStringIO.seek",
+      "_tell"
+     ],
+     "reached_from": "entry",
+     "pass": 2
+    }
+   ],
+   "cost": 0.0488
+  },
+  "diffs": [],
+  "seconds": 28.2,
+  "log": "witness: write: no literal calls to start from\nwitness: seek: no literal calls to start from\nwitness: boltons/ioutils.py:302 regression ()\nwitness: boltons/ioutils.py:302 not proven (the change raises TypeError on purpose)\nwitness: boltons/ioutils.py:444 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 302,
+    "side": "RIGHT",
+    "body": "**`SpooledBytesIO.write`**\n\n**Behaviour changed:**\n- Throws: `TypeError` \u2192 nothing\n- Now returns `self.buffer.write(view)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `write(s)`: `if not isinstance(s, bytes) \u2192 throw TypeError`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/ioutils.py::SpooledBytesIO.write::68bfc1e7",
+    "risk": 150
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 402,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.write`**\n\n**Behaviour changed:**\n- Now returns `len(s)`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/ioutils.py::SpooledStringIO.write::af41e32b",
+    "risk": 50
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 435,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.seek`**\n\n**Behaviour changed:**\n- Now returns `self.seek(destination)` when `pos < 0`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::a7e58f1d",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `SpooledBytesIO.write`, `SpooledStringIO.write`, `SpooledStringIO.seek`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0446
+  },
+  "diffs": [],
+  "seconds": 12.8,
+  "log": "witness: write: no literal calls to start from\nwitness: write: no literal calls to start from\nwitness: seek: no literal calls to start from\n"
+ }
+}

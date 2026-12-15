@@ -1,0 +1,4 @@
+buggy_commit_id="87fc86a8d1b4d920a7ed277eaea947c6228729ed^"
+fixed_commit_id="87fc86a8d1b4d920a7ed277eaea947c6228729ed"
+test_file="tests/test_items.py"
+subject="Fix invalid TOML after deleting a nested dotted key in an inline table (#732)"

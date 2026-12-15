@@ -1,0 +1,22 @@
+{
+ "case": "boltons-4",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "boltons/mathutils.py::Bits.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/mathutils.py",
+    "line": 163,
+    "issue": "Off-by-one in bounds check: `val > 2 ** len_` lets val == 2**len_ through (e.g. Bits(4, 2)), which needs len_+1 bits, so overflow values are no longer rejected; it should remain `>=`.",
+    "function": "Bits.__init__"
+   }
+  ],
+  "cost": 0.0084
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0093
+ }
+}

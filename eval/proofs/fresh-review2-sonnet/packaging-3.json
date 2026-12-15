@@ -1,0 +1,69 @@
+{
+ "case": "packaging-3",
+ "fixed": "826426fc88773515fab149a5f6bde85761e57fbb",
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/pylock.py",
+    "line": 789,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Pylock.select`: `tags or sys_tags()` treats the empty list as unspecified and falls back to the running interpreter's sys_tags(), so wheels compatible with the current system get selected even though the caller passed no compatible tags when lock.select(tags=[]) with an explicitly empty tags list (or empty iterable/sequence that is falsy). Witness couldn't prove this with a test (the test asserts nothing), so treat it as a question.",
+    "key": "src/packaging/pylock.py::Pylock.select::q::56cd0bdb",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "src/packaging/pylock.py",
+     "line": 789,
+     "trigger": "lock.select(tags=[]) with an explicitly empty tags list (or empty iterable/sequence that is falsy)",
+     "consequence": "`tags or sys_tags()` treats the empty list as unspecified and falls back to the running interpreter's sys_tags(), so wheels compatible with the current system get selected even though the caller passed no compatible tags",
+     "expect": "With tags=[] no wheel is compatible, so select should only use sdist/archive/vcs or raise an error for no match; sys_tags() only used when tags is None",
+     "symbols": [
+      "Pylock.select",
+      "tags",
+      "sys_tags",
+      "create_compatible_tags_selector"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "the test asserts nothing",
+      "cost": 0.0022
+     },
+     "function": "Pylock.select"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0236
+  },
+  "diffs": [],
+  "seconds": 14.1,
+  "log": "witness: select: no literal calls to start from\nwitness: src/packaging/pylock.py:789 not proven (the test asserts nothing)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0198
+  },
+  "diffs": [],
+  "seconds": 7.4,
+  "log": "witness: select: no literal calls to start from\n"
+ }
+}

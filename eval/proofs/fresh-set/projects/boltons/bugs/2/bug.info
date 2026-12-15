@@ -1,0 +1,4 @@
+buggy_commit_id="4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d^"
+fixed_commit_id="4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d"
+test_file="tests/test_ioutils.py"
+subject="Fix spooled stream write compatibility and backwards text seeks (#513)"
