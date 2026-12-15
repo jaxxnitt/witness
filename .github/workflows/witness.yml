@@ -33,13 +33,9 @@ jobs:
       - run: cd tools && python -m unittest witness_review.test_detectors
       - if: always()
         run: |
-          pip list 2>/dev/null | grep -i tree
-          cd tools && python - <<'PY'
-          import traceback, tree_sitter_language_pack as pack
-          for n in ("csharp", "c_sharp"):
-              try: pack.get_parser(n); print(n, "ok")
-              except Exception: print(n, "ERR"); traceback.print_exc()
-          try:
-              import tree_sitter_c_sharp as cs, tree_sitter as ts; print("direct", ts.Parser(ts.Language(cs.language())))
-          except Exception: traceback.print_exc()
-          PY
+          for spec in "tree-sitter==0.23.2 tree-sitter-c-sharp==0.23.0" "tree-sitter==0.24.0 tree-sitter-c-sharp==0.23.1" "tree-sitter==0.25.2 tree-sitter-c-sharp==0.23.1"; do
+            python -m venv /tmp/v && /tmp/v/bin/pip install -q tree-sitter-language-pack==0.9.1 tree-sitter-embedded-template==0.23.2 tree-sitter-yaml==0.7.0 $spec 2>&1 | tail -1
+            echo "TRY $spec"
+            (cd tools && /tmp/v/bin/python -m unittest witness_review.test_detectors 2>&1 | grep -E "^(FAIL|ERROR):|^Ran|^OK|^FAILED")
+            rm -rf /tmp/v
+          done
