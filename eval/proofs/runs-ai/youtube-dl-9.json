@@ -55,7 +55,7 @@
    "cost": 0.0038
   },
   "diffs": [],
-  "seconds": 28.4,
+  "seconds": 5.1,
   "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\nwitness: youtube_dl/YoutubeDL.py:969 not proven (no test written)\n"
  },
  "clean": {
@@ -78,7 +78,7 @@
    "cost": 0.0024
   },
   "diffs": [],
-  "seconds": 23.9,
+  "seconds": 5.2,
   "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\n"
  }
 }

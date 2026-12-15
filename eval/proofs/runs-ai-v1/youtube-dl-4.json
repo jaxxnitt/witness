@@ -1,0 +1,77 @@
+{
+ "case": "youtube-dl-4",
+ "fixed": "189935f15960300d316e8b07108b076ac6c2186a",
+ "truth": [
+  "youtube_dl/jsinterp.py::JSInterpreter.interpret_expression"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/jsinterp.py",
+    "line": 201,
+    "side": "RIGHT",
+    "body": "**`JSInterpreter.interpret_expression`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/jsinterp.py::JSInterpreter.interpret_expression::4b8662da",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `JSInterpreter.interpret_expression` \u00b7 interpret_expression('f()', local_vars, allow_recursion) where f is a JS function taking no arguments: The argument group now requires at least one character (`+` instead of `*`), so `f()` no longer matches the function-call branch. It falls t\n\n**Not verified by any test:** `JSInterpreter.interpret_expression`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "function": "JSInterpreter.interpret_expression",
+     "line": 201,
+     "trigger": "interpret_expression('f()', local_vars, allow_recursion) where f is a JS function taking no arguments",
+     "consequence": "The argument group now requires at least one character (`+` instead of `*`), so `f()` no longer matches the function-call branch. It falls through to `raise ExtractorError('Unsupported JS expression ...')`, aborting extraction. The old code called `self._functions['f'](())`.",
+     "expect": "Call the extracted function `f` with an empty argument tuple and return its result, as the old code did.",
+     "symbols": [
+      "interpret_expression",
+      "_NAME_RE"
+     ],
+     "reached_from": "none",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "test/test_jsinterp.py",
+       "content": "#!/usr/bin/env python\n# -*- coding: utf-8 -*-\n\nfrom __future__ import unicode_literals\n\nimport unittest\n\nfrom youtube_dl.jsinterp import JSInterpreter\n\n\nclass TestJSInterpreter(unittest.TestCase):\n    def test_call_function_without_arguments(self):\n        jsi = JSInterpreter('function f() { return 42; }')\n        self.assertEqual(jsi.interpret_expression('f()', {}, 100), 42)\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "e/tmp/claude-501/s/449610197110/scratchpad/bip/work/youtube-dl/youtube_dl/extractor/youporn.py:46: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/yourupload.py:22\n  <work>/youtube-dl/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  <work>/youtube-dl/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:98\n  <work>/youtube-dl/youtube_dl/extractor/zingmp3.py:98: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/YoutubeDL.py:1342\n  <work>/youtube-dl/youtube_dl/YoutubeDL.py:1342: DeprecationWarning: invalid escape sequence \\s\n    format['format_id'] = re.sub('[\\s,/+\\[\\]()]', '_', format['format_id'])\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_jsinterp.py::TestJSInterpreter::test_call_function_without_arguments\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 527 warnings in 0.48s\n",
+      "cost": 0.0015,
+      "verdict": "regression",
+      "baseOutput": "480000gn/T/witness-base-218e8h3p/youtube_dl/extractor/youporn.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/youporn.py:46\n  <tmp>/witness-base-218e8h3p/youtube_dl/extractor/youporn.py:46: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/yourupload.py:22\n  <tmp>/witness-base-218e8h3p/youtube_dl/extractor/yourupload.py:22: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zapiks.py:27\n  <tmp>/witness-base-218e8h3p/youtube_dl/extractor/zapiks.py:27: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/zingmp3.py:98\n  <tmp>/witness-base-218e8h3p/youtube_dl/extractor/zingmp3.py:98: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/YoutubeDL.py:1342\n  <tmp>/witness-base-218e8h3p/youtube_dl/YoutubeDL.py:1342: DeprecationWarning: invalid escape sequence \\s\n    format['format_id'] = re.sub('[\\s,/+\\[\\]()]', '_', format['format_id'])\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 527 warnings in 0.45s\n"
+     }
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.003
+  },
+  "diffs": [],
+  "seconds": 18.6,
+  "log": "witness: interpret_expression: no literal calls to start from\nwitness: youtube_dl/jsinterp.py:201 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/jsinterp.py",
+    "line": 201,
+    "side": "RIGHT",
+    "body": "**`JSInterpreter.interpret_expression`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/jsinterp.py::JSInterpreter.interpret_expression::4b8662da",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `JSInterpreter.interpret_expression`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0014
+  },
+  "diffs": [],
+  "seconds": 11.8,
+  "log": "witness: interpret_expression: no literal calls to start from\n"
+ }
+}

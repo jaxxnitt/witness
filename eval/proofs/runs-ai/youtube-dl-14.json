@@ -25,14 +25,21 @@
     "body": "**`YoutubeIE._real_extract`**\n\n\u26a0\ufe0f **No test reaches this function.**",
     "key": "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract::7ce2bc99",
     "risk": 20
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1670,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `YoutubeIE._extract_chapters`: The comparison `start_time > duration` raises TypeError on Python 3 because duration is None, so the whole video extraction fails instead of simply skipping chapters. when _extract_chapters('0:00 <a onclick=\"yt.www.watch.player.seekTo(0)\">0:00</a> Intro', None), reached when the caller's video_duration is None because length_seconds, videoDetails.lengthSeconds and the duration meta tag are all missing. Witness couldn't prove this with a test (the test did not run), so treat it as a question.",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::q::514f1aa7",
+    "risk": 5
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
-   "unproven": [],
-   "dropped": [
+   "unproven": [
     {
      "function": "YoutubeIE._extract_chapters",
      "line": 1670,
@@ -44,14 +51,25 @@
       "parse_duration"
      ],
      "reached_from": "youtube_dl/extractor/youtube.py:2327",
-     "why": "line 1670 is not near the change"
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "test/test_youtube_chapters_no_duration.py",
+       "content": "from __future__ import unicode_literals\n\nimport os\nimport sys\nimport unittest\n\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom youtube_dl.extractor import YoutubeIE\n\n\nclass TestYoutubeChaptersNoDuration(unittest.TestCase):\n    def test_extract_chapters_without_duration_does_not_raise(self):\n        description = '0:00 <a onclick=\"yt.www.watch.player.seekTo(0)\">0:00</a> Intro'\n        func = YoutubeIE()._extract_chapters\n        try:\n            from inspect import signature\n            nparams = len(signature(func).parameters)\n        except ImportError:\n            nparams = 2\n        if nparams == 4:\n            result = func('', description, None, None)\n        else:\n            result = func(description, None)\n        self.assertTrue(result is None or isinstance(result, list))\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "or:\n            nparams = 2\n        if nparams == 4:\n            result = func('', description, None, None)\n        else:\n>           result = func(description, None)\n\ntest/test_youtube_chapters_no_duration.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ndescription = '0:00 <a onclick=\"yt.www.watch.player.seekTo(0)\">0:00</a> Intro'\nduration = None\n\n    @staticmethod\n    def _extract_chapters(description, duration):\n        if not description:\n            return None\n        chapter_lines = re.findall(\n            r'(?:^|<br\\s*/>)([^<]*<a[^>]+onclick=[\"\\']yt\\.www\\.watch\\.player\\.seekTo[^>]+>(\\d{1,2}:\\d{1,2}(?::\\d{1,2})?)</a>[^>]*)(?=$|<br\\s*/>)',\n            description)\n        if not chapter_lines:\n            return None\n        chapters = []\n        for next_num, (chapter_line, time_point) in enumerate(\n                chapter_lines, start=1):\n            start_time = parse_duration(time_point)\n            if start_time is None:\n                continue\n>           if start_time > duration:\nE           TypeError: '>' not supported between instances of 'float' and 'NoneType'\n\nyoutube_dl/extractor/youtube.py:1670: TypeError\n=========================== short test summary info ============================\nFAILED test/test_youtube_chapters_no_duration.py::TestYoutubeChaptersNoDuration::test_extract_chapters_without_duration_does_not_raise\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.41s\n",
+      "cost": 0.0206,
+      "verdict": "not proven",
+      "why": "the test did not run"
+     }
     }
    ],
-   "cost": 0.0075
+   "dropped": [],
+   "cost": 0.0281
   },
   "diffs": [],
-  "seconds": 20.9,
-  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\n"
+  "seconds": 26.7,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\nwitness: youtube_dl/extractor/youtube.py:1670 not proven (the test did not run)\n"
  },
  "clean": {
   "inline": [
@@ -80,16 +98,16 @@
     "risk": 20
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `youtube_dl/extractor/youtube.py:1749` **`YoutubeIE._real_extract`**\n\n**Not verified by any test:** `YoutubeIE._extract_chapters_from_json`, `YoutubeIE._extract_chapters_from_json.chapter_time`, `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.15). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `youtube_dl/extractor/youtube.py:1749` **`YoutubeIE._real_extract`**\n\n**Not verified by any test:** `YoutubeIE._extract_chapters_from_json`, `YoutubeIE._extract_chapters_from_json.chapter_time`, `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
    "unproven": [],
    "dropped": [],
-   "cost": 0.0078
+   "cost": 0.1455
   },
   "diffs": [],
-  "seconds": 19.3,
+  "seconds": 15.9,
   "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\n"
  }
 }

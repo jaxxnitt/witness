@@ -38,16 +38,16 @@
     "risk": 20
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__bool__`, `tqdm.__nonzero__`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__bool__`, `tqdm.__nonzero__`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
    "unproven": [],
    "dropped": [],
-   "cost": 0.0004
+   "cost": 0.0089
   },
   "diffs": [],
-  "seconds": 4.2,
+  "seconds": 6.7,
   "log": ""
  }
 }

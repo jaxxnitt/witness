@@ -1,0 +1,35 @@
+{
+ "case": "youtube-dl-20",
+ "fixed": "609ff8ca19f1c4c168a81121074b91cc0f0d4c47",
+ "truth": [
+  "youtube_dl/utils.py::get_elements_by_attribute"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [],
+  "seconds": 11.6,
+  "log": "witness: get_elements_by_attribute: no literal calls to start from\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [],
+  "seconds": 11.6,
+  "log": "witness: get_elements_by_attribute: no literal calls to start from\n"
+ }
+}

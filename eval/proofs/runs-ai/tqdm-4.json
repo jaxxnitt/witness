@@ -57,7 +57,7 @@
    "cost": 0.0045
   },
   "diffs": [],
-  "seconds": 12.8,
+  "seconds": 1.3,
   "log": "witness: tqdm/_tqdm.py:323 regression ()\n"
  },
  "clean": {
@@ -71,16 +71,16 @@
     "risk": 20
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
    "unproven": [],
    "dropped": [],
-   "cost": 0.0019
+   "cost": 0.0368
   },
   "diffs": [],
-  "seconds": 5.1,
+  "seconds": 6.6,
   "log": ""
  }
 }

@@ -48,7 +48,7 @@
     "function": "urljoin"
    }
   ],
-  "seconds": 11.2,
+  "seconds": 11.4,
   "log": ""
  },
  "clean": {
@@ -95,7 +95,7 @@
     "function": "urljoin"
    }
   ],
-  "seconds": 11.4,
+  "seconds": 11.6,
   "log": ""
  }
 }

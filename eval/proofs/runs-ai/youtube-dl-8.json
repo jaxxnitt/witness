@@ -16,7 +16,7 @@
    "cost": 0
   },
   "diffs": [],
-  "seconds": 4.9,
+  "seconds": 5.2,
   "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\n"
  },
  "clean": {
@@ -30,7 +30,7 @@
    "cost": 0
   },
   "diffs": [],
-  "seconds": 5.1,
+  "seconds": 5.2,
   "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\n"
  }
 }

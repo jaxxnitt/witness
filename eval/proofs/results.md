@@ -14,14 +14,14 @@ Two kinds of finding, scored apart:
 | | Count | Share of 31 bugs |
 |---|---:|---:|
 | Bug PRs caught, behaviour changed (no AI) | 11 | 35% |
-| Bug PRs caught, proven bug (AI) | 5 | 16% |
-| **Bug PRs caught, either** | **15** | **48%** |
+| Bug PRs caught, proven bug (AI) | 9 | 29% |
+| **Bug PRs caught, either** | **18** | **58%** |
 | Proven bugs on bug PRs, on a function the fix didn't touch | 0 | |
 | **Proven bugs claimed on clean PRs (false alarms)** | **0** | |
 | Clean PRs with a behaviour-changed fact (the fix changes behaviour, as it should) | 11 | |
-| Proven changes with no real input (summary only): bug PRs / clean PRs | 2 / 1 | |
+| Proven changes with no real input (summary only): bug PRs / clean PRs | 3 / 1 | |
 
-AI cost for all 62 reviews: **$0.098** (about $0.0016 per review). Median time per review: 10.5 s.
+AI cost for all 62 reviews: **$0.658** (about $0.0106 per review). Median time per review: 8.3 s.
 
 ## Caveats
 
@@ -34,19 +34,19 @@ AI cost for all 62 reviews: **$0.098** (about $0.0016 per review). Median time p
 
 | Bug | Function the fix changed | Behaviour changed (no AI) | Proven bug (AI) | Proven bugs on the clean PR |
 |---|---|---|---|---:|
-| PySnooper-1 | `FileWriter.write`, `assert_output` … |  |  | 0 |
+| PySnooper-1 | `FileWriter.write`, `assert_output` … |  | yes | 0 |
 | PySnooper-2 | `FileWriter.write`, `Tracer.__call__` … |  | yes | 0 |
 | PySnooper-3 | `get_write_function` |  |  | 0 |
 | tqdm-1 | `tenumerate` |  |  | 0 |
 | tqdm-2 | `disp_trim`, `tqdm.format_meter` | yes |  | 0 |
 | tqdm-3 | `tqdm.__bool__`, `tqdm.__nonzero__` |  |  | 0 |
 | tqdm-4 | `tqdm.format_meter` |  | yes | 0 |
-| tqdm-5 | `tqdm.__init__` |  |  | 0 |
+| tqdm-5 | `tqdm.__init__` |  | yes | 0 |
 | tqdm-6 | `tqdm.__len__` |  |  | 0 |
 | tqdm-8 | `tqdm.format_meter` | yes |  | 0 |
-| tqdm-9 | `format_sizeof`, `tqdm.__init__` … | yes |  | 0 |
+| tqdm-9 | `format_sizeof`, `tqdm.__init__` … | yes | yes | 0 |
 | youtube-dl-1 | `_match_one` | yes |  | 0 |
-| youtube-dl-2 | `InfoExtractor._parse_mpd_formats` |  |  | 0 |
+| youtube-dl-2 | `InfoExtractor._parse_mpd_formats` |  | yes | 0 |
 | youtube-dl-3 | `unescapeHTML` | yes |  | 0 |
 | youtube-dl-4 | `JSInterpreter.interpret_expression` |  |  | 0 |
 | youtube-dl-5 | `unified_timestamp` | yes |  | 0 |

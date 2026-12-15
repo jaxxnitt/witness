@@ -56,7 +56,7 @@
    "cost": 0.0179
   },
   "diffs": [],
-  "seconds": 15.6,
+  "seconds": 0.7,
   "log": "witness: get_write_function: does I/O, not run\nwitness: pysnooper/pysnooper.py:26 not proven (the test did not run)\n"
  },
  "clean": {
@@ -70,16 +70,16 @@
     "risk": 20
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `get_write_function`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `get_write_function`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
    "unproven": [],
    "dropped": [],
-   "cost": 0.0003
+   "cost": 0.0052
   },
   "diffs": [],
-  "seconds": 2.6,
+  "seconds": 3.2,
   "log": "witness: get_write_function: does I/O, not run\n"
  }
 }

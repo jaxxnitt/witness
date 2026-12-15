@@ -13,19 +13,48 @@
     "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
     "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
     "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.__len__`: The old code used getattr(self, 'total', None), which tolerated a missing attribute. The new code reads self.total directly and raises AttributeError. list() and other callers go through operator.length_hint, which only swallows TypeError, so the AttributeError propagates and iterating a disabled tqdm over a generator crashes. If total is set, the only difference is that a None total still makes len() raise TypeError, as before. when list(tqdm(x for x in range(3), disable=True)), or len() on a disabled tqdm wrapping a generator, assuming the disabled early-return in __init__ does not set self.total. Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::q::fa50759f",
+    "risk": 5
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
-   "unproven": [],
+   "unproven": [
+    {
+     "function": "tqdm.__len__",
+     "line": 856,
+     "trigger": "list(tqdm(x for x in range(3), disable=True)), or len() on a disabled tqdm wrapping a generator, assuming the disabled early-return in __init__ does not set self.total",
+     "consequence": "The old code used getattr(self, 'total', None), which tolerated a missing attribute. The new code reads self.total directly and raises AttributeError. list() and other callers go through operator.length_hint, which only swallows TypeError, so the AttributeError propagates and iterating a disabled tqdm over a generator crashes. If total is set, the only difference is that a None total still makes len() raise TypeError, as before.",
+     "expect": "Fall back safely, as the old code did. The result is None, so len() raises TypeError, which length_hint handles, and list() works.",
+     "symbols": [
+      "tqdm.__len__",
+      "self.total",
+      "self.iterable",
+      "tqdm.__init__"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0008
+     }
+    }
+   ],
    "dropped": [],
-   "cost": 0.0003
+   "cost": 0.0149
   },
   "diffs": [],
-  "seconds": 3.7,
-  "log": "witness: __len__: no literal calls to start from\n"
+  "seconds": 13.3,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:856 not proven (no test written)\n"
  },
  "clean": {
   "inline": [
@@ -38,16 +67,16 @@
     "risk": 20
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
   "ai": {
    "proven": [],
    "edges": [],
    "unproven": [],
    "dropped": [],
-   "cost": 0.0003
+   "cost": 0.0066
   },
   "diffs": [],
-  "seconds": 4.0,
+  "seconds": 5.3,
   "log": "witness: __len__: no literal calls to start from\n"
  }
 }

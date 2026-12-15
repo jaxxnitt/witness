@@ -139,12 +139,12 @@ def _test_calls(ctx, f, limit=6):
     return out
 
 
-def propose(ctx, fs, ask=X.ask):
+def propose(ctx, fs, ask=X.ask, model=None):
     """One AI call for all the functions: the instructions are paid for once."""
     if isinstance(fs, dict):
         fs = [fs]
     prompt = "\n\n".join("### FUNCTION %d\n%s" % (k + 1, slice_for(ctx, f)) for k, f in enumerate(fs))
-    r = ask(ctx["root"], prompt, system=PROPOSE_SYSTEM, model=MODEL)
+    r = ask(ctx["root"], prompt, system=PROPOSE_SYSTEM, model=model or MODEL)
     if r.get("error"):
         return [], r["error"], 0
     claims = _json(r.get("text"))
@@ -175,13 +175,11 @@ def check(ctx, claim):
         return False, "no line"
     if not (n["line"] <= line <= n["end"]):
         return False, "line %d is outside %s" % (line, f["name"])
-    changed = ctx["hunks"].get(f["path"], {}).get("RIGHT", set())
-    if f["status"] == "M" and changed and not any(abs(line - x) <= 3 for x in changed):
-        return False, "line %d is not near the change" % line
     text = slice_for(ctx, f)
+    whole = text + "\n" + "\n".join(C._lines(ctx["root"], f["path"]))  # a name may be defined elsewhere in the file
     for s in claim.get("symbols") or []:
         s = str(s).split("(")[0].split(".")[-1].strip()
-        if s and not re.search(r"\b%s\b" % re.escape(s), text):
+        if s and not re.search(r"\b%s\b" % re.escape(s), whole):
             return False, "`%s` is not in the code" % s
     if not (claim.get("trigger") and claim.get("consequence")):
         return False, "no trigger or consequence"
@@ -341,7 +339,13 @@ def prove(ctx, claim, ask=X.ask, run=_run):
             based, bout = _with_file(wt, path, t["content"], lambda: run(wt, cmd))
             if based == "pass":
                 return dict(last, verdict="regression", baseOutput=bout)
-            return dict(last, verdict="not proven", why="the test fails on the base branch too", baseOutput=bout)
+            last = dict(last, verdict="not proven", why="the test fails on the base branch too", baseOutput=bout)
+            # the test itself may be wrong: one more try, showing how it failed on the base branch
+            prompt = base_prompt + ("\n\nYOUR LAST TEST FAILED ON THE OLD (BASE) VERSION TOO, SO IT PROVES NOTHING. "
+                                    "Test only the behaviour the change broke:\n%s\n\n%s" % (t["content"], bout[-800:]))
+            continue
+        if last and last.get("verdict") == "not proven":
+            return dict(last, cost=cost)
         return dict(last or {}, verdict="not proven", why="the test did not run", cost=cost)
     finally:
         if wt:
@@ -376,6 +380,10 @@ def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=()):
     if fs:
         cs, err, c = propose(ctx, fs, ask)
         cost += c
+        risky = [f for f in fs if not f["tests"] and not f["routeTests"]]
+        if not err and not cs and risky:  # the cheap model saw nothing where no test looks: ask the stronger one
+            cs, err, c = propose(ctx, risky, ask, model=STRONG)
+            cost += c
         if err:
             log("witness: AI unavailable: %s" % err)
             return {"proven": [], "edges": [], "unproven": [], "dropped": [], "cost": cost, "error": err}

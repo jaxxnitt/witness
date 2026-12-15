@@ -137,7 +137,7 @@ def main():
                 rec["error"] = str(e)[:600]
             text = json.dumps(rec, indent=1).replace(os.path.abspath(a.work), "<work>")
             text = text.replace(os.path.expanduser("~"), "<home>")  # no local paths in published results
-            text = re.sub(r"(/private)?/var/folders/[^'\"\\s]*?/T/", "<tmp>/", text)
+            text = re.sub(r"(/private)?/var/folders/[^'\"\s]*?/T/", "<tmp>/", text)
             text = text.replace(getpass.getuser(), "<user>")
             open(out, "w").write(text)
             tn = {t.split("::")[-1] for t in rec.get("truth", [])}

@@ -48,7 +48,7 @@
     "function": "str_to_int"
    }
   ],
-  "seconds": 11.6,
+  "seconds": 11.8,
   "log": ""
  },
  "clean": {
@@ -95,7 +95,7 @@
     "function": "str_to_int"
    }
   ],
-  "seconds": 11.8,
+  "seconds": 12.0,
   "log": ""
  }
 }

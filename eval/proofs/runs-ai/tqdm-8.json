@@ -48,7 +48,7 @@
     "function": "tqdm.format_meter"
    }
   ],
-  "seconds": 0.7,
+  "seconds": 0.6,
   "log": ""
  },
  "clean": {

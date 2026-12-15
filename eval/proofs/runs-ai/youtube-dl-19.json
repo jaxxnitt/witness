@@ -15,7 +15,7 @@
    "cost": 0
   },
   "diffs": [],
-  "seconds": 8.1,
+  "seconds": 8.0,
   "log": "witness: prepare_filename: no literal calls to start from\n"
  },
  "clean": {
@@ -38,7 +38,7 @@
    "cost": 0
   },
   "diffs": [],
-  "seconds": 8.0,
+  "seconds": 8.1,
   "log": "witness: prepare_filename: no literal calls to start from\n"
  }
 }

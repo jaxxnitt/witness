@@ -11,6 +11,14 @@
   "inline": [
    {
     "path": "tqdm/_tqdm.py",
+    "line": 363,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `tqdm.__len__`: self.iterable is None, so len(None) raises TypeError. The old code fell back to self.total and returned 100, so this is a regression for any caller that takes the length of a manually updated bar.\n\n**When:** len(tqdm(total=100)), a progress bar created with no iterable and a total, as in the manual-update pattern `with tqdm(total=100) as pbar:`\n**Expected:** len() returns self.total (100) when there is no iterable, as the old code did.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tqdm/tests/tests_len_manual_bar.py</code></summary>\n\n```python\nfrom tqdm import tqdm\n\n\ndef test_len_manual_bar_returns_total():\n    pbar = tqdm(total=100)\n    try:\n        assert len(pbar) == 100\n    finally:\n        pbar.close()\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n______________________ test_len_manual_bar_returns_total _______________________\n\n    def test_len_manual_bar_returns_total():\n        pbar = tqdm(total=100)\n        try:\n>           assert len(pbar) == 100\n\ntqdm/tests/tests_len_manual_bar.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <tqdm._tqdm.tqdm object at 0x107d92700>\n\n    def __len__(self):\n>       return len(self.iterable)\nE       TypeError: object of type 'NoneType' has no len()\n\ntqdm/_tqdm.py:363: TypeError\n----------------------------- Captured stderr call -----------------------------\n\n  0%|          | 0/100 [00:00<?, ?it/s]\n                                       \n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_len_manual_bar.py::test_len_manual_bar_returns_total\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n```\n\n</details>",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::proof::66b6b2be",
+    "risk": 10000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
     "line": 41,
     "side": "RIGHT",
     "body": "\ud83d\udfe0 **Behaviour changed** in `format_sizeof` (Witness ran both versions, no AI): for `format_meter(1, 9999, 1, unit_scale=True)`, the old code returns `'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'` and this change returns `'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:52. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs. `format_meter` calls `format_sizeof`, which is what this change touched.",
@@ -24,21 +32,11 @@
     "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 9.995 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
     "key": "tqdm/_tqdm.py::format_sizeof::4fd43ae1",
     "risk": 150
-   },
-   {
-    "path": "tqdm/_tqdm.py",
-    "line": 362,
-    "side": "RIGHT",
-    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
-    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
-    "risk": 20
    }
   ],
-  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `tqdm/_tqdm.py:363` \u2753 **Possible bug, not proven** in `tqdm.__len__`: self.iterable is None, so len(None) raises TypeError. The old code fell back to self.total and returned 100, s\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `tqdm/_tqdm.py:362` **`tqdm.__len__`**\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
   "ai": {
-   "proven": [],
-   "edges": [],
-   "unproven": [
+   "proven": [
     {
      "function": "tqdm.__len__",
      "line": 363,
@@ -54,19 +52,20 @@
      "reach": "entry",
      "proof": {
       "test": {
-       "path": "tqdm/tests/test_len_manual_bar.py",
-       "content": "from tqdm import tqdm\n\n\ndef test_len_manual_bar_returns_total():\n    with tqdm(total=100) as pbar:\n        assert len(pbar) == 100\n"
+       "path": "tqdm/tests/tests_len_manual_bar.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_len_manual_bar_returns_total():\n    pbar = tqdm(total=100)\n    try:\n        assert len(pbar) == 100\n    finally:\n        pbar.close()\n"
       },
-      "output": "F\n=================================== FAILURES ===================================\n______________________ test_len_manual_bar_returns_total _______________________\n\n    def test_len_manual_bar_returns_total():\n>       with tqdm(total=100) as pbar:\nE       AttributeError: __enter__\n\ntqdm/tests/test_len_manual_bar.py:5: AttributeError\n----------------------------- Captured stderr call -----------------------------\n\n  0%|          | 0/100 [00:00<?, ?it/s]\n=========================== short test summary info ============================\nFAILED tqdm/tests/test_len_manual_bar.py::test_len_manual_bar_returns_total\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n",
-      "cost": 0.0007,
-      "verdict": "not proven",
-      "why": "the test fails on the base branch too",
-      "baseOutput": "F\n=================================== FAILURES ===================================\n______________________ test_len_manual_bar_returns_total _______________________\n\n    def test_len_manual_bar_returns_total():\n>       with tqdm(total=100) as pbar:\nE       AttributeError: __enter__\n\ntqdm/tests/test_len_manual_bar.py:5: AttributeError\n----------------------------- Captured stderr call -----------------------------\n\n  0%|          | 0/100 [00:00<?, ?it/s]\n=========================== short test summary info ============================\nFAILED tqdm/tests/test_len_manual_bar.py::test_len_manual_bar_returns_total\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n"
+      "output": "F\n=================================== FAILURES ===================================\n______________________ test_len_manual_bar_returns_total _______________________\n\n    def test_len_manual_bar_returns_total():\n        pbar = tqdm(total=100)\n        try:\n>           assert len(pbar) == 100\n\ntqdm/tests/tests_len_manual_bar.py:7: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <tqdm._tqdm.tqdm object at 0x107d92700>\n\n    def __len__(self):\n>       return len(self.iterable)\nE       TypeError: object of type 'NoneType' has no len()\n\ntqdm/_tqdm.py:363: TypeError\n----------------------------- Captured stderr call -----------------------------\n\n  0%|          | 0/100 [00:00<?, ?it/s]\n                                       \n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_len_manual_bar.py::test_len_manual_bar_returns_total\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.014299999999999998,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
      }
     }
    ],
+   "edges": [],
+   "unproven": [],
    "dropped": [],
-   "cost": 0.0012
+   "cost": 0.0148
   },
   "diffs": [
    {
@@ -85,8 +84,8 @@
     "function": "format_sizeof"
    }
   ],
-  "seconds": 9.6,
-  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:363 not proven (the test fails on the base branch too)\n"
+  "seconds": 4.2,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:363 regression ()\n"
  },
  "clean": {
   "inline": [
@@ -160,7 +159,7 @@
     "function": "format_sizeof"
    }
   ],
-  "seconds": 8.3,
+  "seconds": 0.6,
   "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:363 not proven (no test written)\n"
  }
 }

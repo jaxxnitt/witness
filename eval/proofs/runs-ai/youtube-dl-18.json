@@ -15,7 +15,7 @@
    "cost": 0
   },
   "diffs": [],
-  "seconds": 7.7,
+  "seconds": 8.0,
   "log": "witness: process_ie_result: does I/O, not run\n"
  },
  "clean": {
@@ -29,7 +29,7 @@
    "cost": 0
   },
   "diffs": [],
-  "seconds": 7.7,
+  "seconds": 7.9,
   "log": "witness: process_ie_result: does I/O, not run\n"
  }
 }
