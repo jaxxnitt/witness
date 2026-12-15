@@ -4,6 +4,7 @@ Node-type sets are shared across grammars (most tree-sitter grammars use the sam
 constructs), so a language only needs its own entry when it differs.
 """
 import os
+import sys
 import re
 
 EXT = {
@@ -31,21 +32,27 @@ def language_of(path):
     return EXT.get(os.path.splitext(path)[1].lower())
 
 
+GRAMMARS_EXPECTED = {"python", "javascript", "typescript", "tsx", "java", "kotlin", "go", "rust", "csharp"}
+
+
 def parser_for(lang):
     """A tree-sitter parser, or None if the grammar is unavailable (the file then gets layer-T checks only)."""
     if lang in _parsers:
         return _parsers[lang]
-    p = None
+    p, err = None, None
     try:
         import tree_sitter_language_pack as pack
         for name in (lang, {"csharp": "c_sharp"}.get(lang, lang)):
             try:
                 p = pack.get_parser(name)
                 break
-            except Exception:
-                continue
+            except Exception as e:
+                err = err or e
     except ImportError:
         p = None
+    if p is None and err is not None and lang in GRAMMARS_EXPECTED:
+        # a grammar that should be there and isn't: say so, or the file quietly gets weaker checks
+        print("witness: no %s parser (%s); %s files get line-level checks only" % (lang, err, lang), file=sys.stderr)
     _parsers[lang] = p
     return p
 
