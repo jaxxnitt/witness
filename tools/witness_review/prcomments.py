@@ -1,0 +1,360 @@
+"""Review comments on a pull request's changed lines, for the human reviewing it.
+
+For each changed function, the facts a reviewer can't see in the diff: the code outside the pull request that calls
+it (with links to the exact lines), whether its parameters changed under those callers, whether it was removed
+while still called, the routes it serves, and which tests reach it. Read from the code, without AI.
+
+  witness-review pr-comments --base REF                          print the comments
+  witness-review pr-comments --base REF --json                   as JSON
+  witness-review pr-comments --base REF --post --pr N --slug owner/repo [--sha COMMIT]
+                                                                 post them as one review (token in $GITHUB_TOKEN)
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+from . import agent as A
+from . import codemap as C
+
+MAX_COMMENTS = 20
+MAX_SITES = 5
+MARK = "<!-- witness:%s -->"
+SEV = {"critical": "🔴", "high": "🔴", "medium": "🟠", "low": "🟡"}
+
+
+def _hunk_lines(root, base, path):
+    """Line numbers a review comment can sit on: {'RIGHT': {...}, 'LEFT': {...}} from the 3-line-context diff."""
+    out = {"RIGHT": set(), "LEFT": set(), "addedR": set()}
+    diff = C.git(root, "diff", "-U3", base, "--", path)
+    old = new = 0
+    for ln in diff.splitlines():
+        m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", ln)
+        if m:
+            old, new = int(m.group(1)), int(m.group(2))
+            continue
+        if not old and not new or ln.startswith(("+++", "---", "\\")):
+            continue
+        if ln.startswith("+"):
+            out["RIGHT"].add(new)
+            out["addedR"].add(new)
+            new += 1
+        elif ln.startswith("-"):
+            out["LEFT"].add(old)
+            old += 1
+        else:
+            out["RIGHT"].add(new)
+            out["LEFT"].add(old)
+            old += 1
+            new += 1
+    return out
+
+
+def _link(g, slug, sha, path, line):
+    label = "%s:%d" % (os.path.basename(path), line)
+    if slug and sha:
+        server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+        return "[%s](%s/%s/blob/%s/%s#L%d)" % (label, server, slug, sha, path, line)
+    return "`%s:%d`" % (path, line)
+
+
+def _site(g, slug, sha, caller, line):
+    lines = C._lines(g.root, g.nodes[caller]["path"])
+    code = lines[line - 1].strip() if 0 < line <= len(lines) else ""
+    code = code if len(code) <= 100 else code[:99] + "…"
+    return "- %s in `%s` · `%s`" % (_link(g, slug, sha, g.nodes[caller]["path"], line),
+                                   g.nodes[caller].get("qual") or g.nodes[caller]["name"], code.replace("`", "'"))
+
+
+def _sites(g, slug, sha, pairs):
+    L = [_site(g, slug, sha, c, ln) for c, ln in pairs[:MAX_SITES]]
+    if len(pairs) > MAX_SITES:
+        L.append("- … and %d more" % (len(pairs) - MAX_SITES))
+    return L
+
+
+def _status_of(lines, at):
+    """'404 Not Found'-style note for a thrown HTTP status near a line: 'NOT_FOUND' or ''."""
+    text = " ".join(lines[max(0, at - 3):at + 2])
+    m = re.search(r"HttpStatus\.(\w+)", text)
+    return m.group(1) if m else ""
+
+
+def _behaviour_change(g, root, base, n):
+    """Lines saying how what the function throws, needs or returns differs from the base version."""
+    from . import design as DZ
+    before = C._show(root, "%s:%s" % (base, n["path"])) or ""
+    if not before:
+        return []
+    info = C.scan_file(n["path"], before)
+    f = next((f for f in info["funcs"] if f["qual"] == n.get("qual")), None)
+    now = n.get("does") or {}
+    if not f or not now:
+        return []
+    blines, hlines = before.splitlines(), C._lines(root, n["path"])
+    try:
+        was = DZ.function_facts(info["lang"], blines, f, [], [])
+    except Exception:
+        return []
+    out = []
+    def thrown(d, lines):
+        return sorted({(t[1] + (" (%s)" % _status_of(lines, t[0]) if _status_of(lines, t[0]) else ""))
+                       for t in d.get("throws") or []})
+    a, b = thrown(was, blines), thrown(now, hlines)
+    if a != b:
+        out.append("- Throws: %s → %s" % (", ".join("`%s`" % x for x in a) or "nothing",
+                                          ", ".join("`%s`" % x for x in b) or "nothing"))
+    pa, pb = {p[0]: p[1] for p in was.get("params") or []}, {p[0]: p[1] for p in now.get("params") or []}
+    for k in pb:
+        if k in pa and pa[k] != pb[k]:
+            out.append("- Parameter `%s`: %s → %s" % (k, pa[k] or "no note", pb[k] or "no note"))
+    for k in sorted(set(pa) - set(pb)):
+        out.append("- Parameter `%s` removed" % k)
+    for k in [k for k in pb if k not in pa]:
+        out.append("- New parameter `%s`%s" % (k, " (%s)" % pb[k] if pb[k] else ""))
+    ra = {(r[1], r[2]) for r in was.get("ret") or []}
+    rb = {(r[1], r[2]) for r in now.get("ret") or []}
+    if sorted(c or "" for _, c in ra) != sorted(c or "" for _, c in rb):  # when it returns changed, not the wording
+        gone = sorted(ra - rb, key=str)[:3]
+        new = sorted(rb - ra, key=str)[:3]
+        for e, cond in gone:
+            out.append("- No longer returns `%s`%s" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
+        for e, cond in new:
+            out.append("- Now returns `%s`%s" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
+    return out
+
+
+def _route_tests(g, i, routes, slug, sha, new_lines=None):
+    """Test lines that call one of the function's URLs (MockMvc, test clients, fetch...): ['- link · code'].
+    A method Spring runs before every handler of its class (@ModelAttribute, @InitBinder) is reached through
+    any of the class's URLs."""
+    # the function itself, and what calls it (up to 4 steps), may serve URLs
+    reach, todo = {i}, [i]
+    for _ in range(4):
+        todo = [c for t in todo for c in g.nodes[t].get("callers") or [] if c not in reach]
+        reach.update(todo)
+    # Spring hooks (@ModelAttribute, @InitBinder) run before the handlers of their class
+    for t in list(reach):
+        role = (g.nodes[t].get("does") or {}).get("role") or ""
+        if role.startswith("Spring runs this before"):
+            cls = (g.nodes[t].get("qual") or "").rsplit(".", 1)[0]
+            reach.update(r["fn"] for r in routes if r.get("path") == g.nodes[t]["path"] and r.get("fn") is not None
+                         and (g.nodes[r["fn"]].get("qual") or "").rsplit(".", 1)[0] == cls)
+    mine = [r for r in routes if r.get("fn") in reach]
+    pats = []
+    for r in mine:
+        url = r["label"].split(" ", 1)[-1]
+        if url in ("/", ""):
+            continue
+        rx = re.escape(url)
+        rx = re.sub(r"\\\{[^}]*\\\}", r'(?:\\{[^}]*\\}|[^/"]+)', rx)
+        pats.append((re.compile('"' + rx + '/?(?:\\?[^"]*)?"(?!\\s*\\+)'), r["label"]))  # not the start of "a" + b
+    if not pats:
+        return []
+    out, seen = [], set()
+    for path, info in g.files.items():
+        if not info.get("test"):
+            continue
+        spans = [(f["start"], f["end"], f["qual"]) for f in info["funcs"]]
+        for ln, text in enumerate(C._lines(g.root, path), 1):
+            if '"' not in text:
+                continue
+            test = next((q for a, b, q in spans if a <= ln <= b), ln)
+            if (path, test) in seen:  # one line per test
+                continue
+            for rx, label in pats:
+                if rx.search(text):
+                    code = text.strip()
+                    code = code if len(code) <= 100 else code[:99] + "…"
+                    seen.add((path, test))
+                    fresh = bool(new_lines and ln in new_lines(path))
+                    out.append((not fresh, "- %s · `%s`%s" % (_link(g, slug, sha, path, ln), code.replace("`", "'"),
+                                                              " · **new in this pull request**" if fresh else "")))
+                    break
+    out = [x for _, x in sorted(out, key=lambda t: t[0])]  # stable: new ones first
+    if len(out) > MAX_SITES:
+        out = out[:MAX_SITES] + ["- … and %d more" % (len(out) - MAX_SITES)]
+    return out
+
+
+def comments(root, base, slug=None, sha=None):
+    """[{path, line, side, body, key}] for the change from base to the working copy, most important first."""
+    C.load_scan_cache(root)
+    g = C.build(root)
+    routes = []
+    try:
+        from . import design as DZ
+        routes = DZ.analyze(g)["entries"]["routes"]  # also adds `does` (role, throws, returns) to functions
+    except Exception:
+        pass
+    rv = C.review(g, base)
+    if not rv["changedFns"]:
+        return []
+    C.attach_findings(g, base)
+    changed_files = {g.nodes[i]["path"] for i in rv["changedFns"]}
+    changed_files.update(C.git(root, "diff", "--name-only", base, "--").splitlines())
+    hunks = {}
+    out = []
+    for i in rv["changedFns"]:
+        n = g.nodes[i]
+        if n.get("test"):
+            continue
+        path, st = n["path"], n.get("status")
+        h = hunks.setdefault(path, _hunk_lines(root, base, path))
+        name = n.get("qual") or n["name"]
+        L, risk = [], 0
+        if st == "D":
+            calls = A._still_called(g, n, changed_files)
+            if not calls:
+                continue
+            side, line = "LEFT", n["line"] if n["line"] in h["LEFT"] else min(h["LEFT"] or {0})
+            L.append("⚠️ **`%s` was removed or renamed, but is still called** (these calls will fail):" % name)
+            L += _sites(g, slug, sha, calls)
+            risk = 1000
+        else:
+            side = "RIGHT"
+            added = sorted(x for x in h["addedR"] if n["line"] <= x <= n["end"])
+            if n["line"] in h["RIGHT"]:
+                line = n["line"]
+            elif added:
+                line = added[0]
+            else:
+                continue
+            role = (n.get("does") or {}).get("role")
+            head = "**`%s`**" % name + (" · %s" % role if role else "")
+            L.append(head)
+            outside = [(c, ln) for c in n.get("callers") or [] if g.nodes[c]["path"] not in changed_files
+                       for ln in C._call_sites(g, c, i)[:2]]
+            sig_changed = False
+            if st == "M" and outside:
+                before = C._show(root, "%s:%s" % (base, path)) or ""
+                old = A._params(before.splitlines(), A._base_line(before, n)) if before else None
+                new = A._params(C._lines(root, path), n["line"])
+                if old and new and old != new and not A.compatible(old, new):
+                    sig_changed = True
+                    L.append("\n⚠️ **Parameters changed** `%s` → `%s`, but these callers outside this pull request "
+                             "were not updated:" % (old[:120], new[:120]))
+                    L += _sites(g, slug, sha, outside)
+                    risk += 500
+            outside = [(c, ln) for c, ln in outside if sig_changed or not g.nodes[c].get("test")]
+            if outside and not sig_changed:
+                ncall = len({c for c, _ in outside})
+                L.append("\n**Used outside this pull request** by %d function%s. Do they still get what they "
+                         "expect?" % (ncall, "" if ncall == 1 else "s"))
+                L += _sites(g, slug, sha, outside)
+                risk += 50 + ncall
+            if st == "M":
+                ch = _behaviour_change(g, root, base, n)
+                if ch:
+                    L.append("\n**Behaviour changed:**")
+                    L += ch
+                    risk += 30
+            tests = sorted({g.nodes[t]["path"] for t in n.get("reachedBy") or []})
+            hits = _route_tests(g, i, routes, slug, sha,
+                                lambda p: hunks.setdefault(p, _hunk_lines(root, base, p))["addedR"]) if not tests else []
+            if hits:
+                L.append("\n✅ Reached through its URLs by tests:")
+                L += hits
+            elif tests:
+                L.append("\n✅ Reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in tests[:4]) +
+                         (" and %d more" % (len(tests) - 4) if len(tests) > 4 else ""))
+            else:
+                L.append("\n⚠️ **No test reaches this function.**")
+                risk += 20
+        fs = n.get("findings") or []
+        if fs:
+            L.append("")
+            L += ["%s %s" % (SEV.get(f.get("severity"), "•"), f["text"]) for f in fs[:4]]
+            risk += 100 * len(fs)
+        if risk < 20:  # tested and used only inside the change: nothing a reviewer needs to be told
+            continue
+        body = "\n".join(L)
+        key = "%s::%s::%s" % (path, name, hashlib.sha1(body.encode()).hexdigest()[:8])
+        out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk})
+    out.sort(key=lambda c: -c["risk"])
+    return out[:MAX_COMMENTS]
+
+
+def _api(method, url, token, data=None):
+    req = urllib.request.Request(url, method=method, data=json.dumps(data).encode() if data is not None else None,
+                                 headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                                          "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "witness-review"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b"null")
+
+
+def post(cs, slug, pr, sha, token, api="https://api.github.com"):
+    """Post the comments not already on the pull request, as one review. Returns how many were posted."""
+    base = "%s/repos/%s/pulls/%s" % (api, slug, pr)
+    seen, page = set(), 1
+    while True:
+        got = _api("GET", "%s/comments?per_page=100&page=%d" % (base, page), token) or []
+        for c in got:
+            seen.update(re.findall(r"<!-- witness:(.*?) -->", c.get("body") or ""))
+        if len(got) < 100:
+            break
+        page += 1
+    new = [c for c in cs if c["key"] not in seen]
+    if not new:
+        return 0
+    def one(c):
+        return {"path": c["path"], "line": c["line"], "side": c["side"], "body": c["body"] + "\n\n" + MARK % c["key"]}
+    body = "**Witness** found %d thing%s worth checking outside the diff. Read from the code, without AI." % (
+        len(new), "" if len(new) == 1 else "s")
+    try:
+        _api("POST", base + "/reviews", token, {"commit_id": sha, "event": "COMMENT", "body": body,
+                                                "comments": [one(c) for c in new]})
+        return len(new)
+    except urllib.error.HTTPError as e:
+        if e.code != 422:
+            raise
+    n = 0  # a line GitHub can't place fails the whole review: post one by one and skip those
+    for c in new:
+        try:
+            _api("POST", base + "/comments", token, dict(one(c), commit_id=sha))
+            n += 1
+        except urllib.error.HTTPError as e:
+            print("witness: skipped a comment on %s:%d (%s)" % (c["path"], c["line"], e.code), file=sys.stderr)
+    return n
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="witness-review pr-comments", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--base", required=True)
+    ap.add_argument("--slug", help="owner/repo, for links and posting")
+    ap.add_argument("--sha", help="the pull request's head commit (default: HEAD)")
+    ap.add_argument("--pr", help="pull request number, with --post")
+    ap.add_argument("--post", action="store_true", help="post as a review; the token is read from $GITHUB_TOKEN")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    root = os.path.abspath(a.repo)
+    sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
+    cs = comments(root, a.base, a.slug, sha)
+    if a.post:
+        token = os.environ.get("GITHUB_TOKEN")
+        if not (token and a.slug and a.pr):
+            print("witness: --post needs --slug, --pr and $GITHUB_TOKEN", file=sys.stderr)
+            return 1
+        try:
+            n = post(cs, a.slug, a.pr, sha, token)
+        except urllib.error.HTTPError as e:
+            hint = " (the workflow needs `permissions: pull-requests: write`; pull requests from forks get a " \
+                   "read-only token)" if e.code in (401, 403, 404) else ""
+            print("witness: could not post review comments: HTTP %d%s" % (e.code, hint), file=sys.stderr)
+            return 0
+        print("witness: posted %d review comment%s (%d already there)" % (n, "" if n == 1 else "s", len(cs) - n))
+        return 0
+    if a.json:
+        print(json.dumps(cs, indent=2))
+    else:
+        for c in cs:
+            print("── %s:%d (%s)\n%s\n" % (c["path"], c["line"], c["side"], c["body"]))
+        if not cs:
+            print("Nothing outside the diff worth a comment.")
+    return 0

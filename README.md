@@ -104,7 +104,20 @@ If you use [pre-commit](https://pre-commit.com), add the `witness` hook from thi
 
 ### On every pull request
 
-Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary. A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
+Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary.
+
+Witness also posts review comments on the changed functions, with what the diff doesn't show:
+
+- **Behaviour changed:** what the function now throws, needs or returns, compared with the base branch.
+- **Used outside this pull request:** the exact lines elsewhere that call it, with links. If its parameters changed and those callers weren't updated, the comment says so.
+- **Removed but still called:** the calls that will fail.
+- **Tests:** the tests that reach it, through calls or through its URLs (MockMvc, test clients), with the ones this pull request added listed first. Or a warning that no test does.
+
+The comments are read from the code, without AI. A function that's tested and used only inside the pull request gets no comment, and a comment is never posted twice. To preview them locally:
+
+```bash
+witness-review pr-comments --base main
+``` A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
 
 ### In your editor (prototypes)
 
@@ -256,7 +269,7 @@ We publish what we measure, including where Witness doesn't come out ahead.
 Witness is early-stage software.
 
 - **Tested and in use:** the change checks, the pre-commit hook and the GitHub Action.
-- **New:** the agent check, the code map with its design view, and the map across services. They work on the codebases above but have had less use.
+- **New:** review comments on pull requests, the agent check, the code map with its design view, and the map across services. They work on the codebases above but have had less use.
 - **Prototypes:** the editor extensions.
 
 Some checks are planned rather than built. [`docs/detectors.md`](docs/detectors.md) says which.

@@ -1334,3 +1334,55 @@ class DesignTest(unittest.TestCase):
                       q("findByEmailIgnoreCaseAndActiveTrue", "User", False))
         self.assertIsNone(q("findAll", "Owner", False))
         self.assertIsNone(q("save", "Owner", False))
+
+
+class PRCommentsTest(AgentCheckTest):
+    """Review comments on a pull request's changed lines: what the diff doesn't show."""
+
+    def test_parameters_changed_under_callers(self):
+        from witness_review import prcomments
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
+        cs = prcomments.comments(d, "HEAD", "o/r", "abc")
+        c = next(c for c in cs if "charge" in c["body"])
+        self.assertEqual((c["path"], c["line"], c["side"]), ("app/pay.py", 1, "RIGHT"))
+        self.assertIn("Parameters changed", c["body"])
+        self.assertIn("[shop.py:4](https://github.com/o/r/blob/abc/app/shop.py#L4)", c["body"])
+        self.assertIn("test_pay.py", c["body"])
+
+    def test_removed_but_still_called_sits_on_the_old_side(self):
+        from witness_review import prcomments
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency):\n    return amount\n")
+        c = next(c for c in prcomments.comments(d, "HEAD") if "fee" in c["body"])
+        self.assertEqual((c["line"], c["side"]), (4, "LEFT"))
+        self.assertIn("still called", c["body"])
+
+    def test_quiet_when_tested_and_used_only_inside_the_change(self):
+        from witness_review import prcomments
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency):\n    return amount + 0\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
+        self.edit(d, "app/shop.py", "from app.pay import charge, fee\n\ndef checkout(total):\n"
+                                    "    return charge(total, 'usd') + fee(total) + 0\n")
+        self.assertFalse([c for c in prcomments.comments(d, "HEAD") if "charge" in c["body"]])
+
+    def test_post_skips_comments_already_there(self):
+        from witness_review import prcomments
+        calls = []
+        def fake(method, url, token, data=None):
+            calls.append((method, url, data))
+            return [{"body": "old\n<!-- witness:a.py::f::1 -->"}] if method == "GET" else {}
+        real, prcomments._api = prcomments._api, fake
+        try:
+            cs = [{"path": "a.py", "line": 1, "side": "RIGHT", "body": "x", "key": "a.py::f::1"},
+                  {"path": "a.py", "line": 5, "side": "RIGHT", "body": "y", "key": "a.py::g::2"}]
+            self.assertEqual(prcomments.post(cs, "o/r", 7, "abc", "t"), 1)
+            self.assertEqual(prcomments.post(cs[:1], "o/r", 7, "abc", "t"), 0)
+        finally:
+            prcomments._api = real
+        review = [c for c in calls if c[0] == "POST"][0]
+        self.assertTrue(review[1].endswith("/repos/o/r/pulls/7/reviews"))
+        self.assertEqual([c["line"] for c in review[2]["comments"]], [5])
+        self.assertIn("<!-- witness:a.py::g::2 -->", review[2]["comments"][0]["body"])

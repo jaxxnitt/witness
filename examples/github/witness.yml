@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write    # to post review comments on the changed lines
 
 jobs:
   witness:
@@ -16,8 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0          # Witness compares against the base branch
-      - uses: jaxxnitt/witness@v0.3.2
+      - uses: jaxxnitt/witness@v0.4.0
         with:
           fail-on: high           # critical | high | medium | low | none
           # accept-label: witness-accepted
           # registry: "true"      # also check new dependencies exist (network)
+          # comments: "false"     # don't post review comments

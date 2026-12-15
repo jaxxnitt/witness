@@ -11,6 +11,7 @@
   witness-review codemap [--base REF]          the code map in your browser, at http://localhost:8771
   witness-review impact FILE[:FUNCTION]        who calls it, up to three steps away, and which tests reach it
   witness-review context [--base REF]          a short review brief for an AI reviewer
+  witness-review pr-comments --base REF        review comments for a pull request's changed lines (--post to post)
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
@@ -389,6 +390,9 @@ def cli(argv=None):
         from . import codemap
         codemap.main(argv[1:])
         return
+    if argv[:1] == ["pr-comments"]:
+        from . import prcomments
+        sys.exit(prcomments.main(argv[1:]))
     if argv[:1] == ["verify"]:
         from . import verify
         verify.main(argv[1:])

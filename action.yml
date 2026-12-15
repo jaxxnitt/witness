@@ -17,6 +17,9 @@ inputs:
   registry:
     description: Also check that newly added dependencies exist in their registry (uses the network).
     default: "false"
+  comments:
+    description: On a pull request, post review comments on the changed lines with what the diff doesn't show (callers outside the pull request, changed behaviour, tests that reach it). Needs the pull-requests write permission.
+    default: "true"
   python-version:
     description: Python used to run Witness.
     default: "3.12"
@@ -90,6 +93,19 @@ runs:
         print("review=%s" % sys.argv[1])
         PY
         exit $status
+
+    - name: Comment on the changed lines
+      if: always() && inputs.comments == 'true' && github.event.pull_request
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        SLUG: ${{ github.repository }}
+      run: |
+        mb="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || echo "$PR_BASE")"
+        witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" || true
 
     - name: Keep review.json
       if: always()
