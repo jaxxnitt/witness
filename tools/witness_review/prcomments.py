@@ -361,6 +361,10 @@ def plan(cs, ctx=None, ai=None, max_inline=3):
                      " (AI cost $%.2f)" % ai["cost"] if ai.get("cost") else ""))
     else:
         S.append("**Witness** read these from the code, without AI.")
+    if ai and ai.get("edges"):
+        S.append("\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or "
+                 "test passes these, so they're not posted as bugs):")
+        S += ["- `%s` · %s: %s" % (e["fn"]["name"], e["trigger"], e["consequence"][:140]) for e in ai["edges"]]
     if rest:
         S.append("\n**Also worth a look:**")
         S += ["- `%s:%d` %s" % (c["path"], c["line"], c["body"].split("\n")[0][:160]) for c in rest]

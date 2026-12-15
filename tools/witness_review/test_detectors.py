@@ -1441,7 +1441,7 @@ class ProofsTest(unittest.TestCase):
     def test_a_regression_is_proven_on_base_and_head(self):
         from witness_review import proofs, prcomments
         claim = {"line": 3, "trigger": "discount(100, 'SAVE10')", "consequence": "returns 10 instead of 90",
-                 "expect": "90", "symbols": ["discount", "total"]}
+                 "expect": "90", "symbols": ["discount", "total"], "reached_from": "app/cart.py:4"}
         ctx = self.ctx()
         r = proofs.run_all(ctx, ask=self.fake([claim], {"path": "tests/test_save10.py", "content": self.TEST}))
         self.assertEqual([c["proof"]["verdict"] for c in r["proven"]], ["regression"])
@@ -1450,6 +1450,30 @@ class ProofsTest(unittest.TestCase):
         self.assertIn("Proven bug", inline[0]["body"])
         self.assertIn("passes on the base branch and fails", inline[0]["body"])
         self.assertIn("proved 1 bug", summary)
+        self.assertIn("Reached from:** `app/cart.py:4`", inline[0]["body"])
+
+    def test_a_proof_for_an_input_nothing_passes_is_only_summarised(self):
+        from witness_review import proofs, prcomments
+        claim = {"line": 3, "trigger": "discount(100, None)", "consequence": "crashes on None",
+                 "symbols": ["discount"], "reached_from": "none"}
+        test = ("from app.pricing import discount\n\ndef test_none():\n    assert discount(100, None) == 100\n")
+        ctx = self.ctx()
+        r = proofs.run_all(ctx, ask=self.fake([claim], {"path": "tests/test_none.py", "content": test}))
+        self.assertEqual((len(r["proven"]), len(r["edges"])), (0, 1))
+        inline, summary = prcomments.plan([], ctx, r)
+        self.assertFalse(any("Proven bug" in c["body"] for c in inline))
+        self.assertIn("inputs nothing is known to pass", summary)
+
+    def test_a_cited_call_site_must_really_call_the_function(self):
+        from witness_review import proofs
+        ctx = self.ctx()
+        f = proofs.triage(ctx)[0]
+        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "app/cart.py:4"}), "call app/cart.py:4")
+        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "app/cart.py:3"}), "edge")  # the def line
+        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "entry"}), "edge")  # it has a caller
+        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "none", "trigger": "discount(100, 'SAVE10')"}),
+                         "named 'SAVE10'")  # the code itself handles 'SAVE10'
+        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "none", "trigger": "discount(100, None)"}), "edge")
 
     def test_claims_that_are_not_grounded_are_dropped(self):
         from witness_review import proofs

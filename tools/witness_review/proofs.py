@@ -37,7 +37,13 @@ Answer with JSON only: a list of at most 2 objects, or [] when you see no bug.
  "trigger": "<the concrete input or situation, e.g. discount(100, 'SAVE10')>",
  "consequence": "<what goes wrong, concretely>",
  "expect": "<what correct code would do for that input>",
- "symbols": ["<every function, class or variable name your claim relies on>"]}"""
+ "symbols": ["<every function, class or variable name your claim relies on>"],
+ "reached_from": "<where this input really comes from: a 'path:line' copied from CALLED FROM or TEST CALLS whose
+   code can pass this exact input (a literal, or a value the code there clearly allows), or 'entry' if the function
+   itself receives outside input (a request handler, a command line, a public library function), or 'none'>"}
+
+Be strict about reached_from: a caller that only passes a variable through does not count unless you can see where
+the value comes from. A bug that needs an input nothing passes is still worth reporting, with reached_from 'none'."""
 
 TEST_SYSTEM = """You write one small automated test that proves or disproves a suspected bug. The test must call the
 code with the claim's trigger and assert the expected (correct) behaviour, so it FAILS if the bug is real and PASSES
@@ -105,7 +111,26 @@ def slice_for(ctx, f):
             out.append("%s:%d  %s" % (g.nodes[c]["path"], ln, cl[ln - 1].strip() if 0 < ln <= len(cl) else ""))
     tests = f["tests"] or [re.sub(r"^- |\s·.*$", "", t) for t in f["routeTests"]]
     out += ["", "TESTS THAT REACH IT: " + (", ".join(tests[:5]) if tests else "none")]
+    calls = _test_calls(ctx, f)
+    if calls:
+        out += ["", "TEST CALLS:"] + calls
     return "\n".join(out)
+
+
+def _test_calls(ctx, f, limit=6):
+    """'path:line  code' for lines in tests that call the function by name."""
+    name = f["name"].rsplit(".", 1)[-1]
+    rx = re.compile(r"\b%s\s*\(" % re.escape(name))
+    out = []
+    for p, info in ctx["g"].files.items():
+        if not info.get("test"):
+            continue
+        for ln, t in enumerate(C._lines(ctx["root"], p), 1):
+            if rx.search(t):
+                out.append("%s:%d  %s" % (p, ln, t.strip()))
+                if len(out) >= limit:
+                    return out
+    return out
 
 
 def propose(ctx, f, ask=X.ask):
@@ -142,7 +167,60 @@ def check(ctx, claim):
             return False, "`%s` is not in the code" % s
     if not (claim.get("trigger") and claim.get("consequence")):
         return False, "no trigger or consequence"
+    claim["reach"] = reach(ctx, claim, text)
     return True, None
+
+
+ENTRY_ROLE = re.compile(r"^(Runs when a request arrives|Program start|Runs on a schedule|Handles the message)", re.I)
+
+
+def reach(ctx, claim, text=None):
+    """'call <path:line>' when the claim cites a real line that calls the function, 'entry' when the function takes
+    outside input, otherwise 'edge': nothing known passes the input that triggers it."""
+    f = claim["fn"]
+    n = ctx["g"].nodes[f["id"]]
+    src = str(claim.get("reached_from") or "").strip()
+    m = re.match(r"`?([\w./-]+):(\d+)", src)
+    if m:
+        path, ln = m.group(1), int(m.group(2))
+        lines = C._lines(ctx["root"], path)
+        name = f["name"].rsplit(".", 1)[-1]
+        if 0 < ln <= len(lines) and re.search(r"\b%s\s*\(" % re.escape(name), lines[ln - 1]) and \
+                "%s:%d" % (path, ln) in (text or slice_for(ctx, f)):
+            return "call %s:%d" % (path, ln)
+        return "edge"
+    if src.lower() == "entry":
+        role = (n.get("does") or {}).get("role") or ""
+        if ENTRY_ROLE.search(role) or not n.get("callers"):
+            return "entry"
+    named = _named_value(ctx, claim)
+    if named:
+        return "named " + named
+    return "edge"
+
+
+NULLS = re.compile(r"\b(None|null|nil|undefined)\b")
+
+
+def _named_value(ctx, claim):
+    """A value in the trigger that the function's own code (old or new) names: the author meant to handle it.
+    String literals and null-like values only; numbers are everywhere."""
+    f = claim["fn"]
+    n = ctx["g"].nodes[f["id"]]
+    code = "\n".join(C._lines(ctx["root"], f["path"])[n["line"] - 1:n["end"]])
+    if f["status"] == "M":
+        before = C._show(ctx["root"], "%s:%s" % (ctx["base"], f["path"])) or ""
+        old = next((x for x in C.scan_file(f["path"], before)["funcs"] if x["qual"] == n.get("qual")), None)
+        if old:
+            code += "\n" + "\n".join(before.splitlines()[old["start"] - 1:old["end"]])
+    trig = str(claim.get("trigger") or "")
+    for q, v in re.findall(r"(['\"])(.+?)\1", trig):
+        if re.search(r"(['\"])%s\1" % re.escape(v), code):
+            return "%s%s%s" % (q, v, q)
+    m = NULLS.search(trig)
+    if m and re.search(r"\b%s\b" % m.group(1), code):
+        return m.group(1)
+    return None
 
 
 # ---- 4. proof --------------------------------------------------------------------------------------
@@ -281,18 +359,22 @@ def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None):
         cost += c
         if err:
             log("witness: AI unavailable: %s" % err)
-            return {"proven": [], "unproven": [], "dropped": [], "cost": cost, "error": err}
+            return {"proven": [], "edges": [], "unproven": [], "dropped": [], "cost": cost, "error": err}
         for cl in cs:
             ok, why = check(ctx, cl)
             (claims if ok else dropped).append(cl if ok else dict(cl, why=why))
-    proven, unproven = [], []
+    proven, unproven, edges = [], [], []
+    claims.sort(key=lambda cl: cl.get("reach", "edge") == "edge")  # reachable claims get the proof budget first
     for cl in claims[:MAX_CLAIMS]:
         p = prove(ctx, cl, ask, run)
         cost += p.get("cost") or 0
-        (proven if p["verdict"] in ("regression", "fails") else unproven).append(dict(cl, proof=p))
+        if p["verdict"] in ("regression", "fails") and cl.get("reach", "edge") == "edge":
+            edges.append(dict(cl, proof=p))
+        else:
+            (proven if p["verdict"] in ("regression", "fails") else unproven).append(dict(cl, proof=p))
         log("witness: %s:%s %s (%s)" % (cl["fn"]["path"], cl.get("line"), p["verdict"], p.get("why", "")))
     unproven += [dict(cl, proof={"verdict": "not tried"}) for cl in claims[MAX_CLAIMS:]]
-    return {"proven": proven, "unproven": unproven, "dropped": dropped, "cost": round(cost, 4)}
+    return {"proven": proven, "edges": edges, "unproven": unproven, "dropped": dropped, "cost": round(cost, 4)}
 
 
 FENCE = {".py": "python", ".java": "java", ".kt": "kotlin", ".go": "go", ".ts": "ts", ".js": "js"}
@@ -305,14 +387,25 @@ def comment_for(ctx, cl):
            else "It fails on this pull request. This is new code, so check the expected behaviour below is right.")
     lang = FENCE.get(os.path.splitext(p["test"]["path"])[1], "")
     body = ("🔴 **Proven bug** in `%s`: %s\n\n**When:** %s\n**Expected:** %s\n\n"
-            "Witness had this test written and ran it. %s\n\n<details><summary>Test: <code>%s</code></summary>\n\n"
+            "%s\n\nWitness had this test written and ran it. %s\n\n<details><summary>Test: <code>%s</code></summary>\n\n"
             "```%s\n%s\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n%s\n```\n\n</details>") % (
-        f["name"], cl["consequence"], cl["trigger"], cl.get("expect") or "see the test", how,
+        f["name"], cl["consequence"], cl["trigger"], cl.get("expect") or "see the test", _where_from(cl), how,
         p["test"]["path"], lang, p["test"]["content"].rstrip(), p["output"].strip()[-1200:])
     import hashlib
     key = "%s::%s::proof::%s" % (f["path"], f["name"], hashlib.sha1(
         (str(cl.get("trigger")) + str(cl.get("consequence"))).encode()).hexdigest()[:8])
     return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": 10000}
+
+
+def _where_from(cl):
+    r = cl.get("reach", "")
+    if r.startswith("call "):
+        return "**Reached from:** `%s`, which can pass this input." % r[5:]
+    if r == "entry":
+        return "**Reached from:** outside input; this function receives it directly."
+    if r.startswith("named "):
+        return "**A real input:** the code names `%s` itself, so it is meant to handle it." % r[6:]
+    return ""
 
 
 def question_for(ctx, cl):
