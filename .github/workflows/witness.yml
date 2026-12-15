@@ -35,8 +35,11 @@ jobs:
         run: |
           pip list 2>/dev/null | grep -i tree
           cd tools && python - <<'PY'
-          from witness_review import langs as L
-          p = L.parser_for("csharp"); print("parser", p)
-          t = p.parse(b"namespace N {\n  public class A {\n    public int F(int x) { return x; }\n  }\n}\n")
-          print(t.root_node)
+          import traceback, tree_sitter_language_pack as pack
+          for n in ("csharp", "c_sharp"):
+              try: pack.get_parser(n); print(n, "ok")
+              except Exception: print(n, "ERR"); traceback.print_exc()
+          try:
+              import tree_sitter_c_sharp as cs, tree_sitter as ts; print("direct", ts.Parser(ts.Language(cs.language())))
+          except Exception: traceback.print_exc()
           PY
