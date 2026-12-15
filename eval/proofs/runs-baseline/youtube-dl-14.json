@@ -1,0 +1,19 @@
+{
+ "case": "youtube-dl-14",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_description",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract"
+ ],
+ "bug": {
+  "bugs": [],
+  "cost": 0.019
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.023
+ }
+}

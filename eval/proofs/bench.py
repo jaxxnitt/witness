@@ -93,6 +93,13 @@ def found(d):
     return out
 
 
+def scrub(text, work):
+    """No local paths in published results."""
+    text = text.replace(os.path.abspath(work), "<work>").replace(os.path.expanduser("~"), "<home>")
+    text = re.sub(r"(/private)?/var/folders/[^'\"\s]*?/T/", "<tmp>/", text)
+    return text.replace(getpass.getuser(), "<user>")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bugsinpy", required=True)
@@ -135,11 +142,7 @@ def main():
                 rec["clean"] = review(repo, buggy, a.ai)      # head = fixed, base = buggy
             except Exception as e:  # noqa: BLE001 - recorded, the run goes on
                 rec["error"] = str(e)[:600]
-            text = json.dumps(rec, indent=1).replace(os.path.abspath(a.work), "<work>")
-            text = text.replace(os.path.expanduser("~"), "<home>")  # no local paths in published results
-            text = re.sub(r"(/private)?/var/folders/[^'\"\s]*?/T/", "<tmp>/", text)
-            text = text.replace(getpass.getuser(), "<user>")
-            open(out, "w").write(text)
+            open(out, "w").write(scrub(json.dumps(rec, indent=1), a.work))
             tn = {t.split("::")[-1] for t in rec.get("truth", [])}
             hit = [f for f in found(rec.get("bug") or {}) if f[2] in tn or f[2].split(".")[-1] in tn]
             fa = [f for f in found(rec.get("clean") or {}) if f[0] == "proven"]

@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-5",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_tqdm.py",
+    "line": 755,
+    "issue": "The disabled early-return path no longer sets `self.total`, so methods that read it on a disabled bar (such as `__len__` when the iterable has no `__len__`, or a `None` iterable) now raise AttributeError.",
+    "function": "tqdm.__init__"
+   }
+  ],
+  "cost": 0.0153
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0087
+ }
+}

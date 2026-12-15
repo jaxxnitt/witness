@@ -1,0 +1,35 @@
+{
+ "case": "PySnooper-2",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::Tracer.__call__",
+  "pysnooper/tracer.py::Tracer.__enter__",
+  "pysnooper/tracer.py::Tracer.__exit__",
+  "pysnooper/tracer.py::Tracer.__init__",
+  "pysnooper/tracer.py::Tracer.trace",
+  "pysnooper/tracer.py::get_local_reprs",
+  "pysnooper/tracer.py::get_source_from_frame"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 96,
+    "issue": "Default source encoding changed from 'utf-8' to 'ascii', so source files with non-ASCII characters and no coding declaration are decoded with 'replace' and show corrupted characters.",
+    "function": "get_source_from_frame"
+   },
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 124,
+    "issue": "File is opened without encoding='utf-8' (and the Python 2 io.open import was removed), so non-ASCII output fails or is written in the platform default encoding; on Python 2 writing unicode to a built-in open file raises UnicodeEncodeError.",
+    "function": "get_write_function"
+   }
+  ],
+  "cost": 0.0277
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0304
+ }
+}

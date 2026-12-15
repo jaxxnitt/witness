@@ -30,6 +30,21 @@ AI cost for all 62 reviews: **$0.658** (about $0.0106 per review). Median time p
 - No other reviewer was run on the same PRs, so these numbers can't be compared with any vendor's.
 - Misses are mostly instance methods (which need an object to call) and code no test or caller calls with literal values.
 
+## Compared with a plain AI review
+
+`runs-baseline`: claude-sonnet-5-5 reads each diff (30 lines of context) and lists bugs, the way AI review bots work at heart. Same PRs, same scoring.
+
+| | Witness | Plain AI review |
+|---|---:|---:|
+| Bugs caught (of 31) | 18 | 27 |
+| Caught only by this one | 2 | 11 |
+| Bugs reported on clean PRs (false alarms) | 0 | 3 (on 3 PRs) |
+| Bugs reported on bug PRs that aren't the bug | 0 | 6 of 37 |
+| Each reported bug comes with a failing test or a run | yes | no |
+| AI cost for all reviews | see above | $0.86 |
+
+Caveat: these bugs come from old, public projects that the model may have seen, and each bug PR undoes a known fix, which is easier to spot than a new bug.
+
 ## Adding a free local model made it worse
 
 `runs-ai-local` is the same pilot with an open model on the laptop (Qwen3-Coder 30B via Ollama) added as a second proposer and as the first test writer. Bugs caught fell from 18 to 13, and proven bugs on clean PRs rose from 0 to 1. None of its own claims was proven; its claims took proof attempts from the hosted model's, and one of its tests encoded the old behaviour, which proved a "regression" on a correct change. So it is off by default (`WITNESS_REVIEW_LOCAL_MODEL` turns it on).

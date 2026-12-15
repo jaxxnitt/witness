@@ -1,0 +1,23 @@
+{
+ "case": "youtube-dl-7",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json",
+  "youtube_dl/utils.py::js_to_json.fix_kv"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1704,
+    "issue": "Double-quoted strings are now returned unchanged, so a `\\'` escape inside them is no longer converted to `'`. The regex still matches `\\'` there, and `\\'` is not a valid JSON escape, so the output JSON is invalid.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0133
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0115
+ }
+}

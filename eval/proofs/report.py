@@ -22,6 +22,42 @@ def _hits(dirn):
     return hits, fps
 
 
+def _baseline_note():
+    """The same PRs reviewed the plain way: a strong model reads the diff and lists bugs (runs-baseline)."""
+    if not os.path.isdir(os.path.join(HERE, "runs-baseline")):
+        return []
+    wit, wfp = _hits("runs-ai")
+    hit, cases, off, onbug, clean_f, clean_prs, cost = set(), 0, 0, 0, 0, 0, 0.0
+    for f in glob.glob(os.path.join(HERE, "runs-baseline", "*.json")):
+        d = json.load(open(f))
+        truth = {t.split("::")[-1] for t in d.get("truth", [])}
+        if d.get("error") or not truth:
+            continue
+        cases += 1
+        on = lambda fn: bool(fn) and (fn in truth or fn.split(".")[-1] in truth)  # noqa: E731
+        bb, cb = (d.get("bug") or {}).get("bugs") or [], (d.get("clean") or {}).get("bugs") or []
+        if any(on(x.get("function")) for x in bb):
+            hit.add(d["case"])
+        onbug += len(bb)
+        off += sum(1 for x in bb if not on(x.get("function")))
+        clean_f += len(cb)
+        clean_prs += bool(cb)
+        cost += (d.get("bug") or {}).get("cost", 0) + (d.get("clean") or {}).get("cost", 0)
+    model = json.load(open(glob.glob(os.path.join(HERE, "runs-baseline", "*.json"))[0])).get("model", "")
+    return ["## Compared with a plain AI review", "",
+            "`runs-baseline`: %s reads each diff (30 lines of context) and lists bugs, the way AI review bots "
+            "work at heart. Same PRs, same scoring." % model, "",
+            "| | Witness | Plain AI review |", "|---|---:|---:|",
+            "| Bugs caught (of %d) | %d | %d |" % (cases, len(wit), len(hit)),
+            "| Caught only by this one | %d | %d |" % (len(wit - hit), len(hit - wit)),
+            "| Bugs reported on clean PRs (false alarms) | %d | %d (on %d PRs) |" % (wfp, clean_f, clean_prs),
+            "| Bugs reported on bug PRs that aren't the bug | 0 | %d of %d |" % (off, onbug),
+            "| Each reported bug comes with a failing test or a run | yes | no |",
+            "| AI cost for all reviews | see above | $%.2f |" % cost, "",
+            "Caveat: these bugs come from old, public projects that the model may have seen, and each bug PR "
+            "undoes a known fix, which is easier to spot than a new bug.", ""]
+
+
 def _local_note():
     """The run with a free local model added (runs-ai-local), kept because its result was negative."""
     if not os.path.isdir(os.path.join(HERE, "runs-ai-local")):
@@ -101,7 +137,7 @@ def main():
            "- No other reviewer was run on the same PRs, so these numbers can't be compared with any vendor's.",
            "- Misses are mostly instance methods (which need an object to call) and code no test or caller calls "
            "with literal values.", "",
-           ] + _local_note() + [
+           ] + _baseline_note() + _local_note() + [
            "## Per bug", "", "| Bug | Function the fix changed | Behaviour changed (no AI) | Proven bug (AI) | "
            "Proven bugs on the clean PR |", "|---|---|---|---|---:|"] + rows
     open(os.path.join(HERE, "results.md"), "w").write("\n".join(out) + "\n")

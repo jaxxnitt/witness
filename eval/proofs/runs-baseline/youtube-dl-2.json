@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-2",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/extractor/common.py",
+    "line": 2018,
+    "issue": "Merging into an existing format with the same format_id via update(f) overwrites its url and fragments instead of extending them, so multi-period manifests lose earlier fragments. Distinct representations that reuse an @id (for example audio and video) are collapsed into one format, which drops formats.",
+    "function": "InfoExtractor._parse_mpd_formats"
+   }
+  ],
+  "cost": 0.0171
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.012
+ }
+}
