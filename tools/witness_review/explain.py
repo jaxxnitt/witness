@@ -152,6 +152,20 @@ def _ask_claude(prompt, system=None, model=None):
     return (out.get("result") or "").strip(), round(out.get("total_cost_usd") or 0, 4), model
 
 
+def _ask_local(prompt, system=None, model=None):
+    """An open model served by Ollama on this machine (model "local:<name>"). Free; nothing leaves the machine."""
+    import urllib.request
+    host = os.environ.get("OLLAMA_HOST", "127.0.0.1:11434")
+    body = {"model": model[len("local:"):], "stream": False,
+            "messages": [{"role": "system", "content": system or SYSTEM}, {"role": "user", "content": prompt}],
+            "options": {"temperature": 0, "num_ctx": int(os.environ.get("WITNESS_LOCAL_CTX", "16384"))}}
+    req = urllib.request.Request("http://%s/api/chat" % host, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        out = json.loads(r.read())
+    return (out.get("message") or {}).get("content", "").strip(), 0.0, model
+
+
 def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None):
     """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
     seed = SYSTEM + "\0" + prompt if system is None and model is None else \
@@ -165,13 +179,14 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None):
         return d
     if saved_only:
         return {"none": True}
-    b = backend()
+    b = "local" if (model or "").startswith("local:") else backend()
     if b is None:
         return {"error": "No AI available. Install Claude Code (the `claude` command) and sign in, "
                          "or `pip install anthropic` and run `ant auth login` (or set ANTHROPIC_API_KEY)."}
     t0 = time.time()
     try:
-        text, cost, model = _ask_api(prompt, system, model) if b == "api" else _ask_claude(prompt, system, model)
+        text, cost, model = _ask_local(prompt, system, model) if b == "local" else \
+            _ask_api(prompt, system, model) if b == "api" else _ask_claude(prompt, system, model)
     except subprocess.TimeoutExpired:
         return {"error": "Claude took too long to answer."}
     except Exception as e:  # noqa: BLE001 - shown to the user as is

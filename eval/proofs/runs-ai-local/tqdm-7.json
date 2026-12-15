@@ -1,0 +1,21 @@
+{
+ "case": "tqdm-7",
+ "fixed": "4efd35246c924236f34d8130b1055a3c3ba78605",
+ "truth": [],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 0.4,
+  "log": ""
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 0.5,
+  "log": ""
+ }
+}

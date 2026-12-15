@@ -1,0 +1,197 @@
+{
+ "case": "youtube-dl-6",
+ "fixed": "d631d5f9f27f93767226192e4288990413fa9dbd",
+ "truth": [
+  "youtube_dl/utils.py::dfxp2srt",
+  "youtube_dl/utils.py::parse_dfxp_time_expr"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1977,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `parse_dfxp_time_expr` (Witness ran both versions, no AI): for `parse_dfxp_time_expr(None)`, the old code returns `None` and this change returns `0.0`.\n\nThe input is called like this at test/test_utils.py:664. If this change isn't intended, it's a bug. Witness tried 9 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::parse_dfxp_time_expr::diff::de2ad80c",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2023,
+    "side": "RIGHT",
+    "body": "**`dfxp2srt`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `youtube_dl/postprocessor/ffmpeg.py:500` in `FFmpegSubtitlesConvertorPP.run` \u00b7 `srt_data = dfxp2srt(f.read())`\n\n\u2705 Reached by tests: `test_utils.py`\n\n\ud83d\udd34 Check removed from `dfxp2srt(dfxp_data)`: `if begin_time is None \u2192 return`. Is it no longer needed, or handled elsewhere?\n\ud83d\udd34 Check removed from `dfxp2srt(dfxp_data)`: `if not dur \u2192 return`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::dfxp2srt::feaeb3d5",
+    "risk": 251
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1977,
+    "side": "RIGHT",
+    "body": "**`parse_dfxp_time_expr`**\n\n**Behaviour changed:**\n- Now returns `0.0` when `not time_expr`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::parse_dfxp_time_expr::3bc4977a",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `youtube_dl/utils.py:2023` \u2753 **Possible bug, not proven** in `dfxp2srt`: para.attrib['begin'] raises KeyError, so dfxp2srt aborts for the whole file and the subtitle conversion fails. The",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "dfxp2srt",
+     "line": 2023,
+     "trigger": "A TTML/DFXP subtitle whose <p> element has no 'begin' attribute, e.g. <p end=\"00:00:02.000\">Hello</p>",
+     "consequence": "para.attrib['begin'] raises KeyError, so dfxp2srt aborts for the whole file and the subtitle conversion fails. The old code used attrib.get('begin'), saw None, and skipped that cue, so the rest of the file still converted.",
+     "expect": "A cue without a 'begin' attribute should be skipped, as the old code did, and the remaining cues should still be converted into SRT.",
+     "symbols": [
+      "dfxp2srt",
+      "parse_dfxp_time_expr"
+     ],
+     "reached_from": "youtube_dl/postprocessor/ffmpeg.py:500",
+     "reach": "call youtube_dl/postprocessor/ffmpeg.py:500",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    },
+    {
+     "function": "dfxp2srt",
+     "line": 2026,
+     "trigger": "a dfxp_data string with a paragraph having 'begin' but no 'end' or 'dur' attributes",
+     "consequence": "The function raises a TypeError when trying to add begin_time (which is None) and dur (which is also None) because the old version's check for begin_time being None was removed",
+     "expect": "The function should skip such paragraphs, as in the old version",
+     "symbols": [
+      "begin_time",
+      "dur"
+     ],
+     "reached_from": "test/test_utils.py:700",
+     "by": "local",
+     "reach": "call test/test_utils.py:700",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.001
+  },
+  "diffs": [
+   {
+    "call": "parse_dfxp_time_expr(None)",
+    "before": [
+     "ok",
+     "None"
+    ],
+    "after": [
+     "ok",
+     "0.0"
+    ],
+    "how": "called like this at test/test_utils.py:664",
+    "tried": 9,
+    "via": null,
+    "function": "parse_dfxp_time_expr"
+   }
+  ],
+  "seconds": 38.0,
+  "log": "witness: dfxp2srt: no literal calls to start from\nwitness: youtube_dl/utils.py:2023 not proven (no test written)\nwitness: youtube_dl/utils.py:2026 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1977,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `parse_dfxp_time_expr` (Witness ran both versions, no AI): for `parse_dfxp_time_expr(None)`, the old code returns `0.0` and this change returns `None`.\n\nThe input is called like this at test/test_utils.py:664. If this change isn't intended, it's a bug. Witness tried 9 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::parse_dfxp_time_expr::diff::7438cc68",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2023,
+    "side": "RIGHT",
+    "body": "**`dfxp2srt`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `youtube_dl/postprocessor/ffmpeg.py:500` in `FFmpegSubtitlesConvertorPP.run` \u00b7 `srt_data = dfxp2srt(f.read())`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::dfxp2srt::142707f9",
+    "risk": 51
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1977,
+    "side": "RIGHT",
+    "body": "**`parse_dfxp_time_expr`**\n\n**Behaviour changed:**\n- No longer returns `0.0` when `not time_expr`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::parse_dfxp_time_expr::69bbf3cd",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `youtube_dl/utils.py:2023` \u2753 **Possible bug, not proven** in `dfxp2srt`: KeyError is raised when trying to access para.attrib['begin'] because the 'begin' key doesn't exist when a dfxp_da",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "dfxp2srt",
+     "line": 2023,
+     "trigger": "a dfxp_data string with a paragraph having no 'begin' attribute",
+     "consequence": "KeyError is raised when trying to access para.attrib['begin'] because the 'begin' key doesn't exist",
+     "expect": "The function should handle missing 'begin' attribute gracefully by skipping that paragraph (as it does in the new code with get() method)",
+     "symbols": [
+      "para",
+      "parse_dfxp_time_expr",
+      "dfxp2srt"
+     ],
+     "reached_from": "test/test_utils.py:700",
+     "by": "local",
+     "reach": "call test/test_utils.py:700",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    },
+    {
+     "function": "dfxp2srt",
+     "line": 2026,
+     "trigger": "a dfxp_data string with a paragraph having no 'begin' or 'dur' attribute",
+     "consequence": "KeyError is raised when trying to access para.attrib['dur'] because the 'dur' key doesn't exist",
+     "expect": "The function should handle missing 'dur' attribute gracefully by continuing to next paragraph (as it does in the new code with get() method)",
+     "symbols": [
+      "para",
+      "parse_dfxp_time_expr",
+      "dfxp2srt"
+     ],
+     "reached_from": "test/test_utils.py:715",
+     "by": "local",
+     "reach": "call test/test_utils.py:715",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0008
+  },
+  "diffs": [
+   {
+    "call": "parse_dfxp_time_expr(None)",
+    "before": [
+     "ok",
+     "0.0"
+    ],
+    "after": [
+     "ok",
+     "None"
+    ],
+    "how": "called like this at test/test_utils.py:664",
+    "tried": 9,
+    "via": null,
+    "function": "parse_dfxp_time_expr"
+   }
+  ],
+  "seconds": 38.3,
+  "log": "witness: dfxp2srt: no literal calls to start from\nwitness: youtube_dl/utils.py:2023 not proven (no test written)\nwitness: youtube_dl/utils.py:2026 not proven (no test written)\n"
+ }
+}

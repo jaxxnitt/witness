@@ -27,6 +27,9 @@ TRIES = 2        # attempts at a working test per claim
 # a test proves it. The stronger model is used only when the cheap one's test won't run.
 MODEL = os.environ.get("WITNESS_REVIEW_MODEL", "claude-haiku-5-5")
 STRONG = os.environ.get("WITNESS_REVIEW_STRONG_MODEL", "claude-sonnet-5-5")
+# An open model on this machine (e.g. "local:qwen3-coder:30b" via Ollama), free: it adds claims and tries each
+# test first. It never decides what is posted; running the test does.
+LOCAL = os.environ.get("WITNESS_REVIEW_LOCAL_MODEL", "")
 
 PROPOSE_SYSTEM = """You review one changed function in a pull request, to find real bugs a human reviewer would want
 to know about. You get the function before and after the change, the facts Witness read from the code (what changed
@@ -57,6 +60,13 @@ unless the example uses them.
 
 Answer with JSON only: {"path": "<repo-relative path for the new test file, next to the example>",
 "content": "<the whole file>"}"""
+
+
+def _int(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return -99
 
 
 def _json(text):
@@ -312,8 +322,11 @@ def prove(ctx, claim, ask=X.ask, run=_run):
     prompt, cost, last = base_prompt, 0, None
     wt = None
     try:
-        for attempt in range(TRIES):
-            r = ask(root, prompt, system=TEST_SYSTEM, model=MODEL if attempt == 0 else STRONG)
+        writers = ([LOCAL] if LOCAL else []) + [MODEL, STRONG]
+        for attempt in range(len(writers) if LOCAL else TRIES):
+            r = ask(root, prompt, system=TEST_SYSTEM, model=writers[attempt])
+            if r.get("error") and writers[attempt] == LOCAL:
+                continue  # the local model isn't running: go on with the hosted ones
             cost += r.get("cost") or 0
             t = _json(r.get("text")) if not r.get("error") else None
             if not (isinstance(t, dict) and t.get("path") and t.get("content")):
@@ -330,6 +343,8 @@ def prove(ctx, claim, ask=X.ask, run=_run):
                 prompt = base_prompt + "\n\nYOUR LAST TEST DID NOT RUN:\n%s\n\n%s" % (t["content"], out[-800:])
                 continue
             if head == "pass":
+                if writers[attempt] == LOCAL:  # a weak test proves nothing either way: let a hosted model try
+                    continue
                 return dict(last, verdict="not proven", why="the test passes on this change")
             if f["status"] == "A":
                 return dict(last, verdict="fails")  # new code: no base to compare with
@@ -380,6 +395,14 @@ def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=()):
     if fs:
         cs, err, c = propose(ctx, fs, ask)
         cost += c
+        if LOCAL and not err:  # a second, free proposer: more claims, all still have to be proven
+            more, lerr, _ = propose(ctx, fs, ask, model=LOCAL)
+            if lerr:
+                log("witness: local model unavailable: %s" % lerr)
+            for m in more:
+                if not any(c["fn"] is m["fn"] and abs(_int(c.get("line")) - _int(m.get("line"))) <= 2 for c in cs):
+                    m["by"] = "local"
+                    cs.append(m)
         risky = [f for f in fs if not f["tests"] and not f["routeTests"]]
         if not err and not cs and risky:  # the cheap model saw nothing where no test looks: ask the stronger one
             cs, err, c = propose(ctx, risky, ask, model=STRONG)

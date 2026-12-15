@@ -6,6 +6,36 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def _hits(dirn):
+    hits, fps = set(), 0
+    for f in glob.glob(os.path.join(HERE, dirn, "*.json")):
+        d = json.load(open(f))
+        truth = {t.split("::")[-1] for t in d.get("truth", [])}
+        if d.get("error") or not truth:
+            continue
+        on = lambda fn: fn in truth or fn.split(".")[-1] in truth  # noqa: E731
+        b = d["bug"]
+        if [x for x in b.get("diffs") or [] if on(x["function"])] or \
+                [x for x in (b.get("ai") or {}).get("proven") or [] if on(x["function"])]:
+            hits.add(d["case"])
+        fps += len(((d.get("clean") or {}).get("ai") or {}).get("proven") or [])
+    return hits, fps
+
+
+def _local_note():
+    """The run with a free local model added (runs-ai-local), kept because its result was negative."""
+    if not os.path.isdir(os.path.join(HERE, "runs-ai-local")):
+        return []
+    (a, fa), (b, fb) = _hits("runs-ai"), _hits("runs-ai-local")
+    return ["## Adding a free local model made it worse", "",
+            "`runs-ai-local` is the same pilot with an open model on the laptop (Qwen3-Coder 30B via Ollama) "
+            "added as a second proposer and as the first test writer. Bugs caught fell from %d to %d, and proven "
+            "bugs on clean PRs rose from %d to %d. None of its own claims was proven; its claims took proof "
+            "attempts from the hosted model's, and one of its tests encoded the old behaviour, which proved a "
+            "\"regression\" on a correct change. So it is off by default (`WITNESS_REVIEW_LOCAL_MODEL` turns it on)."
+            % (len(a), len(b), fa, fb), ""]
+
+
 def main():
     rows, tot, cost, secs = [], 0, 0.0, []
     c = dict(diff=0, proven=0, any=0, clean_proven=0, clean_diff=0, bug_edges=0, clean_edges=0, off_target=0)
@@ -71,6 +101,7 @@ def main():
            "- No other reviewer was run on the same PRs, so these numbers can't be compared with any vendor's.",
            "- Misses are mostly instance methods (which need an object to call) and code no test or caller calls "
            "with literal values.", "",
+           ] + _local_note() + [
            "## Per bug", "", "| Bug | Function the fix changed | Behaviour changed (no AI) | Proven bug (AI) | "
            "Proven bugs on the clean PR |", "|---|---|---|---|---:|"] + rows
     open(os.path.join(HERE, "results.md"), "w").write("\n".join(out) + "\n")
