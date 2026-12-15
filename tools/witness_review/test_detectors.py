@@ -1350,6 +1350,8 @@ class PRCommentsTest(AgentCheckTest):
         self.assertIn("Parameters changed", c["body"])
         self.assertIn("[shop.py:4](https://github.com/o/r/blob/abc/app/shop.py#L4)", c["body"])
         self.assertIn("test_pay.py", c["body"])
+        again = next(c for c in prcomments.comments(d, "HEAD", "o/r", "def") if "charge" in c["body"])
+        self.assertEqual(c["key"], again["key"])  # a new push (other links) is the same comment
 
     def test_removed_but_still_called_sits_on_the_old_side(self):
         from witness_review import prcomments

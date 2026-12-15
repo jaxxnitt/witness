@@ -274,7 +274,8 @@ def comments(root, base, slug=None, sha=None):
         if risk < 20:  # tested and used only inside the change: nothing a reviewer needs to be told
             continue
         body = "\n".join(L)
-        key = "%s::%s::%s" % (path, name, hashlib.sha1(body.encode()).hexdigest()[:8])
+        same = re.sub(r"/blob/[^/)]+/", "/blob/", body)  # a new push changes the links, not the comment
+        key = "%s::%s::%s" % (path, name, hashlib.sha1(same.encode()).hexdigest()[:8])
         out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk})
     out.sort(key=lambda c: -c["risk"])
     return out[:MAX_COMMENTS]
