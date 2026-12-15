@@ -1,0 +1,99 @@
+{
+ "case": "packaging-1",
+ "fixed": "b80e6eb0a6c0f61dcaa9b1587f3aab370263dc65",
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/pylock.py",
+    "line": 839,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Pylock.select`: The new truthiness check skips the environments check. `select` then proceeds and installs packages, even though no environment marker expression is satisfied. Before this change it raised `PylockSelectError`. when `Pylock.select()` on a lock file whose `environments` is an empty list (`environments = []`).. Witness couldn't prove this with a test (the test asserts nothing), so treat it as a question.",
+    "key": "src/packaging/pylock.py::Pylock.select::q::d0b11210",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "src/packaging/pylock.py",
+     "line": 839,
+     "trigger": "`Pylock.select()` on a lock file whose `environments` is an empty list (`environments = []`).",
+     "consequence": "The new truthiness check skips the environments check. `select` then proceeds and installs packages, even though no environment marker expression is satisfied. Before this change it raised `PylockSelectError`.",
+     "expect": "Raise `PylockSelectError`, because no environment expression is satisfied. Only a missing value (`None`) should skip the check.",
+     "symbols": [
+      "Pylock.select",
+      "Pylock.environments",
+      "PylockSelectError"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "the test asserts nothing",
+      "cost": 0.0027
+     },
+     "function": "Pylock.select"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0466
+  },
+  "diffs": [],
+  "seconds": 17.8,
+  "log": "witness: select: no literal calls to start from\nwitness: src/packaging/pylock.py:839 not proven (the test asserts nothing)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/pylock.py",
+    "line": 839,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Pylock.select`: For-else over an empty list goes to the else branch and raises PylockSelectError 'does not satisfy any of the environments', where before an empty list was treated as unspecified when Pylock with environments=[] (empty list) calling select(). Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "src/packaging/pylock.py::Pylock.select::q::37e0b225",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "src/packaging/pylock.py",
+     "line": 839,
+     "trigger": "Pylock with environments=[] (empty list) calling select()",
+     "consequence": "For-else over an empty list goes to the else branch and raises PylockSelectError 'does not satisfy any of the environments', where before an empty list was treated as unspecified",
+     "expect": "An empty environments list should not restrict selection, so no error is raised",
+     "symbols": [
+      "Pylock.select",
+      "Pylock.environments",
+      "PylockSelectError"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0022
+     },
+     "function": "Pylock.select"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0432
+  },
+  "diffs": [],
+  "seconds": 13.8,
+  "log": "witness: select: no literal calls to start from\nwitness: src/packaging/pylock.py:839 not proven (no test written)\n"
+ }
+}

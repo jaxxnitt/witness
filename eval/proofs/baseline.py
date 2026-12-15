@@ -18,12 +18,10 @@ from bench import HERE, TOOLS, functions_at, info, sh, truth, scrub
 sys.path.insert(0, TOOLS)
 from witness_review import codemap as C  # noqa: E402
 from witness_review import explain as X  # noqa: E402
+from witness_review import proofs as P  # noqa: E402
 
 MODEL = os.environ.get("BASELINE_MODEL", "claude-sonnet-5-5")
-SYSTEM = """You are an expert code reviewer. Review the pull request diff for bugs: logic errors, wrong behaviour,
-crashes, regressions. Report only real bugs the change introduces, not style or suggestions.
-Answer with JSON only: {"bugs": [{"file": "path", "line": <line number in the new version>, "issue": "one sentence"}]}
-Use an empty list if the change looks correct."""
+SYSTEM = P.PLAIN_SYSTEM  # the same words Witness's first pass uses
 
 
 def where(repo, rev, path, line):

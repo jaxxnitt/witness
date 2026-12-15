@@ -69,8 +69,9 @@ def functions_at(repo, lines):
     return names
 
 
-def review(repo, base, ai):
-    env = dict(os.environ, PYTHONPATH=TOOLS,
+def review(repo, base, ai, tests_from=None):
+    env = dict(os.environ, PYTHONPATH=TOOLS, WITNESS_REVIEW_PATHSPEC="*.py",
+               WITNESS_REPLAY_TESTS_FROM=tests_from or "",  # tests from before the fix: its own test can't help
                WITNESS_TEST_CMD="PYTHONPATH=.:src %s -m pytest -q -x -p no:cacheprovider {file}" % sys.executable)
     t0 = time.time()
     out = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json"] +
@@ -138,9 +139,9 @@ def main():
                 sh(["git", "apply", "-R", p], cwd=repo)
                 sh(["git", "-c", "user.email=e@e", "-c", "user.name=e", "commit", "-qam", "buggy"], cwd=repo)
                 buggy = sh(["git", "rev-parse", "HEAD"], cwd=repo).strip()
-                rec["bug"] = review(repo, fixed, a.ai)        # head = buggy, base = fixed
+                rec["bug"] = review(repo, fixed, a.ai, fixed + "^")        # head = buggy, base = fixed
                 sh(["git", "checkout", "-q", "-f", fixed], cwd=repo)
-                rec["clean"] = review(repo, buggy, a.ai)      # head = fixed, base = buggy
+                rec["clean"] = review(repo, buggy, a.ai, fixed + "^")      # head = fixed, base = buggy
             except Exception as e:  # noqa: BLE001 - recorded, the run goes on
                 rec["error"] = str(e)[:600]
             open(out, "w").write(scrub(json.dumps(rec, indent=1), a.work))

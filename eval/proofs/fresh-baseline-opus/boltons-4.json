@@ -1,0 +1,22 @@
+{
+ "case": "boltons-4",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "boltons/mathutils.py::Bits.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/mathutils.py",
+    "line": 165,
+    "issue": "Changing the bound check from `>=` to `>` lets val == 2**len_ through, so a value that needs len_+1 bits is accepted (e.g. Bits(4, 2)), which breaks indexing and as_bin/len consistency.",
+    "function": "Bits.__init__"
+   }
+  ],
+  "cost": 0.0166
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0165
+ }
+}

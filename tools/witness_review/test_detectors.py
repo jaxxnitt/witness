@@ -1429,7 +1429,9 @@ class ProofsTest(unittest.TestCase):
     def fake(self, claims, test):
         def ask(root, prompt, system=None, model=None, **kw):
             from witness_review import proofs
-            if system == proofs.REVIEW_SYSTEM:
+            if system == proofs.PLAIN_SYSTEM:  # the plain first pass sees nothing; the second pass finds it
+                return {"text": json.dumps({"bugs": []}), "cost": 0.01}
+            if system in (proofs.REVIEW_SYSTEM, proofs.SECOND_SYSTEM):
                 return {"text": json.dumps({"bugs": [dict(c, file=c.get("file", "app/pricing.py"))
                                                      for c in claims]}), "cost": 0.01}
             return {"text": json.dumps(claims if system == proofs.PROPOSE_SYSTEM else test), "cost": 0.01}
@@ -1521,3 +1523,24 @@ class DiffExecTest(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertIn("discount: does I/O, not run", notes)
         self.assertFalse(os.path.exists(os.path.join(self.d, "log.txt")))
+
+
+class PlainPassTest(unittest.TestCase):
+    """Witness never finds less than the model alone: every bug from the plain first pass is kept."""
+    BASE, HEAD, TEST = ProofsTest.BASE, ProofsTest.HEAD, ProofsTest.TEST
+    setUp, tearDown, ctx = ProofsTest.setUp, ProofsTest.tearDown, ProofsTest.ctx
+
+    def test_the_plain_reviews_bugs_are_all_kept(self):
+        from witness_review import proofs
+        def ask(root, prompt, system=None, model=None, **kw):
+            if system == proofs.PLAIN_SYSTEM:
+                return {"text": json.dumps({"bugs": [{"file": "app/pricing.py", "line": 3,
+                                                      "issue": "SAVE10 now charges 10% instead of 90%"}]}), "cost": 0.01}
+            if system == proofs.SECOND_SYSTEM:
+                self.assertIn("SAVE10 now charges 10%", prompt)  # pass 2 is told what pass 1 found
+                return {"text": json.dumps({"bugs": []}), "cost": 0.01}
+            return {"text": json.dumps({"path": "tests/test_x.py", "content": self.TEST}), "cost": 0.01}
+        r = proofs.run_all(self.ctx(), ask=ask)
+        kept = [c for k in ("proven", "edges", "unproven", "dropped") for c in r[k]]
+        self.assertEqual([c["pass"] for c in kept], [1])
+        self.assertEqual(kept[0]["fn"]["name"], "discount")

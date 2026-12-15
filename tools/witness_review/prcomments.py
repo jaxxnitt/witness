@@ -227,6 +227,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                 line = n["line"]
             elif added:
                 line = added[0]
+            elif any(n["line"] <= x <= n["end"] for x in h["RIGHT"]):  # only lines removed: next to the removal
+                line = min(x for x in h["RIGHT"] if n["line"] <= x <= n["end"])
             else:
                 continue
             role = (n.get("does") or {}).get("role")
@@ -415,6 +417,10 @@ def main(argv):
     if (a.run or a.ai) and ctx.get("facts") is not None:
         from . import diffexec as D
         diffs, notes = D.check(ctx)
+        from . import replay as R
+        more, rnotes = R.check(ctx)
+        diffs += [d for d in more if d["fn"]["id"] not in {x["fn"]["id"] for x in diffs}]
+        notes += rnotes
         for m in notes:
             print("witness: %s" % m, file=sys.stderr)
     if a.ai and ctx.get("facts") is not None:

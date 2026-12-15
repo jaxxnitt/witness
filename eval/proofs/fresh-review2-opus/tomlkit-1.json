@@ -1,0 +1,89 @@
+{
+ "case": "tomlkit-1",
+ "fixed": "cb9cb4c4a434463891592479e1c01cabe5d68e06",
+ "truth": [
+  "tomlkit/_utils.py::escape_string"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 154,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `escape_string`: Returns the overridden __str__ text instead of the underlying string, so wrong content is serialized into the TOML output\n\n**When:** escape_string(s) where s is a str subclass with overridden __str__ and no escapable chars, e.g. class Color(StrEnum) with __str__ returning 'Color.RED' while value is 'red'\n**Expected:** Return the plain underlying characters 'red' via str.__str__(s)\n\n**Reached from:** `tomlkit/items.py:600`, which can pass this input.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_utils_escape_string_subclass.py</code></summary>\n\n```python\nfrom __future__ import annotations\n\nfrom tomlkit._utils import escape_string\n\n\nclass _Color(str):\n    def __str__(self) -> str:\n        return \"Color.RED\"\n\n\ndef test_escape_string_ignores_overridden_str_on_subclass() -> None:\n    assert escape_string(_Color(\"red\")) == \"red\"\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n____________ test_escape_string_ignores_overridden_str_on_subclass _____________\n\n    def test_escape_string_ignores_overridden_str_on_subclass() -> None:\n>       assert escape_string(_Color(\"red\")) == \"red\"\nE       AssertionError: assert 'Color.RED' == 'red'\nE         \nE         - red\nE         + Color.RED\n\ntests/test_utils_escape_string_subclass.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_utils_escape_string_subclass.py::test_escape_string_ignores_overridden_str_on_subclass\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n```\n\n</details>",
+    "key": "tomlkit/_utils.py::escape_string::proof::eebde014",
+    "risk": 10000
+   },
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`, `test_utils.py`",
+    "key": "tomlkit/_utils.py::escape_string::7f232f76",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [
+    {
+     "file": "tomlkit/_utils.py",
+     "line": 154,
+     "trigger": "escape_string(s) where s is a str subclass with overridden __str__ and no escapable chars, e.g. class Color(StrEnum) with __str__ returning 'Color.RED' while value is 'red'",
+     "consequence": "Returns the overridden __str__ text instead of the underlying string, so wrong content is serialized into the TOML output",
+     "expect": "Return the plain underlying characters 'red' via str.__str__(s)",
+     "symbols": [
+      "escape_string",
+      "decode"
+     ],
+     "reached_from": "tomlkit/items.py:600",
+     "pass": 1,
+     "reach": "call tomlkit/items.py:600",
+     "proof": {
+      "test": {
+       "path": "tests/test_utils_escape_string_subclass.py",
+       "content": "from __future__ import annotations\n\nfrom tomlkit._utils import escape_string\n\n\nclass _Color(str):\n    def __str__(self) -> str:\n        return \"Color.RED\"\n\n\ndef test_escape_string_ignores_overridden_str_on_subclass() -> None:\n    assert escape_string(_Color(\"red\")) == \"red\"\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n____________ test_escape_string_ignores_overridden_str_on_subclass _____________\n\n    def test_escape_string_ignores_overridden_str_on_subclass() -> None:\n>       assert escape_string(_Color(\"red\")) == \"red\"\nE       AssertionError: assert 'Color.RED' == 'red'\nE         \nE         - red\nE         + Color.RED\n\ntests/test_utils_escape_string_subclass.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_utils_escape_string_subclass.py::test_escape_string_ignores_overridden_str_on_subclass\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.001,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "escape_string"
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0455
+  },
+  "diffs": [],
+  "seconds": 13.2,
+  "log": "witness: tomlkit/_utils.py:154 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`, `test_utils.py`",
+    "key": "tomlkit/_utils.py::escape_string::7f232f76",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0438
+  },
+  "diffs": [],
+  "seconds": 7.6,
+  "log": ""
+ }
+}

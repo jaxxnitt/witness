@@ -1,0 +1,93 @@
+{
+ "case": "tomlkit-3",
+ "fixed": "f91f20ca955cb526b154cc58fb937c4be68a2bc1",
+ "truth": [
+  "tomlkit/container.py::Container._validate_table_candidate"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "**`Container._validate_table_candidate`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::22fd0109",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Container._validate_table_candidate`: `current.value.item(k)` returns an `OutOfOrderTableProxy` for tuple indices, and that proxy is neither a Table nor an AoT. The first type check therefore sees a mismatch with `v` (a Table) and raises `KeyAlreadyPresent` on a valid document. The per-fragment recursion is also lost, so a real duplicate inside one fragment would not be found that way. when In `current`, sub-key `k` is defined in more than one fragment, e.g. `[a.b] x=1`, `[a.c]`, `[a.b.d] y=2`. That makes `current.value._map[k]` a tuple. Another table `[a.b.e]` (where `v` is a Table) is then validated against `current`.. Witness couldn't prove this with a test (the test passes on this change), so treat it as a question.",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::q::4351fbaa",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.07). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Container._validate_table_candidate`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "tomlkit/container.py",
+     "line": 500,
+     "trigger": "In `current`, sub-key `k` is defined in more than one fragment, e.g. `[a.b] x=1`, `[a.c]`, `[a.b.d] y=2`. That makes `current.value._map[k]` a tuple. Another table `[a.b.e]` (where `v` is a Table) is then validated against `current`.",
+     "consequence": "`current.value.item(k)` returns an `OutOfOrderTableProxy` for tuple indices, and that proxy is neither a Table nor an AoT. The first type check therefore sees a mismatch with `v` (a Table) and raises `KeyAlreadyPresent` on a valid document. The per-fragment recursion is also lost, so a real duplicate inside one fragment would not be found that way.",
+     "expect": "Check each body entry at every index in the tuple, as the old loop did. Only raise when a concrete conflict exists; otherwise recurse into each existing Table fragment.",
+     "symbols": [
+      "Container._validate_table_candidate",
+      "Container.item",
+      "OutOfOrderTableProxy",
+      "KeyAlreadyPresent",
+      "_map",
+      "_body"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_validate_table_candidate.py",
+       "content": "from tomlkit import parse\n\n\ndef test_nested_table_defined_across_fragments_is_valid():\n    doc = parse(\n        \"[a.b]\\n\"\n        \"x = 1\\n\"\n        \"\\n\"\n        \"[a.c]\\n\"\n        \"\\n\"\n        \"[a.b.d]\\n\"\n        \"y = 2\\n\"\n        \"\\n\"\n        \"[a.b.e]\\n\"\n        \"z = 3\\n\"\n    )\n\n    assert doc[\"a\"][\"b\"][\"x\"] == 1\n    assert doc[\"a\"][\"b\"][\"d\"][\"y\"] == 2\n    assert doc[\"a\"][\"b\"][\"e\"][\"z\"] == 3\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.02s\n",
+      "cost": 0.0012,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "Container._validate_table_candidate"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0659
+  },
+  "diffs": [],
+  "seconds": 19.7,
+  "log": "witness: _validate_table_candidate: no literal calls to start from\nwitness: tomlkit/container.py:500 not proven (the test passes on this change)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "**`Container._validate_table_candidate`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::22fd0109",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.06). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Container._validate_table_candidate`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0599
+  },
+  "diffs": [],
+  "seconds": 11.5,
+  "log": "witness: _validate_table_candidate: no literal calls to start from\n"
+ }
+}

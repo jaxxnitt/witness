@@ -1,0 +1,22 @@
+{
+ "case": "pygments-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "pygments/regexopt.py::regex_opt"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pygments/regexopt.py",
+    "line": 101,
+    "issue": "Removing `set()` means duplicate input strings are no longer removed, so they flow into `regex_opt_inner`. Its prefix, suffix, empty-string and charset logic assumes distinct strings, so duplicates now produce redundant or nested optional alternatives and charsets with repeated characters.",
+    "function": "regex_opt"
+   }
+  ],
+  "cost": 0.028
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0135
+ }
+}

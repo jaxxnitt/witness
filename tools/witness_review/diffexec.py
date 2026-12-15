@@ -317,7 +317,7 @@ def _dedent(src):
 
 
 def _say(r):
-    return "raises `%s`" % r[1] if r[0] == "raises" else "returns `%s`" % r[1]
+    return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % r[1]
 
 
 def comment_for(ctx, d):
@@ -328,6 +328,8 @@ def comment_for(ctx, d):
             "input%s taken from the code; this is the first that differs.") % (
         f["name"], d["call"], _say(d["before"]), _say(d["after"]), d["how"], d["tried"],
         "" if d["tried"] == 1 else "s")
+    if d.get("by") == "replay":
+        body = body.replace("taken from the code", "recorded from this project's own tests")
     if d.get("via"):
         body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
     key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])

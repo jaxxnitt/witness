@@ -53,6 +53,13 @@ per function, or [] when you see no bug.
 Be strict about reached_from: a caller that only passes a variable through does not count unless you can see where
 the value comes from. A bug that needs an input nothing passes is still worth reporting, with reached_from 'none'."""
 
+# Pass 1 is a plain review, exactly what the model would say alone: Witness keeps all of it, so it never finds less
+# than the model alone. Pass 2 adds what only Witness has (facts from the whole repo, results of running the code).
+PLAIN_SYSTEM = """You are an expert code reviewer. Review the pull request diff for bugs: logic errors, wrong behaviour,
+crashes, regressions. Report only real bugs the change introduces, not style or suggestions.
+Answer with JSON only: {"bugs": [{"file": "path", "line": <line number in the new version>, "issue": "one sentence"}]}
+Use an empty list if the change looks correct."""
+
 # The reviewer: a strong model reads the whole diff, with the facts Witness read from the code, and proposes bugs.
 # What it proposes is proven or demoted by Witness, never posted on its word alone.
 REVIEWER = os.environ.get("WITNESS_REVIEW_REVIEWER", "claude-sonnet-5-5")
@@ -216,6 +223,9 @@ def _runs_text(diffs):
                                               " (through %s)" % d["via"] if d.get("via") else "") for d in diffs[:12])
 
 
+# The plain pass reads only the files a reviewer reads as code (WITNESS_REVIEW_PATHSPEC, e.g. "*.py"; all by default).
+PATHSPEC = [p for p in os.environ.get("WITNESS_REVIEW_PATHSPEC", "").split(",") if p]
+
 SECOND_SYSTEM = REVIEW_SYSTEM + """
 
 A first review already reported the bugs listed under FIRST REVIEW. Do not repeat them. Look for what it missed:
@@ -224,35 +234,36 @@ changed defaults, error handling, and every other changed function in the diff."
 
 
 def review_propose(ctx, ask=X.ask, model=None, diffs=None, passes=None):
-    """The reviewer reads the diff plus Witness's facts and what running the code showed. A second pass, told what the
-    first found, looks for what it missed. Each bug is tied to the changed function its line falls in; bugs outside
-    every changed function are kept apart (shown, never proven)."""
+    """Pass 1: the plain review the model would give alone, kept in full. Pass 2: the model again, now with the facts
+    Witness read from the whole repository and what running the old and new code showed, told what pass 1 found and
+    asked for what it missed. Each bug is tied to the changed function its line falls in; bugs outside every changed
+    function are kept apart (shown, never proven)."""
     passes = passes or int(os.environ.get("WITNESS_REVIEW_PASSES", "2"))
-    diff = C.git(ctx["root"], "diff", "-U30", ctx["base"], "--")
-    prompt = "FACTS WITNESS READ FROM THE CODE:\n%s%s\n\nPULL REQUEST DIFF:\n%s" % (
-        _facts_text(ctx), _runs_text(diffs), diff[:150000])
+    model = model or REVIEWER
     bugs, cost = [], 0
-    for k in range(passes):
-        if k == 0:
-            r = ask(ctx["root"], prompt, system=REVIEW_SYSTEM, model=model or REVIEWER)
-        else:
-            first = "\n".join("- %s:%s %s" % (b.get("file"), b.get("line"), b.get("consequence")) for b in bugs)
-            r = ask(ctx["root"], prompt + "\n\nFIRST REVIEW:\n" + (first or "(no bugs reported)"),
-                    system=SECOND_SYSTEM, model=model or REVIEWER)
-        if r.get("error"):
-            if k == 0:
-                return [], [], r["error"], 0
-            break
-        cost += r.get("cost") or 0
-        j = _json(r.get("text"))
-        more = j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []
-        for b in more or []:
-            if isinstance(b, dict):
-                b["pass"] = k + 1
-                bugs.append(b)
-    r = {"cost": cost}
+    plain = C.git(ctx["root"], "diff", "-U30", ctx["base"], "--", *PATHSPEC)
+    r = ask(ctx["root"], "Pull request diff:\n\n" + plain[:120000], system=PLAIN_SYSTEM, model=model)
     if r.get("error"):
         return [], [], r["error"], 0
+    cost += r.get("cost") or 0
+    j = _json(r.get("text"))
+    for b in (j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []) or []:
+        if isinstance(b, dict):
+            issue = str(b.get("issue") or "")
+            bugs.append(dict(b, trigger=b.get("trigger") or issue, consequence=b.get("consequence") or issue, **{"pass": 1}))
+    if passes > 1:
+        diff = C.git(ctx["root"], "diff", "-U30", ctx["base"], "--")
+        first = "\n".join("- %s:%s %s" % (b.get("file"), b.get("line"), b.get("consequence")) for b in bugs)
+        prompt = "FACTS WITNESS READ FROM THE CODE:\n%s%s\n\nPULL REQUEST DIFF:\n%s\n\nFIRST REVIEW:\n%s" % (
+            _facts_text(ctx), _runs_text(diffs), diff[:150000], first or "(no bugs reported)")
+        r = ask(ctx["root"], prompt, system=SECOND_SYSTEM, model=model)
+        if not r.get("error"):
+            cost += r.get("cost") or 0
+            j = _json(r.get("text"))
+            for b in (j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []) or []:
+                if isinstance(b, dict):
+                    bugs.append(dict(b, **{"pass": 2}))
+    r = {"cost": cost}
     claims, loose = [], []
     for b in bugs or []:
         if not isinstance(b, dict):

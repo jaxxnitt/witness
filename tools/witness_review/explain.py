@@ -117,6 +117,9 @@ def _cache_dir(root):
     return d
 
 
+PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
+
+
 def _ask_api(prompt, system=None, model=None):
     import anthropic
     client = anthropic.Anthropic()
@@ -131,7 +134,9 @@ def _ask_api(prompt, system=None, model=None):
         raise RuntimeError("the model declined to explain this code")
     text = "".join(b.text for b in r.content if b.type == "text").strip()
     u = r.usage
-    cost = (u.input_tokens * 4 + u.output_tokens * 20) / 1e6
+    pin, pout = PRICES.get(r.model, PRICES.get(model or MODEL, (4.0, 20.0)))  # $ per million tokens
+    cost = (u.input_tokens * pin + u.output_tokens * pout + (u.cache_creation_input_tokens or 0) * pin * 1.25 +
+            (u.cache_read_input_tokens or 0) * pin * 0.05) / 1e6
     return text, round(cost, 4), r.model
 
 
