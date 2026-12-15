@@ -31,3 +31,12 @@ jobs:
       - run: python -m pip install --quiet -r tools/requirements.txt
       - run: git config --global user.email ci@example.invalid && git config --global user.name ci
       - run: cd tools && python -m unittest witness_review.test_detectors
+      - if: always()
+        run: |
+          pip list 2>/dev/null | grep -i tree
+          cd tools && python - <<'PY'
+          from witness_review import langs as L
+          p = L.parser_for("csharp"); print("parser", p)
+          t = p.parse(b"namespace N {\n  public class A {\n    public int F(int x) { return x; }\n  }\n}\n")
+          print(t.root_node)
+          PY
