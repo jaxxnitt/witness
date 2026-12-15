@@ -5,6 +5,12 @@
   witness-review --base-dir A --head-dir B     two directories
   witness-review --staged                      what is staged for the next commit vs HEAD (used by the pre-commit hook)
   witness-review --install-hook                install the git pre-commit hook in this repository
+  witness-review contracts [--repo .]           what this repo's services provide and call (HTTP, gRPC, messages)
+  witness-review workspace REPO...             one map across many repos: which service calls which, down to the line
+  witness-review agent-check [--install]       what an agent's uncommitted edits touch elsewhere (Claude Code Stop hook)
+  witness-review codemap [--base REF]          the code map in your browser, at http://localhost:8771
+  witness-review impact FILE[:FUNCTION]        who calls it, up to three steps away, and which tests reach it
+  witness-review context [--base REF]          a short review brief for an AI reviewer
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
@@ -276,6 +282,9 @@ def main(argv=None):
             sess = S.read_claude_code(sp, root)
             file_status = S.session_detectors(sess, [fc.path for fc in changes if fc.status != "D"], findings)
     timings["session"] = time.perf_counter() - t
+    if not (a.base_dir or a.head_dir):
+        from . import lock
+        lock.review_findings(root, changes, findings)
 
     # de-duplicate (same detector, file and line) and rank
     seen, uniq = set(), []
@@ -348,6 +357,42 @@ def main(argv=None):
 
 def cli(argv=None):
     """Console entry point: exit 2 when the gate fails, so git and CI stop."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["map"]:
+        from . import behaviour
+        behaviour.main(argv[1:])
+        return
+    if argv[:1] == ["approve"]:
+        from . import lock
+        lock.main_approve(argv[1:])
+        return
+    if argv[:1] == ["check"]:
+        from . import lock
+        lock.main_check(argv[1:])
+        return
+    if argv[:1] in (["impact"], ["context"]):  # witness-review impact FILE[:FUNC] / witness-review context [--base REF]
+        from . import codemap
+        rest = argv[1:]
+        codemap.main((["--impact"] + rest) if argv[0] == "impact" else (["--context"] + rest))
+        return
+    if argv[:1] == ["contracts"]:
+        from . import contracts
+        sys.exit(contracts.main(argv[1:]))
+    if argv[:1] == ["workspace"]:
+        from . import workspace
+        sys.exit(workspace.main(argv[1:]))
+    if argv[:1] == ["agent-check"]:
+        from . import agent
+        agent.main(argv[1:])
+        return
+    if argv[:1] == ["codemap"]:
+        from . import codemap
+        codemap.main(argv[1:])
+        return
+    if argv[:1] == ["verify"]:
+        from . import verify
+        verify.main(argv[1:])
+        return
     review = main(argv)
     sys.exit(2 if review and review["gate"]["failed"] else 0)
 
