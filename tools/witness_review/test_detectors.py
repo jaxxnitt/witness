@@ -1300,6 +1300,9 @@ class DesignTest(unittest.TestCase):
         self.assertEqual(keys("javascript", "// a == b in a comment\nconst y = a == b;\n"), ["js-eq"])
         self.assertIn("jv-tx", keys("java", "class A {\n  @Transactional\n  void f() {}\n}\n"))
         self.assertEqual(keys("python", "x = 1\n"), [])
+        self.assertEqual(design.note_langs(design.JV | design.KT), "Java / Kotlin")
+        self.assertEqual(design.note_langs(design.JS), "JavaScript / TypeScript")
+        self.assertEqual(design.note_langs(design.JV), "Java")
 
     def test_what_a_function_does(self):
         from witness_review import design

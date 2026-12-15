@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "witness-review"
-version = "0.3.2"
+version = "0.4.0"
 description = "Shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system. Built for code written by AI coding agents."
 readme = "README.md"
 license = { text = "Apache-2.0" }

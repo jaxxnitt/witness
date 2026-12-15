@@ -323,6 +323,15 @@ NOTE_LANGS = {"python": "Python", "javascript": "JavaScript", "typescript": "Typ
               "java": "Java", "kotlin": "Kotlin", "go": "Go", "csharp": "C#", "rust": "Rust"}
 
 
+def note_langs(langs):
+    """'Java / Kotlin' for a note shared by languages, in a fixed order."""
+    names = []
+    for code, name in NOTE_LANGS.items():
+        if code in langs and name not in names:
+            names.append(name)
+    return " / ".join(names)
+
+
 def _code_lines(text):
     """(line number, line) for lines that aren't comments."""
     out, in_block = [], False
@@ -1050,7 +1059,7 @@ def analyze(g, contracts_manifest=None):
                   "namedOnly": sum(1 for p, r in files.items() if r.get("nTestFiles") and not r.get("nTested"))},
         "history": {"commits": ncommits},
         "files": files,
-        "notes": {key: [title, text, warn, NOTE_LANGS.get(next(iter(langs)), "")]
+        "notes": {key: [title, text, warn, note_langs(langs)]
                   for langs, key, _rx, title, text, warn, _a in NOTES},
     }
 
