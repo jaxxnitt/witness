@@ -1,0 +1,53 @@
+{
+ "case": "tqdm-3",
+ "fixed": "73962a47026dd980ac0758820efc9c41cbf938e0",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__bool__",
+  "tqdm/_tqdm.py::tqdm.__nonzero__"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [],
+  "seconds": 0.6,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 950,
+    "side": "RIGHT",
+    "body": "**`tqdm.__bool__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__bool__::c2bca1e3",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 958,
+    "side": "RIGHT",
+    "body": "**`tqdm.__nonzero__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__nonzero__::47aed86f",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__bool__`, `tqdm.__nonzero__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0004
+  },
+  "diffs": [],
+  "seconds": 4.2,
+  "log": ""
+ }
+}

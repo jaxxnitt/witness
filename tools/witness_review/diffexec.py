@@ -31,7 +31,8 @@ root = os.getcwd()
 sys.path[:0] = [root, os.path.join(root, "src")]
 def _no(*a, **k):
     raise RuntimeError("witness: side effect blocked")
-socket.socket = _no; socket.create_connection = _no
+socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.socket.bind = _no
+socket.create_connection = _no
 subprocess.Popen = _no; os.system = _no
 for _f in ("remove", "unlink", "rmdir", "rename", "replace", "makedirs", "mkdir"):
     setattr(os, _f, _no)
@@ -50,7 +51,9 @@ def _repr(v):
 spec = json.loads(sys.argv[1])
 out = []
 try:
-    fn = getattr(importlib.import_module(spec["module"]), spec["name"])
+    fn = importlib.import_module(spec["module"])
+    for part in spec["name"].split("."):
+        fn = getattr(fn, part)
 except BaseException as e:
     print(json.dumps({"import": "%s: %s" % (type(e).__name__, str(e)[:200])}))
     sys.exit(0)
@@ -203,7 +206,8 @@ def _top_level_io(root, path):
 
 def _run(cwd, spec, python=None):
     try:
-        r = subprocess.run([python or sys.executable, "-I", "-c", RUNNER, json.dumps(spec)], cwd=cwd,
+        r = subprocess.run([python or os.environ.get("WITNESS_PYTHON") or sys.executable, "-I", "-c", RUNNER,
+                            json.dumps(spec)], cwd=cwd,
                            capture_output=True, text=True, timeout=TIMEOUT,
                            env={k: v for k, v in os.environ.items() if not k.startswith(("AWS_", "GITHUB_TOKEN",
                                                                                          "ANTHROPIC_"))})
@@ -226,7 +230,7 @@ def check(ctx, python=None):
     try:
         for f in ctx["facts"]:
             n = g.nodes[f["id"]]
-            if f["status"] != "M" or not f["path"].endswith(".py") or "." in (n.get("qual") or n["name"]):
+            if f["status"] != "M" or not f["path"].endswith(".py"):
                 continue
             name = n["name"]
             if _does_io(ctx, f["id"]) or _top_level_io(root, f["path"]):
@@ -238,12 +242,19 @@ def check(ctx, python=None):
             base_src = "\n".join(before.splitlines()[old["start"] - 1:old["end"]]) if old else ""
             named = _named_values(_dedent(head_src)) + [v for v in _named_values(_dedent(base_src))]
             named = list(dict.fromkeys(named))
-            seeds = _calls_with_literals(root, py_files, name)
-            cs = cases(seeds, named)
-            if not cs:
+            entry, via = _entry(ctx, f["id"], py_files)
+            if entry is None:
                 notes.append("%s: no literal calls to start from" % name)
                 continue
-            spec = {"module": _module(f["path"]), "name": name,
+            seeds, en = via, g.nodes[entry]
+            if entry != f["id"]:  # run the nearest caller that is called with literals; it reaches the change
+                es = "\n".join(C._lines(root, en["path"])[en["line"] - 1:en["end"]])
+                named = list(dict.fromkeys(named + _named_values(_dedent(es))))
+                if _does_io(ctx, entry, depth=0) or _top_level_io(root, en["path"]):
+                    notes.append("%s: its caller %s does I/O, not run" % (name, en["name"]))
+                    continue
+            cs = cases(seeds, named)
+            spec = {"module": _module(en["path"]), "name": _callable(root, en),
                     "cases": [[repr(tuple(a)), repr(kw)] for a, kw, _ in cs]}
             head = _run(root, spec, python)
             if wt is None:
@@ -255,14 +266,48 @@ def check(ctx, python=None):
                 continue
             for (args, kw, how), b, a in zip(cs, was["results"], head["results"]):
                 if b != a:
-                    found.append({"fn": f, "call": _show(args, kw, name), "before": b, "after": a, "how": how,
-                                  "tried": len(cs)})
+                    found.append({"fn": f, "call": _show(args, kw, en["name"]), "before": b, "after": a, "how": how,
+                                  "tried": len(cs), "via": en["name"] if entry != f["id"] else None})
                     break  # one input per function is enough to show it
     finally:
         if wt:
             C.git(root, "worktree", "remove", "--force", wt)
             shutil.rmtree(wt, ignore_errors=True)
     return found, notes
+
+
+def _callable(root, n):
+    """The name to call a function by without making an object: 'f' for a module-level function,
+    'Class.f' for a @staticmethod or @classmethod of a top-level class. None otherwise."""
+    qual = n.get("qual") or n["name"]
+    if "." not in qual:
+        return qual
+    if qual.count(".") != 1:
+        return None
+    lines = C._lines(root, n["path"])
+    above = " ".join(lines[max(0, n["line"] - 4):n["line"]])
+    return qual if re.search(r"@(staticmethod|classmethod)\b", above) else None
+
+
+def _entry(ctx, fid, py_files, depth=3):
+    """The function itself if it is called with literal arguments somewhere, else the nearest module-level caller
+    (up to depth steps up the call graph) that is. Returns (node id, seeds) or (None, None)."""
+    g, root = ctx["g"], ctx["root"]
+    callers = {}
+    for a, b in g.edges:
+        callers.setdefault(b, set()).add(a)
+    seen, frontier = {fid}, [fid]
+    for _ in range(depth + 1):
+        for x in frontier:
+            n = g.nodes[x]
+            if n.get("kind") == "fn" and not n.get("test") and n.get("path", "").endswith(".py") and \
+                    _callable(root, n):
+                seeds = _calls_with_literals(root, py_files, n["name"])
+                if seeds:
+                    return x, seeds
+        frontier = sorted({c for x in frontier for c in callers.get(x, ()) if c not in seen})
+        seen.update(frontier)
+    return None, None
 
 
 def _dedent(src):
@@ -283,5 +328,7 @@ def comment_for(ctx, d):
             "input%s taken from the code; this is the first that differs.") % (
         f["name"], d["call"], _say(d["before"]), _say(d["after"]), d["how"], d["tried"],
         "" if d["tried"] == 1 else "s")
+    if d.get("via"):
+        body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
     key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])
     return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "risk": 8000}
