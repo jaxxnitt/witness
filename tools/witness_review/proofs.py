@@ -23,7 +23,10 @@ from . import explain as X
 K = 5            # functions sent to the AI
 MAX_CLAIMS = 3   # claims we try to prove
 TRIES = 2        # attempts at a working test per claim
-MODEL = os.environ.get("WITNESS_REVIEW_MODEL", "claude-sonnet-5-5")
+# A cheap model proposes and writes tests: a wrong guess costs little, because nothing is posted as a bug unless
+# a test proves it. The stronger model is used only when the cheap one's test won't run.
+MODEL = os.environ.get("WITNESS_REVIEW_MODEL", "claude-haiku-5-5")
+STRONG = os.environ.get("WITNESS_REVIEW_STRONG_MODEL", "claude-sonnet-5-5")
 
 PROPOSE_SYSTEM = """You review one changed function in a pull request, to find real bugs a human reviewer would want
 to know about. You get the function before and after the change, the facts Witness read from the code (what changed
@@ -32,8 +35,10 @@ in its behaviour, who calls it, which tests reach it) and the lines that call it
 Report only bugs: inputs or situations where the new code does something wrong, crashes, or breaks a caller.
 Not style, naming, performance, missing docs, or "consider adding a test". If you are not confident, report nothing.
 
-Answer with JSON only: a list of at most 2 objects, or [] when you see no bug.
-{"line": <line number in the new version where the bug is>,
+You may get several functions, each under "### FUNCTION <n>". Answer with JSON only: a list of at most 2 objects
+per function, or [] when you see no bug.
+{"function": <n>,
+ "line": <line number in the new version where the bug is>,
  "trigger": "<the concrete input or situation, e.g. discount(100, 'SAVE10')>",
  "consequence": "<what goes wrong, concretely>",
  "expect": "<what correct code would do for that input>",
@@ -71,13 +76,14 @@ def _json(text):
 
 # ---- 1. triage -------------------------------------------------------------------------------------
 
-def triage(ctx, k=K):
-    """The k changed functions most worth an AI's attention: behaviour changed x used elsewhere x untested."""
+def triage(ctx, k=K, skip=()):
+    """The k changed functions most worth an AI's attention: behaviour changed x used elsewhere x untested.
+    Functions in skip (already proven another way) are left out: no AI cost for what is already known."""
     def score(f):
         s = 3 * bool(f["behaviour"]) + 2 * bool(f["outside"]) + 2 * (not f["tests"] and not f["routeTests"])
         s += 2 * (f["status"] == "A")  # new code has no history to compare with: worth a look
         return s
-    fs = [f for f in ctx["facts"] if score(f) > 0]
+    fs = [f for f in ctx["facts"] if score(f) > 0 and f["id"] not in skip]
     fs.sort(key=lambda f: -score(f))
     return fs[:k]
 
@@ -133,15 +139,27 @@ def _test_calls(ctx, f, limit=6):
     return out
 
 
-def propose(ctx, f, ask=X.ask):
-    r = ask(ctx["root"], slice_for(ctx, f), system=PROPOSE_SYSTEM, model=MODEL)
+def propose(ctx, fs, ask=X.ask):
+    """One AI call for all the functions: the instructions are paid for once."""
+    if isinstance(fs, dict):
+        fs = [fs]
+    prompt = "\n\n".join("### FUNCTION %d\n%s" % (k + 1, slice_for(ctx, f)) for k, f in enumerate(fs))
+    r = ask(ctx["root"], prompt, system=PROPOSE_SYSTEM, model=MODEL)
     if r.get("error"):
         return [], r["error"], 0
     claims = _json(r.get("text"))
-    claims = claims if isinstance(claims, list) else []
-    for c in claims:
-        c["fn"] = f
-    return [c for c in claims if isinstance(c, dict)], None, r.get("cost") or 0
+    out = []
+    for c in claims if isinstance(claims, list) else []:
+        if not isinstance(c, dict):
+            continue
+        try:
+            k = int(c.get("function", 1)) - 1
+        except (TypeError, ValueError):
+            continue
+        if 0 <= k < len(fs):
+            c["fn"] = fs[k]
+            out.append(c)
+    return out, None, r.get("cost") or 0
 
 
 # ---- 3. check --------------------------------------------------------------------------------------
@@ -296,8 +314,8 @@ def prove(ctx, claim, ask=X.ask, run=_run):
     prompt, cost, last = base_prompt, 0, None
     wt = None
     try:
-        for _ in range(TRIES):
-            r = ask(root, prompt, system=TEST_SYSTEM, model=MODEL)
+        for attempt in range(TRIES):
+            r = ask(root, prompt, system=TEST_SYSTEM, model=MODEL if attempt == 0 else STRONG)
             cost += r.get("cost") or 0
             t = _json(r.get("text")) if not r.get("error") else None
             if not (isinstance(t, dict) and t.get("path") and t.get("content")):
@@ -351,11 +369,12 @@ def _with_file(root, path, content, fn):
 
 # ---- the whole run ---------------------------------------------------------------------------------
 
-def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None):
+def run_all(ctx, ask=X.ask, run=_run, log=lambda s: None, skip=()):
     """{'proven': [claim+proof], 'unproven': [claim+why], 'cost'} for the change in ctx."""
     claims, cost, dropped = [], 0, []
-    for f in triage(ctx):
-        cs, err, c = propose(ctx, f, ask)
+    fs = triage(ctx, skip=skip)
+    if fs:
+        cs, err, c = propose(ctx, fs, ask)
         cost += c
         if err:
             log("witness: AI unavailable: %s" % err)

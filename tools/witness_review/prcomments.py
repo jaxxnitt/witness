@@ -342,13 +342,16 @@ def post(cs, slug, pr, sha, token, api="https://api.github.com", summary=None):
     return n
 
 
-def plan(cs, ctx=None, ai=None, max_inline=3):
+def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     """(inline comments, review summary). Proven bugs first, then the strongest facts, then at most one unproven
     question; past the budget, one line each in the summary, with the risky changed code no test reaches."""
     from . import proofs as P
     ordered = []
     if ai:
         ordered += [P.comment_for(ctx, cl) for cl in ai["proven"]]
+    if diffs:
+        from . import diffexec as D
+        ordered += [D.comment_for(ctx, d) for d in diffs]
     ordered += cs
     if ai and ai["unproven"]:
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
@@ -359,6 +362,9 @@ def plan(cs, ctx=None, ai=None, max_inline=3):
                  "and posted only when a test Witness ran proves them." % (
                      len(ai["proven"]), "" if len(ai["proven"]) == 1 else "s",
                      " (AI cost $%.2f)" % ai["cost"] if ai.get("cost") else ""))
+    elif diffs is not None:
+        S.append("**Witness** read these from the code and ran the changed functions' old and new versions on "
+                 "inputs taken from the code, without AI.")
     else:
         S.append("**Witness** read these from the code, without AI.")
     if ai and ai.get("edges"):
@@ -390,16 +396,23 @@ def main(argv):
     ap.add_argument("--ai", action="store_true", help="have an AI propose bugs; post only those a test proves "
                                                       "(uses your Claude login or ANTHROPIC_API_KEY)")
     ap.add_argument("--max-inline", type=int, default=3, help="comments on lines; the rest go in the summary")
+    ap.add_argument("--run", action="store_true", help="run changed functions' old and new versions on inputs "
+                                                       "taken from the code (no AI; Python; I/O-free code only)")
     a = ap.parse_args(argv)
     root = os.path.abspath(a.repo)
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {}
     allc = comments(root, a.base, a.slug, sha, ctx)
-    ai = None
+    ai, diffs = None, None
+    if (a.run or a.ai) and ctx.get("facts") is not None:
+        from . import diffexec as D
+        diffs, notes = D.check(ctx)
+        for m in notes:
+            print("witness: %s" % m, file=sys.stderr)
     if a.ai and ctx.get("facts") is not None:
         from . import proofs as P
-        ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr))
-    cs, summary = plan(allc, ctx, ai, a.max_inline)
+        ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []})
+    cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if a.post:
         token = os.environ.get("GITHUB_TOKEN")
         if not (token and a.slug and a.pr):
@@ -415,7 +428,9 @@ def main(argv):
         print("witness: posted %d review comment%s (%d already there)" % (n, "" if n == 1 else "s", len(cs) - n))
         return 0
     if a.json:
-        print(json.dumps({"inline": cs, "summary": summary, "ai": _plain(ai)}, indent=2))
+        print(json.dumps({"inline": cs, "summary": summary, "ai": _plain(ai),
+                          "diffs": [{k: v for k, v in d.items() if k != "fn"} | {"function": d["fn"]["name"]}
+                                    for d in diffs or []]}, indent=2))
     else:
         for c in cs:
             print("── %s:%d (%s)\n%s\n" % (c["path"], c["line"], c["side"], c["body"]))

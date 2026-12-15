@@ -1440,7 +1440,7 @@ class ProofsTest(unittest.TestCase):
 
     def test_a_regression_is_proven_on_base_and_head(self):
         from witness_review import proofs, prcomments
-        claim = {"line": 3, "trigger": "discount(100, 'SAVE10')", "consequence": "returns 10 instead of 90",
+        claim = {"function": 1, "line": 3, "trigger": "discount(100, 'SAVE10')", "consequence": "returns 10 instead of 90",
                  "expect": "90", "symbols": ["discount", "total"], "reached_from": "app/cart.py:4"}
         ctx = self.ctx()
         r = proofs.run_all(ctx, ask=self.fake([claim], {"path": "tests/test_save10.py", "content": self.TEST}))
@@ -1491,3 +1491,30 @@ class ProofsTest(unittest.TestCase):
         r = proofs.run_all(self.ctx(), ask=self.fake([claim], {"path": "tests/test_plain.py", "content": ok}))
         self.assertEqual(r["proven"], [])
         self.assertEqual(r["unproven"][0]["proof"]["why"], "the test passes on this change")
+
+
+class DiffExecTest(unittest.TestCase):
+    """Differential execution: old and new versions run on inputs taken from the code, no AI."""
+    BASE, HEAD = ProofsTest.BASE, ProofsTest.HEAD
+    setUp, tearDown, ctx = ProofsTest.setUp, ProofsTest.tearDown, ProofsTest.ctx
+
+    def test_finds_the_changed_answer_with_no_ai(self):
+        from witness_review import diffexec
+        found, _ = diffexec.check(self.ctx(), python=sys.executable)
+        self.assertEqual([(d["call"], d["before"], d["after"]) for d in found],
+                         [("discount(50, 'SAVE10')", ["ok", "45.0"], ["ok", "5.0"])])
+
+    def test_quiet_on_a_correct_change(self):
+        from witness_review import diffexec
+        AgentCheckTest.edit(self, self.d, "app/pricing.py", "def discount(total, code):\n"
+                            "    if code.strip().upper() == 'SAVE10':\n        return total * 0.9\n    return total\n")
+        self.assertEqual(diffexec.check(self.ctx(), python=sys.executable)[0], [])
+
+    def test_code_that_does_io_is_not_run(self):
+        from witness_review import diffexec
+        AgentCheckTest.edit(self, self.d, "app/pricing.py", "def discount(total, code):\n"
+                            "    open('log.txt', 'a').write(code)\n    return total * 0.1\n")
+        found, notes = diffexec.check(self.ctx(), python=sys.executable)
+        self.assertEqual(found, [])
+        self.assertIn("discount: does I/O, not run", notes)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "log.txt")))
