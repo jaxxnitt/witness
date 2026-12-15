@@ -1219,6 +1219,11 @@ class ContractsTest(unittest.TestCase):
         self.assertIn("shop/api.js:3", text)
         self.assertEqual(facts["routesGoneButCalled"], 1)
 
+    def test_every_main_language_has_a_parser(self):
+        from witness_review import langs
+        for lang in sorted(langs.GRAMMARS_EXPECTED):
+            self.assertIsNotNone(langs.parser_for(lang), lang)
+
     def test_functions_inside_csharp_namespaces_and_js_iifes_are_found(self):
         from witness_review import codemap
         cs = codemap.scan_file("A.cs", "namespace N {\n  public class A {\n    public int F(int x) { return x; }\n  }\n}\n")

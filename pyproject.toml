@@ -9,7 +9,12 @@ description = "Shows what a code change really does: what it breaks, which tests
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
-dependencies = ["tree-sitter==0.23.2", "tree-sitter-language-pack==0.9.1"]
+dependencies = [
+    'tree-sitter==0.23.2; python_version < "3.10"',
+    'tree-sitter-language-pack==0.9.1; python_version < "3.10"',
+    'tree-sitter==0.25.2; python_version >= "3.10"',
+    'tree-sitter-language-pack==0.13.0; python_version >= "3.10"',
+]
 
 [project.scripts]
 witness-review = "witness_review.__main__:cli"
