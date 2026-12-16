@@ -22,7 +22,7 @@ import tempfile
 from . import codemap as C
 
 MAX_CALLS = 40          # recorded calls kept per function
-MAX_TEST_FILES = 20
+MAX_TEST_FILES = 8
 RECORD_TIMEOUT = 300
 REPLAY_TIMEOUT = 120
 TEST = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$")
@@ -85,10 +85,12 @@ def _short(v):
 sys.setprofile(_prof); threading.setprofile(_prof)
 import pytest
 try:
-    pytest.main(["-q", "-p", "no:cacheprovider", "-x", "--no-header", "-o", "addopts="] + sys.argv[3:])
+    pytest.main(["-q", "-p", "no:cacheprovider", "--no-header", "-o", "addopts="] + sys.argv[3:])
 finally:
-    sys.setprofile(None)
+    sys.setprofile(None); threading.setprofile(None)
     json.dump({str(k): v for k, v in calls.items()}, open(out_path, "w"))
+    sys.stdout.flush(); sys.stderr.flush()
+    os._exit(0)  # don't wait for threads the tests left running
 '''.replace("%(max)d", str(MAX_CALLS))
 
 REPLAYER = r'''
@@ -140,6 +142,72 @@ def canon(x, depth=0):
     if slots:
         return "%s(%s)" % (type(x).__name__, ", ".join("%s=%s" % (s, canon(getattr(x, s, None), depth + 1)) for s in slots))
     return re.sub(r" at 0x[0-9a-fA-F]+", "", repr(x))[:400]
+MAXV = 400  # calls per function, variants included
+
+
+def _short(v):
+    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))
+    return s if len(s) <= 80 else s[:80] + "…"
+
+
+def _mutants(v, named):
+    """Values next to v: the edge cases code most often gets wrong, and the values the function itself names."""
+    out = []
+    if isinstance(v, bool):
+        out = [not v]
+    elif isinstance(v, int):
+        out = [0, 1, -1, v - 1, v + 1] + [x for x in named if isinstance(x, int) and not isinstance(x, bool)]
+    elif isinstance(v, float):
+        out = [0.0, -v, v + 1, 1e-9]
+    elif isinstance(v, str):
+        out = ["", v + v, v[:1], v + "\n", "\u00e9" + v, v + "\\", v + "'", v + '"', " " + v + " ", v.upper()]
+        out += [x for x in named if isinstance(x, str)]
+    elif isinstance(v, bytes):
+        out = [b"", v + v, v[:1], v + b"\n"]
+    elif isinstance(v, (list, tuple)):
+        t = type(v)
+        try:
+            out = [t(), t(v[:1]), t(list(v[:1]) * 2), t(list(v)[::-1]), t(list(v) + list(v[-1:])),
+                   t(list(v[:1]) * len(v))]
+        except Exception:
+            out = []
+    elif isinstance(v, dict):
+        out = [{}] + ([dict(list(v.items())[:1])] if v else [])
+    elif v is None:
+        out = [x for x in named if x is not None][:3]
+    seen, keep = set(), []
+    for x in out:
+        key = (type(x).__name__, repr(x))
+        if key not in seen and repr(x) != repr(v):
+            seen.add(key)
+            keep.append(x)
+    return keep
+
+
+def _variants(c, params, named, budget):
+    """[(id, (param, value))]: one argument changed at a time, `self` and `cls` left alone."""
+    out = []
+    for name in c["names"]:
+        if name in ("self", "cls") or name not in params:
+            continue
+        for m, value in enumerate(_mutants(params[name], named)):
+            if budget[0] <= 0:
+                return out
+            budget[0] -= 1
+            out.append(("%s.%d" % (name, m), (name, value)))
+    obj = params.get("self")
+    state = getattr(obj, "__dict__", None) if obj is not None else None
+    for attr in sorted(state) if isinstance(state, dict) else []:
+        if attr.startswith("__") or callable(state[attr]):
+            continue
+        for m, value in enumerate(_mutants(state[attr], named)):
+            if budget[0] <= 0:
+                return out
+            budget[0] -= 1
+            out.append(("self.%s.%d" % (attr, m), ("self." + attr, value)))
+    return out
+
+
 def _by_code(mod, name, line):
     """The function object defined at that place in the module's file, however it is wrapped or stored."""
     import gc
@@ -165,33 +233,62 @@ for t in spec:
         out.append({"import": "%s: %s" % (type(e).__name__, str(e)[:200])})
         continue
     res = []
-    for c in t["calls"]:
+    budget = [MAXV]
+    for k, c in enumerate(t["calls"]):
         try:
-            params = pickle.loads(bytes.fromhex(c["blob"]))
-            args = [params[n] for n in c["names"] if n in params]
-            if c["star"]:
-                args += list(params.get(c["star"], ()))
-            kw = dict(params.get(c["kw"], {})) if c["kw"] else {}
+            base_params = pickle.loads(bytes.fromhex(c["blob"]))
         except BaseException as e:
-            res.append({"skip": "load: %s" % type(e).__name__})
             continue
-        signal.alarm(3)
-        try:
-            r = ("returns", canon(fn(*args, **kw)))
-        except TimeoutError:
-            r = ("skip", "timeout")
-        except BaseException as e:
-            r = ("raises", "%s: %s" % (type(e).__name__, re.sub(r" at 0x[0-9a-fA-F]+", "", str(e))[:200]))
-        finally:
-            signal.alarm(0)
-        try:
-            state = canon(args[0]) if c["names"][:1] in (["self"],) and args else ""
-        except BaseException:
-            state = ""
-        res.append({"r": r, "state": state})
+        for vid, change in [("r", None)] + _variants(c, base_params, t.get("named") or [], budget):
+            try:
+                params = pickle.loads(bytes.fromhex(c["blob"]))  # fresh objects for every run
+                shown = c["shown"]
+                if change:
+                    name, value = change
+                    if name.startswith("self."):
+                        setattr(params["self"], name[5:], value)
+                    else:
+                        params[name] = value
+                    shown = "%s, with %s=%s" % (c["shown"], name, _short(value))
+                args = [params[n] for n in c["names"] if n in params]
+                if c["star"]:
+                    args += list(params.get(c["star"], ()))
+                kw = dict(params.get(c["kw"], {})) if c["kw"] else {}
+            except BaseException:
+                continue
+            signal.alarm(3)
+            try:
+                r = ("returns", canon(fn(*args, **kw)))
+            except TimeoutError:
+                r = ("skip", "timeout")
+            except BaseException as e:
+                r = ("raises", "%s: %s" % (type(e).__name__, re.sub(r" at 0x[0-9a-fA-F]+", "", str(e))[:200]))
+            finally:
+                signal.alarm(0)
+            try:
+                state = canon(args[0]) if c["names"][:1] == ["self"] and args else ""
+            except BaseException:
+                state = ""
+            res.append({"id": "%d:%s" % (k, vid), "r": r, "state": state, "shown": shown, "test": c["test"],
+                        "variant": change is not None})
     out.append({"res": res})
 json.dump(out, _open(sys.argv[2], "w"))
 '''
+
+
+def _named(ctx, t):
+    """Literal values the function's old or new code names (strings it compares with, numbers it checks)."""
+    from . import diffexec as D
+    n = ctx["g"].nodes[t["fact"]["id"]]
+    head = "\n".join(C._lines(ctx["root"], t["fact"]["path"])[n["line"] - 1:n["end"]])
+    base = "\n".join(open(t["file"], errors="replace").read().splitlines()[t["start"] - 1:t["end"]])
+    vals = []
+    for src in (head, base):
+        try:
+            vals += [v for v in D._named_values(D._dedent(src)) if isinstance(v, (str, int, float)) or v is None]
+        except Exception:
+            pass
+    return list(dict.fromkeys(vals))[:12]
 
 
 def _module(path):
@@ -218,24 +315,28 @@ def _targets(ctx, wt):
 
 
 def _tests_for(wt, targets):
-    """Test files that name a changed function or its module."""
-    words = {t["short"] for t in targets} | {t["module"].rsplit(".", 1)[-1] for t in targets}
-    words = {w for w in words if len(w) > 2 and w != "__init__"}
-    hits = []
+    """Test files that import a changed module; failing that, ones that name a changed function (long names only:
+    `read` or `len` appear everywhere)."""
+    mods = {t["module"].rsplit(".", 1)[-1] for t in targets} - {"__init__"}
+    imp = re.compile(r"^\s*(from|import)\s+[\w.]*\b(%s)\b|^\s*from\s+[\w.]+\s+import\s+.*\b(%s)\b" % (
+        "|".join(map(re.escape, mods)) or "$^", "|".join(map(re.escape, mods)) or "$^"), re.M)
+    names = {t["short"] for t in targets if len(t["short"]) >= 6}
+    first, second = [], []
     for dp, dn, fn in os.walk(wt):
         dn[:] = [d for d in dn if not d.startswith(".") and d not in ("node_modules", "build", "dist")]
         for name in fn:
             rel = os.path.relpath(os.path.join(dp, name), wt)
-            if not (name.endswith(".py") and TEST.search(rel)):
+            if not (name.endswith(".py") and TEST.search(rel)) or name == "conftest.py":
                 continue
             try:
                 text = open(os.path.join(dp, name), errors="replace").read()
             except OSError:
                 continue
-            score = sum(text.count(w) for w in words)
-            if score:
-                hits.append((-score, rel))
-    return [r for _, r in sorted(hits)[:MAX_TEST_FILES]]
+            if imp.search(text):
+                first.append((-sum(text.count(n) for n in names | mods), rel))
+            elif names and any(re.search(r"\b%s\b" % re.escape(n), text) for n in names):
+                second.append((-sum(text.count(n) for n in names), rel))
+    return [r for _, r in sorted(first)[:MAX_TEST_FILES]] or [r for _, r in sorted(second)[:MAX_TEST_FILES]]
 
 
 def _sh(cwd, *args):
@@ -307,8 +408,8 @@ def check(ctx, python=None):
             return found, notes
         calls = json.load(open(cp))
         shutil.rmtree(d, ignore_errors=True)
-        spec = [{"module": t["module"], "qual": t["qual"], "line": t["start"], "calls": calls.get(str(i), [])}
-                for i, t in enumerate(targets)]
+        spec = [{"module": t["module"], "qual": t["qual"], "line": t["start"], "calls": calls.get(str(i), []),
+                 "named": _named(ctx, t)} for i, t in enumerate(targets)]
         if not any(s["calls"] for s in spec):
             notes.append("replay: the tests never called the changed functions")
             return found, notes
@@ -322,18 +423,28 @@ def check(ctx, python=None):
                 notes.append("replay: %s: %s" % (t["qual"], a.get("import") or h.get("import")))
                 continue
             notes.append("replay: %s: %d recorded calls" % (t["qual"], len(s["calls"])))
-            for k, c in enumerate(s["calls"]):
-                x, y, z = a["res"][k], b["res"][k], h["res"][k]
-                if "skip" in x or "skip" in z or x != y or x["r"][0] == "skip" or z["r"][0] == "skip":
-                    continue  # couldn't load, timed out, or the old version isn't deterministic
+            A = {x["id"]: x for x in a["res"]}
+            B = {x["id"]: x for x in b["res"]}
+            differs = []
+            for z in h["res"]:
+                x, y = A.get(z["id"]), B.get(z["id"])
+                if not x or not y or x != y or x["r"][0] == "skip" or z["r"][0] == "skip":
+                    continue  # not run on both, timed out, or the old version isn't deterministic
                 if (x["r"], x["state"]) != (z["r"], z["state"]):
-                    before, after = list(x["r"]), list(z["r"])
-                    if x["r"] == z["r"]:
-                        before, after = ["leaves", "`self` as " + x["state"][:300]], ["leaves", z["state"][:300]]
-                    found.append({"fn": t["fact"], "call": "%s(%s)" % (t["qual"], c["shown"]), "before": before,
-                                  "after": after, "how": "recorded while running `%s`" % (c["test"] or "the tests"),
-                                  "tried": len(s["calls"]), "by": "replay"})
-                    break  # one input per function is enough to show the change
+                    differs.append((x, z))
+            if not differs:
+                continue
+            differs.sort(key=lambda p: p[0]["variant"])  # a recorded input beats a variant of one
+            x, z = differs[0]
+            before, after = list(x["r"]), list(z["r"])
+            if x["r"] == z["r"]:
+                before, after = ["leaves", "`self` as " + x["state"][:300]], ["leaves", z["state"][:300]]
+            how = ("recorded while running `%s`" if not x["variant"] else
+                   "a variant of a call recorded while running `%s` (one argument changed to an edge case)") % (
+                x["test"] or "the tests")
+            found.append({"fn": t["fact"], "call": "%s(%s)" % (t["qual"], x["shown"]), "before": before,
+                          "after": after, "how": how, "tried": len(h["res"]), "by": "replay",
+                          "variant": x["variant"], "differing": len(differs)})
         return found, notes
     finally:
         C.git(root, "worktree", "remove", "--force", wt)

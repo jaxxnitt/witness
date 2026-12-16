@@ -1,0 +1,85 @@
+{
+ "case": "tomlkit-5",
+ "fixed": "29c31d2d08f6e6070345e07c8e0a0b9bb8a2ed85",
+ "truth": [
+  "tomlkit/container.py::Container._raw_append"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 546,
+    "side": "RIGHT",
+    "body": "**`Container._raw_append`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._raw_append::ce6c3e9a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Container._raw_append(key=<Key a>, item='A', with item='')`: The input passes a str as item, which is invalid under the signature; both versions raise AttributeError, and the new one just fails earlier on item.is_table() \n\n**Not verified by any test:** `Container._raw_append`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Container._raw_append(key=<Key a>, item='A', with item='')",
+    "before": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'value'"
+    ],
+    "after": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'is_table'"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_items.py::test_aot_unwrap` (one argument changed to an edge case)",
+    "tried": 440,
+    "by": "replay",
+    "variant": true,
+    "differing": 73,
+    "judge": {
+     "verdict": "intended",
+     "why": "The input passes a str as item, which is invalid under the signature; both versions raise AttributeError, and the new one just fails earlier on item.is_table() instead of item.value, while real Item inputs behave the same (is_table replaces the isinstance check)."
+    },
+    "function": "Container._raw_append"
+   }
+  ],
+  "seconds": 28.8,
+  "log": "witness: _raw_append: no literal calls to start from\nwitness: replay: Container._raw_append: 40 recorded calls\nwitness: judged Container._raw_append: intended (The input passes a str as item, which is invalid under the signature; both versions raise AttributeError, and the new one just fails earlier on item.is_table() instead of item.value, while real Item inputs behave the same (is_table replaces the isinstance check).)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 546,
+    "side": "RIGHT",
+    "body": "**`Container._raw_append`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._raw_append::ce6c3e9a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Container._raw_append(key=<Key a>, item='A', with item='')`: Passing a str as item is invalid input; both versions raise AttributeError, and the new code simply reaches item.value instead of item.is_table() because it use\n\n**Not verified by any test:** `Container._raw_append`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Container._raw_append(key=<Key a>, item='A', with item='')",
+    "before": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'is_table'"
+    ],
+    "after": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'value'"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_items.py::test_aot_unwrap` (one argument changed to an edge case)",
+    "tried": 440,
+    "by": "replay",
+    "variant": true,
+    "differing": 73,
+    "judge": {
+     "verdict": "intended",
+     "why": "Passing a str as item is invalid input; both versions raise AttributeError, and the new code simply reaches item.value instead of item.is_table() because it uses isinstance checks, so the difference is only which attribute error surfaces for an invalid call."
+    },
+    "function": "Container._raw_append"
+   }
+  ],
+  "seconds": 28.9,
+  "log": "witness: _raw_append: no literal calls to start from\nwitness: replay: Container._raw_append: 40 recorded calls\nwitness: judged Container._raw_append: intended (Passing a str as item is invalid input; both versions raise AttributeError, and the new code simply reaches item.value instead of item.is_table() because it uses isinstance checks, so the difference is only which attribute error surfaces for an invalid call.)\n"
+ }
+}

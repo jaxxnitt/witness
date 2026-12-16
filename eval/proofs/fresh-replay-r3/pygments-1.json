@@ -1,0 +1,76 @@
+{
+ "case": "pygments-1",
+ "fixed": "8549c5a79686ebc733ed5970d27b9e9659bafe6f",
+ "truth": [
+  "pygments/cmdline.py::main_inner"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pygments/cmdline.py",
+    "line": 209,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `main_inner` (Witness ran both versions, no AI): for `main_inner: L_invalid_type`, the old code returns `tuple[2, '', 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']` and this change returns `tuple[0, 'Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.\\n', 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "pygments/cmdline.py::main_inner::diff::666c6bdb",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "main_inner: L_invalid_type",
+    "before": [
+     "returns",
+     "tuple[2, '', 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+    ],
+    "after": [
+     "returns",
+     "tuple[0, 'Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.\\n', 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import io\nimport sys\nfrom pygments import cmdline\n\n\ndef run(args, stdin=b\"\"):\n    old_out, old_err, old_in = sys.stdout, sys.stderr, sys.stdin\n    class Out(io.TextIOWrapper):\n        pass\n    bout = io.BytesIO()\n    out = io.TextIOWrapper(bout, encoding=\"utf-8\")\n    err = io.StringIO()\n    inp = io.TextIOWrapper(io.BytesIO(stdin), encoding=\"utf-8\")\n    sys.stdout, sys.stderr, sys.stdin = out, err, inp\n    try:\n        try:\n            rc = cmdline.main([\"pygmentize\"] + args)\n        except SystemExit as e:\n            rc = (\"exit\", e.code)\n        except Exception as e:\n            rc = (\"exc\", type(e).__name__, str(e))\n        out.flush()\n        o = bout.getvalue().decode(\"utf-8\", \"replace\")\n    finally:\n        sys.stdout, sys.stderr, sys.stdin = old_out, old_err, old_in\n    return (rc, o, err.getvalue()[:300])\n\n\ndef short(r):\n    rc, o, e = r\n    return (rc, o[:400], e[:80])\n\n\nCASES = [\n    (\"L_invalid_type\", lambda: short(run([\"-L\", \"bogus\"]))),\n    (\"L_invalid_mixed\", lambda: short(run([\"-L\", \"lexer\", \"bogus\"]))),\n    (\"L_filter\", lambda: short(run([\"-L\", \"filter\"]))),\n    (\"L_filters_plural\", lambda: short(run([\"-L\", \"filters\"]))),\n    (\"L_style\", lambda: short(run([\"-L\", \"style\"]))),\n    (\"L_json_invalid\", lambda: short(run([\"-L\", \"bogus\", \"--json\"]))),\n    (\"L_json_formatter\", lambda: run([\"-L\", \"formatter\", \"--json\"])[0:2][0:1] + (len(run([\"-L\", \"formatter\", \"--json\"])[1]) > 0,)),\n    (\"L_with_extra_option\", lambda: short(run([\"-L\", \"lexer\", \"-l\", \"python\"]))),\n    (\"L_invalid_then_valid\", lambda: short(run([\"-L\", \"style\", \"nope\"]))),\n    (\"version\", lambda: short(run([\"-V\"]))),\n    (\"highlight_stdin\", lambda: short(run([\"-l\", \"python\", \"-f\", \"html\"], b\"x = 1\\n\"))),\n    (\"H_bad_type\", lambda: short(run([\"-H\", \"style\", \"default\"]))),\n]\n",
+    "differing": 4,
+    "judge": {
+     "verdict": "bug",
+     "why": "For an invalid -L type, the new code prints the version banner before validating and returns 0 instead of 2, so invalid usage is reported as success."
+    },
+    "function": "main_inner"
+   }
+  ],
+  "seconds": 36.9,
+  "log": "witness: main_inner: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: main_inner: 12 inputs, 4 differ\nwitness: judged main_inner: bug (For an invalid -L type, the new code prints the version banner before validating and returns 0 instead of 2, so invalid usage is reported as success.)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `main_inner: L_invalid_type`: For `-L` with an invalid type, the old code printed help but returned 0 (success) after printing the version; the new code validates first and returns exit code",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "main_inner: L_invalid_type",
+    "before": [
+     "returns",
+     "tuple[0, 'Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.\\n', 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H NAME TYPE | -V | -h] [-a ARG]\\n                  [INPUTFILE]\\n\\nHighlight an input file and wr]"
+    ],
+    "after": [
+     "returns",
+     "tuple[2, '', 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H NAME TYPE | -V | -h] [-a ARG]\\n                  [INPUTFILE]\\n\\nHighlight an input file and wr]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import io\nimport sys\nimport contextlib\nfrom pygments import cmdline\n\n\ndef run(args):\n    out = io.StringIO()\n    err = io.StringIO()\n    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):\n        try:\n            rc = cmdline.main(['pygmentize'] + args)\n        except SystemExit as e:\n            rc = ('exit', e.code)\n    o = out.getvalue()\n    e = err.getvalue()\n    # normalize help text to its first line to avoid width differences\n    return (rc, o, e)\n\n\ndef case(args):\n    return lambda: run(args)\n\n\nCASES = [\n    (\"L_lexer\", case(['-L', 'lexer'])),\n    (\"L_invalid_type\", case(['-L', 'bogus'])),\n    (\"L_invalid_type_json\", case(['-L', 'bogus', '--json'])),\n    (\"L_mixed_valid_invalid\", case(['-L', 'lexer', 'bogus'])),\n    (\"L_formatters_plural\", case(['-L', 'formatters'])),\n    (\"L_filter_json\", case(['-L', 'filter', '--json'])),\n    (\"L_style\", case(['-L', 'style'])),\n    (\"L_with_extra_option\", case(['-L', 'lexer', '-f', 'html'])),\n    (\"L_invalid_plural\", case(['-L', 'foos'])),\n    (\"L_style_json\", case(['-L', 'styles', '--json'])),\n    (\"version\", case(['-V'])),\n    (\"H_bad_kind\", case(['-H', 'style', 'foo'])),\n]\n",
+    "differing": 4,
+    "judge": {
+     "verdict": "intended",
+     "why": "For `-L` with an invalid type, the old code printed help but returned 0 (success) after printing the version; the new code validates first and returns exit code 2 without printing the version, which is the correct usage-error behavior consistent with the other invalid-argument paths."
+    },
+    "function": "main_inner"
+   }
+  ],
+  "seconds": 35.6,
+  "log": "witness: main_inner: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: main_inner: 12 inputs, 4 differ\nwitness: judged main_inner: intended (For `-L` with an invalid type, the old code printed help but returned 0 (success) after printing the version; the new code validates first and returns exit code 2 without printing the version, which is the correct usage-error behavior consistent with the other invalid-argument paths.)\n"
+ }
+}

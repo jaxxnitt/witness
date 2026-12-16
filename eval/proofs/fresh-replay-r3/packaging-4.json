@@ -1,0 +1,21 @@
+{
+ "case": "packaging-4",
+ "fixed": "189a76d54d64899adbca907c2a3efa5b6befdb28",
+ "truth": [],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 1.5,
+  "log": ""
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 1.5,
+  "log": ""
+ }
+}

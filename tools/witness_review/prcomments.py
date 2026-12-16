@@ -354,7 +354,7 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         ordered += [P.comment_for(ctx, cl) for cl in ai["proven"]]
     if diffs:
         from . import diffexec as D
-        ordered += [D.comment_for(ctx, d) for d in diffs]
+        ordered += [D.comment_for(ctx, d) for d in diffs if (d.get("judge") or {}).get("verdict") != "intended"]
     ordered += cs
     if ai and ai["unproven"]:
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
@@ -381,6 +381,11 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
               for u in ai["unproven"][1:]]
         S += ["- `%s:%s` · %s" % (u.get("file"), u.get("line"), str(u.get("consequence") or u.get("issue"))[:160])
               for u in ai.get("loose") or []]
+    meant = [d for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "intended"]
+    if meant:
+        S.append("\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the "
+                 "point of the change):")
+        S += ["- `%s`: %s" % (d["call"][:120], d["judge"]["why"][:160]) for d in meant]
     if rest:
         S.append("\n**Also worth a look:**")
         S += ["- `%s:%d` %s" % (c["path"], c["line"], c["body"].split("\n")[0][:160]) for c in rest]
@@ -405,6 +410,8 @@ def main(argv):
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--ai", action="store_true", help="have an AI propose bugs; post only those a test proves "
                                                       "(uses your Claude login or ANTHROPIC_API_KEY)")
+    ap.add_argument("--judge", action="store_true", help="with --run: have an AI judge each behaviour change "
+                    "found by running code, a bug or intended; only bugs are posted on the line")
     ap.add_argument("--max-inline", type=int, default=3, help="comments on lines; the rest go in the summary")
     ap.add_argument("--run", action="store_true", help="run changed functions' old and new versions on inputs "
                                                        "taken from the code (no AI; Python; I/O-free code only)")
@@ -423,6 +430,18 @@ def main(argv):
         notes += rnotes
         for m in notes:
             print("witness: %s" % m, file=sys.stderr)
+    if a.judge and ctx.get("facts") is not None and diffs is not None:
+        from . import explore as E
+        more, enotes, _ = E.check(ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")})
+        diffs += more
+        for m in enotes:
+            print("witness: %s" % m, file=sys.stderr)
+    if a.judge and diffs:
+        from . import judge as J
+        J.judge_all(ctx, diffs)
+        for d in diffs:
+            print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),
+                  file=sys.stderr)
     if a.ai and ctx.get("facts") is not None:
         from . import proofs as P
         ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []},

@@ -1,0 +1,74 @@
+"""The north star, PC@0: share of real bugs Witness catches with an execution proof, while it reports zero proven
+bugs on the matching correct changes.
+
+  python eval/proofs/northstar.py fresh-replay [fresh-baseline-opus]
+
+A catch is a behaviour change found by running code (diffexec or replay) on a function the real fix touched, that
+the judge (when there is one) calls a bug. A false alarm is any such finding on the correct change.
+"""
+import glob
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def on(fn, truth):
+    return bool(fn) and (fn in truth or fn.split(".")[-1] in truth)
+
+
+def flagged(side):
+    """Findings from running code that would be posted as bugs."""
+    return [d for d in side.get("diffs") or [] if (d.get("judge") or {}).get("verdict", "bug") == "bug"]
+
+
+def score(dirn):
+    rows = {}
+    for f in sorted(glob.glob(os.path.join(HERE, dirn, "*.json"))):
+        d = json.load(open(f))
+        truth = {t.split("::")[-1] for t in d.get("truth", [])}
+        if d.get("error") or not truth:
+            continue
+        bug, clean = d.get("bug") or {}, d.get("clean") or {}
+        found = [x for x in bug.get("diffs") or [] if on(x["function"], truth)]
+        rows[d["case"]] = {
+            "found": bool(found),                                  # a behaviour change on the bug, judged or not
+            "caught": any(on(x["function"], truth) for x in flagged(bug)),
+            "false": len(flagged(clean)),
+            "clean_found": len(clean.get("diffs") or []),
+            "seconds": (bug.get("seconds") or 0) + (clean.get("seconds") or 0),
+            "judged": [(x["function"], (x.get("judge") or {}).get("verdict")) for x in found],
+            "clean_judged": [(x["function"], (x.get("judge") or {}).get("verdict"), (x.get("judge") or {}).get("why", "")[:120])
+                             for x in clean.get("diffs") or []],
+        }
+    return rows
+
+
+def main():
+    rows = score(sys.argv[1])
+    n = len(rows)
+    caught = sum(r["caught"] for r in rows.values())
+    false = sum(r["false"] for r in rows.values())
+    print("%s: %d bugs" % (sys.argv[1], n))
+    print("  behaviour change found on the bug (before judging): %d" % sum(r["found"] for r in rows.values()))
+    print("  caught (found and judged a bug):                    %d" % caught)
+    print("  false alarms on correct changes:                    %d (changes found there: %d)" % (
+        false, sum(r["clean_found"] for r in rows.values())))
+    print("  PC@0 = %s" % ("%d/%d = %.0f%%" % (caught, n, 100.0 * caught / n) if not false and n else
+                           "not met (%d false alarms); caught %d/%d" % (false, caught, n)))
+    print("  median seconds per bug (both PRs): %.0f" % sorted(r["seconds"] for r in rows.values())[n // 2] if n else "")
+    for k, r in rows.items():
+        print("  %-14s caught=%-5s judged=%s clean=%s" % (k, r["caught"], r["judged"], r["clean_judged"]))
+    if len(sys.argv) > 2:  # which of these does the model alone catch?
+        alone = {}
+        for f in glob.glob(os.path.join(HERE, sys.argv[2], "*.json")):
+            d = json.load(open(f))
+            truth = {t.split("::")[-1] for t in d.get("truth", [])}
+            alone[d["case"]] = any(on(x.get("function"), truth) for x in (d.get("bug") or {}).get("bugs") or [])
+        print("  caught by Witness, missed by %s: %s" % (sys.argv[2], sorted(k for k in rows if rows[k]["caught"] and not alone.get(k))))
+        print("  caught by %s, missed by Witness: %s" % (sys.argv[2], sorted(k for k in rows if alone.get(k) and not rows[k]["caught"])))
+
+
+if __name__ == "__main__":
+    main()

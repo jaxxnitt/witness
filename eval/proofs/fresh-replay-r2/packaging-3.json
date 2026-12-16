@@ -1,0 +1,23 @@
+{
+ "case": "packaging-3",
+ "fixed": "826426fc88773515fab149a5f6bde85761e57fbb",
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 13.6,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests never called the changed functions\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 13.6,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests never called the changed functions\n"
+ }
+}

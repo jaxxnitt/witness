@@ -1,0 +1,41 @@
+{
+ "case": "tomlkit-4",
+ "fixed": "d41d237103c368c28a760bf57ed5b3d5e6b0c504",
+ "truth": [
+  "tomlkit/items.py::AoT.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "**`AoT.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/items.py::AoT.__setitem__::36c9ff6c",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `AoT.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 54.4,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "**`AoT.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/items.py::AoT.__setitem__::36c9ff6c",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `AoT.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 54.6,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\n"
+ }
+}
