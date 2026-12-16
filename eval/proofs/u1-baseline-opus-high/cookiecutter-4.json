@@ -1,0 +1,38 @@
+{
+ "case": "cookiecutter-4",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "cookiecutter/generate.py::generate_files",
+  "cookiecutter/hooks.py::run_hook",
+  "cookiecutter/hooks.py::run_script",
+  "cookiecutter/hooks.py::run_script_with_context"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "cookiecutter/generate.py",
+    "line": 260,
+    "issue": "When the pre_gen_project hook fails, the partially created project_dir is no longer removed (the shutil.rmtree cleanup was dropped), so a stale output directory is left behind and later runs can fail with OutputDirExistsException.",
+    "function": "generate_files"
+   },
+   {
+    "file": "cookiecutter/hooks.py",
+    "line": 72,
+    "issue": "run_script now returns the exit status instead of raising, so a failing post_gen_project hook (whose return value generate_files ignores) is silently treated as success instead of aborting with an error.",
+    "function": "run_script"
+   }
+  ],
+  "cost": 0.061
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "cookiecutter/generate.py",
+    "line": 264,
+    "issue": "When the pre_gen_project hook fails, `shutil.rmtree(project_dir, ignore_errors=True)` deletes the whole output directory, including a pre-existing directory with user content when `overwrite_if_exists=True`, so a failed hook can wipe user files that cookiecutter did not create.",
+    "function": "generate_files"
+   }
+  ],
+  "cost": 0.0535
+ }
+}

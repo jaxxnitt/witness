@@ -1,0 +1,176 @@
+{
+ "case": "youtube-dl-5",
+ "fixed": "7dc2a74e0ac9cfa74cc9de6f586ffd5cc8bac0d9",
+ "truth": [
+  "youtube_dl/utils.py::unified_timestamp"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unified_timestamp` (Witness ran both versions, no AI): for `unified_timestamp: pm_format`, the old code returns `1355592600` and this change returns `tuple['EXC', 'AttributeError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unified_timestamp::diff::00a3266b",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "**`unified_timestamp`**\n\n**Used outside this pull request** by 4 functions. Do they still get what they expect?\n- `youtube_dl/extractor/common.py:860` in `InfoExtractor._json_ld` \u00b7 `'timestamp': unified_timestamp(json_ld.get('uploadDate')),`\n- `youtube_dl/extractor/flipagram.py:96` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(comment.get('created')),`\n- `youtube_dl/extractor/flipagram.py:105` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(flipagram.get('iso8601Created')),`\n- `youtube_dl/extractor/polskieradio.py:68` in `PolskieRadioIE._real_extract` \u00b7 `timestamp = unified_timestamp(self._html_search_regex(`\n- `youtube_dl/extractor/theplatform.py:221` in `ThePlatformIE._extract_mvpd_auth` \u00b7 `token_expires = unified_timestamp(xml_text(authn_token, 'simpleTokenExpires').replace('_GMT', ''))`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unified_timestamp::7c89baa0",
+    "risk": 54
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "unified_timestamp: pm_format",
+    "before": [
+     "returns",
+     "1355592600"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'AttributeError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unified_timestamp\n\n\ndef _wrap(*args, **kwargs):\n    try:\n        return unified_timestamp(*args, **kwargs)\n    except Exception as e:\n        return ('EXC', type(e).__name__)\n\n\nCASES = [\n    (\"none\", lambda: _wrap(None)),\n    (\"iso_basic\", lambda: _wrap('2014-03-15 12:30:45')),\n    (\"pm_format\", lambda: _wrap('December 15, 2012 5:30 PM')),\n    (\"am_format\", lambda: _wrap('December 15, 2012 5:30 AM')),\n    (\"rfc2822\", lambda: _wrap('Sat, 15 Dec 2012 17:30:45 +0100')),\n    (\"rfc2822_gmt\", lambda: _wrap('Tue, 03 Jan 2012 08:00:00 GMT')),\n    (\"rfc2822_pm\", lambda: _wrap('Tue, 03 Jan 2012 08:00:00 PM +0000')),\n    (\"rfc2822_neg_tz\", lambda: _wrap('Mon, 01 Jan 2018 10:00:00 -0500')),\n    (\"iso_z\", lambda: _wrap('2012-12-15T17:30:45Z')),\n    (\"iso_offset\", lambda: _wrap('2012-12-15T17:30:45+02:00')),\n    (\"garbage\", lambda: _wrap('not a date')),\n    (\"empty\", lambda: _wrap('')),\n    (\"day_first_false\", lambda: _wrap('02/03/2014', day_first=False)),\n    (\"day_first_true\", lambda: _wrap('02/03/2014', day_first=True)),\n    (\"rfc2822_no_tz\", lambda: _wrap('Sat, 15 Dec 2012 17:30:45')),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "unified_timestamp: pm_format",
+      [
+       "returns",
+       "1355592600"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'AttributeError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_timestamp: am_format",
+      [
+       "returns",
+       "1355549400"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'AttributeError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_timestamp: rfc2822",
+      [
+       "returns",
+       "1355592645"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'AttributeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe showed that email.utils.parsedate_tz returns a plain tuple with no timetuple attribute, so the new `timetuple.timetuple()` raises AttributeError on inputs like 'Sat, 15 Dec 2012 17:30:45 +0100', which the old code parsed to 1355592645; the new fallback also drops the PM offset.",
+     "checked": true
+    },
+    "function": "unified_timestamp"
+   }
+  ],
+  "seconds": 268.1,
+  "log": "witness: replay: unified_timestamp: 13 recorded calls\nwitness: explore: unified_timestamp: 15 inputs, 7 differ\nwitness: judged unified_timestamp: bug (The probe showed that email.utils.parsedate_tz returns a plain tuple with no timetuple attribute, so the new `timetuple.timetuple()` raises AttributeError on inputs like 'Sat, 15 Dec 2012 17:30:45 +0100', which the old code parsed to 1355592645; the new fallback also drops the PM offset.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "**`unified_timestamp`**\n\n**Used outside this pull request** by 4 functions. Do they still get what they expect?\n- `youtube_dl/extractor/common.py:860` in `InfoExtractor._json_ld` \u00b7 `'timestamp': unified_timestamp(json_ld.get('uploadDate')),`\n- `youtube_dl/extractor/flipagram.py:96` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(comment.get('created')),`\n- `youtube_dl/extractor/flipagram.py:105` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(flipagram.get('iso8601Created')),`\n- `youtube_dl/extractor/polskieradio.py:68` in `PolskieRadioIE._real_extract` \u00b7 `timestamp = unified_timestamp(self._html_search_regex(`\n- `youtube_dl/extractor/theplatform.py:221` in `ThePlatformIE._extract_mvpd_auth` \u00b7 `token_expires = unified_timestamp(xml_text(authn_token, 'simpleTokenExpires').replace('_GMT', ''))`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unified_timestamp::7c89baa0",
+    "risk": 54
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `unified_timestamp: rfc2822`: The old fallback called `.timetuple()` on the tuple returned by `email.utils.parsedate_tz`, which always raised AttributeError; the new code passes the tuple st",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "unified_timestamp: rfc2822",
+    "before": [
+     "raises",
+     "AttributeError: 'tuple' object has no attribute 'timetuple'"
+    ],
+    "after": [
+     "returns",
+     "1268562030"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unified_timestamp\n\nCASES = [\n    (\"none\", lambda: unified_timestamp(None)),\n    (\"iso_basic\", lambda: unified_timestamp('2014-03-14T12:30:00Z')),\n    (\"pm_strptime\", lambda: unified_timestamp('December 15, 2017 at 7:49 pm')),\n    (\"am_strptime\", lambda: unified_timestamp('December 15, 2017 at 7:49 am')),\n    (\"pm_slash\", lambda: unified_timestamp('12/31/2017 06:30 PM')),\n    (\"rfc2822\", lambda: unified_timestamp('Sun, 14 Mar 2010 10:20:30 +0100')),\n    (\"rfc2822_pm_text\", lambda: unified_timestamp('Tue, 14 Mar 2017 10:20:30 PM')),\n    (\"rfc2822_pm_tz\", lambda: unified_timestamp('Wed, 15 Mar 2017 08:00:00 PM +0200')),\n    (\"rfc2822_gmt\", lambda: unified_timestamp('Mon, 01 Jan 2018 00:00:00 GMT')),\n    (\"rfc2822_am\", lambda: unified_timestamp('Mon, 01 Jan 2018 09:15:00 AM +0000')),\n    (\"garbage\", lambda: unified_timestamp('not a date')),\n    (\"empty\", lambda: unified_timestamp('')),\n    (\"day_first_false\", lambda: unified_timestamp('01/02/2018 03:04 PM', day_first=False)),\n    (\"pm_noon\", lambda: unified_timestamp('Thu, 04 Jan 2018 12:00:00 PM')),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "unified_timestamp: rfc2822",
+      [
+       "raises",
+       "AttributeError: 'tuple' object has no attribute 'timetuple'"
+      ],
+      [
+       "returns",
+       "1268562030"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_timestamp: rfc2822_pm_text",
+      [
+       "raises",
+       "AttributeError: 'tuple' object has no attribute 'timetuple'"
+      ],
+      [
+       "returns",
+       "1489530030"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_timestamp: rfc2822_pm_tz",
+      [
+       "raises",
+       "AttributeError: 'tuple' object has no attribute 'timetuple'"
+      ],
+      [
+       "returns",
+       "1489608000"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old fallback called `.timetuple()` on the tuple returned by `email.utils.parsedate_tz`, which always raised AttributeError; the new code passes the tuple straight to `calendar.timegm` and adds the PM offset, so RFC 2822 dates now return a timestamp instead of crashing."
+    },
+    "function": "unified_timestamp"
+   }
+  ],
+  "seconds": 251.6,
+  "log": "witness: replay: unified_timestamp: 13 recorded calls\nwitness: explore: unified_timestamp: 14 inputs, 6 differ\nwitness: judged unified_timestamp: intended (The old fallback called `.timetuple()` on the tuple returned by `email.utils.parsedate_tz`, which always raised AttributeError; the new code passes the tuple straight to `calendar.timegm` and adds the PM offset, so RFC 2822 dates now return a timestamp instead of crashing.)\n"
+ }
+}

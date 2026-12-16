@@ -33,7 +33,15 @@ _YTDL7 = ("youtube-dl's fix d01949dc8 breaks a double-quoted JS string with an e
           "after it. Upstream repaired it in bd1e48444 (2016-03-13).")
 _YTDL9 = ("youtube-dl's fix cf2ac6d makes a '/' choice followed by ',' crash with AttributeError on None.type "
           "(worked before). That commit is BugsInPy youtube-dl-8's buggy commit; upstream fixed it next in f5f4a27.")
+_TQDM9 = ("tqdm's fix d877c1d makes `if self.iterable` take the iterable's truth value, so array-likes whose bool "
+          "raises (numpy arrays) crash in len() and iteration; worked before. Upstream fixed it in bb53160 "
+          "(2016-06-26, 'Merge branch numpy').")
+_YTDL19 = ("youtube-dl's fix expands environment variables before %-formatting, so an env var holding a path with '%' "
+           "(e.g. /data/100%done) crashes prepare_filename with TypeError; worked before. Still crashes on youtube-dl "
+           "master 41b856099 (2026-11-28).")
 AUDITED.update({
+    ("tqdm-9", "tqdm.__len__"): _TQDM9,
+    ("youtube-dl-19", "YoutubeDL.prepare_filename"): _YTDL19,
     ("youtube-dl-7", "js_to_json"): _YTDL7,
     ("youtube-dl-7", "js_to_json.fix_kv"): _YTDL7,
     ("youtube-dl-9", "YoutubeDL.build_format_selector"): _YTDL9,

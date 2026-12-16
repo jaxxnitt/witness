@@ -1,0 +1,150 @@
+{
+ "case": "tqdm-6",
+ "fixed": "6dad2e89019317e875c46d5a3a82a811ad6de2f9",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__len__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `tqdm.__len__` (Witness ran both versions, no AI): for `tqdm.__len__: generator_disabled`, the old code returns `tuple['exc', 'TypeError']` and this change returns `tuple['exc', 'AttributeError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::diff::68b29f79",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "tqdm.__len__: generator_disabled",
+    "before": [
+     "returns",
+     "tuple['exc', 'TypeError']"
+    ],
+    "after": [
+     "returns",
+     "tuple['exc', 'AttributeError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from tqdm import tqdm\nimport io\n\n\ndef _gen(n):\n    for i in range(n):\n        yield i\n\n\nclass Shaped:\n    def __init__(self, shape):\n        self.shape = shape\n\n    def __iter__(self):\n        return iter(range(3))\n\n\nclass WithLen:\n    def __len__(self):\n        return 7\n\n    def __iter__(self):\n        return iter(range(7))\n\n\ndef _mk(iterable=None, **kw):\n    return tqdm(iterable, file=io.StringIO(), disable=kw.pop(\"disable\", False), **kw)\n\n\ndef c_list():\n    t = _mk([1, 2, 3])\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_empty_list():\n    t = _mk([])\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_range():\n    t = _mk(range(10))\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_generator_no_total():\n    t = _mk(_gen(5))\n    try:\n        r = len(t)\n    except Exception as e:\n        r = (\"exc\", type(e).__name__)\n    t.close()\n    return r\n\n\ndef c_generator_total():\n    t = _mk(_gen(5), total=5)\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_none_iterable_total():\n    t = _mk(None, total=42)\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_none_iterable_no_total():\n    t = _mk(None)\n    try:\n        r = len(t)\n    except Exception as e:\n        r = (\"exc\", type(e).__name__)\n    t.close()\n    return r\n\n\ndef c_shape():\n    t = _mk(Shaped((4, 2)))\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_custom_len():\n    t = _mk(WithLen())\n    r = len(t)\n    t.close()\n    return r\n\n\ndef c_generator_disabled():\n    t = _mk(_gen(3), disable=True)\n    try:\n        r = len(t)\n    except Exception as e:\n        r = (\"exc\", type(e).__name__)\n    return r\n\n\ndef c_generator_total_zero():\n    t = _mk(_gen(3), total=0)\n    try:\n        r = len(t)\n    except Exception as e:\n        r = (\"exc\", type(e).__name__)\n    t.close()\n    return r\n\n\ndef c_list_total_override():\n    t = _mk([1, 2], total=99)\n    r = len(t)\n    t.close()\n    return r\n\n\nCASES = [\n    (\"list\", c_list),\n    (\"empty_list\", c_empty_list),\n    (\"range\", c_range),\n    (\"generator_no_total\", c_generator_no_total),\n    (\"generator_total\", c_generator_total),\n    (\"none_iterable_total\", c_none_iterable_total),\n    (\"none_iterable_no_total\", c_none_iterable_no_total),\n    (\"shape\", c_shape),\n    (\"custom_len\", c_custom_len),\n    (\"generator_disabled\", c_generator_disabled),\n    (\"generator_total_zero\", c_generator_total_zero),\n    (\"list_total_override\", c_list_total_override),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "tqdm.__len__: generator_disabled",
+      [
+       "returns",
+       "tuple['exc', 'TypeError']"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'AttributeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On a disabled tqdm wrapping a generator (no `total` attribute set), the old code returned None from len() (TypeError, catchable) and list(t) gave [1], while the new code raises AttributeError from len() and even list(t) crashes with AttributeError, so the getattr guard was deliberate and its removal",
+     "checked": true
+    },
+    "function": "tqdm.__len__"
+   }
+  ],
+  "seconds": 48.6,
+  "log": "witness: __len__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: tqdm.__len__: 12 inputs, 1 differ\nwitness: judged tqdm.__len__: bug (On a disabled tqdm wrapping a generator (no `total` attribute set), the old code returned None from len() (TypeError, catchable) and list(t) gave [1], while the new code raises AttributeError from len() and even list(t) crashes with AttributeError, so the getattr guard was deliberate and its removal)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `tqdm.__len__: generator_no_total`: The only edit swaps `self.total` for `getattr(self, \"total\", None)` in the fallback branch, so a tqdm object with no `total` attribute (e.g. a generator iterabl\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "tqdm.__len__: generator_no_total",
+    "before": [
+     "returns",
+     "tuple['err', 'AttributeError']"
+    ],
+    "after": [
+     "returns",
+     "tuple['len', None]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from tqdm import tqdm\n\n\nclass NoLen:\n    def __iter__(self):\n        return iter([1, 2, 3])\n\n\nclass WithShape:\n    shape = (7, 3)\n\n    def __iter__(self):\n        return iter([])\n\n\nclass ShapeAndLen:\n    shape = (4,)\n\n    def __len__(self):\n        return 9\n\n    def __iter__(self):\n        return iter([])\n\n\ndef gen():\n    for i in range(3):\n        yield i\n\n\ndef _mk(iterable, **kw):\n    kw.setdefault(\"disable\", True)\n    return tqdm(iterable, **kw)\n\n\ndef c_list():\n    return len(_mk([1, 2, 3, 4]))\n\n\ndef c_empty_list():\n    return len(_mk([]))\n\n\ndef c_range():\n    return len(_mk(range(10)))\n\n\ndef c_total_only():\n    return len(_mk(None, total=5))\n\n\ndef c_total_none_no_iter():\n    t = _mk(None)\n    return t.__len__()\n\n\ndef c_generator_no_total():\n    t = _mk(gen())\n    try:\n        return (\"len\", t.__len__())\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n\n\ndef c_generator_with_total():\n    t = _mk(gen(), total=42)\n    return t.__len__()\n\n\ndef c_nolen_obj_total():\n    t = _mk(NoLen(), total=11)\n    return t.__len__()\n\n\ndef c_nolen_obj_no_total():\n    t = _mk(NoLen())\n    try:\n        return (\"len\", t.__len__())\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n\n\ndef c_shape():\n    return len(_mk(WithShape()))\n\n\ndef c_shape_and_len():\n    return len(_mk(ShapeAndLen()))\n\n\ndef c_total_deleted():\n    t = _mk(NoLen(), total=3)\n    try:\n        del t.total\n    except Exception:\n        pass\n    try:\n        return (\"len\", t.__len__())\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n\n\ndef c_total_zero():\n    return _mk(gen(), total=0).__len__()\n\n\nCASES = [\n    (\"list\", c_list),\n    (\"empty_list\", c_empty_list),\n    (\"range\", c_range),\n    (\"total_only\", c_total_only),\n    (\"total_none_no_iter\", c_total_none_no_iter),\n    (\"generator_no_total\", c_generator_no_total),\n    (\"generator_with_total\", c_generator_with_total),\n    (\"nolen_obj_total\", c_nolen_obj_total),\n    (\"nolen_obj_no_total\", c_nolen_obj_no_total),\n    (\"shape\", c_shape),\n    (\"shape_and_len\", c_shape_and_len),\n    (\"total_deleted\", c_total_deleted),\n    (\"total_zero\", c_total_zero),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "tqdm.__len__: generator_no_total",
+      [
+       "returns",
+       "tuple['err', 'AttributeError']"
+      ],
+      [
+       "returns",
+       "tuple['len', None]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.__len__: nolen_obj_no_total",
+      [
+       "returns",
+       "tuple['err', 'AttributeError']"
+      ],
+      [
+       "returns",
+       "tuple['len', None]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.__len__: total_deleted",
+      [
+       "returns",
+       "tuple['err', 'AttributeError']"
+      ],
+      [
+       "returns",
+       "tuple['len', None]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The only edit swaps `self.total` for `getattr(self, \"total\", None)` in the fallback branch, so a tqdm object with no `total` attribute (e.g. a generator iterable with total deleted or not yet set) returns None instead of raising AttributeError; this is a deliberate defensive guard, and inputs with a"
+    },
+    "function": "tqdm.__len__"
+   }
+  ],
+  "seconds": 33.8,
+  "log": "witness: __len__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: tqdm.__len__: 13 inputs, 6 differ\nwitness: judged tqdm.__len__: intended (The only edit swaps `self.total` for `getattr(self, \"total\", None)` in the fallback branch, so a tqdm object with no `total` attribute (e.g. a generator iterable with total deleted or not yet set) returns None instead of raising AttributeError; this is a deliberate defensive guard, and inputs with a)\n"
+ }
+}

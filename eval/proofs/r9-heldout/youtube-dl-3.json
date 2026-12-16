@@ -1,0 +1,176 @@
+{
+ "case": "youtube-dl-3",
+ "fixed": "95f3f7c20a05e7ac490e768b8470b20538ef8581",
+ "truth": [
+  "youtube_dl/utils.py::unescapeHTML"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unescapeHTML` (Witness ran both versions, no AI): for `unescapeHTML: double_amp_then_entity`, the old code returns `'&&'` and this change returns `'&&amp;'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unescapeHTML::diff::9088c73b",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "**`unescapeHTML`**\n\n**Used outside this pull request** by 62 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobepass.py:1523` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authn_token = unescapeHTML(xml_text(session, 'authnToken'))`\n- `youtube_dl/extractor/adobepass.py:1546` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authz_token = unescapeHTML(xml_text(authorize, 'authzToken'))`\n- `youtube_dl/extractor/adobepass.py:1388` in `AdobePassIE._extract_mvpd_auth.extract_redirect_url` \u00b7 `redirect_url = compat_urlparse.urljoin(url, unescapeHTML(redirect_url))`\n- `youtube_dl/extractor/aenetworks.py:217` in `HistoryTopicIE._real_extract` \u00b7 `release_url = unescapeHTML(release_url)`\n- `youtube_dl/extractor/atvat.py:30` in `ATVAtIE._real_extract` \u00b7 `video_data = self._parse_json(unescapeHTML(self._search_regex(`\n- \u2026 and 73 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unescapeHTML::5f44fe16",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "unescapeHTML: double_amp_then_entity",
+    "before": [
+     "returns",
+     "'&&'"
+    ],
+    "after": [
+     "returns",
+     "'&&amp;'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unescapeHTML\n\nCASES = [\n    (\"none\", lambda: unescapeHTML(None)),\n    (\"empty\", lambda: unescapeHTML('')),\n    (\"plain\", lambda: unescapeHTML('hello world')),\n    (\"simple_entity\", lambda: unescapeHTML('&amp;')),\n    (\"double_amp_then_entity\", lambda: unescapeHTML('&&amp;')),\n    (\"amp_text_amp_entity\", lambda: unescapeHTML('a & b &amp; c')),\n    (\"amp_space_then_entity\", lambda: unescapeHTML('&a &lt; b')),\n    (\"numeric_entity\", lambda: unescapeHTML('&#39;x&#x41;')),\n    (\"url_query_amp\", lambda: unescapeHTML('http://x.com/?a=1&b=2&amp;c=3')),\n    (\"no_semicolon\", lambda: unescapeHTML('a&b')),\n    (\"unknown_entity\", lambda: unescapeHTML('&foo;bar')),\n    (\"amp_amp_semicolon\", lambda: unescapeHTML('&&;')),\n    (\"multiple_amps_before_entity\", lambda: unescapeHTML('x&y&z&quot;w')),\n    (\"unicode_entity\", lambda: unescapeHTML('&eacute;&&gt;')),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "unescapeHTML: double_amp_then_entity",
+      [
+       "returns",
+       "'&&'"
+      ],
+      [
+       "returns",
+       "'&&amp;'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unescapeHTML: amp_text_amp_entity",
+      [
+       "returns",
+       "'a & b & c'"
+      ],
+      [
+       "returns",
+       "'a & b &amp; c'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unescapeHTML: amp_space_then_entity",
+      [
+       "returns",
+       "'&a < b'"
+      ],
+      [
+       "returns",
+       "'&a &lt; b'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Python's reference html.unescape agrees with the old output on all probed inputs (e.g. '&a &lt; b' -> '&a < b', 'a & b &amp; c' -> 'a & b & c'), whereas the new regex spans from a stray '&' to the next ';' and leaves valid entities like '&lt;', '&amp;', '&quot;' undecoded.",
+     "checked": true
+    },
+    "function": "unescapeHTML"
+   }
+  ],
+  "seconds": 315.5,
+  "log": "witness: replay: unescapeHTML: 24 recorded calls\nwitness: explore: unescapeHTML: 14 inputs, 6 differ\nwitness: judged unescapeHTML: bug (Python's reference html.unescape agrees with the old output on all probed inputs (e.g. '&a &lt; b' -> '&a < b', 'a & b &amp; c' -> 'a & b & c'), whereas the new regex spans from a stray '&' to the next ';' and leaves valid entities like '&lt;', '&amp;', '&quot;' undecoded.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "**`unescapeHTML`**\n\n**Used outside this pull request** by 62 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobepass.py:1523` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authn_token = unescapeHTML(xml_text(session, 'authnToken'))`\n- `youtube_dl/extractor/adobepass.py:1546` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authz_token = unescapeHTML(xml_text(authorize, 'authzToken'))`\n- `youtube_dl/extractor/adobepass.py:1388` in `AdobePassIE._extract_mvpd_auth.extract_redirect_url` \u00b7 `redirect_url = compat_urlparse.urljoin(url, unescapeHTML(redirect_url))`\n- `youtube_dl/extractor/aenetworks.py:217` in `HistoryTopicIE._real_extract` \u00b7 `release_url = unescapeHTML(release_url)`\n- `youtube_dl/extractor/atvat.py:30` in `ATVAtIE._real_extract` \u00b7 `video_data = self._parse_json(unescapeHTML(self._search_regex(`\n- \u2026 and 73 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unescapeHTML::5f44fe16",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `unescapeHTML: double_amp_then_entity`: The old regex `&([^;]+;)` let a match start at a bare '&' and run across a later '&', so the whole span (e.g. '&&amp;') was passed to _htmlentity_transform as o",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "unescapeHTML: double_amp_then_entity",
+    "before": [
+     "returns",
+     "'&&amp;'"
+    ],
+    "after": [
+     "returns",
+     "'&&'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unescapeHTML\n\n\ndef _mk(s):\n    def f():\n        return unescapeHTML(s)\n    return f\n\n\nCASES = [\n    (\"none\", lambda: unescapeHTML(None)),\n    (\"empty\", _mk(u'')),\n    (\"simple_amp\", _mk(u'a &amp; b')),\n    (\"double_amp_then_entity\", _mk(u'&&amp;')),\n    (\"amp_text_amp_entity\", _mk(u'&foo &amp; bar')),\n    (\"unterminated_amp\", _mk(u'a & b')),\n    (\"amp_then_semicolon_only\", _mk(u'&;')),\n    (\"numeric_entity\", _mk(u'&#39;x&#x41;')),\n    (\"amp_amp_numeric\", _mk(u'&&#39;')),\n    (\"url_params\", _mk(u'http://a/b?x=1&y=2&amp;z=3')),\n    (\"url_params_semicolon\", _mk(u'http://a/b?x=1&y=2;z=3')),\n    (\"unknown_entity\", _mk(u'&nosuchentity; ok')),\n    (\"multi_amp_before_entity\", _mk(u'a&b&c&lt;d')),\n    (\"unicode\", _mk(u'caf\\u00e9 &eacute; &quot;hi&quot;')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "unescapeHTML: double_amp_then_entity",
+      [
+       "returns",
+       "'&&amp;'"
+      ],
+      [
+       "returns",
+       "'&&'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unescapeHTML: amp_text_amp_entity",
+      [
+       "returns",
+       "'&foo &amp; bar'"
+      ],
+      [
+       "returns",
+       "'&foo & bar'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unescapeHTML: amp_amp_numeric",
+      [
+       "returns",
+       "'&&#39;'"
+      ],
+      [
+       "returns",
+       "\"&'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old regex `&([^;]+;)` let a match start at a bare '&' and run across a later '&', so the whole span (e.g. '&&amp;') was passed to _htmlentity_transform as one unrecognized entity and left unescaped; the new `[^&;]` stops the match at the next '&', so the real entity is decoded ('&amp;'\u2192'&', '&#3"
+    },
+    "function": "unescapeHTML"
+   }
+  ],
+  "seconds": 310.4,
+  "log": "witness: replay: unescapeHTML: 24 recorded calls\nwitness: explore: unescapeHTML: 14 inputs, 5 differ\nwitness: judged unescapeHTML: intended (The old regex `&([^;]+;)` let a match start at a bare '&' and run across a later '&', so the whole span (e.g. '&&amp;') was passed to _htmlentity_transform as one unrecognized entity and left unescaped; the new `[^&;]` stops the match at the next '&', so the real entity is decoded ('&amp;'\u2192'&', '&#3)\n"
+ }
+}
