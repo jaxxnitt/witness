@@ -28,6 +28,17 @@ AUDITED = {
         "\\n[a.e]\\nq = 4', then a = doc['a']; del a['b']['c']; del a['e'] raises IndexError. Still raises on tomlkit "
         "master cb9cb4c (2026-12-04); before the fix it worked.",
 }
+_YTDL7 = ("youtube-dl's fix d01949dc8 breaks a double-quoted JS string with an escaped backslash before a quote: "
+          "json.loads(js_to_json('{\"a\": \"a\\\\\\\\\\'\"}')) parses before the fix and raises 'Invalid \\\\escape' "
+          "after it. Upstream repaired it in bd1e48444 (2016-03-13).")
+_YTDL9 = ("youtube-dl's fix cf2ac6d makes a '/' choice followed by ',' crash with AttributeError on None.type "
+          "(worked before). That commit is BugsInPy youtube-dl-8's buggy commit; upstream fixed it next in f5f4a27.")
+AUDITED.update({
+    ("youtube-dl-7", "js_to_json"): _YTDL7,
+    ("youtube-dl-7", "js_to_json.fix_kv"): _YTDL7,
+    ("youtube-dl-9", "YoutubeDL.build_format_selector"): _YTDL9,
+    ("youtube-dl-9", "YoutubeDL.build_format_selector._parse_format_selection"): _YTDL9,
+})
 
 
 def flagged(side):
