@@ -1,0 +1,152 @@
+{
+ "case": "packaging-2",
+ "fixed": "2d873eb6002021a8c007c933fbdab58b37a5079b",
+ "truth": [
+  "src/packaging/metadata.py::RFC822Policy.header_store_parse",
+  "src/packaging/metadata.py::_Validator._process_summary"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `RFC822Policy.header_store_parse` (Witness ran both versions, no AI): for `RFC822Policy.header_store_parse: crlf`, the old code returns `tuple['Description', 'a\\n             b']` and this change returns `tuple['Description', 'a\\r\\n             b']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::diff::5dcb5684",
+    "risk": 8000
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 644,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `_Validator._process_summary` (Witness ran both versions, no AI): for `_Validator._process_summary: carriage_return`, the old code returns `tuple['group', 'ExceptionGroup', list[tuple['InvalidMetadata', \"'summary' must be a single line\"]]]` and this change returns `tuple['ok', 'a\\rb']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 16 inputs taken from the code; this is the first that differs.",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::diff::56e92037",
+    "risk": 8000
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 644,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_process_summary(value)`: `if _LINE_BOUNDARY_RE.search(value) \u2192 throw an error`. Is it no longer needed, or handled elsewhere?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::d3a4fab4",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `src/packaging/metadata.py:323` **`RFC822Policy.header_store_parse`**\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "RFC822Policy.header_store_parse: crlf",
+    "before": [
+     "returns",
+     "tuple['Description', 'a\\n             b']"
+    ],
+    "after": [
+     "returns",
+     "tuple['Description', 'a\\r\\n             b']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import email.message\nimport email.policy\nfrom packaging import metadata\n\n\ndef _direct(name, value):\n    p = metadata.RFC822Policy()\n    return p.header_store_parse(name, value)\n\n\ndef _safe(fn):\n    try:\n        return fn()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e))\n\n\ndef _msg(name, value):\n    m = email.message.EmailMessage(policy=metadata.RFC822Policy())\n    m[name] = value\n    return m.as_string()\n\n\nCASES = [\n    (\"empty\", lambda: _safe(lambda: _direct(\"Name\", \"\"))),\n    (\"no_newline\", lambda: _safe(lambda: _direct(\"Name\", \"plain value\"))),\n    (\"single_lf\", lambda: _safe(lambda: _direct(\"Description\", \"a\\nb\"))),\n    (\"multi_lf\", lambda: _safe(lambda: _direct(\"Description\", \"a\\n\\nb\\n\"))),\n    (\"crlf\", lambda: _safe(lambda: _direct(\"Description\", \"a\\r\\nb\"))),\n    (\"cr_only\", lambda: _safe(lambda: _direct(\"Description\", \"a\\rb\"))),\n    (\"vertical_tab_formfeed\", lambda: _safe(lambda: _direct(\"Description\", \"a\\x0bb\\x0cc\"))),\n    (\"file_group_separators\", lambda: _safe(lambda: _direct(\"Description\", \"a\\x1cb\\x1dc\\x1ed\"))),\n    (\"nel_and_line_sep\", lambda: _safe(lambda: _direct(\"Description\", \"a\\x85b\\u2028c\\u2029d\"))),\n    (\"empty_name\", lambda: _safe(lambda: _direct(\"\", \"a\\nb\"))),\n    (\"serialize_lf\", lambda: _safe(lambda: _msg(\"Description\", \"line1\\nline2\\nline3\"))),\n    (\"serialize_crlf\", lambda: _safe(lambda: _msg(\"Description\", \"line1\\r\\nline2\"))),\n    (\"serialize_unicode_sep\", lambda: _safe(lambda: _msg(\"Summary\", \"x\\u2028y\\x0bz\"))),\n    (\"serialize_cr\", lambda: _safe(lambda: _msg(\"Summary\", \"x\\ry\"))),\n]\n",
+    "differing": 7,
+    "judge": {
+     "verdict": "bug",
+     "why": "Replacing the line-boundary regex with a plain '\\n' replace means '\\r', '\\r\\n' and other boundaries are no longer normalised, so a lone '\\r' in a value would not get continuation indentation and could allow header injection. This input now keeps a raw '\\r\\n' where the old code produced a clean '\\n'."
+    },
+    "function": "RFC822Policy.header_store_parse"
+   },
+   {
+    "call": "_Validator._process_summary: carriage_return",
+    "before": [
+     "returns",
+     "tuple['group', 'ExceptionGroup', list[tuple['InvalidMetadata', \"'summary' must be a single line\"]]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', 'a\\rb']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 16,
+    "by": "explore",
+    "code": "from packaging import metadata\n\n\ndef _run(summary, validate=True):\n    raw = {\"metadata_version\": \"2.1\", \"name\": \"pkg\", \"version\": \"1.0\", \"summary\": summary}\n    try:\n        m = metadata.Metadata.from_raw(raw, validate=validate)\n    except BaseException as e:\n        excs = getattr(e, \"exceptions\", None)\n        if excs is not None:\n            return (\"group\", type(e).__name__, [(type(x).__name__, str(x)) for x in excs])\n        return (\"err\", type(e).__name__, str(e))\n    return (\"ok\", m.summary)\n\n\ndef _email(summary):\n    data = \"Metadata-Version: 2.1\\nName: pkg\\nVersion: 1.0\\nSummary: \" + summary + \"\\n\"\n    try:\n        m = metadata.Metadata.from_email(data, validate=True)\n    except BaseException as e:\n        excs = getattr(e, \"exceptions\", None)\n        if excs is not None:\n            return (\"group\", [(type(x).__name__, str(x)) for x in excs])\n        return (\"err\", type(e).__name__, str(e))\n    return (\"ok\", m.summary)\n\n\nCASES = [\n    (\"plain\", lambda: _run(\"A simple summary\")),\n    (\"empty\", lambda: _run(\"\")),\n    (\"newline\", lambda: _run(\"line1\\nline2\")),\n    (\"trailing_newline\", lambda: _run(\"line\\n\")),\n    (\"only_newline\", lambda: _run(\"\\n\")),\n    (\"carriage_return\", lambda: _run(\"a\\rb\")),\n    (\"crlf\", lambda: _run(\"a\\r\\nb\")),\n    (\"vertical_tab\", lambda: _run(\"a\\x0bb\")),\n    (\"form_feed\", lambda: _run(\"a\\x0cb\")),\n    (\"file_separator\", lambda: _run(\"a\\x1cb\")),\n    (\"next_line\", lambda: _run(\"a\\x85b\")),\n    (\"line_separator\", lambda: _run(\"a\\u2028b\")),\n    (\"paragraph_separator\", lambda: _run(\"a\\u2029b\")),\n    (\"unicode_ok\", lambda: _run(\"caf\\u00e9 \\u2603 tab\\there\")),\n    (\"no_validate_cr\", lambda: _run(\"a\\rb\", validate=False)),\n    (\"email_simple\", lambda: _email(\"Hello world\")),\n]\n",
+    "differing": 8,
+    "judge": {
+     "verdict": "bug",
+     "why": "A summary containing '\\r' is a line break, but the new check only looks for '\\n', so 'a\\rb' is accepted where the old code correctly raised 'must be a single line'."
+    },
+    "function": "_Validator._process_summary"
+   }
+  ],
+  "seconds": 47.8,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: replay: RFC822Policy.header_store_parse: 40 recorded calls\nwitness: replay: _Validator._process_summary: 3 recorded calls\nwitness: explore: RFC822Policy.header_store_parse: 14 inputs, 7 differ\nwitness: explore: _Validator._process_summary: 16 inputs, 8 differ\nwitness: judged RFC822Policy.header_store_parse: bug (Replacing the line-boundary regex with a plain '\\n' replace means '\\r', '\\r\\n' and other boundaries are no longer normalised, so a lone '\\r' in a value would not get continuation indentation and could allow header injection. This input now keeps a raw '\\r\\n' where the old code produced a clean '\\n'.)\nwitness: judged _Validator._process_summary: bug (A summary containing '\\r' is a line break, but the new check only looks for '\\n', so 'a\\rb' is accepted where the old code correctly raised 'must be a single line'.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 651,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_process_summary(value)`: `if \"\\n\" in value \u2192 throw an error`. Is it no longer needed, or handled elsewhere?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::f0b64c3c",
+    "risk": 120
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 330,
+    "side": "RIGHT",
+    "body": "**`RFC822Policy.header_store_parse`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::b0c19ae0",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `RFC822Policy.header_store_parse: crlf`: Header folding now treats \\r\\n and other line boundaries as a single break, so a bare CR in a value can no longer sneak through into the output and enable heade\n- `_Validator._process_summary: cr`: A summary containing a bare CR is a multi-line value that could break out of the header when serialized, so rejecting it as 'must be a single line' matches the \n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "RFC822Policy.header_store_parse: crlf",
+    "before": [
+     "returns",
+     "tuple['Name', 'a\\r\\n      b']"
+    ],
+    "after": [
+     "returns",
+     "tuple['Name', 'a\\n      b']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from packaging import metadata\n\ndef _p():\n    return metadata.RFC822Policy()\n\ndef _call(name, value):\n    return _p().header_store_parse(name, value)\n\ndef _email(text):\n    raw, unparsed = metadata.parse_email(text)\n    return (dict(raw), dict(unparsed))\n\ndef _emit(desc):\n    # serialize via Metadata-like raw -> email message if available\n    from email.message import EmailMessage\n    msg = EmailMessage(policy=_p())\n    msg[\"Description\"] = desc\n    return msg.as_string()\n\nCASES = [\n    (\"plain\", lambda: _call(\"Name\", \"value\")),\n    (\"empty\", lambda: _call(\"Name\", \"\")),\n    (\"newline\", lambda: _call(\"Name\", \"a\\nb\")),\n    (\"trailing_newline\", lambda: _call(\"Name\", \"a\\n\")),\n    (\"crlf\", lambda: _call(\"Name\", \"a\\r\\nb\")),\n    (\"cr_only\", lambda: _call(\"Name\", \"a\\rb\")),\n    (\"multi_newlines\", lambda: _call(\"Summary\", \"a\\n\\nb\\nc\")),\n    (\"form_feed\", lambda: _call(\"Name\", \"a\\x0cb\")),\n    (\"vertical_tab\", lambda: _call(\"Name\", \"a\\x0bb\")),\n    (\"file_sep\", lambda: _call(\"Name\", \"a\\x1cb\\x1dc\\x1ed\")),\n    (\"next_line\", lambda: _call(\"Name\", \"a\\x85b\")),\n    (\"line_sep\", lambda: _call(\"Name\", \"a\\u2028b\\u2029c\")),\n    (\"emit_multiline\", lambda: _emit(\"line1\\nline2\\nline3\")),\n    (\"emit_crlf\", lambda: _emit(\"line1\\r\\nline2\")),\n]\n",
+    "differing": 7,
+    "judge": {
+     "verdict": "intended",
+     "why": "Header folding now treats \\r\\n and other line boundaries as a single break, so a bare CR in a value can no longer sneak through into the output and enable header injection; the old output kept a stray \\r before the newline."
+    },
+    "function": "RFC822Policy.header_store_parse"
+   },
+   {
+    "call": "_Validator._process_summary: cr",
+    "before": [
+     "returns",
+     "tuple['ok', 'line1\\rline2']"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'ExceptionGroup', list[\"'summary' must be a single line\"]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from packaging import metadata\n\n\ndef _run(summary):\n    raw = {\"metadata_version\": \"2.1\", \"name\": \"foo\", \"version\": \"1.0\", \"summary\": summary}\n    try:\n        m = metadata.Metadata.from_raw(raw)\n        return (\"ok\", m.summary)\n    except Exception as e:\n        excs = getattr(e, \"exceptions\", None)\n        if excs is not None:\n            return (\"err\", type(e).__name__, sorted(str(x) for x in excs))\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef _mk(s):\n    return lambda: _run(s)\n\n\ndef _email():\n    data = \"Metadata-Version: 2.1\\nName: foo\\nVersion: 1.0\\nSummary: one line\\n\"\n    try:\n        m = metadata.Metadata.from_email(data)\n        return (\"ok\", m.summary)\n    except Exception as e:\n        excs = getattr(e, \"exceptions\", None)\n        return (\"err\", type(e).__name__, sorted(str(x) for x in excs) if excs else str(e))\n\n\nCASES = [\n    (\"plain\", _mk(\"A simple summary\")),\n    (\"empty\", _mk(\"\")),\n    (\"lf\", _mk(\"line1\\nline2\")),\n    (\"cr\", _mk(\"line1\\rline2\")),\n    (\"crlf\", _mk(\"line1\\r\\nline2\")),\n    (\"vt\", _mk(\"a\\x0bb\")),\n    (\"ff\", _mk(\"a\\x0cb\")),\n    (\"fs_gs_rs\", _mk(\"a\\x1cb\\x1dc\\x1ed\")),\n    (\"nel\", _mk(\"a\\x85b\")),\n    (\"line_sep\", _mk(\"a\\u2028b\")),\n    (\"para_sep\", _mk(\"a\\u2029b\")),\n    (\"tab_and_unicode\", _mk(\"tab\\there \\u00e9\\u4e2d\")),\n    (\"trailing_newline\", _mk(\"abc\\n\")),\n    (\"from_email\", _email),\n]\n",
+    "differing": 7,
+    "judge": {
+     "verdict": "intended",
+     "why": "A summary containing a bare CR is a multi-line value that could break out of the header when serialized, so rejecting it as 'must be a single line' matches the validator's purpose."
+    },
+    "function": "_Validator._process_summary"
+   }
+  ],
+  "seconds": 40.2,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: replay: RFC822Policy.header_store_parse: 40 recorded calls\nwitness: replay: _Validator._process_summary: 3 recorded calls\nwitness: explore: RFC822Policy.header_store_parse: 14 inputs, 7 differ\nwitness: explore: _Validator._process_summary: 14 inputs, 7 differ\nwitness: judged RFC822Policy.header_store_parse: intended (Header folding now treats \\r\\n and other line boundaries as a single break, so a bare CR in a value can no longer sneak through into the output and enable header injection; the old output kept a stray \\r before the newline.)\nwitness: judged _Validator._process_summary: intended (A summary containing a bare CR is a multi-line value that could break out of the header when serialized, so rejecting it as 'must be a single line' matches the validator's purpose.)\n"
+ }
+}

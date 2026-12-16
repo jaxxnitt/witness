@@ -18,6 +18,14 @@ def on(fn, truth):
     return bool(fn) and (fn in truth or fn.split(".")[-1] in truth)
 
 
+# Findings on a "correct" change that turned out to be real bugs in that upstream fix, each checked by running it.
+AUDITED = {
+    ("boltons-1", "SpooledIOBase.truncate"):
+        "boltons' fix leaves the position past the end after truncate(0), and __next__ then yields b'' forever: "
+        "iter(SpooledBytesIO()) after write(b'abc'); truncate(0) gives [] before the fix and endless b'' after it.",
+}
+
+
 def flagged(side):
     """Findings from running code that would be posted as bugs."""
     return [d for d in side.get("diffs") or [] if (d.get("judge") or {}).get("verdict", "bug") == "bug"]
@@ -35,7 +43,8 @@ def score(dirn):
         rows[d["case"]] = {
             "found": bool(found),                                  # a behaviour change on the bug, judged or not
             "caught": any(on(x["function"], truth) for x in flagged(bug)),
-            "false": len(flagged(clean)),
+            "false": len([x for x in flagged(clean) if (d["case"], x["function"]) not in AUDITED]),
+            "real_on_clean": [x["function"] for x in flagged(clean) if (d["case"], x["function"]) in AUDITED],
             "clean_found": len(clean.get("diffs") or []),
             "seconds": (bug.get("seconds") or 0) + (clean.get("seconds") or 0),
             "judged": [(x["function"], (x.get("judge") or {}).get("verdict")) for x in found],
@@ -55,6 +64,9 @@ def main():
     print("  caught (found and judged a bug):                    %d" % caught)
     print("  false alarms on correct changes:                    %d (changes found there: %d)" % (
         false, sum(r["clean_found"] for r in rows.values())))
+    real = [(k, f) for k, r in rows.items() for f in r["real_on_clean"]]
+    if real:
+        print("  real bugs found in a 'correct' upstream fix (audited, see AUDITED): %s" % real)
     print("  PC@0 = %s" % ("%d/%d = %.0f%%" % (caught, n, 100.0 * caught / n) if not false and n else
                            "not met (%d false alarms); caught %d/%d" % (false, caught, n)))
     print("  median seconds per bug (both PRs): %.0f" % sorted(r["seconds"] for r in rows.values())[n // 2] if n else "")

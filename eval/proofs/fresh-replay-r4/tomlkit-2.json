@@ -1,0 +1,183 @@
+{
+ "case": "tomlkit-2",
+ "fixed": "87fc86a8d1b4d920a7ed277eaea947c6228729ed",
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__getitem__",
+  "tomlkit/container.py::OutOfOrderTableProxy.__init__",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_child_table",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_table"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1156,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy.__init__` (Witness ran both versions, no AI): for `OutOfOrderTableProxy.__init__: c11`, the old code returns `True` and this change returns `False`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__init__::diff::92f8e330",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1239,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy.__getitem__` (Witness ran both versions, no AI): for `OutOfOrderTableProxy.__getitem__: nested_parent`, the old code returns `tuple[True, 'OutOfOrderTableProxy']` and this change returns `tuple[False, 'NoneType']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__getitem__::diff::0a7c0a55",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1297,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy._remove_table` (Witness ran both versions, no AI): for `OutOfOrderTableProxy._remove_table: del_c`, the old code returns `tuple['[other]\\ny = 1\\n[a.b.d]\\nz = 2\\n[a.e]\\nw = 3\\n', {'other': {'y': 1}, 'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}}]` and this change returns `tuple['[other]\\ny = 1\\n[a.b.d]\\nz = 2\\n[a.e]\\nw = 3\\n', {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'other': {'y': 1}}]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_table::diff::902f50a5",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `tomlkit/container.py:1156` **`OutOfOrderTableProxy.__init__`**\n- `tomlkit/container.py:1239` **`OutOfOrderTableProxy.__getitem__`**\n- `tomlkit/container.py:1297` **`OutOfOrderTableProxy._remove_table`**\n\n**Not verified by any test:** `OutOfOrderTableProxy.__init__`, `OutOfOrderTableProxy.__getitem__`, `OutOfOrderTableProxy._remove_table`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__init__: c11",
+    "before": [
+     "returns",
+     "True"
+    ],
+    "after": [
+     "returns",
+     "False"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from tomlkit import parse, dumps\nfrom tomlkit.container import OutOfOrderTableProxy\n\nOOO = \"[a.b]\\nx = 1\\n[c]\\ny = 2\\n[a.d]\\nz = 3\\n\"\n\ndef _doc():\n    return parse(OOO)\n\ndef c1():\n    d = _doc()\n    p = d[\"a\"]\n    return (type(p).__name__, isinstance(p, OutOfOrderTableProxy), dict(p.unwrap()) if hasattr(p, \"unwrap\") else None)\n\ndef c2():\n    d = _doc()\n    p = d[\"a\"]\n    return (sorted(p.keys()), p[\"b\"][\"x\"], p[\"d\"][\"z\"])\n\ndef c3():\n    d = _doc()\n    d[\"a\"][\"b\"][\"x\"] = 10\n    return d.as_string()\n\ndef c4():\n    d = _doc()\n    d[\"a\"][\"new\"] = 5\n    return d.as_string()\n\ndef c5():\n    d = _doc()\n    del d[\"a\"][\"d\"]\n    return d.as_string()\n\ndef c6():\n    d = parse(\"[[a.b]]\\nx = 1\\n[c]\\ny = 2\\n[[a.b]]\\nx = 2\\n\")\n    return (d.unwrap(), d.as_string())\n\ndef c7():\n    d = parse(\"[a]\\nq = 1\\n[c]\\ny = 2\\n[a]\\nr = 2\\n\") if False else parse(\"[a.b]\\nx = 1\\n[c]\\ny = 2\\n[a.b.e]\\nw = 1\\n\")\n    p = d[\"a\"]\n    return (p.unwrap() if hasattr(p, \"unwrap\") else dict(p), d.as_string())\n\ndef c8():\n    d = _doc()\n    p = d[\"a\"]\n    return (len(p), list(p), \"b\" in p, \"zz\" in p)\n\ndef c9():\n    d = _doc()\n    p = d[\"a\"]\n    p[\"b\"].add(\"k\", 7)\n    return d.as_string()\n\ndef c10():\n    d = parse(\"[a.b.c]\\nx = 1\\n[m]\\nn = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nz = 3\\n\")\n    p = d[\"a\"]\n    inner = p[\"b\"]\n    return (type(inner).__name__, sorted(inner.keys()), d.as_string())\n\ndef c11():\n    d = _doc()\n    p = d[\"a\"]\n    return hasattr(p, \"_parent\")\n\ndef c12():\n    d = _doc()\n    p = d[\"a\"]\n    p.pop(\"b\")\n    return d.as_string()\n\ndef c13():\n    d = parse(\"[a.b]\\nx = 1\\n[c]\\ny = 2\\n[a.b]\\n\") if False else parse(\"[a.b]\\nx = 1\\n[c]\\ny = 2\\n[a.d]\\nz = 3\\n[a.f]\\nw = 4\\n\")\n    d[\"a\"][\"d\"][\"z\"] = 99\n    del d[\"a\"][\"f\"]\n    return dumps(d)\n\nCASES = [\n    (\"c1\", c1), (\"c2\", c2), (\"c3\", c3), (\"c4\", c4), (\"c5\", c5), (\"c6\", c6),\n    (\"c7\", c7), (\"c8\", c8), (\"c9\", c9), (\"c10\", c10), (\"c11\", c11), (\"c12\", c12), (\"c13\", c13),\n]\n",
+    "differing": 1,
+    "judge": {
+     "verdict": "bug",
+     "why": "The new `__init__` no longer creates the `_parent` attribute, which the old code used so a nested proxy's table removals also reach the parent's real tables; this is the same removal of that fix as in changes 2 and 3."
+    },
+    "function": "OutOfOrderTableProxy.__init__"
+   },
+   {
+    "call": "OutOfOrderTableProxy.__getitem__: nested_parent",
+    "before": [
+     "returns",
+     "tuple[True, 'OutOfOrderTableProxy']"
+    ],
+    "after": [
+     "returns",
+     "tuple[False, 'NoneType']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import tomlkit\n\n\nDOC1 = \"\"\"[a.b]\nx = 1\n[c]\ny = 2\n[a.d]\nz = 3\n\"\"\"\n\nDOC2 = \"\"\"[a.b.c]\nx = 1\n[d]\nv = 0\n[a.b.e]\ny = 2\n[a.f]\nw = 5\n[a.b.g]\nq = 7\n\"\"\"\n\nDOC3 = \"\"\"[a.b]\nx = 1\n[c]\ny = 2\n[a.b.k]\nm = 1\n[a.d]\nz = 3\n\"\"\"\n\n\ndef _plain(v):\n    try:\n        return v.unwrap()\n    except Exception:\n        return v\n\n\ndef c_basic():\n    d = tomlkit.parse(DOC1)\n    a = d[\"a\"]\n    return (type(a).__name__, _plain(a[\"b\"]), _plain(a[\"d\"]))\n\n\ndef c_missing():\n    d = tomlkit.parse(DOC1)\n    try:\n        d[\"a\"][\"nope\"]\n    except Exception as e:\n        return type(e).__name__, str(e)\n    return \"no error\"\n\n\ndef c_nested_types():\n    d = tomlkit.parse(DOC2)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    return (type(a).__name__, type(b).__name__, _plain(b), _plain(a[\"f\"]))\n\n\ndef c_nested_deep():\n    d = tomlkit.parse(DOC2)\n    b = d[\"a\"][\"b\"]\n    return (_plain(b[\"c\"]), _plain(b[\"e\"]), _plain(b[\"g\"]))\n\n\ndef c_nested_parent():\n    d = tomlkit.parse(DOC2)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    p = getattr(b, \"_parent\", None)\n    return (p is a, type(p).__name__)\n\n\ndef c_nested_set_after_get():\n    d = tomlkit.parse(DOC2)\n    d[\"a\"][\"b\"][\"e\"][\"y\"] = 99\n    return d.as_string()\n\n\ndef c_set_via_proxy():\n    d = tomlkit.parse(DOC1)\n    d[\"a\"][\"b\"][\"x\"] = 42\n    return d.as_string()\n\n\ndef c_repeated_get():\n    d = tomlkit.parse(DOC2)\n    a = d[\"a\"]\n    b1 = a[\"b\"]\n    b2 = a[\"b\"]\n    return (b1 is b2, _plain(b1) == _plain(b2))\n\n\ndef c_third_level():\n    d = tomlkit.parse(DOC3)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    return (type(b).__name__, _plain(b), getattr(b, \"_parent\", None) is a)\n\n\ndef c_delete_after_get():\n    d = tomlkit.parse(DOC2)\n    a = d[\"a\"]\n    a[\"b\"]\n    del a[\"f\"]\n    return d.as_string()\n\n\ndef c_iter_and_get():\n    d = tomlkit.parse(DOC2)\n    a = d[\"a\"]\n    return [(k, _plain(a[k])) for k in a]\n\n\ndef c_nested_missing():\n    d = tomlkit.parse(DOC2)\n    try:\n        d[\"a\"][\"b\"][\"zzz\"]\n    except Exception as e:\n        return type(e).__name__\n    return \"no error\"\n\n\ndef c_key_object():\n    d = tomlkit.parse(DOC1)\n    return _plain(d[\"a\"][tomlkit.items.SingleKey(\"b\")])\n\n\nCASES = [\n    (\"basic\", c_basic),\n    (\"missing\", c_missing),\n    (\"nested_types\", c_nested_types),\n    (\"nested_deep\", c_nested_deep),\n    (\"nested_parent\", c_nested_parent),\n    (\"nested_set_after_get\", c_nested_set_after_get),\n    (\"set_via_proxy\", c_set_via_proxy),\n    (\"repeated_get\", c_repeated_get),\n    (\"third_level\", c_third_level),\n    (\"delete_after_get\", c_delete_after_get),\n    (\"iter_and_get\", c_iter_and_get),\n    (\"nested_missing\", c_nested_missing),\n    (\"key_object\", c_key_object),\n]\n",
+    "differing": 2,
+    "judge": {
+     "verdict": "bug",
+     "why": "`__getitem__` no longer sets `value._parent = self` on a nested proxy, so the nested proxy loses its link to the parent and `_remove_table` can no longer update the parent's real tables."
+    },
+    "function": "OutOfOrderTableProxy.__getitem__"
+   },
+   {
+    "call": "OutOfOrderTableProxy._remove_table: del_c",
+    "before": [
+     "returns",
+     "tuple['[other]\\ny = 1\\n[a.b.d]\\nz = 2\\n[a.e]\\nw = 3\\n', {'other': {'y': 1}, 'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[other]\\ny = 1\\n[a.b.d]\\nz = 2\\n[a.e]\\nw = 3\\n', {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'other': {'y': 1}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit import parse\n\nD1 = \"\"\"[a.b.c]\nx = 1\n[other]\ny = 1\n[a.b.d]\nz = 2\n[a.e]\nw = 3\n\"\"\"\n\nD2 = \"\"\"[a.b]\np = 1\n[other]\ny = 1\n[a.c]\nq = 2\n\"\"\"\n\nD3 = \"\"\"[a.b.c]\nx = 1\n[o]\ny = 1\n[a.b.d]\nz = 2\n\"\"\"\n\nD4 = \"\"\"[a.b.c]\nx = 1\n[o]\ny = 1\n[a.b.c.e]\nz = 2\n[a.f]\nk = 1\n\"\"\"\n\n\ndef _res(doc):\n    return (doc.as_string(), doc.unwrap())\n\n\ndef c1():\n    d = parse(D1)\n    del d[\"a\"][\"b\"][\"c\"]\n    return _res(d)\n\n\ndef c2():\n    d = parse(D1)\n    del d[\"a\"][\"b\"][\"d\"]\n    return _res(d)\n\n\ndef c3():\n    d = parse(D1)\n    del d[\"a\"][\"b\"][\"c\"]\n    del d[\"a\"][\"b\"][\"d\"]\n    return _res(d)\n\n\ndef c4():\n    d = parse(D1)\n    del d[\"a\"][\"b\"]\n    return _res(d)\n\n\ndef c5():\n    d = parse(D2)\n    del d[\"a\"][\"b\"]\n    return _res(d)\n\n\ndef c6():\n    d = parse(D2)\n    del d[\"a\"][\"c\"]\n    return _res(d)\n\n\ndef c7():\n    d = parse(D1)\n    v = d[\"a\"][\"b\"].pop(\"c\")\n    return (v, _res(d))\n\n\ndef c8():\n    d = parse(D3)\n    del d[\"a\"][\"b\"][\"c\"]\n    s = d.as_string()\n    return (s, parse(s).unwrap(), list(d[\"a\"][\"b\"].keys()))\n\n\ndef c9():\n    d = parse(D4)\n    del d[\"a\"][\"b\"][\"c\"]\n    return _res(d)\n\n\ndef c10():\n    d = parse(D1)\n    p = d[\"a\"][\"b\"]\n    del p[\"c\"]\n    return (list(p.keys()), list(d[\"a\"].keys()), d.as_string())\n\n\ndef c11():\n    d = parse(D1)\n    del d[\"a\"][\"e\"]\n    return _res(d)\n\n\ndef c12():\n    d = parse(D1)\n    del d[\"a\"][\"b\"][\"c\"]\n    d[\"a\"][\"b\"][\"c\"] = {\"n\": 5}\n    return _res(d)\n\n\nCASES = [\n    (\"del_c\", c1),\n    (\"del_d\", c2),\n    (\"del_both\", c3),\n    (\"del_b\", c4),\n    (\"del_b_simple\", c5),\n    (\"del_c_simple\", c6),\n    (\"pop_c\", c7),\n    (\"del_reparse\", c8),\n    (\"del_nested_sub\", c9),\n    (\"keys_after\", c10),\n    (\"del_e\", c11),\n    (\"readd\", c12),\n]\n",
+    "differing": 4,
+    "judge": {
+     "verdict": "bug",
+     "why": "Without the `_parent._remove_child_table` call, deleting through a nested proxy leaves the parent's real tables out of sync; the resulting dict is ordered `a`, `other`, while the rendered text has `[other]` first and the old result matches it."
+    },
+    "function": "OutOfOrderTableProxy._remove_table"
+   }
+  ],
+  "seconds": 73.4,
+  "log": "witness: __init__: no literal calls to start from\nwitness: __getitem__: no literal calls to start from\nwitness: _remove_table: no literal calls to start from\nwitness: replay: OutOfOrderTableProxy.__init__: 5 recorded calls\nwitness: replay: OutOfOrderTableProxy.__getitem__: 0 recorded calls\nwitness: replay: OutOfOrderTableProxy._remove_table: 0 recorded calls\nwitness: explore: OutOfOrderTableProxy.__init__: 13 inputs, 1 differ\nwitness: explore: OutOfOrderTableProxy.__getitem__: 13 inputs, 2 differ\nwitness: explore: OutOfOrderTableProxy._remove_table: 12 inputs, 4 differ\nwitness: judged OutOfOrderTableProxy.__init__: bug (The new `__init__` no longer creates the `_parent` attribute, which the old code used so a nested proxy's table removals also reach the parent's real tables; this is the same removal of that fix as in changes 2 and 3.)\nwitness: judged OutOfOrderTableProxy.__getitem__: bug (`__getitem__` no longer sets `value._parent = self` on a nested proxy, so the nested proxy loses its link to the parent and `_remove_table` can no longer update the parent's real tables.)\nwitness: judged OutOfOrderTableProxy._remove_table: bug (Without the `_parent._remove_child_table` call, deleting through a nested proxy leaves the parent's real tables out of sync; the resulting dict is ordered `a`, `other`, while the rendered text has `[other]` first and the old result matches it.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1159,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__init__::556471ad",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1243,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__getitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__getitem__::69f015c8",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1307,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy._remove_table`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_table::b1f4d89a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `OutOfOrderTableProxy.__getitem__: nested_parent`: __getitem__ now sets the nested proxy's _parent to self (the old 'MISSING' value meant no parent link), which is the new linkage that _remove_table relies on to\n- `OutOfOrderTableProxy._remove_table: del_first_part`: The rendered text and the dict contents are the same and only the key order differs, and the new code additionally removes the table from the parent's real tabl\n\n**Also worth a look:**\n- `tomlkit/container.py:1313` **`OutOfOrderTableProxy._remove_child_table`**\n\n**Not verified by any test:** `OutOfOrderTableProxy.__init__`, `OutOfOrderTableProxy.__getitem__`, `OutOfOrderTableProxy._remove_table`, `OutOfOrderTableProxy._remove_child_table`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__getitem__: nested_parent",
+    "before": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', True, 'MISSING']"
+    ],
+    "after": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', True, True]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from tomlkit import parse\nfrom tomlkit.container import OutOfOrderTableProxy\nfrom tomlkit.exceptions import NonExistentKey\n\nNESTED = \"\"\"[a.b.c]\np = 1\n[x]\nq = 2\n[a.b.d]\nr = 3\n[a.e]\ns = 4\n[a.b.f]\nt = 5\n\"\"\"\n\nDEEP = \"\"\"[a.b.c.d]\nv = 1\n[other]\no = 1\n[a.b.c.e]\nw = 2\n[a.b.g]\nu = 3\n[a.h]\nk = 1\n\"\"\"\n\nTWO = \"\"\"[a.b.c]\np = 1\n[x]\nq = 2\n[a.b.d]\nr = 3\n\"\"\"\n\n\ndef _par(v):\n    p = getattr(v, \"_parent\", \"MISSING\")\n    return p\n\n\ndef _desc(v, parent):\n    p = _par(v)\n    return (\n        type(v).__name__,\n        isinstance(v, OutOfOrderTableProxy),\n        \"MISSING\" if p == \"MISSING\" else (p is parent),\n    )\n\n\ndef _safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e)[:80])\n\n\ndef c_nested_parent():\n    d = parse(NESTED)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    return _desc(b, a)\n\n\ndef c_nested_parent_type():\n    d = parse(NESTED)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    p = _par(b)\n    return (type(a).__name__, type(p).__name__)\n\n\ndef c_deep_chain_parents():\n    d = parse(DEEP)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    c = b[\"c\"]\n    return (_desc(b, a), _desc(c, b), type(c).__name__)\n\n\ndef c_two_parent():\n    d = parse(TWO)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    return (_desc(b, a), b[\"c\"][\"p\"], b[\"d\"][\"r\"])\n\n\ndef c_parent_after_set():\n    d = parse(NESTED)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    b[\"c\"][\"p\"] = 55\n    return (_desc(b, a), d.as_string())\n\n\ndef c_parent_repeat_access():\n    d = parse(NESTED)\n    a = d[\"a\"]\n    b1 = a[\"b\"]\n    b2 = a[\"b\"]\n    return (_desc(b1, a), _desc(b2, a), b1 is b2)\n\n\ndef c_parent_fresh_vs_stored():\n    d = parse(DEEP)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    a2 = d[\"a\"]\n    b2 = a2[\"b\"]\n    return (_desc(b, a), _desc(b2, a2), _par(b) is a2)\n\n\ndef c_nested_add_key_parent():\n    d = parse(NESTED)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    b[\"new\"] = 9\n    return (_desc(b, a), d.as_string())\n\n\ndef c_delete_via_parent():\n    d = parse(DEEP)\n\n    def f():\n        a = d[\"a\"]\n        b = a[\"b\"]\n        c = b[\"c\"]\n        del c[\"d\"]\n        return (_desc(c, b), d.as_string())\n\n    return _safe(f)\n\n\ndef c_missing_key_nested():\n    d = parse(NESTED)\n    b = d[\"a\"][\"b\"]\n    try:\n        b[\"zzz\"]\n    except NonExistentKey as e:\n        return (\"missing\", str(e), _desc(b, d[\"a\"]))\n\n\ndef c_nonproxy_value():\n    d = parse(NESTED)\n    a = d[\"a\"]\n    e = a[\"e\"]\n    return (_desc(e, a), e[\"s\"])\n\n\ndef c_unwrap_after_parent():\n    d = parse(DEEP)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    c = b[\"c\"]\n    return (_desc(c, b), d.unwrap())\n\n\ndef c_pop_with_parent():\n    d = parse(NESTED)\n\n    def f():\n        a = d[\"a\"]\n        b = a[\"b\"]\n        v = b.pop(\"c\")\n        return (_desc(b, a), d.as_string())\n\n    return _safe(f)\n\n\nCASES = [\n    (\"nested_parent\", c_nested_parent),\n    (\"nested_parent_type\", c_nested_parent_type),\n    (\"deep_chain_parents\", c_deep_chain_parents),\n    (\"two_parent\", c_two_parent),\n    (\"parent_after_set\", c_parent_after_set),\n    (\"parent_repeat_access\", c_parent_repeat_access),\n    (\"parent_fresh_vs_stored\", c_parent_fresh_vs_stored),\n    (\"nested_add_key_parent\", c_nested_add_key_parent),\n    (\"delete_via_parent\", c_delete_via_parent),\n    (\"missing_key_nested\", c_missing_key_nested),\n    (\"nonproxy_value\", c_nonproxy_value),\n    (\"unwrap_after_parent\", c_unwrap_after_parent),\n    (\"pop_with_parent\", c_pop_with_parent),\n]\n",
+    "differing": 12,
+    "judge": {
+     "verdict": "intended",
+     "why": "__getitem__ now sets the nested proxy's _parent to self (the old 'MISSING' value meant no parent link), which is the new linkage that _remove_table relies on to remove child tables from the real parent."
+    },
+    "function": "OutOfOrderTableProxy.__getitem__"
+   },
+   {
+    "call": "OutOfOrderTableProxy._remove_table: del_first_part",
+    "before": [
+     "returns",
+     "tuple['[d]\\nk = 1\\n[a.b.e]\\ny = 2\\n', {'a': {'b': {'e': {\u2026: \u2026}}}, 'd': {'k': 1}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[d]\\nk = 1\\n[a.b.e]\\ny = 2\\n', {'d': {'k': 1}, 'a': {'b': {'e': {\u2026: \u2026}}}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\nDOC1 = \"\"\"[a.b.c]\nx = 1\n[d]\nk = 1\n[a.b.e]\ny = 2\n\"\"\"\n\nDOC2 = \"\"\"[a.b.c]\nx = 1\n[d]\nk = 1\n[a.b.e]\ny = 2\n[a.b.g]\nz = 3\n\"\"\"\n\nDOC3 = \"\"\"[a.b.c]\nx = 1\n[d]\nk = 1\n[a.f]\nw = 1\n[a.b.e]\ny = 2\n\"\"\"\n\n\ndef _res(doc):\n    return (doc.as_string(), doc.unwrap())\n\n\ndef c1():\n    doc = parse(DOC1)\n    del doc[\"a\"][\"b\"][\"c\"]\n    return _res(doc)\n\n\ndef c2():\n    doc = parse(DOC1)\n    del doc[\"a\"][\"b\"][\"e\"]\n    return _res(doc)\n\n\ndef c3():\n    doc = parse(DOC2)\n    del doc[\"a\"][\"b\"][\"e\"]\n    return _res(doc)\n\n\ndef c4():\n    doc = parse(DOC2)\n    del doc[\"a\"][\"b\"][\"c\"]\n    del doc[\"a\"][\"b\"][\"e\"]\n    return _res(doc)\n\n\ndef c5():\n    doc = parse(DOC1)\n    b = doc[\"a\"][\"b\"]\n    del b[\"c\"]\n    del b[\"e\"]\n    return _res(doc) + (list(b.keys()),)\n\n\ndef c6():\n    doc = parse(DOC3)\n    del doc[\"a\"][\"b\"][\"c\"]\n    return _res(doc)\n\n\ndef c7():\n    doc = parse(DOC3)\n    b = doc[\"a\"][\"b\"]\n    b.pop(\"e\")\n    return _res(doc) + (list(b.keys()),)\n\n\ndef c8():\n    doc = parse(DOC1)\n    del doc[\"a\"][\"b\"][\"c\"]\n    return parse(doc.as_string()).unwrap()\n\n\ndef c9():\n    doc = parse(DOC1)\n    del doc[\"a\"][\"b\"]\n    return _res(doc)\n\n\ndef c10():\n    doc = parse(DOC3)\n    del doc[\"a\"][\"f\"]\n    return _res(doc)\n\n\ndef c11():\n    doc = parse(DOC1)\n    b = doc[\"a\"][\"b\"]\n    del b[\"c\"]\n    b[\"n\"] = 5\n    return _res(doc)\n\n\ndef c12():\n    doc = parse(DOC2)\n    b = doc[\"a\"][\"b\"]\n    del b[\"g\"]\n    del b[\"c\"]\n    return _res(doc) + (list(b.keys()),)\n\n\nCASES = [\n    (\"del_first_part\", c1),\n    (\"del_last_part\", c2),\n    (\"del_middle_three\", c3),\n    (\"del_two\", c4),\n    (\"del_all_children\", c5),\n    (\"del_with_sibling\", c6),\n    (\"pop_child\", c7),\n    (\"roundtrip\", c8),\n    (\"del_proxy_child\", c9),\n    (\"del_non_proxy_child\", c10),\n    (\"del_then_add\", c11),\n    (\"del_last_then_first\", c12),\n]\n",
+    "differing": 5,
+    "judge": {
+     "verdict": "intended",
+     "why": "The rendered text and the dict contents are the same and only the key order differs, and the new code additionally removes the table from the parent's real table, which is the intended fix for deletions on nested out-of-order tables."
+    },
+    "function": "OutOfOrderTableProxy._remove_table"
+   }
+  ],
+  "seconds": 85.5,
+  "log": "witness: __init__: no literal calls to start from\nwitness: __getitem__: no literal calls to start from\nwitness: _remove_table: no literal calls to start from\nwitness: replay: OutOfOrderTableProxy.__init__: 5 recorded calls\nwitness: replay: OutOfOrderTableProxy.__getitem__: 0 recorded calls\nwitness: replay: OutOfOrderTableProxy._remove_table: 0 recorded calls\nwitness: explore: OutOfOrderTableProxy.__init__: 13 inputs, 0 differ\nwitness: explore: OutOfOrderTableProxy.__getitem__: 13 inputs, 0 differ\nwitness: explore: OutOfOrderTableProxy.__getitem__: 13 inputs, 12 differ\nwitness: explore: OutOfOrderTableProxy._remove_table: 12 inputs, 5 differ\nwitness: judged OutOfOrderTableProxy.__getitem__: intended (__getitem__ now sets the nested proxy's _parent to self (the old 'MISSING' value meant no parent link), which is the new linkage that _remove_table relies on to remove child tables from the real parent.)\nwitness: judged OutOfOrderTableProxy._remove_table: intended (The rendered text and the dict contents are the same and only the key order differs, and the new code additionally removes the table from the parent's real table, which is the intended fix for deletions on nested out-of-order tables.)\n"
+ }
+}

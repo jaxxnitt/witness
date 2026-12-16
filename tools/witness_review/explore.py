@@ -150,11 +150,13 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
             if not diffs:
                 continue
             if diffs:
+                diffs.sort(key=lambda k: a[k][0] == "raises")  # inputs the old code handled come first
                 k = diffs[0]
                 found.append({"fn": f, "call": "%s: %s" % (qual, k), "before": list(a[k]), "after": list(h[k]),
                               "how": "an input an AI wrote to exercise the change (no expected answer; the old "
                                      "version is the reference)", "tried": len(h), "by": "explore",
-                              "code": code[:4000], "differing": len(diffs)})
+                              "code": code[:4000], "differing": len(diffs),
+                              "examples": [("%s: %s" % (qual, x), list(a[x]), list(h[x]), "", "") for x in diffs[:3]]})
         return found, notes, cost
     finally:
         C.git(root, "worktree", "remove", "--force", wt)

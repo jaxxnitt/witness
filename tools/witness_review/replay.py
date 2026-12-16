@@ -434,7 +434,8 @@ def check(ctx, python=None):
                     differs.append((x, z))
             if not differs:
                 continue
-            differs.sort(key=lambda p: p[0]["variant"])  # a recorded input beats a variant of one
+            # a recorded input beats a variant of one; an input the old code handled beats one it rejected
+            differs.sort(key=lambda p: (p[0]["variant"], p[0]["r"][0] == "raises"))
             x, z = differs[0]
             before, after = list(x["r"]), list(z["r"])
             if x["r"] == z["r"]:
@@ -444,7 +445,9 @@ def check(ctx, python=None):
                 x["test"] or "the tests")
             found.append({"fn": t["fact"], "call": "%s(%s)" % (t["qual"], x["shown"]), "before": before,
                           "after": after, "how": how, "tried": len(h["res"]), "by": "replay",
-                          "variant": x["variant"], "differing": len(differs)})
+                          "variant": x["variant"], "differing": len(differs),
+                          "examples": [("%s(%s)" % (t["qual"], p[0]["shown"]), list(p[0]["r"]), list(p[1]["r"]),
+                                        p[0]["state"][:200], p[1]["state"][:200]) for p in differs[:3]]})
         return found, notes
     finally:
         C.git(root, "worktree", "remove", "--force", wt)

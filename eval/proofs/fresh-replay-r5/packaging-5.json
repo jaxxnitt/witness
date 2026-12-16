@@ -1,0 +1,41 @@
+{
+ "case": "packaging-5",
+ "fixed": "fe18f139c5b3d73cd9fdd9b25f1eda1b6fd7ba15",
+ "truth": [
+  "src/packaging/requirements.py::Requirement.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/requirements.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "**`Requirement.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/requirements.py::Requirement.__init__::2989c6f5",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Requirement.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 247.7,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: Requirement.__init__: 14 inputs, 0 differ\nwitness: explore: Requirement.__init__: 14 inputs, 0 differ\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/requirements.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "**`Requirement.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/requirements.py::Requirement.__init__::2989c6f5",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Requirement.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 249.6,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: Requirement.__init__: 14 inputs, 0 differ\nwitness: explore: Requirement.__init__: 15 inputs, 0 differ\n"
+ }
+}

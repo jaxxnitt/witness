@@ -10,7 +10,7 @@ import os
 from . import codemap as C
 from . import explain as X
 
-MODEL = os.environ.get("WITNESS_JUDGE_MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("WITNESS_JUDGE_MODEL", "claude-opus-5-5")
 
 SYSTEM = """You judge one behaviour change in a pull request. Witness ran the old and the new version of a function on
 the same real input, recorded from the project's own code or tests, and they behave differently. Decide whether the new
@@ -69,8 +69,14 @@ def judge_all(ctx, diffs, ask=X.ask, model=None):
     for k, d in enumerate(diffs):
         f = d["fn"]
         qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
-        parts.append("### CHANGE %d: %s in %s\nCALL: %s (%s)\nOLD VERSION: %s\nNEW VERSION: %s" % (
-            k + 1, qual, f["path"], d["call"], d.get("how", ""), D._say(d["before"]), D._say(d["after"])))
+        ex = d.get("examples") or [(d["call"], d["before"], d["after"], "", "")]
+        lines = []
+        for call, b, a, sb, sa in ex:
+            lines.append("CALL: %s\n  OLD VERSION: %s%s\n  NEW VERSION: %s%s" % (
+                call, D._say(b), ("; then self is " + sb) if sb and sb != sa else "", D._say(a),
+                ("; then self is " + sa) if sa and sb != sa else ""))
+        parts.append("### CHANGE %d: %s in %s (%s; %d of %d inputs behave differently)\n%s" % (
+            k + 1, qual, f["path"], d.get("how", ""), d.get("differing", 1), d.get("tried", 1), "\n".join(lines)))
         if f["id"] not in seen:
             seen.add(f["id"])
             parts.append("OLD CODE of %s:\n%s\n\nNEW CODE of %s:\n%s" % (
