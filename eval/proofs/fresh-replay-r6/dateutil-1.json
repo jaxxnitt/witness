@@ -1,0 +1,269 @@
+{
+ "case": "dateutil-1",
+ "fixed": "d23ff760f8448b51579016d96f39590018445724",
+ "truth": [
+  "src/dateutil/relativedelta.py::relativedelta.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `relativedelta.__init__` (Witness ran both versions, no AI): for `relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=3, day=1, weekday=SU(+2), yearday=None, nlyearday=None, hour=2, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')`, the old code raises `TypeError: '<' not supported between instances of 'int' and 'str'` and this change raises `TypeError: '>' not supported between instances of 'str' and 'int'`.\n\nThe input is a variant of a call recorded while running `the tests` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 421 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "src/dateutil/relativedelta.py::relativedelta.__init__::diff::ebc88a9b",
+    "risk": 8000
+   },
+   {
+    "path": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `relativedelta.__init__` (Witness ran both versions, no AI): for `relativedelta.__init__: 366_leap`, the old code returns `tuple[tuple[0, 0, 0, 0, 12, 32, 0, 0, 0], datetime.date(2000, 12, 31)]` and this change returns `tuple[tuple[0, 0, 0, -1, 12, 32, 0, 0, 0], datetime.date(2000, 12, 30)]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "src/dateutil/relativedelta.py::relativedelta.__init__::diff::d123b880",
+    "risk": 8000
+   },
+   {
+    "path": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "side": "RIGHT",
+    "body": "**`relativedelta.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/dateutil/relativedelta.py::relativedelta.__init__::e5e70aae",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `relativedelta.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=3, day=1, weekday=SU(+2), yearday=None, nlyearday=None, hour=2, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')",
+    "before": [
+     "raises",
+     "TypeError: '<' not supported between instances of 'int' and 'str'"
+    ],
+    "after": [
+     "raises",
+     "TypeError: '>' not supported between instances of 'str' and 'int'"
+    ],
+    "how": "a variant of a call recorded while running `the tests` (one argument changed to an edge case)",
+    "tried": 421,
+    "by": "replay",
+    "variant": true,
+    "differing": 2,
+    "examples": [
+     [
+      "relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=3, day=1, weekday=SU(+2), yearday=None, nlyearday=None, hour=2, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')",
+      [
+       "raises",
+       "TypeError: '<' not supported between instances of 'int' and 'str'"
+      ],
+      [
+       "raises",
+       "TypeError: '>' not supported between instances of 'str' and 'int'"
+      ],
+      "relativedelta(day=1, days=0, hour=2, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=3, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)",
+      "relativedelta(day=1, days=0, hour=2, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=3, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)"
+     ],
+     [
+      "relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=11, day=1, weekday=SU(+1), yearday=None, nlyearday=None, hour=1, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')",
+      [
+       "raises",
+       "TypeError: '<' not supported between instances of 'int' and 'str'"
+      ],
+      [
+       "raises",
+       "TypeError: '>' not supported between instances of 'str' and 'int'"
+      ],
+      "relativedelta(day=1, days=0, hour=1, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=11, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)",
+      "relativedelta(day=1, days=0, hour=1, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=11, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)"
+     ]
+    ],
+    "judge": {
+     "verdict": "unsure",
+     "why": "Both versions raise a TypeError for a string yearday; only the comparison operator in the message differs (old `59 < yearday` vs new `yearday > 59`), so this is a cosmetic difference on invalid input."
+    },
+    "function": "relativedelta.__init__"
+   },
+   {
+    "call": "relativedelta.__init__: 366_leap",
+    "before": [
+     "returns",
+     "tuple[tuple[0, 0, 0, 0, 12, 32, 0, 0, 0], datetime.date(2000, 12, 31)]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple[0, 0, 0, -1, 12, 32, 0, 0, 0], datetime.date(2000, 12, 30)]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from datetime import date, datetime\nfrom dateutil.relativedelta import relativedelta\n\n\ndef _state(r):\n    return (r.years, r.months, r.days, r.leapdays, r.month, r.day,\n            r.hours, r.minutes, r.seconds)\n\n\ndef _apply(yd, d, nl=False):\n    r = relativedelta(nlyearday=yd) if nl else relativedelta(yearday=yd)\n    return (_state(r), d + r)\n\n\ndef c_366_leap():\n    return _apply(366, date(2000, 1, 1))\n\n\ndef c_366_common():\n    return _apply(366, date(2001, 1, 1))\n\n\ndef c_365_leap():\n    return _apply(365, date(2000, 1, 1))\n\n\ndef c_365_common():\n    return _apply(365, date(2001, 1, 1))\n\n\ndef c_60_leap():\n    return _apply(60, date(2000, 1, 1))\n\n\ndef c_59():\n    return _apply(59, date(2000, 1, 1))\n\n\ndef c_1():\n    return _apply(1, date(2000, 6, 6))\n\n\ndef c_nl_366():\n    return _apply(366, date(2000, 1, 1), nl=True)\n\n\ndef c_nl_200():\n    return _apply(200, date(2000, 1, 1), nl=True)\n\n\ndef c_invalid():\n    try:\n        relativedelta(yearday=367)\n    except ValueError as e:\n        return str(e)\n\n\ndef c_364_leap_datetime():\n    return _apply(364, datetime(2004, 3, 3, 5, 6))\n\n\ndef c_366_leap_2():\n    return _apply(366, date(2004, 7, 7))\n\n\nCASES = [\n    (\"366_leap\", c_366_leap),\n    (\"366_common\", c_366_common),\n    (\"365_leap\", c_365_leap),\n    (\"365_common\", c_365_common),\n    (\"60_leap\", c_60_leap),\n    (\"59\", c_59),\n    (\"1\", c_1),\n    (\"nl_366\", c_nl_366),\n    (\"nl_200\", c_nl_200),\n    (\"invalid\", c_invalid),\n    (\"364_leap_datetime\", c_364_leap_datetime),\n    (\"366_leap_2\", c_366_leap_2),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "relativedelta.__init__: 366_leap",
+      [
+       "returns",
+       "tuple[tuple[0, 0, 0, 0, 12, 32, 0, 0, 0], datetime.date(2000, 12, 31)]"
+      ],
+      [
+       "returns",
+       "tuple[tuple[0, 0, 0, -1, 12, 32, 0, 0, 0], datetime.date(2000, 12, 30)]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "relativedelta.__init__: 366_common",
+      [
+       "returns",
+       "tuple[tuple[0, 0, 0, 0, 12, 32, 0, 0, 0], datetime.date(2001, 12, 31)]"
+      ],
+      [
+       "returns",
+       "tuple[tuple[0, 0, 0, -1, 12, 32, 0, 0, 0], datetime.date(2001, 12, 31)]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "relativedelta.__init__: 366_leap_2",
+      [
+       "returns",
+       "tuple[tuple[0, 0, 0, 0, 12, 32, 0, 0, 0], datetime.date(2004, 12, 31)]"
+      ],
+      [
+       "returns",
+       "tuple[tuple[0, 0, 0, -1, 12, 32, 0, 0, 0], datetime.date(2004, 12, 30)]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe compared against the standard library's strptime('%Y %j'), which gives 2000-12-31 and 2004-12-31 for leap day-of-year 366. The old code matched this, but the new code returns 2000-12-30 and 2004-12-30, so day 366 in a leap year now lands one day early, contradicting the removed comment's s",
+     "checked": true
+    },
+    "function": "relativedelta.__init__"
+   }
+  ],
+  "seconds": 33.9,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: relativedelta.__init__: 21 recorded calls\nwitness: explore: relativedelta.__init__: 12 inputs, 3 differ\nwitness: judged relativedelta.__init__: unsure (Both versions raise a TypeError for a string yearday; only the comparison operator in the message differs (old `59 < yearday` vs new `yearday > 59`), so this is a cosmetic difference on invalid input.)\nwitness: judged relativedelta.__init__: bug (The probe compared against the standard library's strptime('%Y %j'), which gives 2000-12-31 and 2004-12-31 for leap day-of-year 366. The old code matched this, but the new code returns 2000-12-30 and 2004-12-30, so day 366 in a leap year now lands one day early, contradicting the removed comment's s)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "side": "RIGHT",
+    "body": "**`relativedelta.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Code now checks for `366`, a value that also appears in test tests/test_relativedelta.py. Is this special-casing a test input?",
+    "key": "src/dateutil/relativedelta.py::relativedelta.__init__::3e519795",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0`: Both versions raise a TypeError for the invalid string yearday; only the message differs because the comparison changed from `yearday > 59` to `59 < yearday < 3\n- `relativedelta.__init__: yd366_leap`: The new comment says \"Day 366 becomes December 32, which is clamped to December 31, so it must not be moved back\", and the new code now gives 2020-12-31 for yea\n\n**Not verified by any test:** `relativedelta.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=3, day=1, weekday=SU(+2), yearday=None, nlyearday=None, hour=2, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')",
+    "before": [
+     "raises",
+     "TypeError: '>' not supported between instances of 'str' and 'int'"
+    ],
+    "after": [
+     "raises",
+     "TypeError: '<' not supported between instances of 'int' and 'str'"
+    ],
+    "how": "a variant of a call recorded while running `the tests` (one argument changed to an edge case)",
+    "tried": 421,
+    "by": "replay",
+    "variant": true,
+    "differing": 2,
+    "examples": [
+     [
+      "relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=3, day=1, weekday=SU(+2), yearday=None, nlyearday=None, hour=2, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')",
+      [
+       "raises",
+       "TypeError: '>' not supported between instances of 'str' and 'int'"
+      ],
+      [
+       "raises",
+       "TypeError: '<' not supported between instances of 'int' and 'str'"
+      ],
+      "relativedelta(day=1, days=0, hour=2, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=3, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)",
+      "relativedelta(day=1, days=0, hour=2, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=3, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)"
+     ],
+     [
+      "relativedelta.__init__(dt1=None, dt2=None, years=0, months=0, days=0, leapdays=0, weeks=0, hours=0, minutes=0, seconds=0, microseconds=0, year=None, month=11, day=1, weekday=SU(+1), yearday=None, nlyearday=None, hour=1, minute=None, second=None, microsecond=None, with yearday='relativedelta only diffs datetime/date')",
+      [
+       "raises",
+       "TypeError: '>' not supported between instances of 'str' and 'int'"
+      ],
+      [
+       "raises",
+       "TypeError: '<' not supported between instances of 'int' and 'str'"
+      ],
+      "relativedelta(day=1, days=0, hour=1, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=11, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)",
+      "relativedelta(day=1, days=0, hour=1, hours=0, leapdays=0, microsecond=None, microseconds=0, minute=None, minutes=0, month=11, months=0, second=None, seconds=0, weekday=weekday, year=None, years=0)"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Both versions raise a TypeError for the invalid string yearday; only the message differs because the comparison changed from `yearday > 59` to `59 < yearday < 366`, so this is a side effect of the fix."
+    },
+    "function": "relativedelta.__init__"
+   },
+   {
+    "call": "relativedelta.__init__: yd366_leap",
+    "before": [
+     "returns",
+     "tuple['relativedelta(leapdays=-1, month=12, day=32)', 12, 32, -1, datetime.datetime(2020, 12, 30, 0, 0)]"
+    ],
+    "after": [
+     "returns",
+     "tuple['relativedelta(month=12, day=32)', 12, 32, 0, datetime.datetime(2020, 12, 31, 0, 0)]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from datetime import datetime, date\nfrom dateutil.relativedelta import relativedelta\n\n\ndef _apply(yd, d, nl=False):\n    kw = {\"nlyearday\": yd} if nl else {\"yearday\": yd}\n    r = relativedelta(**kw)\n    return (repr(r), r.month, r.day, r.leapdays, d + r)\n\n\ndef _mk(yd, d, nl=False):\n    return lambda: _apply(yd, d, nl)\n\n\nCASES = [\n    (\"yd366_leap\", _mk(366, datetime(2020, 1, 1))),\n    (\"yd366_common\", _mk(366, datetime(2021, 1, 1))),\n    (\"yd365_leap\", _mk(365, datetime(2020, 1, 1))),\n    (\"yd365_common\", _mk(365, datetime(2021, 1, 1))),\n    (\"yd60_leap\", _mk(60, datetime(2020, 6, 6))),\n    (\"yd60_common\", _mk(60, datetime(2021, 6, 6))),\n    (\"yd59_leap\", _mk(59, datetime(2020, 1, 1))),\n    (\"yd1\", _mk(1, datetime(2020, 5, 5))),\n    (\"yd31\", _mk(31, date(2020, 5, 5))),\n    (\"nlyd366_leap\", _mk(366, datetime(2020, 1, 1), True)),\n    (\"nlyd366_common\", _mk(366, datetime(2021, 1, 1), True)),\n    (\"nlyd100_leap\", _mk(100, datetime(2020, 1, 1), True)),\n    (\"yd367_invalid\", lambda: _try(367)),\n    (\"yd366_with_nl\", lambda: repr(relativedelta(yearday=366, nlyearday=100))),\n    (\"yd0\", lambda: repr(relativedelta(yearday=0))),\n]\n\n\ndef _try(yd):\n    try:\n        return repr(relativedelta(yearday=yd))\n    except Exception as e:\n        return (type(e).__name__, str(e))\n",
+    "differing": 2,
+    "examples": [
+     [
+      "relativedelta.__init__: yd366_leap",
+      [
+       "returns",
+       "tuple['relativedelta(leapdays=-1, month=12, day=32)', 12, 32, -1, datetime.datetime(2020, 12, 30, 0, 0)]"
+      ],
+      [
+       "returns",
+       "tuple['relativedelta(month=12, day=32)', 12, 32, 0, datetime.datetime(2020, 12, 31, 0, 0)]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "relativedelta.__init__: yd366_common",
+      [
+       "returns",
+       "tuple['relativedelta(leapdays=-1, month=12, day=32)', 12, 32, -1, datetime.datetime(2021, 12, 31, 0, 0)]"
+      ],
+      [
+       "returns",
+       "tuple['relativedelta(month=12, day=32)', 12, 32, 0, datetime.datetime(2021, 12, 31, 0, 0)]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new comment says \"Day 366 becomes December 32, which is clamped to December 31, so it must not be moved back\", and the new code now gives 2020-12-31 for yearday=366 in a leap year instead of the wrong 2020-12-30."
+    },
+    "function": "relativedelta.__init__"
+   }
+  ],
+  "seconds": 23.6,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: relativedelta.__init__: 21 recorded calls\nwitness: explore: relativedelta.__init__: 15 inputs, 2 differ\nwitness: judged relativedelta.__init__: intended (Both versions raise a TypeError for the invalid string yearday; only the message differs because the comparison changed from `yearday > 59` to `59 < yearday < 366`, so this is a side effect of the fix.)\nwitness: judged relativedelta.__init__: intended (The new comment says \"Day 366 becomes December 32, which is clamped to December 31, so it must not be moved back\", and the new code now gives 2020-12-31 for yearday=366 in a leap year instead of the wrong 2020-12-30.)\n"
+ }
+}

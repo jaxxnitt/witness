@@ -1,0 +1,176 @@
+{
+ "case": "tomlkit-1",
+ "fixed": "cb9cb4c4a434463891592479e1c01cabe5d68e06",
+ "truth": [
+  "tomlkit/_utils.py::escape_string"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `escape_string` (Witness ran both versions, no AI): for `escape_string: wrap_plain`, the old code returns `\"'abc'\"` and this change returns `\"'WRAPPED'\"`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/_utils.py::escape_string::diff::bcdea3d0",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`, `test_utils.py`",
+    "key": "tomlkit/_utils.py::escape_string::7f232f76",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "escape_string: wrap_plain",
+    "before": [
+     "returns",
+     "\"'abc'\""
+    ],
+    "after": [
+     "returns",
+     "\"'WRAPPED'\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import enum\nfrom tomlkit._utils import escape_string\nfrom tomlkit.items import SingleKey\n\n\nclass Wrap(str):\n    def __str__(self):\n        return \"WRAPPED\"\n\n\nclass Color(str, enum.Enum):\n    RED = \"red\"\n    EMPTY = \"\"\n    QUOTE = 'a\"b'\n\n    def __str__(self):\n        return \"Color!\"\n\n\ndef _safe(f):\n    def g():\n        try:\n            return repr(f())\n        except Exception as e:\n            return \"EXC \" + type(e).__name__\n    return g\n\n\nCASES = [\n    (\"wrap_plain\", _safe(lambda: escape_string(Wrap(\"abc\")))),\n    (\"wrap_empty\", _safe(lambda: escape_string(Wrap(\"\")))),\n    (\"wrap_escape\", _safe(lambda: escape_string(Wrap('a\"b')))),\n    (\"wrap_newline\", _safe(lambda: escape_string(Wrap(\"a\\nb\")))),\n    (\"wrap_unicode\", _safe(lambda: escape_string(Wrap(\"\u4e2d\u56fd \u00e9\")))),\n    (\"enum_red\", _safe(lambda: escape_string(Color.RED))),\n    (\"enum_empty\", _safe(lambda: escape_string(Color.EMPTY))),\n    (\"enum_quote\", _safe(lambda: escape_string(Color.QUOTE))),\n    (\"plain_str\", _safe(lambda: escape_string(\"hello\"))),\n    (\"plain_custom_seq\", _safe(lambda: escape_string(Wrap(\"x\\\\y\"), ('\"',)))),\n    (\"type_of_result\", _safe(lambda: type(escape_string(Wrap(\"abc\"))).__name__)),\n    (\"singlekey_wrap\", _safe(lambda: SingleKey(Wrap(\"abc\")).as_string())),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "escape_string: wrap_plain",
+      [
+       "returns",
+       "\"'abc'\""
+      ],
+      [
+       "returns",
+       "\"'WRAPPED'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: wrap_empty",
+      [
+       "returns",
+       "\"''\""
+      ],
+      [
+       "returns",
+       "\"'WRAPPED'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: wrap_unicode",
+      [
+       "returns",
+       "\"'\u4e2d\u56fd \u00e9'\""
+      ],
+      [
+       "returns",
+       "\"'WRAPPED'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On the new version, escape_string(Wrap('abc')) returns 'WRAPPED', while Wrap('a\"b') and Wrap('a\\nb') still serialize their underlying characters. This happens because only the no-escape branch now calls the overridden __str__, so the function treats the same subclass inconsistently. The old version ",
+     "checked": true
+    },
+    "function": "escape_string"
+   }
+  ],
+  "seconds": 65.8,
+  "log": "witness: replay: escape_string: 40 recorded calls\nwitness: explore: escape_string: probe\nwitness: explore: escape_string: 12 inputs, 6 differ\nwitness: judged escape_string: bug (On the new version, escape_string(Wrap('abc')) returns 'WRAPPED', while Wrap('a\"b') and Wrap('a\\nb') still serialize their underlying characters. This happens because only the no-escape branch now calls the overridden __str__, so the function treats the same subclass inconsistently. The old version )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`, `test_utils.py`",
+    "key": "tomlkit/_utils.py::escape_string::7f232f76",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `escape_string: weird_no_escape`: The comment explains the intent: \"`str.__str__` unboxes to a plain `str` without invoking the subclass implementation\", so that an overridden `__str__` is not s",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "escape_string: weird_no_escape",
+    "before": [
+     "returns",
+     "tuple['OVERRIDDEN', 'str']"
+    ],
+    "after": [
+     "returns",
+     "tuple['hello', 'str']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import enum\nfrom tomlkit import document, parse, dumps, string, key, table, item\nfrom tomlkit._utils import escape_string\nfrom tomlkit.items import SingleKey, String, StringType, KeyType\n\n\nclass WeirdStr(str):\n    def __str__(self):\n        return \"OVERRIDDEN\"\n\n\nclass MyEnum(str, enum.Enum):\n    A = \"alpha\"\n\n    def __str__(self):\n        return \"ENUMSTR\"\n\n\ndef c1():\n    return escape_string(\"plain\")\n\n\ndef c2():\n    return escape_string(\"\")\n\n\ndef c3():\n    r = escape_string(WeirdStr(\"hello\"))\n    return (r, type(r).__name__)\n\n\ndef c4():\n    r = escape_string(MyEnum.A)\n    return (r, type(r).__name__)\n\n\ndef c5():\n    r = escape_string(WeirdStr('he\"llo\\n'))\n    return (r, type(r).__name__)\n\n\ndef c6():\n    d = document()\n    d.add(WeirdStr(\"mykey\"), 1)\n    return dumps(d)\n\n\ndef c7():\n    d = document()\n    d[WeirdStr(\"a b\")] = \"v\"\n    return dumps(d)\n\n\ndef c8():\n    k = SingleKey(WeirdStr(\"k1\"))\n    return (k.as_string(), k.key, type(k.key).__name__)\n\n\ndef c9():\n    s = string(\"abc\")\n    r = escape_string(s)\n    return (r, type(r).__name__)\n\n\ndef c10():\n    s = string(\"abc\")\n    r = s + WeirdStr(\"def\")\n    return (str(r), r.as_string() if hasattr(r, \"as_string\") else None)\n\n\ndef c11():\n    d = document()\n    d.add(MyEnum.A, \"x\")\n    return dumps(d)\n\n\ndef c12():\n    return escape_string(WeirdStr(\"a\\\\b\"), [\"\\\\\"])\n\n\ndef c13():\n    r = escape_string(WeirdStr(\"nothing\"), [])\n    return (r, type(r).__name__)\n\n\nCASES = [\n    (\"plain\", c1),\n    (\"empty\", c2),\n    (\"weird_no_escape\", c3),\n    (\"enum_no_escape\", c4),\n    (\"weird_escape\", c5),\n    (\"doc_key_weird\", c6),\n    (\"doc_key_weird_space\", c7),\n    (\"singlekey_weird\", c8),\n    (\"string_subclass\", c9),\n    (\"string_add\", c10),\n    (\"doc_key_enum\", c11),\n    (\"custom_seq\", c12),\n    (\"empty_seqs\", c13),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "escape_string: weird_no_escape",
+      [
+       "returns",
+       "tuple['OVERRIDDEN', 'str']"
+      ],
+      [
+       "returns",
+       "tuple['hello', 'str']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: enum_no_escape",
+      [
+       "returns",
+       "tuple['ENUMSTR', 'str']"
+      ],
+      [
+       "returns",
+       "tuple['alpha', 'str']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: doc_key_weird_space",
+      [
+       "returns",
+       "'\"OVERRIDDEN\" = \"v\"\\n'"
+      ],
+      [
+       "returns",
+       "'\"a b\" = \"v\"\\n'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The comment explains the intent: \"`str.__str__` unboxes to a plain `str` without invoking the subclass implementation\", so that an overridden `__str__` is not serialized; the new results ('hello', 'alpha', '\"a b\"') are the actual underlying characters, while the old 'OVERRIDDEN'/'ENUMSTR' came from "
+    },
+    "function": "escape_string"
+   }
+  ],
+  "seconds": 38.5,
+  "log": "witness: replay: escape_string: 40 recorded calls\nwitness: explore: escape_string: 13 inputs, 5 differ\nwitness: judged escape_string: intended (The comment explains the intent: \"`str.__str__` unboxes to a plain `str` without invoking the subclass implementation\", so that an overridden `__str__` is not serialized; the new results ('hello', 'alpha', '\"a b\"') are the actual underlying characters, while the old 'OVERRIDDEN'/'ENUMSTR' came from )\n"
+ }
+}

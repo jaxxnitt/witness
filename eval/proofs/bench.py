@@ -20,7 +20,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOLS = os.path.join(HERE, "..", "..", "tools")
+TOOLS = os.environ.get("WITNESS_TOOLS") or os.path.join(HERE, "..", "..", "tools")  # a frozen copy keeps edits out of a running eval
 
 
 def sh(cmd, cwd=None, check=True):

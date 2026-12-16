@@ -412,6 +412,8 @@ def main(argv):
                                                       "(uses your Claude login or ANTHROPIC_API_KEY)")
     ap.add_argument("--judge", action="store_true", help="with --run: have an AI judge each behaviour change "
                     "found by running code, a bug or intended; only bugs are posted on the line")
+    ap.add_argument("--intent", help="with --judge: a file holding what the change is meant to do, in the author's "
+                    "own words (the task given to the coding agent, or the PR description)")
     ap.add_argument("--max-inline", type=int, default=3, help="comments on lines; the rest go in the summary")
     ap.add_argument("--run", action="store_true", help="run changed functions' old and new versions on inputs "
                                                        "taken from the code (no AI; Python; I/O-free code only)")
@@ -436,9 +438,12 @@ def main(argv):
         diffs += more
         for m in enotes:
             print("witness: %s" % m, file=sys.stderr)
+    if a.intent and os.path.exists(a.intent):
+        ctx["intent"] = open(a.intent, errors="replace").read()
     if a.judge and diffs:
         from . import judge as J
         J.judge_all(ctx, diffs)
+        J.refute(ctx, diffs)  # a finding is posted as a bug only if experiments fail to disprove it
         for d in diffs:
             print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),
                   file=sys.stderr)

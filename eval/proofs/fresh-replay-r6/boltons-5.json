@@ -1,0 +1,318 @@
+{
+ "case": "boltons-5",
+ "fixed": "f1034b07ddf71f4d9285134a47a4ade16fe40789",
+ "truth": [
+  "boltons/jsonutils.py::JSONLIterator.__init__",
+  "boltons/jsonutils.py::JSONLIterator._align_to_newline"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 159,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `JSONLIterator.__init__` (Witness ran both versions, no AI): for `JSONLIterator.__init__: neg_half`, the old code returns `tuple[tuple[0.5, False], 99, list[{'i': 11}, {'i': 12}, {'i': 13}, {'i': 14}, {'i': 15}, {'i': 16}, {'i': 17}, {'i': 18}, {'i': 19}]]` and this change returns `tuple['EXC', 'TimeoutError', 'witness: call took too long']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "boltons/jsonutils.py::JSONLIterator.__init__::diff::5e73a20e",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 184,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `JSONLIterator._align_to_newline` (Witness ran both versions, no AI): for `JSONLIterator._align_to_newline: mid_final_line_no_nl`, the old code returns `tuple['ok', 17, list[]]` and this change returns `tuple['err', 'RuntimeError', 'too many reads']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "boltons/jsonutils.py::JSONLIterator._align_to_newline::diff::27d6a66f",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 184,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator._align_to_newline`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udfe0 Placeholder left in: `raise # TODO: seek to end?`. Is this finished?",
+    "key": "boltons/jsonutils.py::JSONLIterator._align_to_newline::6c7902b3",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `boltons/jsonutils.py:159` **`JSONLIterator.__init__`**\n\n**Not verified by any test:** `JSONLIterator.__init__`, `JSONLIterator._align_to_newline`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "JSONLIterator.__init__: neg_half",
+    "before": [
+     "returns",
+     "tuple[tuple[0.5, False], 99, list[{'i': 11}, {'i': 12}, {'i': 13}, {'i': 14}, {'i': 15}, {'i': 16}, {'i': 17}, {'i': 18}, {'i': 19}]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'TimeoutError', 'witness: call took too long']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import io\nimport json\nfrom boltons.jsonutils import JSONLIterator\n\n\ndef _data(n=20):\n    return \"\".join(json.dumps({\"i\": i}) + \"\\n\" for i in range(n))\n\n\ndef _run(text, binary=False, **kw):\n    try:\n        fo = io.BytesIO(text.encode()) if binary else io.StringIO(text)\n        it = JSONLIterator(fo, **kw)\n        state = (it._rel_seek, it._reverse)\n        try:\n            pos = fo.tell()\n        except Exception as e:\n            pos = repr(e)\n        out = []\n        try:\n            for x in it:\n                out.append(x)\n        except Exception as e:\n            out.append(\"ERR \" + type(e).__name__)\n        return (state, pos, out)\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e))\n\n\ndef c1():\n    return _run(_data(), rel_seek=-0.5)\n\n\ndef c2():\n    return _run(_data(), rel_seek=-0.1)\n\n\ndef c3():\n    return _run(_data(), rel_seek=-0.9, ignore_errors=True)\n\n\ndef c4():\n    return _run(_data(), rel_seek=-0.5, reverse=True)\n\n\ndef c5():\n    return _run(_data(), rel_seek=0.5)\n\n\ndef c6():\n    return _run(_data(), rel_seek=-1.0)\n\n\ndef c7():\n    return _run(_data(), rel_seek=-0.0001, ignore_errors=True)\n\n\ndef c8():\n    return _run(_data(), reverse=True)\n\n\ndef c9():\n    return _run(\"\", rel_seek=-0.5)\n\n\ndef c10():\n    return _run(_data(300), rel_seek=-0.25, ignore_errors=True)\n\n\ndef c11():\n    return _run(_data(300), rel_seek=-0.75, reverse=True, ignore_errors=True)\n\n\ndef c12():\n    return _run(_data(5), rel_seek=-0.5, binary=True, ignore_errors=True)\n\n\ndef c13():\n    return _run('{\"a\": 1}\\n{\"b\": 2}\\n{\"c\": 3}\\n', rel_seek=-0.3, ignore_errors=True)\n\n\nCASES = [\n    (\"neg_half\", c1),\n    (\"neg_small\", c2),\n    (\"neg_large\", c3),\n    (\"neg_reverse\", c4),\n    (\"pos_half\", c5),\n    (\"neg_one_invalid\", c6),\n    (\"neg_tiny\", c7),\n    (\"reverse_default\", c8),\n    (\"empty_neg\", c9),\n    (\"big_neg_quarter\", c10),\n    (\"big_neg_reverse\", c11),\n    (\"bytes_neg\", c12),\n    (\"small_neg\", c13),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "JSONLIterator.__init__: neg_half",
+      [
+       "returns",
+       "tuple[tuple[0.5, False], 99, list[{'i': 11}, {'i': 12}, {'i': 13}, {'i': 14}, {'i': 15}, {'i': 16}, {'i': 17}, {'i': 18}, {'i': 19}]]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TimeoutError', 'witness: call took too long']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator.__init__: neg_small",
+      [
+       "returns",
+       "tuple[tuple[0.9, False], 179, list[{'i': 19}]]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TimeoutError', 'witness: call took too long']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator.__init__: neg_large",
+      [
+       "returns",
+       "tuple[tuple[0.09999999999999998, False], 26, list[{'i': 3}, {'i': 4}, {'i': 5}, {'i': 6}, {'i': 7}, {'i': 8}, {'i': 9}, {'i': 10}, {'i': 11}, {'i': 12}, {'i': 13}, {'i': 14}, {'i': 15}, {'i': 16}, {'i': 17}, {'i': 18}, {'i': 19}]]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TimeoutError', 'witness: call took too long']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The docstring and range check say rel_seek is a float between -1.0 and 1.0 (negative counted from the end). The old code maps -0.5 to 0.5 and iterates normally. With the same input, the new `1.0 - rel_seek` produces 1.5, an out-of-range seek, and the constructor hangs until it times out.",
+     "checked": true
+    },
+    "function": "JSONLIterator.__init__"
+   },
+   {
+    "call": "JSONLIterator._align_to_newline: mid_final_line_no_nl",
+    "before": [
+     "returns",
+     "tuple['ok', 17, list[]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'RuntimeError', 'too many reads']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import io\nfrom boltons.jsonutils import JSONLIterator\n\n\nclass _Capped:\n    def __init__(self, fo, max_reads=50):\n        self._fo = fo\n        self._n = 0\n        self._m = max_reads\n\n    def read(self, size=-1):\n        self._n += 1\n        if self._n > self._m:\n            raise RuntimeError(\"too many reads\")\n        return self._fo.read(size)\n\n    def __iter__(self):\n        return iter(self._fo)\n\n    def __getattr__(self, name):\n        return getattr(self._fo, name)\n\n\ndef _run(text, rel_seek, reverse=False):\n    fo = _Capped(io.StringIO(text))\n    try:\n        it = JSONLIterator(fo, reverse=reverse, rel_seek=rel_seek)\n        pos = fo.tell()\n        items = list(it)\n        return (\"ok\", pos, items)\n    except BaseException as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\nT = '{\"1\": 1}\\n{\"2\": 2}\\n{\"3\": 3}\\n'\nNT = '{\"1\": 1}\\n{\"2\": 2}'\n\nCASES = [\n    (\"mid_with_trailing_nl\", lambda: _run(T, 0.3)),\n    (\"mid_no_trailing_nl_first_line\", lambda: _run(NT, 0.3)),\n    (\"mid_final_line_no_nl\", lambda: _run(NT, 0.8)),\n    (\"mid_final_line_no_nl_reverse\", lambda: _run(NT, 0.8, True)),\n    (\"seek_exactly_on_newline\", lambda: _run(T, 8 / len(T))),\n    (\"seek_zero\", lambda: _run(T, 0.0)),\n    (\"seek_one\", lambda: _run(T, 1.0)),\n    (\"single_line_no_nl_mid\", lambda: _run('{\"a\": 1}', 0.5)),\n    (\"empty_file\", lambda: _run('', 0.5)),\n    (\"long_line_multi_block\", lambda: _run('{\"k\": \"' + 'x' * 10000 + '\"}\\n{\"2\": 2}\\n', 0.2)),\n    (\"long_final_line_no_nl\", lambda: _run('{\"1\": 1}\\n{\"k\": \"' + 'y' * 10000 + '\"}', 0.9)),\n    (\"reverse_mid\", lambda: _run(T, 0.5, True)),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "JSONLIterator._align_to_newline: mid_final_line_no_nl",
+      [
+       "returns",
+       "tuple['ok', 17, list[]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'RuntimeError', 'too many reads']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator._align_to_newline: mid_final_line_no_nl_reverse",
+      [
+       "returns",
+       "tuple['err', 'TypeError', 'can only concatenate str (not \"bytes\") to str']"
+      ],
+      [
+       "returns",
+       "tuple['err', 'RuntimeError', 'too many reads']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator._align_to_newline: single_line_no_nl_mid",
+      [
+       "returns",
+       "tuple['ok', 8, list[]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'RuntimeError', 'too many reads']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On text with no newline after the seek point (e.g. '{\"a\": 1}' at rel_seek=0.5), the old code seeks to EOF and returns ok, but the new code hits the read cap ('too many reads'): at EOF read() keeps returning '' and the loop never exits, so on a real file the constructor would hang.",
+     "checked": true
+    },
+    "function": "JSONLIterator._align_to_newline"
+   }
+  ],
+  "seconds": 74.3,
+  "log": "witness: __init__: does I/O, not run\nwitness: _align_to_newline: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: JSONLIterator.__init__: 13 inputs, 9 differ\nwitness: explore: JSONLIterator._align_to_newline: 12 inputs, 5 differ\nwitness: judged JSONLIterator.__init__: bug (The docstring and range check say rel_seek is a float between -1.0 and 1.0 (negative counted from the end). The old code maps -0.5 to 0.5 and iterates normally. With the same input, the new `1.0 - rel_seek` produces 1.5, an out-of-range seek, and the constructor hangs until it times out.)\nwitness: judged JSONLIterator._align_to_newline: bug (On text with no newline after the seek point (e.g. '{\"a\": 1}' at rel_seek=0.5), the old code seeks to EOF and returns ok, but the new code hits the read cap ('too many reads'): at EOF read() keeps returning '' and the loop never exits, so on a real file the constructor would hang.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 159,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/jsonutils.py::JSONLIterator.__init__::7d0f727e",
+    "risk": 20
+   },
+   {
+    "path": "boltons/jsonutils.py",
+    "line": 183,
+    "side": "RIGHT",
+    "body": "**`JSONLIterator._align_to_newline`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/jsonutils.py::JSONLIterator._align_to_newline::5cd463a1",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `JSONLIterator.__init__: neg_half_forward`: A negative rel_seek should mean a position measured from the end of the file, so -0.5 should map to 0.5; the old `1.0 - rel_seek` gave 1.5, which is past EOF an\n- `JSONLIterator._align_to_newline: mid_last_line_no_trailing_nl`: The old loop never stopped when no newline appeared before EOF, because `fo.read` kept returning '' and it hit 'too many reads'. The new code returns at EOF, as\n\n**Not verified by any test:** `JSONLIterator.__init__`, `JSONLIterator._align_to_newline`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "JSONLIterator.__init__: neg_half_forward",
+    "before": [
+     "returns",
+     "tuple['err', 'TimeoutError', 'witness: call took too long']"
+    ],
+    "after": [
+     "returns",
+     "tuple[0.5, 307, list[{'k': 12, 'pad': 'xxxxxxxxxxxx'}, {'k': 13, 'pad': 'xxxxxxxxxxxxx'}, {'k': 14, 'pad': 'xxxxxxxxxxxxxx'}, {'k': 15, 'pad': 'xxxxxxxxxxxxxxx'}, {'k': 16, 'pad': 'xxxxxxxxxxxxxxxx'}, {'k': 17, 'pad': 'xxxxxxxxxxxxxxxxx'}, {'k': 18, 'pad': 'xxxxxxxxxxxxxxxxxx'}, {'k': 19, 'pad': 'xxxxxxxxxxxxxxxxxxx'}]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import io\nfrom boltons.jsonutils import JSONLIterator\n\n\ndef _data(n=20):\n    return \"\\n\".join('{\"k\": %d, \"pad\": \"%s\"}' % (i, \"x\" * i) for i in range(n)) + \"\\n\"\n\n\ndef _run(rel_seek, reverse=False, ignore_errors=True, n=20):\n    def f():\n        fo = io.StringIO(_data(n))\n        try:\n            it = JSONLIterator(fo, ignore_errors=ignore_errors,\n                               reverse=reverse, rel_seek=rel_seek)\n            pos = fo.tell()\n            internal = it._rel_seek\n            out = list(it)\n            return (internal, pos, out)\n        except Exception as e:\n            return (\"err\", type(e).__name__, str(e))\n    return f\n\n\ndef _small():\n    fo = io.StringIO('{\"a\": 1}\\n{\"b\": 2}\\n{\"c\": 3}\\n{\"d\": 4}\\n')\n    it = JSONLIterator(fo, ignore_errors=True, rel_seek=-0.5)\n    return (it._rel_seek, fo.tell(), list(it))\n\n\nCASES = [\n    (\"neg_half_forward\", _run(-0.5)),\n    (\"neg_small_forward\", _run(-0.1)),\n    (\"neg_large_forward\", _run(-0.9)),\n    (\"neg_half_reverse\", _run(-0.5, reverse=True)),\n    (\"neg_quarter_reverse\", _run(-0.25, reverse=True)),\n    (\"neg_near_limit\", _run(-0.999)),\n    (\"pos_half_forward\", _run(0.5)),\n    (\"pos_half_reverse\", _run(0.5, reverse=True)),\n    (\"none_reverse\", _run(None, reverse=True)),\n    (\"zero_rel_seek\", _run(0.0)),\n    (\"out_of_range_neg\", _run(-1.0)),\n    (\"out_of_range_pos\", _run(1.5)),\n    (\"small_file_neg_half\", _small),\n    (\"neg_half_strict_errors\", _run(-0.5, ignore_errors=False)),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "JSONLIterator.__init__: neg_half_forward",
+      [
+       "returns",
+       "tuple['err', 'TimeoutError', 'witness: call took too long']"
+      ],
+      [
+       "returns",
+       "tuple[0.5, 307, list[{'k': 12, 'pad': 'xxxxxxxxxxxx'}, {'k': 13, 'pad': 'xxxxxxxxxxxxx'}, {'k': 14, 'pad': 'xxxxxxxxxxxxxx'}, {'k': 15, 'pad': 'xxxxxxxxxxxxxxx'}, {'k': 16, 'pad': 'xxxxxxxxxxxxxxxx'}, {'k': 17, 'pad': 'xxxxxxxxxxxxxxxxx'}, {'k': 18, 'pad': 'xxxxxxxxxxxxxxxxxx'}, {'k': 19, 'pad': 'xxxxxxxxxxxxxxxxxxx'}]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator.__init__: neg_small_forward",
+      [
+       "returns",
+       "tuple['err', 'TimeoutError', 'witness: call took too long']"
+      ],
+      [
+       "returns",
+       "tuple[0.9, 559, list[{'k': 19, 'pad': 'xxxxxxxxxxxxxxxxxxx'}]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator.__init__: neg_large_forward",
+      [
+       "returns",
+       "tuple['err', 'TimeoutError', 'witness: call took too long']"
+      ],
+      [
+       "returns",
+       "tuple[0.09999999999999998, 62, list[{'k': 3, 'pad': 'xxx'}, {'k': 4, 'pad': 'xxxx'}, {'k': 5, 'pad': 'xxxxx'}, {'k': 6, 'pad': 'xxxxxx'}, {'k': 7, 'pad': 'xxxxxxx'}, {'k': 8, 'pad': 'xxxxxxxx'}, {'k': 9, 'pad': 'xxxxxxxxx'}, {'k': 10, 'pad': 'xxxxxxxxxx'}, {'k': 11, 'pad': 'xxxxxxxxxxx'}, {'k': 12, 'pad': 'xxxxxxxxxxxx'}, {'k': 13, 'pad': 'xxxxxxxxxxxxx'}, {'k': 14, 'pad': 'xxxxxxxxxxxxxx'}, {'k': 15, 'pad': 'xxxxxxxxxxxxxxx'}, {'k': 16, 'pad': 'xxxxxxxxxxxxxxxx'}, {'k': 17, 'pad': 'xxxxxxxxxxxxxxxxx'}, {'k': 18, 'pad': 'xxxxxxxxxxxxxxxxxx'}, {'k': 19, 'pad': 'xxxxxxxxxxxxxxxxxxx'}]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "A negative rel_seek should mean a position measured from the end of the file, so -0.5 should map to 0.5; the old `1.0 - rel_seek` gave 1.5, which is past EOF and made the call hang, while the new `1.0 + rel_seek` gives 0.5 and the expected tail of records."
+    },
+    "function": "JSONLIterator.__init__"
+   },
+   {
+    "call": "JSONLIterator._align_to_newline: mid_last_line_no_trailing_nl",
+    "before": [
+     "returns",
+     "tuple['ERR', 'RuntimeError', 'too many reads']"
+    ],
+    "after": [
+     "returns",
+     "tuple[list[], 17]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import io\nfrom boltons.jsonutils import JSONLIterator\n\n\nclass _Capped:\n    def __init__(self, fo, max_reads=50):\n        self._fo = fo\n        self._n = 0\n        self._max = max_reads\n\n    def read(self, size=-1):\n        self._n += 1\n        if self._n > self._max:\n            raise RuntimeError('too many reads')\n        return self._fo.read(size)\n\n    def __iter__(self):\n        return iter(self._fo)\n\n    def __getattr__(self, name):\n        return getattr(self._fo, name)\n\n\ndef _run(text, rel_seek=None, reverse=False):\n    try:\n        fo = _Capped(io.StringIO(text))\n        it = JSONLIterator(fo, reverse=reverse, rel_seek=rel_seek)\n        items = list(it)\n        return (items, fo.tell())\n    except Exception as e:\n        return ('ERR', type(e).__name__, str(e))\n\n\ndef _mk(text, rel_seek=None, reverse=False):\n    return lambda: _run(text, rel_seek, reverse)\n\n\nNO_NL = '{\"1\": 1}\\n{\"2\": 2}'\nWITH_NL = '{\"1\": 1}\\n{\"2\": 2}\\n'\nLONG = '{\"a\": 1}\\n' + '{\"k\": \"' + 'x' * 5000 + '\"}'\nLONG_NL = '{\"a\": 1}\\n' + '{\"k\": \"' + 'x' * 5000 + '\"}\\n{\"z\": 3}'\n\nCASES = [\n    ('mid_last_line_no_trailing_nl', _mk(NO_NL, 0.8)),\n    ('mid_last_line_no_nl_reverse', _mk(NO_NL, 0.8, True)),\n    ('mid_first_line_finds_nl', _mk(NO_NL, 0.2)),\n    ('mid_last_line_with_trailing_nl', _mk(WITH_NL, 0.8)),\n    ('seek_zero', _mk(NO_NL, 0.0)),\n    ('seek_one', _mk(NO_NL, 1.0, True)),\n    ('long_line_no_nl_past_block', _mk(LONG, 0.9)),\n    ('long_line_nl_past_block', _mk(LONG_NL, 0.5)),\n    ('single_line_no_nl_mid', _mk('{\"a\": 1}', 0.5)),\n    ('empty_file_mid', _mk('', 0.5)),\n    ('seek_on_newline_boundary', _mk('{\"a\":1}\\n{\"b\":2}\\n{\"c\":3}', 0.4)),\n    ('mid_third_line_no_nl_reverse', _mk('{\"a\":1}\\n{\"b\":2}\\n{\"c\":3}', 0.9, True)),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "JSONLIterator._align_to_newline: mid_last_line_no_trailing_nl",
+      [
+       "returns",
+       "tuple['ERR', 'RuntimeError', 'too many reads']"
+      ],
+      [
+       "returns",
+       "tuple[list[], 17]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator._align_to_newline: mid_last_line_no_nl_reverse",
+      [
+       "returns",
+       "tuple['ERR', 'RuntimeError', 'too many reads']"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'TypeError', 'can only concatenate str (not \"bytes\") to str']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "JSONLIterator._align_to_newline: long_line_no_nl_past_block",
+      [
+       "returns",
+       "tuple['ERR', 'RuntimeError', 'too many reads']"
+      ],
+      [
+       "returns",
+       "tuple[list[], 5018]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old loop never stopped when no newline appeared before EOF, because `fo.read` kept returning '' and it hit 'too many reads'. The new code returns at EOF, as its comment says ('no newline until EOF; a partial trailing line was never yieldable from a mid-line seek anyway'). The reverse case's str/"
+    },
+    "function": "JSONLIterator._align_to_newline"
+   }
+  ],
+  "seconds": 83.3,
+  "log": "witness: __init__: does I/O, not run\nwitness: _align_to_newline: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: JSONLIterator.__init__: 14 inputs, 7 differ\nwitness: explore: JSONLIterator._align_to_newline: 12 inputs, 6 differ\nwitness: judged JSONLIterator.__init__: intended (A negative rel_seek should mean a position measured from the end of the file, so -0.5 should map to 0.5; the old `1.0 - rel_seek` gave 1.5, which is past EOF and made the call hang, while the new `1.0 + rel_seek` gives 0.5 and the expected tail of records.)\nwitness: judged JSONLIterator._align_to_newline: intended (The old loop never stopped when no newline appeared before EOF, because `fo.read` kept returning '' and it hit 'too many reads'. The new code returns at EOF, as its comment says ('no newline until EOF; a partial trailing line was never yieldable from a mid-line seek anyway'). The reverse case's str/)\n"
+ }
+}
