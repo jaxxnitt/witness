@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-4",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/jsinterp.py::JSInterpreter.interpret_expression"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/jsinterp.py",
+    "line": 201,
+    "issue": "The args pattern changed from `*` to `+`, so zero-argument calls like `f()` no longer match and now raise 'Unsupported JS expression'; the explicit empty-args handling was also removed, so this case is a regression.",
+    "function": "JSInterpreter.interpret_expression"
+   }
+  ],
+  "cost": 0.028
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0227
+ }
+}

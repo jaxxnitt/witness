@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-15",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2270,
+    "issue": "The identifier pattern `[a-zA-Z_][.a-zA-Z_0-9]*` drops the `(?<![0-9])` lookbehind for `e`/`E`, so the exponent in numeric literals like `1e5` or `1.5E-3` is matched as an identifier and quoted (e.g. `1\"e5\"`), which produces invalid JSON.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.028
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0292
+ }
+}

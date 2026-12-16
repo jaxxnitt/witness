@@ -1,0 +1,28 @@
+{
+ "case": "youtube-dl-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/extractor/common.py",
+    "line": 2012,
+    "issue": "Representations are now merged by `representation_id`, but a Representation @id is not guaranteed unique within or across Periods (see issues #15111 and #13919), so distinct formats overwrite each other via `existing_format.update(f)` and their fragments and URLs are lost, which reintroduces the bug the removed code fixed.",
+    "function": "InfoExtractor._parse_mpd_formats"
+   },
+   {
+    "file": "youtube_dl/extractor/common.py",
+    "line": 2012,
+    "issue": "The lookup compares `fo['format_id']` against the bare `representation_id`, but `format_id` is prefixed with `mpd_id` when one is given, so the match is inconsistent: it never matches when `mpd_id` is set and can wrongly match unrelated formats when it is not.",
+    "function": "InfoExtractor._parse_mpd_formats"
+   }
+  ],
+  "cost": 0.0364
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.028
+ }
+}

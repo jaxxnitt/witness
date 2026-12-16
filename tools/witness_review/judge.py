@@ -35,7 +35,7 @@ Answer with JSON only: {"verdict": "bug" | "intended" | "unsure", "why": "<one s
 def _code(root, rev, path, qual):
     text = C._show(root, "%s:%s" % (rev, path)) if rev else "\n".join(C._lines(root, path))
     f = next((x for x in C.scan_file(path, text or "")["funcs"] if x["qual"] == qual), None)
-    return "\n".join((text or "").splitlines()[f["start"] - 1:f["end"]]) if f else "(not found)"
+    return "\n".join((text or "").splitlines()[f["start"] - 1:f["end"]]) if f else "(not in this version)"
 
 
 def judge(ctx, d, ask=X.ask, model=None):
@@ -182,6 +182,143 @@ def refute(ctx, diffs, ask=X.ask, model=None, python=None):
             elif verdict and verdict.get("verdict") == "bug":
                 d["judge"]["why"] = str(verdict.get("why") or d["judge"]["why"])[:300]
                 d["judge"]["checked"] = True
+        return cost
+    finally:
+        C.git(root, "worktree", "remove", "--force", wt)
+        shutil.rmtree(wt, ignore_errors=True)
+
+
+# ---- leads and the prosecutor -------------------------------------------------------------------------------------
+# A strong model reviewing the diff alone sometimes sees a bug the judge waved through as "intended", or one in a
+# function where no input showed a difference. Its claims are leads, never findings: the prosecutor must show each one
+# by running code before it is reported. So Witness never misses what the model alone would catch and can prove, and
+# never posts what it can't.
+LEAD_MODEL = os.environ.get("WITNESS_LEAD_MODEL", "claude-opus-5-5")
+LEAD_EFFORT = os.environ.get("WITNESS_LEAD_EFFORT", "high")
+
+PROSECUTE = """A pull request changes the code below. Witness ran the old and the new version, and so far nothing shows a
+bug: either the behaviour change it found was judged intended, or no input it tried behaved differently. An independent
+reviewer, reading only the diff, raised this concern:
+
+  {lead}
+
+Settle the concern by running code, on the old and the new version. Chase the consequence the way the project's users
+and callers would meet it: through the public API, the attributes and return values they use (len(), attribute access,
+iterating, the data passed downstream), with ordinary arguments.
+
+Answer "bug" only on POSITIVE evidence: a probe where a reasonable use works or gives the right result on the old
+version and crashes or gives a wrong result on the new one, and nothing in the project (docstrings, comments, tests,
+the evident purpose of the edit) asks for the new behaviour. If the new result is what the edit plainly aims for (it
+fixes the old result), the concern is wrong. If the concern can't be shown with a probe, it is not a bug.
+
+Reply with one ```probe block that defines PROBE(), a zero-argument function returning what you want to see (catch
+exceptions and return them as strings, e.g. "AttributeError: ..."); you will see its result on the old and the new
+version. You may run up to three probes. When you are done, answer with JSON only:
+{{"verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check, citing what the probe showed>",
+  "call": "<the use that shows it, as one short line of code>"}}"""
+
+
+def leads(ctx, ask=X.ask, model=None):
+    """[{fn, line, issue}]: what a strong model reviewing the diff alone flags, tied to the changed function each line
+    falls in. Returns (leads, cost)."""
+    from . import proofs as P
+    root = ctx["root"]
+    plain = C.git(root, "diff", "-U30", ctx["base"], "--", *P.PATHSPEC)
+    if not plain.strip():
+        return [], 0
+    r = ask(root, "Pull request diff:\n\n" + plain[:120000], system=P.PLAIN_SYSTEM, model=model or LEAD_MODEL,
+            effort=LEAD_EFFORT)
+    if r.get("error"):
+        return [], 0
+    j = P._json(r.get("text"))
+    out = []
+    for b in (j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []) or []:
+        if not isinstance(b, dict):
+            continue
+        ln = P._int(b.get("line"))
+        f = next((f for f in ctx["facts"] if f["path"] == b.get("file") and
+                  ctx["g"].nodes[f["id"]]["line"] <= ln <= ctx["g"].nodes[f["id"]]["end"]), None)
+        if f:
+            out.append({"fn": f, "line": ln, "issue": str(b.get("issue") or "")[:400]})
+    return out, r.get("cost") or 0
+
+
+def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
+    """Try to prove each lead on a function Witness found no bug in, by running code. A proven lead turns the
+    function's finding into a bug (adding the probe as its example), or adds a new finding where there was none.
+    Everything it convicts still goes through refute() after it. Returns cost."""
+    import re
+    import shutil
+    import sys
+    import tempfile
+    from . import diffexec as D
+    from . import explore as E
+    ls, cost = leads(ctx, ask)
+    ctx["leads"] = [{"function": l["fn"]["name"], "line": l["line"], "issue": l["issue"]} for l in ls]
+    bug_fns = {d["fn"]["id"] for d in diffs if (d.get("judge") or {}).get("verdict") == "bug"}
+    targets, seen = [], set()
+    for l in ls:
+        fid = l["fn"]["id"]
+        if fid in bug_fns or fid in seen:
+            continue
+        seen.add(fid)
+        targets.append((l["fn"], [x["issue"] for x in ls if x["fn"]["id"] == fid]))
+    if not targets:
+        return cost
+    python = python or os.environ.get("WITNESS_PYTHON") or sys.executable
+    root = ctx["root"]
+    wt = tempfile.mkdtemp(prefix="witness-prosecute-base-")
+    try:
+        C.git(root, "worktree", "add", "--detach", "-f", wt, ctx["base"])
+        for f, issues in targets[:max_targets]:
+            qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
+            mine = [d for d in diffs if d["fn"]["id"] == f["id"]]
+            prompt = "CHANGED: %s in %s\n\nOLD CODE:\n%s\n\nNEW CODE:\n%s" % (
+                qual, f["path"], _code(root, ctx["base"], f["path"], qual), _code(root, None, f["path"], qual))
+            for d in mine[:1]:
+                jd = d.get("judge") or {}
+                prompt += "\n\nWHAT WITNESS SAW: for %s the old version %s, the new one %s; judged %s: %s" % (
+                    d["call"], D._say(d["before"]), D._say(d["after"]), jd.get("verdict", "unsure"), jd.get("why", ""))
+                if d.get("code"):
+                    prompt += "\n\nTHE INPUTS WITNESS TRIED:\n%s" % d["code"][:3000]
+            system = PROSECUTE.format(lead="\n  ".join(issues))
+            verdict, last = None, None
+            for step in range(4):
+                r = ask(root, prompt, system=system, model=model or MODEL)
+                cost += r.get("cost") or 0
+                if r.get("error"):
+                    break
+                t = r.get("text") or ""
+                pm = re.search(r"```probe\n(.*?)```", t, re.S)
+                if pm and step < 3:
+                    code = pm.group(1) + "\nCASES = [('probe', PROBE)]\n"
+                    po = E._run(wt, code, python, probe=True) or {}
+                    pn = E._run(root, code, python, probe=True) or {}
+                    show = lambda o: str(o.get("probe") or o.get("__error__") or "didn't run")[:3000]
+                    last = (pm.group(1), show(po), show(pn))
+                    prompt += "\n\nYOUR PROBE:\n%s\nRESULT ON THE OLD VERSION: %s\nRESULT ON THE NEW VERSION: %s" % (
+                        pm.group(1)[:2000], last[1], last[2])
+                    continue
+                try:
+                    verdict = json.loads(t[t.index("{"):t.rindex("}") + 1])
+                except ValueError:
+                    verdict = None
+                break
+            # a conviction needs a probe whose results differ: the claim alone is never enough
+            if not (verdict and verdict.get("verdict") == "bug" and last and last[1] != last[2]):
+                continue
+            call = str(verdict.get("call") or "the probe")[:200]
+            judge = {"verdict": "bug", "why": str(verdict.get("why") or "")[:300], "prosecuted": issues[0][:300]}
+            ex = (call, ("returns", last[1][:500]), ("returns", last[2][:500]), "", "")
+            if mine:
+                d = mine[0]
+                d["judge"] = judge
+                d["examples"] = [ex] + list(d.get("examples") or [(d["call"], d["before"], d["after"], "", "")])[:2]
+                d["call"], d["before"], d["after"] = ex[0], ex[1], ex[2]
+            else:
+                diffs.append({"fn": f, "call": call, "before": ex[1], "after": ex[2], "examples": [ex],
+                              "how": "an experiment Witness ran to check a reviewer's concern", "tried": 1,
+                              "by": "prosecute", "code": last[0][:3000], "judge": judge})
         return cost
     finally:
         C.git(root, "worktree", "remove", "--force", wt)

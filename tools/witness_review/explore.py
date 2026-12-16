@@ -212,7 +212,9 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
     from . import judge as J
     python = python or os.environ.get("WITNESS_PYTHON") or sys.executable
     root, base, g = ctx["root"], ctx["base"], ctx["g"]
-    fs = [f for f in ctx["facts"] if f["status"] == "M" and f["path"].endswith(".py") and not R.TEST.search(f["path"])
+    # a deleted method changes how its class behaves (bool(obj) without __bool__, an inherited method taking over)
+    fs = [f for f in ctx["facts"] if (f["status"] == "M" or (f["status"] == "D" and "." in (
+          g.nodes[f["id"]].get("qual") or ""))) and f["path"].endswith(".py") and not R.TEST.search(f["path"])
           and f["id"] not in skip][:MAX_FUNCS]
     found, notes, cost = [], [], 0
     if not fs:
@@ -227,7 +229,16 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
             prompt = ("CHANGED FUNCTION %s in %s (module %s)\n\nOLD CODE:\n%s\n\nNEW CODE:\n%s\n\nEXAMPLE TEST (%s):\n%s"
                       % (qual, f["path"], module, J._code(root, base, f["path"], qual), J._code(root, None, f["path"], qual),
                          ex_path or "none found", ex))
-            changed = _changed_lines(root, base, f["path"], g.nodes[f["id"]])
+            if f["status"] == "D":
+                changed = g.nodes[f["id"]].get("diff") or ""
+                changed = "\n".join(map(str, changed)) if isinstance(changed, list) else str(changed)
+                prompt += ("\n\nTHIS METHOD WAS DELETED: the class no longer defines it, so Python now uses what the "
+                           "class inherits, or the default behaviour. Exercise the class through the operations that "
+                           "used this method: for a special method, the built-in operations that call it (bool(obj) and "
+                           "`if obj:` for __bool__, len() for __len__, ==, iteration, str() ...), with the kinds of "
+                           "objects the class is built from.")
+            else:
+                changed = _changed_lines(root, base, f["path"], g.nodes[f["id"]])
             prompt += "\n\nTHE LINES THAT CHANGED:\n%s" % changed
             routes = _routes(ctx, f["id"])
             if routes:  # from the call graph: drive the change the way real users reach it

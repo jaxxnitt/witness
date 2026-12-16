@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-13",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::urljoin"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1871,
+    "issue": "Narrowing the absolute-URL check to only http(s) means absolute URLs with other schemes (e.g. 'rtmp://foo.de', 'ftp://...') are no longer returned as-is; when base is None or not http(s), urljoin now returns None instead of the valid absolute URL, which is a regression.",
+    "function": "urljoin"
+   }
+  ],
+  "cost": 0.0283
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0217
+ }
+}

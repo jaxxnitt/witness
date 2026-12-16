@@ -1,0 +1,38 @@
+{
+ "case": "tomlkit-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__getitem__",
+  "tomlkit/container.py::OutOfOrderTableProxy.__init__",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_child_table",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_table"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 1298,
+    "issue": "Removing the `_parent` back-reference and `_remove_child_table` is a regression for nested out-of-order tables. A proxy reached through another proxy has `self._container` set to the parent proxy's internal merged container, which is not rendered. When a delete or overwrite empties a part, `_remove_table` now drops that table only from the unrendered merged container, so the empty table stays in the parent's real table and is still emitted in the document.",
+    "function": "OutOfOrderTableProxy._remove_table"
+   },
+   {
+    "file": "tomlkit/container.py",
+    "line": 1240,
+    "issue": "`__getitem__` no longer links a nested `OutOfOrderTableProxy` to its parent proxy. As a result, removals made through the nested proxy cannot reach the parent's real tables, and the underlying document stays out of sync.",
+    "function": null
+   }
+  ],
+  "cost": 0.0547
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 1318,
+    "issue": "_remove_child_table removes the child table from a parent part, and may drop that part from self._tables, but never updates the parent proxy's _tables_map. Later operations on the same parent proxy (e.g. del parent[key] or parent[key] = v) then use stale indices: they can index a part that no longer holds the key (NonExistentKey) or the wrong or out-of-range table (IndexError).",
+    "function": "OutOfOrderTableProxy._remove_child_table"
+   }
+  ],
+  "cost": 0.099
+ }
+}

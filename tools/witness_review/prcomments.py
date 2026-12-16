@@ -214,6 +214,9 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         L, risk, sig_changed = [], 0, False
         if st == "D":
             calls = A._still_called(g, n, changed_files)
+            if "." in name:  # a deleted method still changes how its class behaves: worth running, not a comment
+                facts.append({"id": i, "path": path, "name": name, "status": "D", "line": n["line"], "behaviour": [],
+                              "outside": [], "tests": [], "routeTests": [], "sigChanged": False})
             if not calls:
                 continue
             side, line = "LEFT", n["line"] if n["line"] in h["LEFT"] else min(h["LEFT"] or {0})
@@ -440,9 +443,10 @@ def main(argv):
             print("witness: %s" % m, file=sys.stderr)
     if a.intent and os.path.exists(a.intent):
         ctx["intent"] = open(a.intent, errors="replace").read()
-    if a.judge and diffs:
+    if a.judge and diffs is not None and ctx.get("facts"):
         from . import judge as J
         J.judge_all(ctx, diffs)
+        J.prosecute(ctx, diffs)  # leads from a model reviewing the diff alone, proven by running code or dropped
         J.refute(ctx, diffs)  # a finding is posted as a bug only if experiments fail to disprove it
         for d in diffs:
             print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),

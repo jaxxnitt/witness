@@ -1,0 +1,30 @@
+{
+ "case": "youtube-dl-9",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector",
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/YoutubeDL.py",
+    "line": 969,
+    "issue": "The '+' operand is now parsed with endwith=[','] only, so it no longer stops at '/'. This flips operator precedence: 'bestvideo+bestaudio/best' parses as merge(bestvideo, bestaudio/best) instead of the intended (bestvideo+bestaudio)/best, which breaks the fallback semantics of common format specs.",
+    "function": "YoutubeDL.build_format_selector"
+   }
+  ],
+  "cost": 0.0553
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "youtube_dl/YoutubeDL.py",
+    "line": 962,
+    "issue": "The choice sub-parse now pushes the ',' back instead of consuming it, but the '/' branch still appends the PICKFIRST and resets current_selector to None, so the outer loop's ',' branch appends None to selectors. A spec like 'a/b,c' therefore yields a None selector and _build_selector_function crashes with AttributeError; current_selector should be set to the PICKFIRST selector instead.",
+    "function": "YoutubeDL.build_format_selector"
+   }
+  ],
+  "cost": 0.0632
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "case": "tomlkit-4",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tomlkit/items.py::AoT.__setitem__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/items.py",
+    "line": 2442,
+    "issue": "The `list.__setitem__(self, key, value)` call was removed, so the underlying list storage is no longer updated on assignment while `_body` is. The two drift apart, which breaks list-based operations such as equality, iteration and copy, and `__delitem__` still updates both.",
+    "function": "AoT.__setitem__"
+   },
+   {
+    "file": "tomlkit/items.py",
+    "line": 2442,
+    "issue": "Slice assignment no longer converts each element separately. `item(value)` is called on the whole list, so for a slice it wraps the list into a single AoT/Array instead of a list of Tables, and the elements lose their per-item `_parent` and Table conversion.",
+    "function": "AoT.__setitem__"
+   }
+  ],
+  "cost": 0.0301
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0209
+ }
+}

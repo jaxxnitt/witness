@@ -138,11 +138,23 @@ def main():
                 rec["truth"] = sorted("%s::%s" % x for x in functions_at(repo, truth(patch)))
                 p = os.path.join(a.work, "patch-%s-%d.txt" % (proj, n))
                 open(p, "w").write(patch)
+                # The fix commit's own tests (written after the bug was found) must not be visible to any step:
+                # put every test file the fix touched back to how it was before the fix.
+                git = ["git", "-c", "user.email=e@e", "-c", "user.name=e"]
+                for f in sh(["git", "diff", "--name-only", fixed + "^", fixed], cwd=repo).split():
+                    if "test" not in f.lower():
+                        continue
+                    if sh(["git", "cat-file", "-t", "%s^:%s" % (fixed, f)], cwd=repo, check=False).strip():
+                        sh(["git", "checkout", "-q", fixed + "^", "--", f], cwd=repo)
+                    else:
+                        sh(["git", "rm", "-q", "-f", "--", f], cwd=repo)
+                sh(git + ["commit", "-q", "--allow-empty", "-am", "fixed, tests from before the fix"], cwd=repo)
+                fixed_ot = sh(["git", "rev-parse", "HEAD"], cwd=repo).strip()
                 sh(["git", "apply", "-R", p], cwd=repo)
-                sh(["git", "-c", "user.email=e@e", "-c", "user.name=e", "commit", "-qam", "buggy"], cwd=repo)
+                sh(git + ["commit", "-qam", "buggy"], cwd=repo)
                 buggy = sh(["git", "rev-parse", "HEAD"], cwd=repo).strip()
-                rec["bug"] = review(repo, fixed, a.ai, fixed + "^", a.judge)        # head = buggy, base = fixed
-                sh(["git", "checkout", "-q", "-f", fixed], cwd=repo)
+                rec["bug"] = review(repo, fixed_ot, a.ai, fixed + "^", a.judge)     # head = buggy, base = fixed
+                sh(["git", "checkout", "-q", "-f", fixed_ot], cwd=repo)
                 rec["clean"] = review(repo, buggy, a.ai, fixed + "^", a.judge)      # head = fixed, base = buggy
             except Exception as e:  # noqa: BLE001 - recorded, the run goes on
                 rec["error"] = str(e)[:600]

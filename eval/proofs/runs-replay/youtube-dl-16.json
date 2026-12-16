@@ -1,0 +1,288 @@
+{
+ "case": "youtube-dl-16",
+ "fixed": "3869028ffb6be6ab719e5cf1004276dfdfd1216d",
+ "truth": [
+  "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run",
+  "youtube_dl/utils.py::dfxp2srt"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/postprocessor/ffmpeg.py",
+    "line": 588,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `FFmpegSubtitlesConvertorPP.run` (Witness ran both versions, no AI): for `FFmpegSubtitlesConvertorPP.run: latin1`, the old code returns `{'names': list['video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\nCaf\u00e9\\n\\n'}}, 'written': {'video.en.srt': '1\\n00:00:01,000 --> 00:00:02,000\\nCaf\u00e9\\n\\n'}}` and this change returns `tuple['EXC', 'UnicodeDecodeError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run::diff::cd7c03c1",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/postprocessor/ffmpeg.py",
+    "line": 588,
+    "side": "RIGHT",
+    "body": "**`FFmpegSubtitlesConvertorPP.run`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run::d05d6935",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)`: The old docstring's '@param dfxp_data A bytes-like object' was removed, and dfxp2srt now takes str: the namespaces are str literals and the data is passed throu\n\n**Not verified by any test:** `FFmpegSubtitlesConvertorPP.run`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)",
+    "before": [
+     "raises",
+     "TypeError: replace() argument 1 must be str, not bytes"
+    ],
+    "after": [
+     "returns",
+     "'1\\n00:00:00,000 --> 00:00:01,000\\nThe following line contains Chinese characters and special symbols\\n\\n2\\n00:00:01,000 --> 00:00:02,000\\n\u7b2c\u4e8c\u884c\\n\u266a\u266a\\n\\n3\\n00:00:02,000 --> 00:00:03,000\\nThird\\nLine\\n\\n'"
+    ],
+    "how": "recorded while running `test/test_utils.py::TestUtil::test_dfxp2srt`",
+    "tried": 23,
+    "by": "replay",
+    "variant": false,
+    "differing": 23,
+    "examples": [
+     [
+      "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)",
+      [
+       "raises",
+       "TypeError: replace() argument 1 must be str, not bytes"
+      ],
+      [
+       "returns",
+       "'1\\n00:00:00,000 --> 00:00:01,000\\nThe following line contains Chinese characters and special symbols\\n\\n2\\n00:00:01,000 --> 00:00:02,000\\n\u7b2c\u4e8c\u884c\\n\u266a\u266a\\n\\n3\\n00:00:02,000 --> 00:00:03,000\\nThird\\nLine\\n\\n'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026, with dfxp_data='')",
+      [
+       "raises",
+       "TypeError: replace() argument 1 must be str, not bytes"
+      ],
+      [
+       "raises",
+       "ParseError: no element found: line 1, column 0"
+      ],
+      "",
+      ""
+     ],
+     [
+      "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026, with dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)",
+      [
+       "raises",
+       "TypeError: replace() argument 1 must be str, not bytes"
+      ],
+      [
+       "raises",
+       "ParseError: junk after document element: line 13, column 17"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old docstring's '@param dfxp_data A bytes-like object' was removed, and dfxp2srt now takes str: the namespaces are str literals and the data is passed through .encode('utf-8') before parsing. The test now passes str input, which converts correctly instead of raising TypeError, and the remaining "
+    },
+    "function": "dfxp2srt"
+   },
+   {
+    "call": "FFmpegSubtitlesConvertorPP.run: latin1",
+    "before": [
+     "returns",
+     "{'names': list['video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\nCaf\u00e9\\n\\n'}}, 'written': {'video.en.srt': '1\\n00:00:01,000 --> 00:00:02,000\\nCaf\u00e9\\n\\n'}}"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'UnicodeDecodeError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import io as _io\nimport youtube_dl.postprocessor.ffmpeg as m\nfrom youtube_dl import YoutubeDL\n\n\nclass _Quiet(object):\n    def debug(self, msg):\n        pass\n\n    def warning(self, msg):\n        pass\n\n    def error(self, msg):\n        pass\n\n\ndef _make_pp(fmt):\n    ydl = YoutubeDL({'quiet': True, 'logger': _Quiet()})\n    pp = object.__new__(m.FFmpegSubtitlesConvertorPP)\n    pp._downloader = ydl\n    pp.format = fmt\n    pp._configuration_args = lambda default=[]: default\n    return pp\n\n\ndef _run(files, subs, fmt='srt'):\n    written = {}\n\n    class W(_io.StringIO):\n        def __init__(s, n):\n            _io.StringIO.__init__(s)\n            s.n = n\n\n        def __exit__(s, *a):\n            written[s.n] = s.getvalue()\n            _io.StringIO.close(s)\n\n    def fopen(name, mode='r', encoding=None, **k):\n        if 'w' in mode:\n            return W(name)\n        data = files[name]\n        if 'b' in mode:\n            return _io.BytesIO(data)\n        return _io.StringIO(data.decode(encoding or 'utf-8'))\n\n    class FIO(object):\n        open = staticmethod(fopen)\n\n    had = 'open' in m.__dict__\n    old_open = m.__dict__.get('open')\n    old_io = m.io\n    m.open = fopen\n    m.io = FIO\n    try:\n        pp = _make_pp(fmt)\n        info = {'filepath': 'video.mp4'}\n        if subs is not None:\n            info['requested_subtitles'] = subs\n        try:\n            names, out = pp.run(info)\n        except Exception as e:\n            return ('EXC', type(e).__name__)\n        return {'names': names,\n                'subs': out.get('requested_subtitles'),\n                'written': written}\n    finally:\n        m.io = old_io\n        if had:\n            m.open = old_open\n        else:\n            del m.open\n\n\ndef _dfxp(text, enc='utf-8', decl='utf-8'):\n    s = (u'<?xml version=\"1.0\" encoding=\"%s\"?>'\n         u'<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>'\n         u'<p begin=\"0:00:01.000\" end=\"0:00:02.000\">%s</p>'\n         u'</div></body></tt>') % (decl, text)\n    return s.encode(enc)\n\n\ndef c_basic():\n    return _run({'video.en.dfxp': _dfxp(u'Hello')}, {'en': {'ext': 'dfxp'}})\n\n\ndef c_unicode():\n    return _run({'video.en.dfxp': _dfxp(u'H\\xe9llo \\u65e5\\u672c \\u2603')},\n                {'en': {'ext': 'dfxp'}})\n\n\ndef c_latin1():\n    return _run({'video.en.dfxp': _dfxp(u'Caf\\xe9', 'latin-1', 'iso-8859-1')},\n                {'en': {'ext': 'dfxp'}})\n\n\ndef c_ttml():\n    return _run({'video.fr.ttml': _dfxp(u'Caf\\xe9')}, {'fr': {'ext': 'ttml'}})\n\n\ndef c_tt():\n    return _run({'video.de.tt': _dfxp(u'Gr\\xfc\\xdfe')}, {'de': {'ext': 'tt'}})\n\n\ndef c_bom():\n    return _run({'video.en.dfxp': b'\\xef\\xbb\\xbf' + _dfxp(u'BOM')},\n                {'en': {'ext': 'dfxp'}})\n\n\ndef c_utf16():\n    return _run({'video.en.dfxp': _dfxp(u'Hi', 'utf-16', 'utf-16')},\n                {'en': {'ext': 'dfxp'}})\n\n\ndef c_no_decl():\n    data = (u'<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>'\n            u'<p begin=\"0:00:01.000\" end=\"0:00:02.000\">\\xfc</p>'\n            u'</div></body></tt>').encode('utf-8')\n    return _run({'video.en.dfxp': data}, {'en': {'ext': 'dfxp'}})\n\n\ndef c_same_fmt():\n    return _run({}, {'en': {'ext': 'srt'}})\n\n\ndef c_none():\n    return _run({}, None)\n\n\nCASES = [\n    ('basic', c_basic),\n    ('unicode', c_unicode),\n    ('latin1', c_latin1),\n    ('ttml', c_ttml),\n    ('tt', c_tt),\n    ('bom', c_bom),\n    ('utf16', c_utf16),\n    ('no_decl', c_no_decl),\n    ('same_fmt', c_same_fmt),\n    ('none', c_none),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "FFmpegSubtitlesConvertorPP.run: latin1",
+      [
+       "returns",
+       "{'names': list['video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\nCaf\u00e9\\n\\n'}}, 'written': {'video.en.srt': '1\\n00:00:01,000 --> 00:00:02,000\\nCaf\u00e9\\n\\n'}}"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'UnicodeDecodeError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FFmpegSubtitlesConvertorPP.run: utf16",
+      [
+       "returns",
+       "{'names': list['video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\nHi\\n\\n'}}, 'written': {'video.en.srt': '1\\n00:00:01,000 --> 00:00:02,000\\nHi\\n\\n'}}"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'UnicodeDecodeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows dfxp2srt was changed alongside run, from taking bytes to taking text. The old version decoded latin-1 and UTF-16 DFXP bytes correctly by honouring the XML encoding declaration, giving 'Caf\u00e9' and 'Hi'. The new run forces a UTF-8 decode with io.open(..., encoding='utf-8'), so those sam",
+     "checked": true
+    },
+    "function": "FFmpegSubtitlesConvertorPP.run"
+   }
+  ],
+  "seconds": 365.3,
+  "log": "witness: run: no literal calls to start from\nwitness: dfxp2srt: no literal calls to start from\nwitness: replay: FFmpegSubtitlesConvertorPP.run: 0 recorded calls\nwitness: replay: dfxp2srt: 1 recorded calls\nwitness: explore: FFmpegSubtitlesConvertorPP.run: 13 inputs, 0 differ\nwitness: explore: FFmpegSubtitlesConvertorPP.run: probe\nwitness: explore: FFmpegSubtitlesConvertorPP.run: probe\nwitness: explore: FFmpegSubtitlesConvertorPP.run: 10 inputs, 2 differ\nwitness: judged dfxp2srt: intended (The old docstring's '@param dfxp_data A bytes-like object' was removed, and dfxp2srt now takes str: the namespaces are str literals and the data is passed through .encode('utf-8') before parsing. The test now passes str input, which converts correctly instead of raising TypeError, and the remaining )\nwitness: judged FFmpegSubtitlesConvertorPP.run: bug (The probe shows dfxp2srt was changed alongside run, from taking bytes to taking text. The old version decoded latin-1 and UTF-16 DFXP bytes correctly by honouring the XML encoding declaration, giving 'Caf\u00e9' and 'Hi'. The new run forces a UTF-8 decode with io.open(..., encoding='utf-8'), so those sam)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/postprocessor/ffmpeg.py",
+    "line": 588,
+    "side": "RIGHT",
+    "body": "**`FFmpegSubtitlesConvertorPP.run`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run::d05d6935",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)`: The new docstring says '@param dfxp_data A bytes-like object containing DFXP data', so the function now deliberately takes bytes; the recorded test calls pass s\n- `FFmpegSubtitlesConvertorPP.run: latin1_decl`: run now reads the DFXP file in binary ('rb') and passes the raw bytes to dfxp2srt, matching its new bytes contract, so the XML parser applies the declared encod\n\n**Not verified by any test:** `FFmpegSubtitlesConvertorPP.run`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)",
+    "before": [
+     "returns",
+     "'1\\n00:00:00,000 --> 00:00:01,000\\nThe following line contains Chinese characters and special symbols\\n\\n2\\n00:00:01,000 --> 00:00:02,000\\n\u7b2c\u4e8c\u884c\\n\u266a\u266a\\n\\n3\\n00:00:02,000 --> 00:00:03,000\\nThird\\nLine\\n\\n'"
+    ],
+    "after": [
+     "raises",
+     "TypeError: replace() argument 1 must be str, not bytes"
+    ],
+    "how": "recorded while running `test/test_utils.py::TestUtil::test_dfxp2srt`",
+    "tried": 66,
+    "by": "replay",
+    "variant": false,
+    "differing": 66,
+    "examples": [
+     [
+      "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xmlns=\"http://www.w3.or\u2026)",
+      [
+       "returns",
+       "'1\\n00:00:00,000 --> 00:00:01,000\\nThe following line contains Chinese characters and special symbols\\n\\n2\\n00:00:01,000 --> 00:00:02,000\\n\u7b2c\u4e8c\u884c\\n\u266a\u266a\\n\\n3\\n00:00:02,000 --> 00:00:03,000\\nThird\\nLine\\n\\n'"
+      ],
+      [
+       "raises",
+       "TypeError: replace() argument 1 must be str, not bytes"
+      ],
+      "",
+      ""
+     ],
+     [
+      "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n            <tt xml:lang=\"en\" xmlns:tts\u2026)",
+      [
+       "returns",
+       "'1\\n00:00:00,000 --> 00:00:01,000\\nThe first line\\n\\n'"
+      ],
+      [
+       "raises",
+       "TypeError: replace() argument 1 must be str, not bytes"
+      ],
+      "",
+      ""
+     ],
+     [
+      "dfxp2srt(dfxp_data='<?xml version=\"1.0\" encoding=\"utf-8\"?>\\n<tt xmlns=\"http://www.w3.org/2006/10/tt\u2026)",
+      [
+       "returns",
+       "'1\\n00:00:02,080 --> 00:00:05,839\\n<font color=\"white\" face=\"sansSerif\" size=\"16\">default style<font color=\"red\">custom style</font></font>\\n\\n2\\n00:00:02,080 --> 00:00:05,839\\n<b><font color=\"cyan\" face=\"sansSerif\" size=\"16\"><font color=\"lime\">part 1\\n</font>part 2</font></b>\\n\\n3\\n00:00:05,839 --> 00:00:09,560\\n<u><font color=\"lime\">line 3\\npart 3</font></u>\\n\\n4\\n00:00:09,560 --> 00:00:12,359\\n"
+      ],
+      [
+       "raises",
+       "TypeError: replace() argument 1 must be str, not bytes"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new docstring says '@param dfxp_data A bytes-like object containing DFXP data', so the function now deliberately takes bytes; the recorded test calls pass str, which falls outside the documented contract, and the TypeError comes from those old-style calls, not from a defect in the conversion."
+    },
+    "function": "dfxp2srt"
+   },
+   {
+    "call": "FFmpegSubtitlesConvertorPP.run: latin1_decl",
+    "before": [
+     "returns",
+     "tuple['EXC', 'UnicodeDecodeError', \"'utf-8' codec can't decode byte 0xe9 in position 137: invalid continuation byte\"]"
+    ],
+    "after": [
+     "returns",
+     "{'names': list['/v/video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\ncaf\u00e9\\n\\n'}}, 'log': list[tuple['screen', '[ffmpeg] Converting subtitles'], tuple['warn', 'You have requested to convert dfxp (TTML) subtitles into another format, which results in style information loss']], 'store': list[tuple['/v/video.en.dfxp', 'b\\'<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\\\\n<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"0:00:01.000\" end=\"0:00:02.000\">caf\\\\xe9</p></div></body></tt>\\''], tuple['/v/video.en.srt', \"'1\\\\n00:00:01,000 --> 00:00:02,000\\\\ncaf\u00e9\\\\n\\\\n'\"]]}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import traceback\nfrom youtube_dl.postprocessor import ffmpeg as m\n\n\nclass DL(object):\n    params = {}\n\n    def __init__(self):\n        self.log = []\n\n    def to_screen(self, s):\n        self.log.append(('screen', s))\n\n    def report_warning(self, s):\n        self.log.append(('warn', s))\n\n\ndef attempt(data, fmt='srt', ext='dfxp', lang='en'):\n    store = {'/v/video.%s.%s' % (lang, ext): data}\n\n    class W(object):\n        def __init__(self, name, mode, encoding):\n            self.name, self.mode, self.enc, self.buf = name, mode, encoding, []\n\n        def __enter__(self):\n            return self\n\n        def __exit__(self, *a):\n            if 'w' in self.mode:\n                store[self.name] = ''.join(self.buf)\n\n        def write(self, s):\n            self.buf.append(s)\n\n        def read(self):\n            d = store[self.name]\n            if 'b' in self.mode:\n                return d if isinstance(d, bytes) else d.encode('utf-8')\n            return d.decode(self.enc or 'utf-8') if isinstance(d, bytes) else d\n\n    def fopen(name, mode='r', encoding=None, **k):\n        return W(name, mode, encoding)\n\n    class FIO(object):\n        pass\n    fio = FIO()\n    fio.open = fopen\n    had = 'open' in m.__dict__\n    saved = (m.__dict__.get('open'), m.io)\n    m.open = fopen\n    m.io = fio\n    try:\n        pp = object.__new__(m.FFmpegSubtitlesConvertorPP)\n        dl = DL()\n        pp._downloader = dl\n        pp.format = fmt\n        pp.run_ffmpeg = lambda a, b, o: store.__setitem__(b, u'CONVERTED')\n        info = {'filepath': '/v/video.mp4',\n                'requested_subtitles': {lang: {'ext': ext}}}\n        names, out = pp.run(info)\n        return {'names': names, 'subs': out['requested_subtitles'],\n                'log': dl.log, 'store': sorted((k, repr(v)) for k, v in store.items())}\n    except Exception as e:\n        return ('EXC', type(e).__name__, str(e)[:200])\n    finally:\n        m.io = saved[1]\n        if had:\n            m.open = saved[0]\n        else:\n            del m.open\n\n\ndef doc(body, ns=b'http://www.w3.org/ns/ttml'):\n    return b'<tt xmlns=\"' + ns + b'\"><body><div>' + body + b'</div></body></tt>'\n\n\nP = b'<p begin=\"0:00:01.000\" end=\"0:00:02.000\">'\n\n\ndef c_plain():\n    return attempt(doc(P + b'Hello</p>'))\n\n\ndef c_utf8():\n    return attempt(doc(P + u'caf\\xe9 \\u65e5\\u672c \\u2603</p>'.encode('utf-8')))\n\n\ndef c_utf8_decl():\n    return attempt(b'<?xml version=\"1.0\" encoding=\"utf-8\"?>\\n' + doc(P + b'caf\\xc3\\xa9</p>'))\n\n\ndef c_latin1_decl():\n    return attempt(b'<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\\n' + doc(P + b'caf\\xe9</p>'))\n\n\ndef c_latin1_decl_vtt():\n    return attempt(b'<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\\n' + doc(P + b'na\\xefve</p>'), fmt='vtt')\n\n\ndef c_bom():\n    return attempt(b'\\xef\\xbb\\xbf' + doc(P + b'BOM</p>'))\n\n\ndef c_utf16():\n    return attempt(u'<?xml version=\"1.0\" encoding=\"utf-16\"?>\\n'.encode('utf-16') +\n                   doc(P + b'x</p>').decode('ascii').encode('utf-16')[2:])\n\n\ndef c_ttml_ass():\n    return attempt(doc(P + b'A<br/>B</p>'), fmt='ass', ext='ttml', lang='fr')\n\n\ndef c_tt_decl():\n    return attempt(b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>' + doc(P + b'tt</p>'), ext='tt', lang='de')\n\n\ndef c_cp1252_decl():\n    return attempt(b'<?xml version=\"1.0\" encoding=\"windows-1252\"?>' + doc(P + b'\\x93q\\x94</p>'))\n\n\nCASES = [\n    ('plain', c_plain),\n    ('utf8', c_utf8),\n    ('utf8_decl', c_utf8_decl),\n    ('latin1_decl', c_latin1_decl),\n    ('latin1_decl_vtt', c_latin1_decl_vtt),\n    ('bom', c_bom),\n    ('utf16', c_utf16),\n    ('ttml_ass', c_ttml_ass),\n    ('tt_decl', c_tt_decl),\n    ('cp1252_decl', c_cp1252_decl),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "FFmpegSubtitlesConvertorPP.run: latin1_decl",
+      [
+       "returns",
+       "tuple['EXC', 'UnicodeDecodeError', \"'utf-8' codec can't decode byte 0xe9 in position 137: invalid continuation byte\"]"
+      ],
+      [
+       "returns",
+       "{'names': list['/v/video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\ncaf\u00e9\\n\\n'}}, 'log': list[tuple['screen', '[ffmpeg] Converting subtitles'], tuple['warn', 'You have requested to convert dfxp (TTML) subtitles into another format, which results in style information loss']], 'store': list[tuple['/v/video.en.dfxp', 'b\\'<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\\\\n<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"0:00:01.000\" end=\"0:00:02.000\">caf\\\\xe9</p></div></body></tt>\\''], tuple['/v/video.en.srt', \"'1\\\\n00:00:01,000 --> 00:00:02,000\\\\ncaf\u00e9\\\\n\\\\n'\"]]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FFmpegSubtitlesConvertorPP.run: latin1_decl_vtt",
+      [
+       "returns",
+       "tuple['EXC', 'UnicodeDecodeError', \"'utf-8' codec can't decode byte 0xef in position 136: invalid continuation byte\"]"
+      ],
+      [
+       "returns",
+       "{'names': list['/v/video.en.dfxp', '/v/video.en.srt'], 'subs': {'en': {'ext': 'vtt', 'data': 'CONVERTED'}}, 'log': list[tuple['screen', '[ffmpeg] Converting subtitles'], tuple['warn', 'You have requested to convert dfxp (TTML) subtitles into another format, which results in style information loss']], 'store': list[tuple['/v/video.en.dfxp', 'b\\'<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\\\\n<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"0:00:01.000\" end=\"0:00:02.000\">na\\\\xefve</p></div></body></tt>\\''], tuple['/v/video.en.srt', \"'1\\\\n00:00:01,000 --> 00:00:02,000\\\\nna\u00efve\\\\n\\\\n'\"], tuple['/v/video.en.vtt', \"'CONVERTED'\"]]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FFmpegSubtitlesConvertorPP.run: utf16",
+      [
+       "returns",
+       "tuple['EXC', 'UnicodeDecodeError', \"'utf-8' codec can't decode byte 0xff in position 0: invalid start byte\"]"
+      ],
+      [
+       "returns",
+       "{'names': list['/v/video.en.dfxp'], 'subs': {'en': {'ext': 'srt', 'data': '1\\n00:00:01,000 --> 00:00:02,000\\nx\\n\\n'}}, 'log': list[tuple['screen', '[ffmpeg] Converting subtitles'], tuple['warn', 'You have requested to convert dfxp (TTML) subtitles into another format, which results in style information loss']], 'store': list[tuple['/v/video.en.dfxp', 'b\\'\\\\xff\\\\xfe<\\\\x00?\\\\x00x\\\\x00m\\\\x00l\\\\x00 \\\\x00v\\\\x00e\\\\x00r\\\\x00s\\\\x00i\\\\x00o\\\\x00n\\\\x00=\\\\x00\"\\\\x001\\\\x00.\\\\x000\\\\x00\"\\\\x00 \\\\x00e\\\\x00n\\\\x00c\\\\x00o\\\\x00d\\\\x00i\\\\x00n\\\\x00g\\\\x00=\\\\x00\"\\\\x00u\\\\x00t\\\\x00f\\\\x00-\\\\x001\\\\x006\\\\x00\"\\\\x00?\\\\x00>\\\\x00\\\\n\\\\x00<\\\\x00t\\\\x00t\\\\x00 \\\\x00x\\\\x00m\\\\x00l\\\\x00n\\\\x00s\\\\x00=\\\\x00\"\\\\x00h\\\\x00t\\\\x00t\\\\x00p\\\\x00:\\\\x00/\\\\x00/\\\\x00w\\\\x00w\\\\x00w\\\\x00.\\\\x00w\\\\x003\\\\x00], tuple['/v/video.en.srt', \"'1\\\\n00:00:01,000 --> 00:00:02,000\\\\nx\\\\n\\\\n'\"]]}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run now reads the DFXP file in binary ('rb') and passes the raw bytes to dfxp2srt, matching its new bytes contract, so the XML parser applies the declared encoding; iso-8859-1 and UTF-16 files that used to raise UnicodeDecodeError now convert correctly ('caf\u00e9', 'na\u00efve')."
+    },
+    "function": "FFmpegSubtitlesConvertorPP.run"
+   }
+  ],
+  "seconds": 373.7,
+  "log": "witness: run: does I/O, not run\nwitness: dfxp2srt: no literal calls to start from\nwitness: replay: FFmpegSubtitlesConvertorPP.run: 0 recorded calls\nwitness: replay: dfxp2srt: 3 recorded calls\nwitness: explore: FFmpegSubtitlesConvertorPP.run: 14 inputs, 0 differ\nwitness: explore: FFmpegSubtitlesConvertorPP.run: probe\nwitness: explore: FFmpegSubtitlesConvertorPP.run: probe\nwitness: explore: FFmpegSubtitlesConvertorPP.run: 10 inputs, 4 differ\nwitness: judged dfxp2srt: intended (The new docstring says '@param dfxp_data A bytes-like object containing DFXP data', so the function now deliberately takes bytes; the recorded test calls pass str, which falls outside the documented contract, and the TypeError comes from those old-style calls, not from a defect in the conversion.)\nwitness: judged FFmpegSubtitlesConvertorPP.run: intended (run now reads the DFXP file in binary ('rb') and passes the raw bytes to dfxp2srt, matching its new bytes contract, so the XML parser applies the declared encoding; iso-8859-1 and UTF-16 files that used to raise UnicodeDecodeError now convert correctly ('caf\u00e9', 'na\u00efve').)\n"
+ }
+}

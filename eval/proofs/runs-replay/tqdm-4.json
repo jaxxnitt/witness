@@ -1,0 +1,176 @@
+{
+ "case": "tqdm-4",
+ "fixed": "964dee631d0ed30e2f799b42fc58ba5e73795a08",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.format_meter"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `tqdm.format_meter` (Witness ran both versions, no AI): for `tqdm.format_meter: scale_total_none`, the old code returns `'10it [00:10,  1.00it/s]'` and this change returns `tuple['EXC', 'TypeError', \"unsupported operand type(s) for *=: 'NoneType' and 'int'\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::diff::58646a3b",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`tqdm.format_meter`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::f46348b2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "tqdm.format_meter: scale_total_none",
+    "before": [
+     "returns",
+     "'10it [00:10,  1.00it/s]'"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'TypeError', \"unsupported operand type(s) for *=: 'NoneType' and 'int'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from tqdm._tqdm import tqdm\n\n\ndef _safe(f):\n    def run():\n        try:\n            return f()\n        except Exception as e:\n            return (\"EXC\", type(e).__name__, str(e))\n    return run\n\n\nCASES = [\n    (\"scale_total_none\", _safe(lambda: tqdm.format_meter(5, None, 10, unit_scale=2))),\n    (\"scale_total_zero\", _safe(lambda: tqdm.format_meter(5, 0, 10, unit_scale=2))),\n    (\"scale_total_known\", _safe(lambda: tqdm.format_meter(5, 10, 10, unit_scale=2))),\n    (\"scale_total_none_with_rate\", _safe(lambda: tqdm.format_meter(3, None, 6, unit_scale=10, rate=2.0))),\n    (\"scale_float_total_none\", _safe(lambda: tqdm.format_meter(4, None, 2, unit_scale=0.5))),\n    (\"scale_n_exceeds_total\", _safe(lambda: tqdm.format_meter(20, 10, 5, unit_scale=3))),\n    (\"scale_total_zero_n_zero\", _safe(lambda: tqdm.format_meter(0, 0, 0, unit_scale=5))),\n    (\"scale_known_ascii_ncols\", _safe(lambda: tqdm.format_meter(50, 100, 10, ncols=60, ascii=True, unit_scale=4))),\n    (\"scale_true_total_none\", _safe(lambda: tqdm.format_meter(1500, None, 3, unit_scale=True))),\n    (\"scale_one_total_none\", _safe(lambda: tqdm.format_meter(7, None, 3, unit_scale=1))),\n    (\"scale_bar_format_total_none\", _safe(lambda: tqdm.format_meter(\n        5, None, 10, unit_scale=2, bar_format='{n_fmt} {total_fmt}'))),\n    (\"scale_prefix_postfix_none_total\", _safe(lambda: tqdm.format_meter(\n        5, None, 10, unit_scale=100, prefix='desc', postfix='x=1'))),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "tqdm.format_meter: scale_total_none",
+      [
+       "returns",
+       "'10it [00:10,  1.00it/s]'"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"unsupported operand type(s) for *=: 'NoneType' and 'int'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.format_meter: scale_total_none_with_rate",
+      [
+       "returns",
+       "'30it [00:06, 20.00it/s]'"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"unsupported operand type(s) for *=: 'NoneType' and 'int'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.format_meter: scale_float_total_none",
+      [
+       "returns",
+       "'2.0it [00:02,  1.00it/s]'"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"unsupported operand type(s) for *=: 'NoneType' and 'float'\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new code removed the `if total:` guard, so `total *= unit_scale` now runs when total is None. This crashes in normal use: iterating `tqdm(iter(range(5)), unit_scale=2)` worked on the old version and raises TypeError on the new one. It also crashes `format_meter(20, 10, 5, unit_scale=3)`, where t",
+     "checked": true
+    },
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "seconds": 35.3,
+  "log": "witness: replay: the tests never called the changed functions\nwitness: explore: tqdm.format_meter: 12 inputs, 6 differ\nwitness: judged tqdm.format_meter: bug (The new code removed the `if total:` guard, so `total *= unit_scale` now runs when total is None. This crashes in normal use: iterating `tqdm(iter(range(5)), unit_scale=2)` worked on the old version and raises TypeError on the new one. It also crashes `format_meter(20, 10, 5, unit_scale=3)`, where t)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`tqdm.format_meter`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::f46348b2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `tqdm.format_meter: total_none_scale2`: The docstring says that when total is meaningless 'only basic progress statistics are displayed (no ETA)', and that a non-1 unit_scale 'will scale `total` and `\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "tqdm.format_meter: total_none_scale2",
+    "before": [
+     "returns",
+     "\"EXC:TypeError:unsupported operand type(s) for *=: 'NoneType' and 'int'\""
+    ],
+    "after": [
+     "returns",
+     "'10it [00:10,  1.00it/s]'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from tqdm import tqdm\n\n\ndef _fm(*args, **kwargs):\n    try:\n        return tqdm.format_meter(*args, **kwargs)\n    except Exception as e:\n        return \"EXC:\" + type(e).__name__ + \":\" + str(e)\n\n\ndef c1():\n    return _fm(5, None, 10, unit_scale=2)\n\n\ndef c2():\n    return _fm(5, 0, 10, unit_scale=2)\n\n\ndef c3():\n    return _fm(5, 10, 10, unit_scale=2)\n\n\ndef c4():\n    return _fm(5, None, 0, unit_scale=3)\n\n\ndef c5():\n    return _fm(0, None, 0, unit_scale=2)\n\n\ndef c6():\n    return _fm(5, None, 10, unit_scale=2.5, rate=4, unit='B')\n\n\ndef c7():\n    return _fm(500, None, 10, unit_scale=True)\n\n\ndef c8():\n    return _fm(5, 10, 10, unit_scale=10, ncols=40, ascii=True, prefix=\"p\")\n\n\ndef c9():\n    return _fm(20, 10, 10, unit_scale=2)\n\n\ndef c10():\n    return _fm(5, None, 10, unit_scale=2, prefix=\"desc\", postfix=\"x=1\")\n\n\ndef c11():\n    return _fm(5, None, 10, unit_scale=2, bar_format=\"{n_fmt} {desc}|{postfix}\")\n\n\ndef c12():\n    return _fm(5, 10, 10, unit_scale=2, bar_format=\"{n_fmt}/{total_fmt} {rate_fmt}\")\n\n\ndef c13():\n    return _fm(5, None, 10, unit_scale=2, ncols=0)\n\n\nCASES = [\n    (\"total_none_scale2\", c1),\n    (\"total_zero_scale2\", c2),\n    (\"total_known_scale2\", c3),\n    (\"total_none_zero_elapsed\", c4),\n    (\"zero_n_none_total\", c5),\n    (\"float_scale_rate\", c6),\n    (\"unit_scale_true_no_total\", c7),\n    (\"scaled_ascii_ncols\", c8),\n    (\"n_exceeds_total\", c9),\n    (\"prefix_postfix_no_total\", c10),\n    (\"bar_format_no_total\", c11),\n    (\"bar_format_no_bar\", c12),\n    (\"ncols_zero_no_total\", c13),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "tqdm.format_meter: total_none_scale2",
+      [
+       "returns",
+       "\"EXC:TypeError:unsupported operand type(s) for *=: 'NoneType' and 'int'\""
+      ],
+      [
+       "returns",
+       "'10it [00:10,  1.00it/s]'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.format_meter: total_none_zero_elapsed",
+      [
+       "returns",
+       "\"EXC:TypeError:unsupported operand type(s) for *=: 'NoneType' and 'int'\""
+      ],
+      [
+       "returns",
+       "'15it [00:00, ?it/s]'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.format_meter: zero_n_none_total",
+      [
+       "returns",
+       "\"EXC:TypeError:unsupported operand type(s) for *=: 'NoneType' and 'int'\""
+      ],
+      [
+       "returns",
+       "'0it [00:00, ?it/s]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The docstring says that when total is meaningless 'only basic progress statistics are displayed (no ETA)', and that a non-1 unit_scale 'will scale `total` and `n`'; the new `if total:` guard stops the TypeError on None and returns the no-total stats line (e.g. '10it [00:10,  1.00it/s]'), which fixes"
+    },
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "seconds": 26.3,
+  "log": "witness: replay: the tests never called the changed functions\nwitness: explore: tqdm.format_meter: 13 inputs, 8 differ\nwitness: judged tqdm.format_meter: intended (The docstring says that when total is meaningless 'only basic progress statistics are displayed (no ETA)', and that a non-1 unit_scale 'will scale `total` and `n`'; the new `if total:` guard stops the TypeError on None and returns the no-total stats line (e.g. '10it [00:10,  1.00it/s]'), which fixes)\n"
+ }
+}

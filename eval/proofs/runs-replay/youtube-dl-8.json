@@ -1,0 +1,280 @@
+{
+ "case": "youtube-dl-8",
+ "fixed": "f5f4a27a964b41646303921104f4d6d6fd2098e4",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector",
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 961,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector: choice_then_comma`, the old code returns `list['a1', 'v1']` and this change raises `AttributeError: 'NoneType' object has no attribute 'type'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector::diff::c6ae125e",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 961,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector._parse_format_selection` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector._parse_format_selection: choice_then_comma`, the old code returns `tuple['ERR', 'TypeError', 'string indices must be integers']` and this change returns `tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection::diff::99823d07",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.build_format_selector: choice_then_comma",
+    "before": [
+     "returns",
+     "list['a1', 'v1']"
+    ],
+    "after": [
+     "raises",
+     "AttributeError: 'NoneType' object has no attribute 'type'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\nFORMATS = [\n    {'format_id': '3gp', 'ext': '3gp', 'vcodec': 'h264', 'acodec': 'aac', 'format': '3gp'},\n    {'format_id': 'a1', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': 'a1'},\n    {'format_id': 'a2', 'ext': 'webm', 'vcodec': 'none', 'acodec': 'vorbis', 'format': 'a2'},\n    {'format_id': 'v1', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': 'v1'},\n    {'format_id': 'v2', 'ext': 'webm', 'vcodec': 'vp9', 'acodec': 'none', 'format': 'v2'},\n    {'format_id': 'mp4', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'aac', 'format': 'mp4'},\n]\n\n\ndef run(spec, formats=None):\n    def f():\n        ydl = YoutubeDL({'quiet': True})\n        sel = ydl.build_format_selector(spec)\n        fm = [dict(x) for x in (FORMATS if formats is None else formats)]\n        try:\n            res = list(sel(fm))\n        except Exception as e:\n            return ('err', type(e).__name__, str(e))\n        return [r.get('format_id') for r in res]\n    return f\n\n\nCASES = [\n    ('choice_simple', run('a1/a2')),\n    ('choice_missing_first', run('nonexist/a2')),\n    ('choice_chain', run('x/y/mp4')),\n    ('choice_then_comma', run('x/a1,v1')),\n    ('comma_then_choice', run('v1,x/a2')),\n    ('choice_merge_first', run('v1+a1/mp4')),\n    ('choice_merge_fallback', run('v1+x/mp4')),\n    ('choice_group', run('(x/a1),v2')),\n    ('choice_filter', run('x/mp4[ext=mp4]')),\n    ('choice_both_sides_comma', run('a1/a2,v1/v2')),\n    ('merge_after_choice', run('x/v1+a2')),\n    ('choice_empty_formats', run('a1/a2', [])),\n    ('choice_best_worst', run('bestvideo/worst,bestaudio')),\n    ('choice_trailing', run('a1/')),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector: choice_then_comma",
+      [
+       "returns",
+       "list['a1', 'v1']"
+      ],
+      [
+       "raises",
+       "AttributeError: 'NoneType' object has no attribute 'type'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: choice_both_sides_comma",
+      [
+       "returns",
+       "list['a1', 'v1']"
+      ],
+      [
+       "raises",
+       "AttributeError: 'NoneType' object has no attribute 'type'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: choice_best_worst",
+      [
+       "returns",
+       "list['v2', 'a2']"
+      ],
+      [
+       "raises",
+       "AttributeError: 'NoneType' object has no attribute 'type'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Specs like 'x/a1,v1', 'a1/a2,v1/v2' and 'bestvideo/worst,bestaudio' work on the old version, returning ['a1','v1'] and ['v2','a2']. On the new version they raise AttributeError ('NoneType' object has no attribute 'type'). The new '/' branch sets current_selector to None and then the ',' branch appen",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector"
+   },
+   {
+    "call": "YoutubeDL.build_format_selector._parse_format_selection: choice_then_comma",
+    "before": [
+     "returns",
+     "tuple['ERR', 'TypeError', 'string indices must be integers']"
+    ],
+    "after": [
+     "returns",
+     "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydl_mod\nfrom youtube_dl import YoutubeDL\n\nFORMATS = [\n    {'format_id': '139', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format_note': 'audio', 'abr': 48, 'height': None, 'width': None, 'preference': None, 'url': 'http://x/139', 'protocol': 'http'},\n    {'format_id': '140', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format_note': 'audio', 'abr': 128, 'height': None, 'width': None, 'preference': None, 'url': 'http://x/140', 'protocol': 'http'},\n    {'format_id': '160', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'height': 144, 'width': 256, 'preference': None, 'url': 'http://x/160', 'protocol': 'http'},\n    {'format_id': '137', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'height': 1080, 'width': 1920, 'preference': None, 'url': 'http://x/137', 'protocol': 'http'},\n    {'format_id': '18', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'aac', 'height': 360, 'width': 640, 'preference': None, 'url': 'http://x/18', 'protocol': 'http'},\n]\n\n\ndef run(spec):\n    def f():\n        try:\n            ydl = YoutubeDL({'format': spec, 'quiet': True, 'simulate': True, 'no_warnings': True})\n            info = {'id': 'x', 'title': 't', 'extractor': 'e', 'extractor_key': 'E',\n                    'formats': [dict(x) for x in FORMATS]}\n            res = ydl.process_ie_result(info, download=False)\n            return [(r.get('format_id'), r.get('requested_formats') and [q['format_id'] for q in r['requested_formats']])\n                    for r in [res]] if not res.get('requested_formats') else \\\n                [res.get('format_id'), [q['format_id'] for q in res['requested_formats']]]\n        except BaseException as e:\n            return ('ERR', type(e).__name__, str(e))\n    return f\n\n\ndef parse(spec):\n    def f():\n        try:\n            ydl = YoutubeDL({'format': spec, 'quiet': True})\n            sel = ydl.build_format_selector(spec)\n            out = []\n            for fm in sel({'formats': [dict(x) for x in FORMATS]}):\n                out.append(fm.get('format_id'))\n            return out\n        except BaseException as e:\n            return ('ERR', type(e).__name__, str(e))\n    return f\n\n\nCASES = [\n    ('choice_simple', parse('137/18')),\n    ('choice_then_comma', parse('999/18,140')),\n    ('choice_comma_choice', parse('999/18,888/140')),\n    ('choice_comma_choice_both', parse('137/18,140/139')),\n    ('choice_chain', parse('999/888/18,140')),\n    ('choice_with_merge', parse('137+140/18,139')),\n    ('choice_merge_second', parse('999/137+140,18')),\n    ('choice_group', parse('(999/18),140')),\n    ('choice_filter', parse('999/best[height<=360],140')),\n    ('choice_then_comma_run', run('999/18,140')),\n    ('choice_trailing_comma', parse('999/18,')),\n    ('choice_paren_group_choice', parse('(137/18)+140')),\n    ('choice_leading_comma', parse(',999/18')),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: choice_then_comma",
+      [
+       "returns",
+       "tuple['ERR', 'TypeError', 'string indices must be integers']"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: choice_comma_choice",
+      [
+       "returns",
+       "tuple['ERR', 'TypeError', 'string indices must be integers']"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: choice_comma_choice_both",
+      [
+       "returns",
+       "tuple['ERR', 'TypeError', 'string indices must be integers']"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "In the probe, the old version builds the valid specs '999/18,140' and '137/18,140/139' and processes them end to end (the run returns format '140'); the new version crashes in build_format_selector with AttributeError \"'NoneType' object has no attribute 'type'\", because after a '/' choice it appends",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector._parse_format_selection"
+   }
+  ],
+  "seconds": 341.1,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: YoutubeDL.build_format_selector: 14 inputs, 3 differ\nwitness: explore: YoutubeDL.build_format_selector._parse_format_selection: 13 inputs, 9 differ\nwitness: judged YoutubeDL.build_format_selector: bug (Specs like 'x/a1,v1', 'a1/a2,v1/v2' and 'bestvideo/worst,bestaudio' work on the old version, returning ['a1','v1'] and ['v2','a2']. On the new version they raise AttributeError ('NoneType' object has no attribute 'type'). The new '/' branch sets current_selector to None and then the ',' branch appen)\nwitness: judged YoutubeDL.build_format_selector._parse_format_selection: bug (In the probe, the old version builds the valid specs '999/18,140' and '137/18,140/139' and processes them end to end (the run returns format '140'); the new version crashes in build_format_selector with AttributeError \"'NoneType' object has no attribute 'type'\", because after a '/' choice it appends)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `YoutubeDL.build_format_selector: choice_then_comma`: Old code appended the PICKFIRST selector and set current_selector=None, so a following ',' appended None and _build_selector_function crashed with AttributeErro\n- `YoutubeDL.build_format_selector._parse_format_selection: choice_then_comma`: Same fix seen at the parser level: '/' followed by ',' no longer produces a None entry in selectors (which caused the AttributeError); valid specs like choice-t",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.build_format_selector: choice_then_comma",
+    "before": [
+     "raises",
+     "AttributeError: 'NoneType' object has no attribute 'type'"
+    ],
+    "after": [
+     "returns",
+     "list['22', '18']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\nFORMATS = [\n    {'format_id': '139', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': '139 - audio'},\n    {'format_id': '160', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': '160 - v', 'height': 144},\n    {'format_id': '18', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'aac', 'format': '18 - av', 'height': 360},\n    {'format_id': '22', 'ext': 'webm', 'vcodec': 'vp8', 'acodec': 'vorbis', 'format': '22 - av', 'height': 720},\n]\n\n\ndef _run(spec, formats=None, params=None):\n    ydl = YoutubeDL(params or {'quiet': True})\n    sel = ydl.build_format_selector(spec)\n    fm = [dict(f) for f in (FORMATS if formats is None else formats)]\n    res = sel(fm)\n    return [f['format_id'] for f in res]\n\n\ndef _err(spec):\n    try:\n        return _run(spec)\n    except Exception as e:\n        return (type(e).__name__, str(e))\n\n\nCASES = [\n    ('simple_choice', lambda: _run('18/22')),\n    ('choice_missing_first', lambda: _run('nonexist/22')),\n    ('choice_chain', lambda: _run('x/y/18')),\n    ('choice_then_comma', lambda: _run('x/22,18')),\n    ('choice_comma_choice', lambda: _run('18/22,139/160')),\n    ('choice_with_filter_after', lambda: _run('x/22[height<=720]')),\n    ('choice_merge', lambda: _run('160+139/18')),\n    ('choice_merge_second', lambda: _run('x/160+139')),\n    ('group_choice', lambda: _run('(x/22)')),\n    ('group_choice_comma', lambda: _run('(x/22),18')),\n    ('trailing_slash', lambda: _err('18/')),\n    ('leading_slash', lambda: _err('/18')),\n    ('choice_filter_on_choice', lambda: _err('(x/22)[height<=300]')),\n    ('choice_all', lambda: _run('x/all')),\n    ('choice_trailing_filter', lambda: _err('18/22[height>1000]')),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector: choice_then_comma",
+      [
+       "raises",
+       "AttributeError: 'NoneType' object has no attribute 'type'"
+      ],
+      [
+       "returns",
+       "list['22', '18']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: choice_comma_choice",
+      [
+       "raises",
+       "AttributeError: 'NoneType' object has no attribute 'type'"
+      ],
+      [
+       "returns",
+       "list['18', '139']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Old code appended the PICKFIRST selector and set current_selector=None, so a following ',' appended None and _build_selector_function crashed with AttributeError on None.type; the new code keeps PICKFIRST as current_selector so 'a/b,c' parses into two valid selectors and returns formats."
+    },
+    "function": "YoutubeDL.build_format_selector"
+   },
+   {
+    "call": "YoutubeDL.build_format_selector._parse_format_selection: choice_then_comma",
+    "before": [
+     "returns",
+     "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+    ],
+    "after": [
+     "returns",
+     "tuple['d', None]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\n\ndef _info():\n    return {\n        'id': 'x', 'title': 't', 'extractor': 'e', 'extractor_key': 'E',\n        'webpage_url': 'http://example.com/x',\n        'formats': [\n            {'format_id': 'a', 'ext': 'mp4', 'url': 'http://e/a', 'height': 360, 'vcodec': 'avc1', 'acodec': 'mp4a', 'protocol': 'http'},\n            {'format_id': 'b', 'ext': 'webm', 'url': 'http://e/b', 'height': 720, 'vcodec': 'vp9', 'acodec': 'none', 'protocol': 'http'},\n            {'format_id': 'c', 'ext': 'm4a', 'url': 'http://e/c', 'vcodec': 'none', 'acodec': 'mp4a', 'abr': 128, 'protocol': 'http'},\n            {'format_id': 'd', 'ext': 'mp4', 'url': 'http://e/d', 'height': 1080, 'vcodec': 'avc1', 'acodec': 'mp4a', 'protocol': 'http'},\n        ],\n    }\n\n\ndef _run(spec):\n    ydl = YoutubeDL({'format': spec, 'quiet': True, 'simulate': True, 'no_warnings': True})\n    try:\n        res = ydl.process_video_result(_info(), download=False)\n    except BaseException as e:\n        return ('ERR', type(e).__name__, str(e))\n    req = res.get('requested_formats')\n    return (res.get('format_id'), [f.get('format_id') for f in req] if req else None)\n\n\ndef _sel(spec):\n    def f():\n        return _run(spec)\n    return f\n\n\ndef _parse(spec):\n    def f():\n        ydl = YoutubeDL({'quiet': True})\n        try:\n            s = ydl.build_format_selector(spec)\n            return ('OK', callable(s))\n        except BaseException as e:\n            return ('ERR', type(e).__name__, str(e))\n    return f\n\n\nCASES = [\n    ('choice_simple', _sel('zzz/a')),\n    ('choice_chain', _sel('yyy/zzz/d')),\n    ('choice_then_comma', _sel('zzz/a,d')),\n    ('choice_comma_choice', _sel('zzz/a,yyy/d')),\n    ('choice_merge_right', _sel('zzz/b+c')),\n    ('merge_then_choice', _sel('b+c/a')),\n    ('group_choice', _sel('(zzz/a)')),\n    ('group_choice_merge', _sel('(zzz/b)+c')),\n    ('choice_with_filter', _sel('zzz/a[height<=500]')),\n    ('choice_trailing_comma', _sel('zzz/a,')),\n    ('choice_trailing_paren_err', _parse('a/b)')),\n    ('choice_then_paren_err', _parse('a/b(c)')),\n    ('choice_empty_second', _parse('a/')),\n    ('filter_after_choice_group', _sel('(zzz/a)[height<=500]')),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: choice_then_comma",
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      [
+       "returns",
+       "tuple['d', None]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: choice_comma_choice",
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      [
+       "returns",
+       "tuple['d', None]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: choice_trailing_comma",
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      [
+       "returns",
+       "tuple['a', None]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Same fix seen at the parser level: '/' followed by ',' no longer produces a None entry in selectors (which caused the AttributeError); valid specs like choice-then-comma now parse."
+    },
+    "function": "YoutubeDL.build_format_selector._parse_format_selection"
+   }
+  ],
+  "seconds": 325.0,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: YoutubeDL.build_format_selector: 15 inputs, 2 differ\nwitness: explore: YoutubeDL.build_format_selector._parse_format_selection: 14 inputs, 3 differ\nwitness: judged YoutubeDL.build_format_selector: intended (Old code appended the PICKFIRST selector and set current_selector=None, so a following ',' appended None and _build_selector_function crashed with AttributeError on None.type; the new code keeps PICKFIRST as current_selector so 'a/b,c' parses into two valid selectors and returns formats.)\nwitness: judged YoutubeDL.build_format_selector._parse_format_selection: intended (Same fix seen at the parser level: '/' followed by ',' no longer produces a None entry in selectors (which caused the AttributeError); valid specs like choice-then-comma now parse.)\n"
+ }
+}

@@ -117,17 +117,17 @@ def _cache_dir(root):
     return d
 
 
-PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
+PRICES = {"claude-fable-5-2": (8.0, 40.0), "claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 
 
-def _ask_api(prompt, system=None, model=None):
+def _ask_api(prompt, system=None, model=None, effort="low"):
     import anthropic
     client = anthropic.Anthropic()
     # Server-side fallback: if the model declines, the API reruns the request on a fallback model.
     r = client.beta.messages.create(
-        model=model or MODEL, max_tokens=4000, system=system or SYSTEM,
+        model=model or MODEL, max_tokens=4000 if effort == "low" else 32000, system=system or SYSTEM,
         betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-        output_config={"effort": "low"},
+        output_config={"effort": effort},
         messages=[{"role": "user", "content": prompt}],
     )
     if r.stop_reason == "refusal":
@@ -140,9 +140,9 @@ def _ask_api(prompt, system=None, model=None):
     return text, round(cost, 4), r.model
 
 
-def _ask_claude(prompt, system=None, model=None):
+def _ask_claude(prompt, system=None, model=None, effort="low"):
     cmd = ["claude", "-p", "--tools", "", "--no-session-persistence", "--output-format", "json",
-           "--effort", os.environ.get("WITNESS_EXPLAIN_EFFORT", "low"), "--system-prompt", system or SYSTEM]
+           "--effort", effort, "--system-prompt", system or SYSTEM]
     if model or os.environ.get("WITNESS_EXPLAIN_MODEL"):
         cmd += ["--model", model or MODEL]
     r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300,
@@ -171,10 +171,13 @@ def _ask_local(prompt, system=None, model=None):
     return (out.get("message") or {}).get("content", "").strip(), 0.0, model
 
 
-def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None):
+def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, effort=None):
     """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
     seed = SYSTEM + "\0" + prompt if system is None and model is None else \
         system + "\0" + (model or "") + "\0" + prompt  # saved explanations keep their old key
+    eff = effort or os.environ.get("WITNESS_EXPLAIN_EFFORT", "low")
+    if eff != "low":
+        seed = eff + "\0" + seed  # an answer at one effort is not reused for another
     key = hashlib.sha256(seed.encode()).hexdigest()[:32]
     path = os.path.join(_cache_dir(root), key + ".json")
     if not refresh and os.path.exists(path):
@@ -191,7 +194,7 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None):
     t0 = time.time()
     try:
         text, cost, model = _ask_local(prompt, system, model) if b == "local" else \
-            _ask_api(prompt, system, model) if b == "api" else _ask_claude(prompt, system, model)
+            _ask_api(prompt, system, model, eff) if b == "api" else _ask_claude(prompt, system, model, eff)
     except subprocess.TimeoutExpired:
         return {"error": "Claude took too long to answer."}
     except Exception as e:  # noqa: BLE001 - shown to the user as is

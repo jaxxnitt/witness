@@ -1,0 +1,47 @@
+{
+ "case": "PySnooper-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::Tracer.__call__",
+  "pysnooper/tracer.py::Tracer.__enter__",
+  "pysnooper/tracer.py::Tracer.__exit__",
+  "pysnooper/tracer.py::Tracer.__init__",
+  "pysnooper/tracer.py::Tracer.trace",
+  "pysnooper/tracer.py::get_local_reprs",
+  "pysnooper/tracer.py::get_source_from_frame"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 87,
+    "issue": "The default source encoding changed from 'utf-8' to 'ascii', so any non-ASCII character in a source file without a PEP-263 coding header now shows up as replacement characters in the trace output.",
+    "function": "get_source_from_frame"
+   },
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 133,
+    "issue": "FileWriter now opens the log file without encoding='utf-8' and the `from io import open` shim for Python 2 was removed, so writing non-ASCII trace text raises UnicodeEncodeError on Python 2 and on Python 3 under non-UTF-8 locales.",
+    "function": "FileWriter.write"
+   },
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 189,
+    "issue": "The `custom_repr` parameter was removed from Tracer.__init__, so existing callers using `snoop(custom_repr=...)` now crash with a TypeError and lose custom value representations.",
+    "function": "Tracer.__init__"
+   },
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 210,
+    "issue": "The PYSNOOPER_DISABLED check was removed from __call__, __enter__ and __exit__, so setting that environment variable no longer disables tracing and snooped code always runs under sys.settrace.",
+    "function": "Tracer.__call__"
+   }
+  ],
+  "cost": 0.0957
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0736
+ }
+}

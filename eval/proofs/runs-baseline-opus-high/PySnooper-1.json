@@ -1,0 +1,37 @@
+{
+ "case": "PySnooper-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::get_source_from_frame",
+  "tests/utils.py::assert_output",
+  "tests/utils.py::assert_sample_output"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 87,
+    "issue": "Changing the default source encoding from 'utf-8' to 'ascii' breaks Python 3 files that contain non-ASCII characters but have no coding declaration (PEP 3120 makes UTF-8 the default), so those source lines come out garbled with replacement characters.",
+    "function": "get_source_from_frame"
+   },
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 133,
+    "issue": "Dropping encoding='utf-8' (and the Python 2 io.open import) means non-ASCII trace output raises UnicodeEncodeError when written to a file: on Python 3 the file uses the locale's default encoding, which may not be UTF-8, and on Python 2 the builtin open cannot write such unicode text.",
+    "function": "FileWriter.write"
+   },
+   {
+    "file": "tests/utils.py",
+    "line": 257,
+    "issue": "Making the template a byte str instead of unicode causes str.format to raise UnicodeEncodeError on Python 2 when the output lines contain non-ASCII text.",
+    "function": "assert_output"
+   }
+  ],
+  "cost": 0.0717
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0405
+ }
+}
