@@ -711,6 +711,26 @@ def _fn_diff(base_text, head_text, label):
     return d
 
 
+def _module_consts(text, funcs):
+    """{name: statement text} for module-level `NAME = ...` assignments in Python source, outside every function."""
+    rows = (text or "").splitlines()
+    inside = set()
+    for f in funcs:
+        inside.update(range(f["start"], f["end"] + 1))
+    out, i = {}, 0
+    while i < len(rows):
+        m = re.match(r"([A-Za-z_]\w*)\s*(?::[^=]+)?=(?!=)", rows[i])
+        if m and (i + 1) not in inside:
+            j = i + 1
+            while j < len(rows) and (not rows[j].strip() or rows[j][:1] in " \t)]}") and (j + 1) not in inside:
+                j += 1
+            out[m.group(1)] = "\n".join(rows[i:j]).rstrip()
+            i = j
+        else:
+            i += 1
+    return out
+
+
 def review(g, base):
     root = g.root
     names = git(root, "diff", "--name-status", "-M", base, "--").splitlines()
@@ -789,6 +809,34 @@ def review(g, base):
             g.nodes[nid]["status"] = "D"
             g.nodes[nid]["diff"] = _fn_diff("\n".join(base_lines[bf["start"] - 1:bf["end"]]), "", qual)
             changed_fns.append(nid)
+        # A changed module-level constant (a regex, a table) changes every function in the file that reads it.
+        if st == "M" and path.endswith(".py"):
+            bc = _module_consts(base_txt, base_info["funcs"])
+            hc = _module_consts(head, list(head_funcs.values()))
+            moved = sorted(k for k in set(bc) | set(hc)
+                           if re.sub(r"\s+", "", bc.get(k, "")) != re.sub(r"\s+", "", hc.get(k, "")))
+            readers = {}
+            for qual, f in head_funcs.items():
+                nid = g.fn_ids.get((path, qual))
+                if nid is None or nid in changed_fns or g.nodes[nid].get("test"):
+                    continue
+                htext = "\n".join(head_lines[f["start"] - 1:f["end"]])
+                for k in moved:
+                    if re.search(r"\b%s\b" % re.escape(k), htext):
+                        readers.setdefault(k, []).append(qual)
+            moved = [k for k in moved if len(readers.get(k, [])) <= 5]  # a constant read everywhere: too broad to run
+            for qual, f in head_funcs.items():
+                nid = g.fn_ids.get((path, qual))
+                if nid is None or nid in changed_fns or g.nodes[nid].get("test"):
+                    continue
+                used = [k for k in moved if qual in readers.get(k, [])]
+                if used:
+                    g.nodes[nid]["status"] = "M"
+                    g.nodes[nid]["via"] = used
+                    g.nodes[nid]["diff"] = ["# `%s` reads module-level %s, which this change edits:" % (
+                        qual, ", ".join("`%s`" % k for k in used))] + sum(
+                        (_fn_diff(bc.get(k, ""), hc.get(k, ""), k) for k in used), [])
+                    changed_fns.append(nid)
 
     # impact: who calls the changed functions (2 hops), and which tests reach them
     callers = {}

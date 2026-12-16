@@ -66,13 +66,26 @@ def functions_at(repo, lines):
         for fn in C.scan_file(f, text)["funcs"]:
             if any(p == f and fn["start"] <= ln <= fn["end"] for p, ln in lines):
                 names.add((f, fn["qual"]))
+        # A changed module-level constant (a regex, a table) is a change to every function in the file that uses it.
+        funcs = C.scan_file(f, text)["funcs"]
+        rows = text.splitlines()
+        for p, ln in lines:
+            if p != f or ln < 1 or ln > len(rows) or any(fn["start"] <= ln <= fn["end"] for fn in funcs):
+                continue
+            m = re.match(r"([A-Za-z_]\w*)\s*=", rows[ln - 1])
+            if not m:
+                continue
+            for fn in funcs:
+                if re.search(r"\b%s\b" % m.group(1), "\n".join(rows[fn["start"] - 1:fn["end"]])):
+                    names.add((f, fn["qual"]))
     return names
 
 
 def review(repo, base, ai, tests_from=None, judge=False):
     env = dict(os.environ, PYTHONPATH=TOOLS, WITNESS_REVIEW_PATHSPEC="*.py",
                WITNESS_REPLAY_TESTS_FROM=tests_from or "",  # tests from before the fix: its own test can't help
-               WITNESS_TEST_CMD="PYTHONPATH=.:src %s -m pytest -q -x -p no:cacheprovider {file}" % sys.executable)
+               WITNESS_TEST_CMD="PYTHONPATH=.:src %s -m pytest -q -x -p no:cacheprovider {file}" % (
+                   os.environ.get("WITNESS_PYTHON") or sys.executable))
     t0 = time.time()
     out = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json"] +
                        (["--ai"] if ai else []) + (["--judge"] if judge else []), cwd=repo, env=env,
@@ -141,17 +154,20 @@ def main():
                 # The fix commit's own tests (written after the bug was found) must not be visible to any step:
                 # put every test file the fix touched back to how it was before the fix.
                 git = ["git", "-c", "user.email=e@e", "-c", "user.name=e"]
+                rolled = []
                 for f in sh(["git", "diff", "--name-only", fixed + "^", fixed], cwd=repo).split():
                     if "test" not in f.lower():
                         continue
+                    rolled.append(f)
                     if sh(["git", "cat-file", "-t", "%s^:%s" % (fixed, f)], cwd=repo, check=False).strip():
                         sh(["git", "checkout", "-q", fixed + "^", "--", f], cwd=repo)
                     else:
                         sh(["git", "rm", "-q", "-f", "--", f], cwd=repo)
                 sh(git + ["commit", "-q", "--allow-empty", "-am", "fixed, tests from before the fix"], cwd=repo)
                 fixed_ot = sh(["git", "rev-parse", "HEAD"], cwd=repo).strip()
-                sh(["git", "apply", "-R", p], cwd=repo)
-                sh(git + ["commit", "-qam", "buggy"], cwd=repo)
+                # test files are already as they were before the fix, so leave the patch's test hunks out
+                sh(["git", "apply", "-R"] + ["--exclude=" + f for f in rolled] + [p], cwd=repo)
+                sh(git + ["commit", "-qam", "buggy", "--allow-empty"], cwd=repo)
                 buggy = sh(["git", "rev-parse", "HEAD"], cwd=repo).strip()
                 rec["bug"] = review(repo, fixed_ot, a.ai, fixed + "^", a.judge)     # head = buggy, base = fixed
                 sh(["git", "checkout", "-q", "-f", fixed_ot], cwd=repo)

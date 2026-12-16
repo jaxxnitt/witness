@@ -226,7 +226,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         else:
             side = "RIGHT"
             added = sorted(x for x in h["addedR"] if n["line"] <= x <= n["end"])
-            if n["line"] in h["RIGHT"]:
+            if n["line"] in h["RIGHT"] or n.get("via"):  # via: it reads a module constant the change edits
                 line = n["line"]
             elif added:
                 line = added[0]

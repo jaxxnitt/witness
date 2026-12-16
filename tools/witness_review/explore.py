@@ -238,7 +238,9 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
                            "`if obj:` for __bool__, len() for __len__, ==, iteration, str() ...), with the kinds of "
                            "objects the class is built from.")
             else:
-                changed = _changed_lines(root, base, f["path"], g.nodes[f["id"]])
+                node = g.nodes[f["id"]]
+                changed = ("\n".join(map(str, node.get("diff") or [])) if node.get("via")
+                           else _changed_lines(root, base, f["path"], node))
             prompt += "\n\nTHE LINES THAT CHANGED:\n%s" % changed
             routes = _routes(ctx, f["id"])
             if routes:  # from the call graph: drive the change the way real users reach it
