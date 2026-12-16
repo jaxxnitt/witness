@@ -1,0 +1,177 @@
+{
+ "case": "tomlkit-3",
+ "fixed": "f91f20ca955cb526b154cc58fb937c4be68a2bc1",
+ "truth": [
+  "tomlkit/container.py::Container._validate_table_candidate"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Container._validate_table_candidate` (Witness ran both versions, no AI): for `parse('[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nz=1\\n[a.b.w]\\nk=1\\n')`, the old code returns `['returns', \"[('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}}, 'c': {'q': 1}, 'd': {'s': 1}}}), ('ok', {'x': {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}}, 'c': {'q': 1}}, 'e': {}}}), ('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'w': {'k': 1}}, 'c': {'q': 1}, 'z': 1}}), ('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}, 'u': {'v': 1}}}, 'c': {}, 'd': {}, 'e': {}}), ('ok', {'a': {'b': [{'p': 1}, {'r': 1}], 'd': {'k': 1}}, 'c': {}})]\"]` and this change returns `['returns', '[(\\'ok\\', {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}}, \\'c\\': {\\'q\\': 1}, \\'d\\': {\\'s\\': 1}}}), (\\'ok\\', {\\'x\\': {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}}, \\'c\\': {\\'q\\': 1}}, \\'e\\': {}}}), (\\'err\\', \\'ParseError\\', \\'Key \"b\" already exists. at line 10 col 0\\'), (\\'ok\\', {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}, \\'u\\': {\\'v\\': 1}}}, \\'c\\': {}, \\'d\\': {}, \\'e\\': {}}), (\\'ok\\', {\\'a\\': {\\'b\\'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::diff::e543588e",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "**`Container._validate_table_candidate`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::22fd0109",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Container._validate_table_candidate`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "parse('[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nz=1\\n[a.b.w]\\nk=1\\n')",
+    "before": [
+     "returns",
+     "['returns', \"[('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}}, 'c': {'q': 1}, 'd': {'s': 1}}}), ('ok', {'x': {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}}, 'c': {'q': 1}}, 'e': {}}}), ('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'w': {'k': 1}}, 'c': {'q': 1}, 'z': 1}}), ('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}, 'u': {'v': 1}}}, 'c': {}, 'd': {}, 'e': {}}), ('ok', {'a': {'b': [{'p': 1}, {'r': 1}], 'd': {'k': 1}}, 'c': {}})]\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', '[(\\'ok\\', {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}}, \\'c\\': {\\'q\\': 1}, \\'d\\': {\\'s\\': 1}}}), (\\'ok\\', {\\'x\\': {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}}, \\'c\\': {\\'q\\': 1}}, \\'e\\': {}}}), (\\'err\\', \\'ParseError\\', \\'Key \"b\" already exists. at line 10 col 0\\'), (\\'ok\\', {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}, \\'u\\': {\\'v\\': 1}}}, \\'c\\': {}, \\'d\\': {}, \\'e\\': {}}), (\\'ok\\', {\\'a\\': {\\'b\\'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\n\ndef _parse(s):\n    def f():\n        d = parse(s)\n        return d.as_string(), d.unwrap()\n    try:\n        return (\"ok\", f())\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\nSRCS = [\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nb.z=1\\n\",\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nb=1\\n\",\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nc.k=1\\n\",\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nz=1\\n\",\n    \"[a.b.x]\\np=1\\n[a.c.d]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nb.x.k=1\\n\",\n    \"[a.b]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nb.y.k=1\\n\",\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nb.w.k=1\\n\",\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a.d]\\ns=1\\n[a.b.z]\\nt=1\\n[a]\\nb.u=1\\n\",\n    \"[a.b]\\nx=1\\n[a.c]\\ny=1\\n[a.b]\\nz=1\\n\",\n    \"[a]\\nx=1\\n[a]\\ny=2\\n\",\n    \"[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nq=2\\n\",\n]\n\n\ndef _mk(s):\n    return lambda: _parse(s)\n\n\nCASES = [(f\"case{i}\", _mk(s)) for i, s in enumerate(SRCS)]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "parse('[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nz=1\\n[a.b.w]\\nk=1\\n')",
+      [
+       "returns",
+       "['returns', \"[('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}}, 'c': {'q': 1}, 'd': {'s': 1}}}), ('ok', {'x': {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}}, 'c': {'q': 1}}, 'e': {}}}), ('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'w': {'k': 1}}, 'c': {'q': 1}, 'z': 1}}), ('ok', {'a': {'b': {'x': {'p': 1}, 'y': {'r': 1}, 'z': {'t': 1}, 'u': {'v': 1}}}, 'c': {}, 'd': {}, 'e': {}}), ('ok', {'a': {'b': [{'p': 1}, {'r': 1}], 'd': {'k': 1}}, 'c': {}})]\"]"
+      ],
+      [
+       "returns",
+       "['returns', '[(\\'ok\\', {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}}, \\'c\\': {\\'q\\': 1}, \\'d\\': {\\'s\\': 1}}}), (\\'ok\\', {\\'x\\': {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}}, \\'c\\': {\\'q\\': 1}}, \\'e\\': {}}}), (\\'err\\', \\'ParseError\\', \\'Key \"b\" already exists. at line 10 col 0\\'), (\\'ok\\', {\\'a\\': {\\'b\\': {\\'x\\': {\\'p\\': 1}, \\'y\\': {\\'r\\': 1}, \\'z\\': {\\'t\\': 1}, \\'u\\': {\\'v\\': 1}}}, \\'c\\': {}, \\'d\\': {}, \\'e\\': {}}), (\\'ok\\', {\\'a\\': {\\'b\\'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._validate_table_candidate: case0",
+      [
+       "returns",
+       "tuple['ok', tuple['[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nb.z=1\\n', {'a': {'b': {\u2026: \u2026, \u2026: \u2026, \u2026: \u2026}, 'c': {\u2026: \u2026}}}]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ParseError', 'Key \"b\" already exists. at line 8 col 0']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._validate_table_candidate: case4",
+      [
+       "returns",
+       "tuple['err', 'ParseError', 'Redefinition of an existing table at line 8 col 0']"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ParseError', 'Key \"b\" already exists. at line 8 col 0']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "tomli (a reference TOML parser) accepts '[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nz=1\\n[a.b.w]\\nk=1\\n' and returns {'a': {'b': {'x':{'p':1},'y':{'r':1},'w':{'k':1}}, 'c':{'q':1}, 'z':1}}, as does the old tomlkit and the new tomlkit on the same content in order, while the new tomlkit raises Parse",
+     "prosecuted": "When a key is defined out of order, its `_map` entry is a tuple of indices, and `current.value.item(k)` then returns an `OutOfOrderTableProxy` instead of a `Table`. The proxy fails the `isinstance(existing, (Table, AoT))` check, so valid out-of-order super-table candidates now wrongly raise `KeyAlre",
+     "checked": true
+    },
+    "function": "Container._validate_table_candidate"
+   }
+  ],
+  "seconds": 116.0,
+  "log": "witness: _validate_table_candidate: no literal calls to start from\nwitness: replay: Container._validate_table_candidate: 1 recorded calls\nwitness: explore: Container._validate_table_candidate: 13 inputs, 0 differ\nwitness: explore: Container._validate_table_candidate: probe\nwitness: explore: Container._validate_table_candidate: probe\nwitness: explore: Container._validate_table_candidate: 11 inputs, 5 differ\nwitness: judged Container._validate_table_candidate: bug (tomli (a reference TOML parser) accepts '[a.b.x]\\np=1\\n[a.c]\\nq=1\\n[a.b.y]\\nr=1\\n[a]\\nz=1\\n[a.b.w]\\nk=1\\n' and returns {'a': {'b': {'x':{'p':1},'y':{'r':1},'w':{'k':1}}, 'c':{'q':1}, 'z':1}}, as does the old tomlkit and the new tomlkit on the same content in order, while the new tomlkit raises Parse)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "**`Container._validate_table_candidate`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::22fd0109",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Container._validate_table_candidate: F-T-c`: When a key maps to several body entries (a tuple index from out-of-order/split tables), the old code used `current.value.item(k)`, which returns a merged view a\n\n**Not verified by any test:** `Container._validate_table_candidate`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Container._validate_table_candidate: F-T-c",
+    "before": [
+     "returns",
+     "tuple['err', 'KeyAlreadyPresent', 'Key \"b\" already exists.']"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'KeyAlreadyPresent', 'Key \"c\" already exists.']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from tomlkit import parse, table\n\nBASE = \"[a.b.c]\\nx=1\\n[a.d]\\ny=1\\n[a.b.e]\\nz=1\\n[a.f]\\nq=1\\n[a.b.g]\\nw=1\\n\"\n\n\ndef _run(fn):\n    try:\n        return (\"ok\", fn())\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef _mk(sa, sb, leaf):\n    t = table(is_super_table=sa)\n    b = table(is_super_table=sb)\n    l = table()\n    l.add(\"k\", 1)\n    b.add(leaf, l)\n    t.add(\"b\", b)\n    return t\n\n\ndef _case(sa, sb, leaf):\n    def f():\n        def g():\n            d = parse(BASE)\n            d.append(\"a\", _mk(sa, sb, leaf))\n            return d.as_string(), d.unwrap()\n        return _run(g)\n    return f\n\n\ndef scalar_b():\n    def g():\n        d = parse(BASE)\n        t = table(is_super_table=True)\n        t.add(\"b\", 5)\n        d.append(\"a\", t)\n        return d.as_string()\n    return _run(g)\n\n\nCASES = [\n    (\"F-T-c\", _case(False, True, \"c\")),\n    (\"F-T-e\", _case(False, True, \"e\")),\n    (\"F-T-g\", _case(False, True, \"g\")),\n    (\"F-T-new\", _case(False, True, \"new\")),\n    (\"F-F-c\", _case(False, False, \"c\")),\n    (\"F-F-new\", _case(False, False, \"new\")),\n    (\"T-F-new\", _case(True, False, \"new\")),\n    (\"T-T-c\", _case(True, True, \"c\")),\n    (\"T-T-g\", _case(True, True, \"g\")),\n    (\"scalar_b\", scalar_b),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "Container._validate_table_candidate: F-T-c",
+      [
+       "returns",
+       "tuple['err', 'KeyAlreadyPresent', 'Key \"b\" already exists.']"
+      ],
+      [
+       "returns",
+       "tuple['err', 'KeyAlreadyPresent', 'Key \"c\" already exists.']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._validate_table_candidate: F-T-e",
+      [
+       "returns",
+       "tuple['err', 'KeyAlreadyPresent', 'Key \"b\" already exists.']"
+      ],
+      [
+       "returns",
+       "tuple['err', 'KeyAlreadyPresent', 'Key \"e\" already exists.']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._validate_table_candidate: F-T-g",
+      [
+       "returns",
+       "tuple['err', 'KeyAlreadyPresent', 'Key \"b\" already exists.']"
+      ],
+      [
+       "returns",
+       "tuple['err', 'KeyAlreadyPresent', 'Key \"g\" already exists.']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "When a key maps to several body entries (a tuple index from out-of-order/split tables), the old code used `current.value.item(k)`, which returns a merged view and blamed the outer key \"b\". The new code checks each body entry and recurses as the comment says (\"a duplicate (if any) is nested deeper - "
+    },
+    "function": "Container._validate_table_candidate"
+   }
+  ],
+  "seconds": 93.6,
+  "log": "witness: _validate_table_candidate: no literal calls to start from\nwitness: replay: Container._validate_table_candidate: 1 recorded calls\nwitness: explore: Container._validate_table_candidate: 14 inputs, 0 differ\nwitness: explore: Container._validate_table_candidate: probe\nwitness: explore: Container._validate_table_candidate: 12 inputs, 0 differ\nwitness: explore: Container._validate_table_candidate: probe\nwitness: explore: Container._validate_table_candidate: 10 inputs, 6 differ\nwitness: judged Container._validate_table_candidate: intended (When a key maps to several body entries (a tuple index from out-of-order/split tables), the old code used `current.value.item(k)`, which returns a merged view and blamed the outer key \"b\". The new code checks each body entry and recurses as the comment says (\"a duplicate (if any) is nested deeper - )\n"
+ }
+}

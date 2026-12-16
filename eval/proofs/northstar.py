@@ -23,6 +23,10 @@ AUDITED = {
     ("boltons-1", "SpooledIOBase.truncate"):
         "boltons' fix leaves the position past the end after truncate(0), and __next__ then yields b'' forever: "
         "iter(SpooledBytesIO()) after write(b'abc'); truncate(0) gives [] before the fix and endless b'' after it.",
+    ("tomlkit-2", "OutOfOrderTableProxy._remove_child_table"):
+        "tomlkit's fix leaves the parent proxy's indices stale: parse '[a.b.c]\\nx = 1\\n[y]\\nz = 2\\n[a.b.d]\\nw = 3"
+        "\\n[a.e]\\nq = 4', then a = doc['a']; del a['b']['c']; del a['e'] raises IndexError. Still raises on tomlkit "
+        "master cb9cb4c (2026-12-04); before the fix it worked.",
 }
 
 

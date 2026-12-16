@@ -206,9 +206,14 @@ Settle the concern by running code, on the old and the new version. Chase the co
 and callers would meet it: through the public API, the attributes and return values they use (len(), attribute access,
 iterating, the data passed downstream), with ordinary arguments.
 
-Answer "bug" only on POSITIVE evidence: a probe where a reasonable use works or gives the right result on the old
-version and crashes or gives a wrong result on the new one, and nothing in the project (docstrings, comments, tests,
-the evident purpose of the edit) asks for the new behaviour. If the new result is what the edit plainly aims for (it
+Answer "bug" only on POSITIVE evidence, one of:
+- a probe where a reasonable use works or gives the right result on the old version and crashes or gives a wrong
+  result on the new one, and nothing in the project (docstrings, comments, tests, the evident purpose of the edit) asks
+  for the new behaviour; or
+- a probe showing the old and new versions behave differently on an input, where the project's own text (a docstring,
+  a comment next to the code, a quoted spec, an error message) states what should happen for that input, the old
+  behaviour follows it and the new one contradicts it. Quote that text in "why". An edit that looks deliberate is still
+  a regression when it contradicts the project's own stated rule. If the new result is what the edit plainly aims for (it
 fixes the old result), the concern is wrong. If the concern can't be shown with a probe, it is not a bug.
 
 Reply with one ```probe block that defines PROBE(), a zero-argument function returning what you want to see (catch
@@ -304,17 +309,20 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
                 except ValueError:
                     verdict = None
                 break
-            # a conviction needs a probe whose results differ: the claim alone is never enough
-            if not (verdict and verdict.get("verdict") == "bug" and last and last[1] != last[2]):
+            # a conviction needs an execution that behaves differently, its own probe or the run Witness already
+            # showed for this function: the claim alone is never enough
+            shown = bool(last and last[1] != last[2])
+            if not (verdict and verdict.get("verdict") == "bug" and (shown or mine)):
                 continue
             call = str(verdict.get("call") or "the probe")[:200]
             judge = {"verdict": "bug", "why": str(verdict.get("why") or "")[:300], "prosecuted": issues[0][:300]}
-            ex = (call, ("returns", last[1][:500]), ("returns", last[2][:500]), "", "")
+            ex = (call, ("returns", last[1][:500]), ("returns", last[2][:500]), "", "") if shown else None
             if mine:
                 d = mine[0]
                 d["judge"] = judge
-                d["examples"] = [ex] + list(d.get("examples") or [(d["call"], d["before"], d["after"], "", "")])[:2]
-                d["call"], d["before"], d["after"] = ex[0], ex[1], ex[2]
+                if ex:
+                    d["examples"] = [ex] + list(d.get("examples") or [(d["call"], d["before"], d["after"], "", "")])[:2]
+                    d["call"], d["before"], d["after"] = ex[0], ex[1], ex[2]
             else:
                 diffs.append({"fn": f, "call": call, "before": ex[1], "after": ex[2], "examples": [ex],
                               "how": "an experiment Witness ran to check a reviewer's concern", "tried": 1,
