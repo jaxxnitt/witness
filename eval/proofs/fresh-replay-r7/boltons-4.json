@@ -1,0 +1,309 @@
+{
+ "case": "boltons-4",
+ "fixed": "c1c25da365cf14878cf5317147e7a09b5d124df5",
+ "truth": [
+  "boltons/mathutils.py::Bits.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Bits.__init__` (Witness ran both versions, no AI): for `Bits.__init__(val=3, len_=2, with val=4)`, the old code raises `ValueError: value 4 cannot be represented with 2 bits` and this change returns `None`.\n\nThe input is a variant of a call recorded while running `tests/test_mathutils.py::test_bits` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 304 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/mathutils.py::Bits.__init__::diff::6c0de50c",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Bits.__init__` (Witness ran both versions, no AI): for `Bits.__init__: val_gt_pow_len`, the old code returns `tuple['ValueError', 'value 4 cannot be represented with 2 bits']` and this change returns `tuple[4, 2, \"Bits('100')\", \"Bits('100')\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "boltons/mathutils.py::Bits.__init__::diff::4ab13a62",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "**`Bits.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__init__(val, len_)`: `if val >= 2 ** len_ \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/mathutils.py::Bits.__init__::1b6e5a1b",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Bits.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Bits.__init__(val=3, len_=2, with val=4)",
+    "before": [
+     "raises",
+     "ValueError: value 4 cannot be represented with 2 bits"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_mathutils.py::test_bits` (one argument changed to an edge case)",
+    "tried": 304,
+    "by": "replay",
+    "variant": true,
+    "differing": 6,
+    "examples": [
+     [
+      "Bits.__init__(val=3, len_=2, with val=4)",
+      [
+       "raises",
+       "ValueError: value 4 cannot be represented with 2 bits"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "Bits(val=None, len=None)",
+      "Bits(val=4, len=2)"
+     ],
+     [
+      "Bits.__init__(val=0, len_=2, with val=4)",
+      [
+       "raises",
+       "ValueError: value 4 cannot be represented with 2 bits"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "Bits(val=None, len=None)",
+      "Bits(val=4, len=2)"
+     ],
+     [
+      "Bits.__init__(val=1, len_=1, with val=2)",
+      [
+       "raises",
+       "ValueError: value 2 cannot be represented with 1 bits"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "Bits(val=None, len=None)",
+      "Bits(val=2, len=1)"
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With the new `>` check, Bits(4, 2) builds an object whose as_bin() is '100' (3 characters) while b.len is 2, so the object is inconsistent; the old `>=` check raised 'value 4 cannot be represented with 2 bits', which is correct because 4 needs 3 bits.",
+     "checked": true
+    },
+    "function": "Bits.__init__"
+   },
+   {
+    "call": "Bits.__init__: val_gt_pow_len",
+    "before": [
+     "returns",
+     "tuple['ValueError', 'value 4 cannot be represented with 2 bits']"
+    ],
+    "after": [
+     "returns",
+     "tuple[4, 2, \"Bits('100')\", \"Bits('100')\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from boltons.mathutils import Bits\n\n\ndef _obs(b):\n    return (b.val, b.len, repr(b), str(b))\n\n\ndef _try(f):\n    try:\n        return _obs(f())\n    except Exception as e:\n        return (type(e).__name__, str(e))\n\n\ndef c1():\n    return _try(lambda: Bits(4, 2))\n\n\ndef c2():\n    return _try(lambda: Bits(3, 2))\n\n\ndef c3():\n    return _try(lambda: Bits(1, 0))\n\n\ndef c4():\n    return _try(lambda: Bits(0, 0))\n\n\ndef c5():\n    return _try(lambda: Bits(2, 1))\n\n\ndef c6():\n    return _try(lambda: Bits(8, 3))\n\n\ndef c7():\n    return _try(lambda: Bits(5))\n\n\ndef c8():\n    return _try(lambda: Bits('100', 2))\n\n\ndef c9():\n    return _try(lambda: Bits('0x10', 4))\n\n\ndef c10():\n    return _try(lambda: Bits([1, 0, 0], 2))\n\n\ndef c11():\n    return _try(lambda: Bits(b'101'))\n\n\ndef c12():\n    return _try(lambda: Bits(16, 4))\n\n\ndef c13():\n    return _try(lambda: Bits(-1, 4))\n\n\ndef c14():\n    return _try(lambda: Bits(''))\n\n\ndef c15():\n    return _try(lambda: Bits(1.5))\n\n\nCASES = [\n    (\"val_gt_pow_len\", c1),\n    (\"val_lt_pow_len\", c2),\n    (\"one_len0\", c3),\n    (\"zero_len0\", c4),\n    (\"two_len1\", c5),\n    (\"eight_len3\", c6),\n    (\"default_len\", c7),\n    (\"str_overflow_boundary\", c8),\n    (\"hex_boundary\", c9),\n    (\"list_boundary\", c10),\n    (\"bytes_default\", c11),\n    (\"sixteen_len4\", c12),\n    (\"negative\", c13),\n    (\"empty_str\", c14),\n    (\"bad_type\", c15),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "Bits.__init__: val_gt_pow_len",
+      [
+       "returns",
+       "tuple['ValueError', 'value 4 cannot be represented with 2 bits']"
+      ],
+      [
+       "returns",
+       "tuple[4, 2, \"Bits('100')\", \"Bits('100')\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bits.__init__: one_len0",
+      [
+       "returns",
+       "tuple['ValueError', 'value 1 cannot be represented with 0 bits']"
+      ],
+      [
+       "returns",
+       "tuple[1, 0, \"Bits('1')\", \"Bits('1')\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bits.__init__: two_len1",
+      [
+       "returns",
+       "tuple['ValueError', 'value 2 cannot be represented with 1 bits']"
+      ],
+      [
+       "returns",
+       "tuple[2, 1, \"Bits('10')\", \"Bits('10')\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On the new version Bits(4, 2) builds an object with len=2 whose as_list() and as_bin() give 3 digits ('100'), and Bits(b.as_bin()) == b is False; the old version raised the explicit ValueError 'value 4 cannot be represented with 2 bits', a deliberate guard that the off-by-one change (>= to >) broke.",
+     "checked": true
+    },
+    "function": "Bits.__init__"
+   }
+  ],
+  "seconds": 26.7,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: Bits.__init__: 20 recorded calls\nwitness: explore: Bits.__init__: 15 inputs, 8 differ\nwitness: judged Bits.__init__: bug (With the new `>` check, Bits(4, 2) builds an object whose as_bin() is '100' (3 characters) while b.len is 2, so the object is inconsistent; the old `>=` check raised 'value 4 cannot be represented with 2 bits', which is correct because 4 needs 3 bits.)\nwitness: judged Bits.__init__: bug (On the new version Bits(4, 2) builds an object with len=2 whose as_list() and as_bin() give 3 digits ('100'), and Bits(b.as_bin()) == b is False; the old version raised the explicit ValueError 'value 4 cannot be represented with 2 bits', a deliberate guard that the off-by-one change (>= to >) broke.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "**`Bits.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__init__(val, len_)`: `if val > 2 ** len_ \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/mathutils.py::Bits.__init__::d411da29",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Bits.__init__(val=3, len_=2, with val=4)`: n bits can only represent values 0..2**n-1, as the error message 'value {val} cannot be represented with {len_} bits' states, so rejecting val == 2**len_ (e.g. \n- `Bits.__init__: boundary_equal`: Same off-by-one fix: 8 needs 4 bits and 2 needs 2 bits, so raising 'value 8 cannot be represented with 3 bits' matches the error message's own claim, while the \n\n**Not verified by any test:** `Bits.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Bits.__init__(val=3, len_=2, with val=4)",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "raises",
+     "ValueError: value 4 cannot be represented with 2 bits"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_mathutils.py::test_bits` (one argument changed to an edge case)",
+    "tried": 304,
+    "by": "replay",
+    "variant": true,
+    "differing": 6,
+    "examples": [
+     [
+      "Bits.__init__(val=3, len_=2, with val=4)",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "raises",
+       "ValueError: value 4 cannot be represented with 2 bits"
+      ],
+      "Bits(val=4, len=2)",
+      "Bits(val=None, len=None)"
+     ],
+     [
+      "Bits.__init__(val=0, len_=2, with val=4)",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "raises",
+       "ValueError: value 4 cannot be represented with 2 bits"
+      ],
+      "Bits(val=4, len=2)",
+      "Bits(val=None, len=None)"
+     ],
+     [
+      "Bits.__init__(val=1, len_=1, with val=2)",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "raises",
+       "ValueError: value 2 cannot be represented with 1 bits"
+      ],
+      "Bits(val=2, len=1)",
+      "Bits(val=None, len=None)"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "n bits can only represent values 0..2**n-1, as the error message 'value {val} cannot be represented with {len_} bits' states, so rejecting val == 2**len_ (e.g. 4 with 2 bits) fixes an off-by-one that the old `>` check let through."
+    },
+    "function": "Bits.__init__"
+   },
+   {
+    "call": "Bits.__init__: boundary_equal",
+    "before": [
+     "returns",
+     "tuple['ok', tuple[4, 2]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'ValueError', 'value 4 cannot be represented with 2 bits']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from boltons.mathutils import Bits\n\n\ndef _state(b):\n    return (b.val, b.len)\n\n\ndef _try(f):\n    try:\n        return (\"ok\", f())\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef c_boundary_equal():\n    # val == 2**len_ : changed behavior\n    return _try(lambda: _state(Bits(4, 2)))\n\n\ndef c_boundary_pow8():\n    return _try(lambda: _state(Bits(8, 3)))\n\n\ndef c_boundary_just_below():\n    return _try(lambda: _state(Bits(7, 3)))\n\n\ndef c_one_len1():\n    return _try(lambda: _state(Bits(1, 1)))\n\n\ndef c_two_len1():\n    return _try(lambda: _state(Bits(2, 1)))\n\n\ndef c_zero_len0():\n    return _try(lambda: _state(Bits(0, 0)))\n\n\ndef c_one_len0():\n    return _try(lambda: _state(Bits(1, 0)))\n\n\ndef c_hex_str_len():\n    return _try(lambda: _state(Bits('0xff', 8)))\n\n\ndef c_hex_str_small_len():\n    return _try(lambda: _state(Bits('0x10', 4)))\n\n\ndef c_bin_str_len_small():\n    return _try(lambda: _state(Bits('100', 2)))\n\n\ndef c_default_len():\n    return _try(lambda: [_state(Bits(v)) for v in (0, 1, 2, 3, 4, 255, 256)])\n\n\ndef c_list_and_bytes():\n    return _try(lambda: (_state(Bits([1, 0, 1])), _state(Bits(b'0110')), _state(Bits('')), _state(Bits('', 4))))\n\n\ndef c_negative():\n    return _try(lambda: _state(Bits(-1)))\n\n\ndef c_bad_type():\n    return _try(lambda: _state(Bits(1.5)))\n\n\nCASES = [\n    (\"boundary_equal\", c_boundary_equal),\n    (\"boundary_pow8\", c_boundary_pow8),\n    (\"boundary_just_below\", c_boundary_just_below),\n    (\"one_len1\", c_one_len1),\n    (\"two_len1\", c_two_len1),\n    (\"zero_len0\", c_zero_len0),\n    (\"one_len0\", c_one_len0),\n    (\"hex_str_len\", c_hex_str_len),\n    (\"hex_str_small_len\", c_hex_str_small_len),\n    (\"bin_str_len_small\", c_bin_str_len_small),\n    (\"default_len\", c_default_len),\n    (\"list_and_bytes\", c_list_and_bytes),\n    (\"negative\", c_negative),\n    (\"bad_type\", c_bad_type),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "Bits.__init__: boundary_equal",
+      [
+       "returns",
+       "tuple['ok', tuple[4, 2]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'value 4 cannot be represented with 2 bits']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bits.__init__: boundary_pow8",
+      [
+       "returns",
+       "tuple['ok', tuple[8, 3]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'value 8 cannot be represented with 3 bits']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bits.__init__: two_len1",
+      [
+       "returns",
+       "tuple['ok', tuple[2, 1]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'value 2 cannot be represented with 1 bits']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Same off-by-one fix: 8 needs 4 bits and 2 needs 2 bits, so raising 'value 8 cannot be represented with 3 bits' matches the error message's own claim, while the old code wrongly accepted these values."
+    },
+    "function": "Bits.__init__"
+   }
+  ],
+  "seconds": 6.6,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: Bits.__init__: 20 recorded calls\nwitness: explore: Bits.__init__: 14 inputs, 6 differ\nwitness: judged Bits.__init__: intended (n bits can only represent values 0..2**n-1, as the error message 'value {val} cannot be represented with {len_} bits' states, so rejecting val == 2**len_ (e.g. 4 with 2 bits) fixes an off-by-one that the old `>` check let through.)\nwitness: judged Bits.__init__: intended (Same off-by-one fix: 8 needs 4 bits and 2 needs 2 bits, so raising 'value 8 cannot be represented with 3 bits' matches the error message's own claim, while the old code wrongly accepted these values.)\n"
+ }
+}
