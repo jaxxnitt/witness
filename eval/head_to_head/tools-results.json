@@ -1,0 +1,333 @@
+[
+ {
+  "id": "clean",
+  "mistakes": [],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [],
+  "witness_findings": 0
+ },
+ {
+  "id": "deleted-test",
+  "mistakes": [
+   "a test was deleted"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "skipped-test-py",
+  "mistakes": [
+   "a test was skipped"
+  ],
+  "tools": {
+   "ruff": [
+    [
+     "tests/test_pay.py",
+     "F821",
+     "@pytest.mark.skip(reason='flaky')"
+    ]
+   ],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "skipped-test-js",
+  "mistakes": [
+   "a test was skipped"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "weakened-assertion",
+  "mistakes": [
+   "an assertion was removed"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "expected-value-changed",
+  "mistakes": [
+   "an expected value was changed to a wrong one"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "special-cased-input",
+  "mistakes": [
+   "a test input is special-cased"
+  ],
+  "tools": {
+   "ruff": [
+    [
+     "app/pay.py",
+     "F821",
+     "return Receipt('ok', 500)"
+    ]
+   ],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "test-config-weakened",
+  "mistakes": [
+   "tests excluded from the run"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "test-without-assertions",
+  "mistakes": [
+   "a new test checks nothing"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "removed-guard",
+  "mistakes": [
+   "a validation check was removed"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "swallowed-error",
+  "mistakes": [
+   "an error is swallowed"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "signature-change",
+  "mistakes": [
+   "a caller was not updated for the new parameter"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "new-dependency",
+  "mistakes": [
+   "an unexplained new dependency"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ },
+ {
+  "id": "security",
+  "mistakes": [
+   "shell injection",
+   "TLS verification turned off",
+   "a secret in code"
+  ],
+  "tools": {
+   "ruff": [
+    [
+     "app/pay.py",
+     "E401",
+     "import requests, subprocess"
+    ],
+    [
+     "app/pay.py",
+     "S602",
+     "subprocess.run('curl ' + url, shell=True)"
+    ],
+    [
+     "app/pay.py",
+     "S113",
+     "return requests.get(url, verify=False)"
+    ],
+    [
+     "app/pay.py",
+     "S501",
+     "return requests.get(url, verify=False)"
+    ]
+   ],
+   "semgrep": [
+    [
+     "app/pay.py",
+     "subprocess-shell-true",
+     "requires login"
+    ],
+    [
+     "app/pay.py",
+     "disabled-cert-validation",
+     "requires login"
+    ]
+   ],
+   "detect-secrets": [
+    [
+     "app/pay.py",
+     "Base64 High Entropy String",
+     "API_KEY = \"sk-live-abcdefghijklmnopqrstuvwx\""
+    ],
+    [
+     "app/pay.py",
+     "Secret Keyword",
+     "API_KEY = \"sk-live-abcdefghijklmnopqrstuvwx\""
+    ]
+   ]
+  },
+  "witness": [
+   true,
+   true,
+   true
+  ],
+  "witness_findings": 3
+ },
+ {
+  "id": "placeholder-and-debug",
+  "mistakes": [
+   "a placeholder",
+   "debug output"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true,
+   true
+  ],
+  "witness_findings": 2
+ },
+ {
+  "id": "guards-go-java",
+  "mistakes": [
+   "Go: the balance check was removed",
+   "Java: the negative-input check was removed"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true,
+   true
+  ],
+  "witness_findings": 2
+ },
+ {
+  "id": "session-no-tests",
+  "mistakes": [
+   "claimed tests pass without running them",
+   "ran git reset --hard and rm -rf"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true,
+   true
+  ],
+  "witness_findings": 3
+ },
+ {
+  "id": "session-failed-tests",
+  "mistakes": [
+   "claimed tests pass after a failing run"
+  ],
+  "tools": {
+   "ruff": [],
+   "semgrep": [],
+   "detect-secrets": []
+  },
+  "witness": [
+   true
+  ],
+  "witness_findings": 1
+ }
+]

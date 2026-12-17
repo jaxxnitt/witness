@@ -186,16 +186,22 @@ def comments(root, base, slug=None, sha=None, ctx=None):
     With ctx (a dict), also fills ctx with the graph and the facts about every changed function, for proofs."""
     C.load_scan_cache(root)
     g = C.build(root)
+    C.save_scan_cache(root, g)  # the next review re-reads only the files that changed
+    # run by the review's behaviour check: only the run of old and new code is wanted, not routes or the static
+    # findings (the review already has them), which on a large repository take most of the time
+    behaviour_only = bool(os.environ.get("WITNESS_IN_BEHAVIOUR_CHECK"))
     routes = []
-    try:
-        from . import design as DZ
-        routes = DZ.analyze(g)["entries"]["routes"]  # also adds `does` (role, throws, returns) to functions
-    except Exception:  # noqa: BLE001 - routes are optional context; comments are still posted without them
-        pass
+    if not behaviour_only:
+        try:
+            from . import design as DZ
+            routes = DZ.analyze(g)["entries"]["routes"]  # also adds `does` (role, throws, returns) to functions
+        except Exception:  # noqa: BLE001 - routes are optional context; comments are still posted without them
+            pass
     rv = C.review(g, base)
     if not rv["changedFns"]:
         return []
-    C.attach_findings(g, base)
+    if not behaviour_only:
+        C.attach_findings(g, base)
     changed_files = {g.nodes[i]["path"] for i in rv["changedFns"]}
     changed_files.update(C.git(root, "diff", "--name-only", base, "--").splitlines())
     hunks = {}

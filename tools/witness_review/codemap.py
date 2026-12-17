@@ -368,8 +368,12 @@ class _PathIndex:
 
     def _keys(self, noext):
         """Index keys equal to noext or ending in '/' + noext, looked up by their last segment (no full scan)."""
-        last = noext.rsplit("/", 1)[-1]
-        return [k for k in self.by_last.get(last, ()) if k == noext or k.endswith("/" + noext)]
+        cache = self.__dict__.setdefault("_kcache", {})  # the same module is imported from many files
+        got = cache.get(noext)
+        if got is None:
+            last = noext.rsplit("/", 1)[-1]
+            got = cache[noext] = [k for k in self.by_last.get(last, ()) if k == noext or k.endswith("/" + noext)]
+        return got
 
     def suffix(self, noext, near):
         """Files whose path without extension ends with noext (on a folder boundary); the nearest if several."""

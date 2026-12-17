@@ -978,6 +978,18 @@ class SemanticBlockTest(unittest.TestCase):
         self.assertEqual([f["severity"] for f in r4], ["high"])
 
 
+class PromptRenderTest(unittest.TestCase):
+    """The AI prompts carry literal braces (JSON examples, SCRATCH({path: text})): building them must not crash."""
+
+    def test_prompts_build(self):
+        from witness_review import judge as J
+        for name in dir(J):
+            v = getattr(J, name)
+            if name.isupper() and isinstance(v, str) and len(v) > 200:
+                self.assertNotIn("{{", v, name)  # .format-style escapes left behind
+        self.assertIn("one lead", J.PROSECUTE.replace("{lead}", "one lead"))
+
+
 class CacheTrustTest(unittest.TestCase):
     """Nothing in the repository under review is ever unpickled: a pull request can commit any file."""
 

@@ -498,7 +498,13 @@ def check(ctx, python=None):
         spec = [{"module": t["module"], "qual": t["qual"], "line": t["start"], "calls": calls.get(str(i), []),
                  "named": _named(ctx, t)} for i, t in enumerate(targets)]
         if not any(s["calls"] for s in spec):
-            notes.append("replay: the tests never called the changed functions")
+            tail = [x for x in ((r.stdout or "") + (r.stderr or "")).strip().splitlines() if x.strip()][-1:] if r else []
+            if tail and re.search(r"\berrors?\b", tail[0]) and "passed" not in tail[0]:
+                notes.append("replay: the tests could not run here (%s); set WITNESS_PYTHON to the project's "
+                             "environment, or run with --no-run" % tail[0][:160])
+            else:
+                notes.append("replay: the tests never called the changed functions%s" % (
+                    " (the test run ended with: %s)" % tail[0][:160] if tail else ""))
             return found, notes
         head_spec = [dict(s, line=ctx["g"].nodes[t["fact"]["id"]]["line"]) for s, t in zip(spec, targets)]
         old1, old2, new = _replay(wt, spec, python), _replay(wt, spec, python), _replay(root, head_spec, python)

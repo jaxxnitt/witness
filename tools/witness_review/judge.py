@@ -273,8 +273,8 @@ temporary directory and returns its path: use it when the code needs real files 
 Reply with one ```probe block that defines PROBE(), a zero-argument function returning what you want to see (catch
 exceptions and return them as strings, e.g. "AttributeError: ..."); you will see its result on the old and the new
 version. You may run up to three probes. When you are done, answer with JSON only:
-{{"verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check, citing what the probe showed>",
-  "call": "<the use that shows it, as one short line of code>"}}"""
+{"verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check, citing what the probe showed>",
+  "call": "<the use that shows it, as one short line of code>"}"""
 
 
 LEAD_PASSES = int(os.environ.get("WITNESS_LEAD_PASSES", "2"))
@@ -367,7 +367,7 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
                     d["call"], D._say(d["before"]), D._say(d["after"]), jd.get("verdict", "unsure"), jd.get("why", ""))
                 if d.get("code"):
                     prompt += "\n\nTHE INPUTS WITNESS TRIED:\n%s" % d["code"][:3000]
-            system = PROSECUTE.format(lead="\n  ".join(issues))
+            system = PROSECUTE.replace("{lead}", "\n  ".join(issues))  # the prompt has literal braces: no .format
             verdict, last = None, None
             for step in range(4):
                 r = ask(root, prompt, system=system, model=model or MODEL)

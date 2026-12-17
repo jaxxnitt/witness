@@ -124,7 +124,7 @@ def is_test_path(path):
 
 
 ASSERT_CALL = re.compile(
-    r"^(assert\w*|self\.assert\w+|\w+\.assert\w+|expect|expect\.\w+|should\w*|t\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)|"
+    r"^(assert\w*|self\.assert\w+|\w+\.assert\w+|expect(Status|Body|Header|Cookie|Next|Error|Complete)?|expect\.\w+|should\w*|t\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)|"
     r"require\.\w+|assert\.\w+|XCTAssert\w*|assert_eq|assert_ne|assert|debug_assert\w*|verify|then|"
     r"Assert\.\w+|Assertions\.\w+|assertThat|pytest\.raises|self\.fail)$"
 )

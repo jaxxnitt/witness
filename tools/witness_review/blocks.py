@@ -606,7 +606,9 @@ def facts(p, f):
             if L.ASSERT_CALL.match(nm) or nm.startswith(("assert", "expect", "XCTAssert")) or ".assert" in nm \
                     or nm.startswith(("t.Error", "t.Fatal", "require.", "assert.")) or CHAIN_ASSERT.search(txt):
                 # a fluent chain (expectStatus().isOk().expectBody().jsonPath(..).isEqualTo(..)) checks several things
-                weight = max(1, len(MATCHER.findall(txt)))
+                # ... including assertions nested in it (.value(body -> { assertThat(body)... }))
+                nested = len(re.findall(r"\b(assert\w*|expect)\s*\(", txt)) - (1 if re.match(r"\s*(assert\w*|expect)\s*\(", txt) else 0)
+                weight = max(1, len(MATCHER.findall(txt)) + max(nested, 0))
                 out["asserts"].append((n.start_point[0] + 1, short(txt, 200), weight))
                 return  # count the outermost assertion only: expect(x).toBe(5) is one check
         elif t == "assert_statement":

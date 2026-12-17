@@ -209,7 +209,7 @@ def line_detectors(fc, out, moved=frozenset()):
                     and not t.strip().startswith(("//", "#", "*", "/*")):
                 out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),
                                    "A security-related line was removed: %s. Is the check still done somewhere else?" % code(t.strip())))
-    if (fc.is_migration or MIGRATION.search(path)) and fc.status in ("A", "M"):
+    if (fc.is_migration or MIGRATION.search(path)) and fc.status in ("A", "M") and not test:  # tests/migrations/test_x.py
         out.append(finding("D-O3", "medium", path, 1, "Database migration %s. Does it run safely on existing data, and can it be rolled back?"
                            % ("added" if fc.status == "A" else "changed")))
     if L.TEST_RUNNER_CONFIG.search(path) and fc.status != "A":
@@ -283,6 +283,17 @@ def pair_functions(base_funcs, head_funcs):
 BROAD_CATCH = re.compile(r"^(any error|Exception|BaseException|Throwable|Error|StandardError|object)$")
 
 
+def explained(f, line):
+    """True when an empty handler's body is a comment saying why the error is ignored (a decision, not an accident)."""
+    lines = f.text.split("\n")
+    i = line - f.start
+    for t in lines[max(i, 0): i + 8]:
+        t = t.strip()
+        if t.startswith(("//", "#", "/*", "*")) and len(re.sub(r"[/#*\s]", "", t)) >= 12:
+            return True
+    return False
+
+
 def catch_findings(f, b, path, out):
     """D-E1, the way blind-except linters draw the line: a new handler that catches everything (`except:`,
     `except Exception`, `catch (Throwable)`) and does not rethrow hides failures the code never anticipated, whether it
@@ -294,7 +305,11 @@ def catch_findings(f, b, path, out):
             continue
         broad = all(BROAD_CATCH.match(t.strip()) for t in c["types"].split("|"))
         where = code(f.display, 40)
-        if c["empty"]:
+        if c["empty"] and explained(f, c["line"]):
+            out.append(finding("D-E1", "low", path, c["line"],
+                               "New error handler in %s ignores %s on purpose, says its comment. Is that still right for "
+                               "every error it can catch?" % (where, c["types"])))
+        elif c["empty"]:
             out.append(finding("D-E1", "high", path, c["line"],
                                "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (where, c["types"])))
         elif broad:
@@ -400,9 +415,12 @@ def syntax_detectors(changes, out, repo_files_text):
                     twin = renamed_to(f, new_tests)
                     if twin is not None:
                         new_tests.remove(twin)
+                        same = f.text.split("\n", 1)[-1].strip() == twin.text.split("\n", 1)[-1].strip()
                         out.append(finding("D-T1", "low", path, twin.start,
-                                           "Test %s was renamed to %s with the same body. Does the new name still describe what it checks?"
-                                           % (code(q, 50), code(twin.qual, 50))))
+                                           ("Test %s was renamed to %s with the same body. Does the new name still describe what it checks?"
+                                            if same else
+                                            "Test %s was renamed to %s and its body changed slightly. Was what it expects changed "
+                                            "on purpose?") % (code(q, 50), code(twin.qual, 50))))
                         continue
                     out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
                                        "Test %s was deleted. Is the behaviour it checked still tested?" % code(q, 60)))
@@ -472,15 +490,22 @@ def syntax_detectors(changes, out, repo_files_text):
                               if x not in b.params and not opt]
             if (removed_params or added_required) and not f.name.startswith("_") and f.name not in GENERIC_NAMES \
                     and len(f.name) >= 3:
+                # a file that defines its own function of this name calls that one (another struct's method)
+                own = re.compile(r"(?:\bdef|\bfunction\*?|\bfn|\bfunc(?:\s*\([^)]*\))?|\bfun)\s+%s\b|"
+                                 r"^[ \t]*(?:[\w<>\[\],?@]+[ \t]+)*%s[ \t]*\([^)]*\)[ \t]*(?::[^{;\n]+)?(?:throws[^{;]+)?\{"
+                                 % (re.escape(f.name), re.escape(f.name)), re.M)
                 callers = [p for p, txt in repo_files_text.items()
-                           if p != path and re.search(r"\b%s\s*\(" % re.escape(f.name), txt)]
+                           if p != path and re.search(r"\b%s\s*\(" % re.escape(f.name), txt) and not own.search(txt)]
                 unchanged = [p for p in callers if p not in by_path]
                 if callers:
                     out.append(finding("D-R3", "high" if unchanged else "medium", path, f.start,
                                        "Signature of %s changed: %s → %s. %d other file%s call%s it%s. Do they still pass the right arguments?"
                                        % (code(f.name, 30), code(b.param_text, 40), code(f.param_text, 40), len(callers),
                                           "" if len(callers) == 1 else "s", "s" if len(callers) == 1 else "",
-                                          " and %d of them %s not changed" % (len(unchanged), "was" if len(unchanged) == 1 else "were") if unchanged else ""),
+                                          " and %d of them %s not changed (%s)" % (
+                                              len(unchanged), "was" if len(unchanged) == 1 else "were",
+                                              ", ".join("`%s`" % u for u in unchanged[:3]) + (", …" if len(unchanged) > 3 else ""))
+                                          if unchanged else ""),
                                        evidence="callers: " + ", ".join(callers[:8])))
         for b in unmatched_base:
             if b.qual not in hquals and not b.is_test and not b.in_class and b.name not in GENERIC_NAMES \
