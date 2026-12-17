@@ -229,6 +229,64 @@ class PrecisionTest(unittest.TestCase):
         });
         """)
 
+    SHOP = {
+        "shop/disc.py": textwrap.dedent("""\
+            def apply_discount(user, price, pct):
+                if not user.is_admin:
+                    raise PermissionError("admins only")
+                if pct < 0 or pct > 100:
+                    raise ValueError("bad pct")
+                return price * (100 - pct) / 100
+            """),
+        "tests/test_disc.py": textwrap.dedent("""\
+            from shop.disc import apply_discount
+
+            def test_discount():
+                assert apply_discount(ADMIN, 100, 10) == 90
+                assert apply_discount(ADMIN, 100, 50) == 50
+            """),
+    }
+
+    def test_guard_extracted_into_helper_is_not_a_removed_check(self):
+        head = dict(self.SHOP)
+        head["shop/disc.py"] = textwrap.dedent("""\
+            def _check(user, pct):
+                if not user.is_admin:
+                    raise PermissionError("admins only")
+                if pct < 0 or pct > 100:
+                    raise ValueError("bad pct")
+
+            def apply_discount(user, price, pct):
+                _check(user, pct)
+                return price * (100 - pct) / 100
+            """)
+        head["tests/test_disc.py"] = textwrap.dedent("""\
+            import pytest
+            from shop.disc import apply_discount
+
+            @pytest.mark.parametrize("pct,want", [(10, 90), (50, 50)])
+            def test_discount(pct, want):
+                assert apply_discount(ADMIN, 100, pct) == want
+            """)
+        r = review(self.SHOP, head)
+        self.assertEqual([f for f in r["findings"] if f["severity"] in ("high", "critical")], [])
+
+    def test_guard_really_removed_is_one_finding(self):
+        head = dict(self.SHOP)
+        head["shop/disc.py"] = self.SHOP["shop/disc.py"].replace(
+            '    if not user.is_admin:\n        raise PermissionError("admins only")\n', "")
+        r = review(self.SHOP, head)
+        high = [f for f in r["findings"] if f["severity"] in ("high", "critical")]
+        self.assertEqual([f["detector"] for f in high], ["D-R4"])
+
+    def test_method_named_eval_is_not_code_injection(self):
+        base = {"calc.py": "class Calc:\n    def run(self, e):\n        return e\n"}
+        head = {"calc.py": "class Calc:\n    def eval(self, e):\n        return self.run(e)\n\n"
+                           "    def run(self, e):\n        return self.eval(e) if e else e\n"}
+        self.assertNotIn("D-S1", detectors(review(base, head)))
+        head2 = {"calc.py": base["calc.py"] + "\ndef go(s):\n    return eval(s)\n"}
+        self.assertIn("D-S1", detectors(review(base, head2)))
+
     def test_pending_variable_is_not_a_skip(self):
         r = review({"src/a.spec.ts": self.JS},
                    {"src/a.spec.ts": self.JS.replace("const reply = makeReply();", "const reply = makeReply();\n    pending({ reply }),")})

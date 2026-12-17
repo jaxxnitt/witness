@@ -261,9 +261,10 @@ def main(argv=None):
 
     findings = []
     t = time.perf_counter()
+    moved = frozenset(detectors._squash(t) for fc in changes for _, t in fc.added if t.strip())
     for fc in changes:
         if not fc.formatting_only:
-            detectors.line_detectors(fc, findings)
+            detectors.line_detectors(fc, findings, moved)
     timings["layer_T"] = time.perf_counter() - t
     t = time.perf_counter()
     repo_text = repo_sources(root)
@@ -294,7 +295,22 @@ def main(argv=None):
         if k not in seen:
             seen.add(k)
             uniq.append(x)
-    findings = sorted(uniq, key=lambda x: (SEVINT[x["severity"]], x["file"] or "", x["line"]))
+    # one removed check is one finding: drop "security-related line removed" when a removed-check finding on the
+    # same file already quotes that line, and keep one such finding per line
+    r4 = [x for x in uniq if x["detector"] == "D-R4"]
+    out, s3 = [], set()
+    for x in uniq:
+        if x["detector"] == "D-S3" and x["text"].startswith("A security-related line was removed"):
+            m = re.search(r"`([^`]+)`", x["text"])
+            body = re.sub(r"^(if|elif|unless)\s+|:$", "", (m.group(1) if m else "").strip()).strip()
+            exc = re.match(r"(?:raise|throw)\s+(?:new\s+)?([\w.]+)", body)
+            quoted = body and any(y["file"] == x["file"] and (body in y["text"] or (
+                exc and "throw %s" % exc.group(1) in y["text"])) for y in r4)
+            if (x["file"], x["line"]) in s3 or quoted:
+                continue
+            s3.add((x["file"], x["line"]))
+        out.append(x)
+    findings = sorted(out, key=lambda x: (SEVINT[x["severity"]], x["file"] or "", x["line"]))
 
     files = []
     for fc in sorted(changes, key=lambda c: c.path):

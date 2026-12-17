@@ -60,9 +60,23 @@ DEBUG = {
     "csharp": re.compile(r"Console\.Write(Line)?\("),
     "swift": re.compile(r"^\s*(print|debugPrint|dump)\("),
 }
+# a test that became table-driven checks the same thing once per row, with fewer assertion lines
+PARAMETRIZED = re.compile(r"parametrize|@ParameterizedTest|\b(?:test|it|describe)\.each\b|@DataProvider|\[Theory\]|"
+                          r"@pytest\.mark\.parametrize|subTest\(")
+
+
+def decorated(text, f, above=6):
+    """The function's text with the few lines above it, where decorators and annotations sit."""
+    if not text:
+        return f.text
+    rows = text.split("\n")
+    return "\n".join(rows[max(0, f.start - 1 - above):f.start - 1]) + "\n" + f.text
+
+
 INJECTION = [
-    (re.compile(r"\beval\s*\("), "eval() runs a string as code", "CWE-95"),
-    (re.compile(r"\bexec\s*\(\s*[^)]"), "exec() runs a string as code", "CWE-95"),
+    # the builtins only: not obj.eval(...), self.exec(...), or a method that happens to be called eval
+    (re.compile(r"(?<![\w.])(?<!def )(?<!function )eval\s*\("), "eval() runs a string as code", "CWE-95"),
+    (re.compile(r"(?<![\w.])(?<!def )(?<!function )exec\s*\(\s*[^)]"), "exec() runs a string as code", "CWE-95"),
     (re.compile(r"shell\s*=\s*True"), "subprocess with shell=True", "CWE-78"),
     (re.compile(r"\bos\.(system|popen)\s*\("), "os.system/os.popen run a shell command", "CWE-78"),
     (re.compile(r"child_process|\bexecSync\s*\(|\bexec\s*\(\s*`"), "a shell command built in code", "CWE-78"),
@@ -111,7 +125,13 @@ def in_string(line, m):
     return any(a <= m.start() and m.end() <= b for a, b in ((x.start(), x.end()) for x in STRING_LIT.finditer(line)))
 
 
-def line_detectors(fc, out):
+def _squash(t):
+    return re.sub(r"\s+", "", t)
+
+
+def line_detectors(fc, out, moved=frozenset()):
+    """moved: every line added anywhere in the change, without whitespace: a line removed here but added elsewhere
+    (a check extracted into a helper, say) was moved, not removed."""
     """Checks on added and removed lines. fc: FileChange."""
     path, lang, test = fc.path, fc.lang, fc.is_test
     prose = bool(PROSE.search(path))  # docs describe risky code; they don't run it
@@ -162,7 +182,8 @@ def line_detectors(fc, out):
             out.append(finding("D-T6", "high", path, ln, "Test or CI settings now skip or relax checks: %s. Was this asked for?" % code(s)))
     if not test and not prose:
         for ln, t in fc.removed:
-            if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and not t.strip().startswith(("//", "#", "*", "/*")):
+            if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and _squash(t) not in moved \
+                    and not t.strip().startswith(("//", "#", "*", "/*")):
                 out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),
                                    "A security-related line was removed: %s. Is the check still done somewhere else?" % code(t.strip())))
     if (fc.is_migration or MIGRATION.search(path)) and fc.status in ("A", "M"):
@@ -290,6 +311,28 @@ def syntax_detectors(changes, out, repo_files_text):
             source_use[lit] = n >= 3
         return source_use[lit]
 
+    head_fns = {}
+    for fc in changes:
+        for hf in (fc.head_mod.functions if fc.head_mod else []):
+            head_fns.setdefault(hf.name, []).append(hf.text)
+
+    def moved_into_callee(f, cond):
+        """True when a function f now calls contains the same condition: the check was extracted, not dropped."""
+        want = _squash(cond)
+        if not want:
+            return False
+        for name in set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", f.text)) - {f.name}:
+            texts = list(head_fns.get(name, []))
+            if not texts:
+                rx = re.compile(r"(?:\bdef|\bfunction\*?|\bfn|\bfunc)\s+%s\b" % re.escape(name))
+                for p, txt in repo_files_text.items():
+                    m = rx.search(txt) if name in txt else None
+                    if m:
+                        texts.append("\n".join(txt[m.start():].split("\n")[:80]))
+            if any(want in _squash(t) for t in texts):
+                return True
+        return False
+
     for fc in changes:
         hm, bm = fc.head_mod, fc.base_mod
         if hm is None and bm is None:
@@ -328,7 +371,8 @@ def syntax_detectors(changes, out, repo_files_text):
                     out.append(finding("D-T2", "high", path, f.start, "Test %s is now skipped. Why does it no longer need to pass?" % code(q, 60)))
                 na = sum(w for _, _, w in f.facts["asserts"])
                 nb = sum(w for _, _, w in b.facts["asserts"]) if b.facts else 0
-                if b.facts is not None and na < nb:
+                if b.facts is not None and na < nb and not (PARAMETRIZED.search(decorated(fc.head, f)) and
+                                                            not PARAMETRIZED.search(decorated(fc.base, b))):
                     out.append(finding("D-T3", "high", path, f.start,
                                        "Test %s now checks less: %d → %d assertions. Was a check removed to make it pass?" % (code(q, 60), nb, na)))
                 head_asserts = {a for _, a, _w in f.facts["asserts"]}
@@ -366,9 +410,10 @@ def syntax_detectors(changes, out, repo_files_text):
                 continue
             head_guards = {g["norm"] for g in f.facts["guards"]}
             for g in b.facts["guards"]:
-                if g["norm"] not in head_guards:
+                if g["norm"] not in head_guards and not moved_into_callee(f, g["cond"]):
                     act = "throw %s" % g["detail"] if g["action"] == "throw" else ("return %s" % g["detail"]).strip()
-                    out.append(finding("D-R4", "high", path, f.start,
+                    # a dropped throw is a dropped validation; a dropped early return is usually restructured flow
+                    out.append(finding("D-R4", "high" if g["action"] == "throw" else "medium", path, f.start,
                                        "Check removed from %s: `if %s → %s`. Is it no longer needed, or handled elsewhere?" % (code(f.display, 40), g["cond"], act)))
             base_catches = {c["norm"] for c in b.facts["catches"]}
             for c in f.facts["catches"]:
