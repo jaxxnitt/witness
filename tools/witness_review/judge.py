@@ -266,6 +266,12 @@ wrong result, loses a result, ignores a user's setting or crashes, however delib
 when the evidence shows the new result is the right one (the old result was wrong for that input, e.g. a rule firing on
 a command it shouldn't). If the concern can't be shown with a probe, it is not a bug.
 
+Not finding an input is not evidence that none exists: never answer "intended" because your inputs behaved the same;
+answer "unsure" then. When the concern is about removed handling (a try/except, a guard, a conversion of one error
+into another), don't sample inputs at random: read the code that runs before the changed line (the parser, tokenizer
+or validator in front of it), work out an input that passes those earlier checks and still reaches the changed line,
+and probe with that input.
+
 Probes run in a sandbox where new processes and file writes are blocked, with two exceptions you can call directly:
 REAL(cmd, files={...}) runs git in a fresh temporary directory that holds `files` and returns (exit code, output); cmd
 is one command (["git", "status"]) or a list of commands run in order. SCRATCH({path: text}) writes files into a fresh

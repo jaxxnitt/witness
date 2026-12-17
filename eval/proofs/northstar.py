@@ -136,4 +136,7 @@ if __name__ == "__main__":
 
 # Red/orange questions Witness posts on a correct fix that were checked by hand and are fair: the change really does
 # remove what the question names (case, first 60 characters of the question after its icon).
-AUDITED_QUESTIONS = set()
+AUDITED_QUESTIONS = {
+    # real regression in the upstream fix: del a['b']['c']; del a['b'] works before it and raises IndexError after
+    ("tomlkit-2", '**Behaviour changed** in `OutOfOrderTableProxy._remove_child'),
+}

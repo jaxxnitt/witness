@@ -1,0 +1,186 @@
+{
+ "case": "boltons-3",
+ "fixed": "73e22c90de25aaae3e6aed57f7438ffe57349339",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "boltons/statsutils.py::Stats._calc_pearson_type"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/statsutils.py",
+    "line": 466,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Stats._calc_pearson_type` (Witness ran both versions, no AI): for `Stats._calc_pearson_type: c0_zero_skew2`, the old code returns `1` and this change returns `tuple['exc', 'ZeroDivisionError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "boltons/statsutils.py::Stats._calc_pearson_type::diff::9b02ade8",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/statsutils.py",
+    "line": 466,
+    "side": "RIGHT",
+    "body": "**`Stats._calc_pearson_type`**\n\n**Behaviour changed:**\n- No longer returns `1 if c2 < 0 else 6` when `c0 == 0`\n- Now returns `5  # Type V` when `round(k, precision) == 1`\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.\n\n\ud83d\udfe0 Check removed from `_calc_pearson_type()`: `if c0 == 0 \u2192 return 1 if c2 < 0 else 6`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/statsutils.py::Stats._calc_pearson_type::3acd1d9e",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Stats._calc_pearson_type`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2577,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Stats._calc_pearson_type: c0_zero_skew2",
+    "before": [
+     "returns",
+     "1"
+    ],
+    "after": [
+     "returns",
+     "tuple['exc', 'ZeroDivisionError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from boltons.statsutils import Stats\n\n_calc = Stats.__dict__['pearson_type'].func\n\n\ndef _run(skew, kurt, precision=0, data=(1, 2, 3, 4)):\n    s = Stats(list(data))\n    s._skewness = skew\n    s._kurtosis = kurt\n    s._pearson_precision = precision\n    try:\n        return _calc(s)\n    except Exception as e:\n        return ('exc', type(e).__name__)\n\n\ndef _real(data):\n    try:\n        return Stats(data).pearson_type\n    except Exception as e:\n        return ('exc', type(e).__name__)\n\n\nCASES = [\n    (\"c0_zero_skew2\", lambda: _run(2.0, 3.0)),\n    (\"c0_zero_skew_neg\", lambda: _run(-2.0, 3.0)),\n    (\"c0_zero_skew4\", lambda: _run(4.0, 12.0)),\n    (\"c0_zero_skew1\", lambda: _run(1.0, 0.75)),\n    (\"c0_zero_skew_half_p3\", lambda: _run(0.5, 0.1875, 3)),\n    (\"c0_zero_skew2_p5\", lambda: _run(2.0, 3.0, 5)),\n    (\"normal\", lambda: _run(0.0, 3.0)),\n    (\"sym_beta\", lambda: _run(0.0, 1.8)),\n    (\"type7\", lambda: _run(0.0, 5.0)),\n    (\"gamma\", lambda: _run(2.0, 9.0)),\n    (\"generic_nonzero_c0\", lambda: _run(1.0, 4.0, 2)),\n    (\"typeV_or_other\", lambda: _run(1.5, 6.0, 2)),\n    (\"real_uniform\", lambda: _real(list(range(20)))),\n    (\"real_skewed\", lambda: _real([1, 1, 1, 2, 2, 3, 10, 20, 50])),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "Stats._calc_pearson_type: c0_zero_skew2",
+      [
+       "returns",
+       "1"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'ZeroDivisionError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Stats._calc_pearson_type: c0_zero_skew_neg",
+      [
+       "returns",
+       "1"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'ZeroDivisionError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Stats._calc_pearson_type: c0_zero_skew4",
+      [
+       "returns",
+       "1"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'ZeroDivisionError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately guarded `c0 == 0`, with a comment, and returned the limiting Type I/VI (1 for these inputs, where c2 < 0). The new code drops that guard, so the same skewness/kurtosis values (2.0/3.0, -2.0/3.0, 4.0/12.0) now raise ZeroDivisionError at `c1 ** 2 / (4 * c0 * c2)` instead of r",
+     "checked": true
+    },
+    "function": "Stats._calc_pearson_type",
+    "path": "boltons/statsutils.py",
+    "line": 466
+   }
+  ],
+  "seconds": 66.6,
+  "log": "witness: _calc_pearson_type: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 5 passed in 1.53s)\nwitness: explore: Stats._calc_pearson_type: 14 inputs, 0 differ\nwitness: explore: Stats._calc_pearson_type: probe\nwitness: explore: Stats._calc_pearson_type: probe\nwitness: explore: Stats._calc_pearson_type: 14 inputs, 6 differ\nwitness: lead on Stats._calc_pearson_type: With the `c0 == 0` guard removed, `k = c1 ** 2 / (4 * c0 * c2)` raises ZeroDivisionError whenever 4*beta2 == 3*beta1 (and c1, c2 are non-zero); before this change those cases returned Type 1 or Type 6\nwitness: lead on Stats._calc_pearson_type: Removing the `c0 == 0` guard means `k = c1 ** 2 / (4 * c0 * c2)` raises ZeroDivisionError whenever 4*beta2 == 3*beta1, a case that reaches this branch because c1 and c2 are nonzero. Before the change \nwitness: judged Stats._calc_pearson_type: bug (The old code deliberately guarded `c0 == 0`, with a comment, and returned the limiting Type I/VI (1 for these inputs, where c2 < 0). The new code drops that guard, so the same skewness/kurtosis values (2.0/3.0, -2.0/3.0, 4.0/12.0) now raise ZeroDivisionError at `c1 ** 2 / (4 * c0 * c2)` instead of r)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/statsutils.py",
+    "line": 469,
+    "side": "RIGHT",
+    "body": "**`Stats._calc_pearson_type`**\n\n**Behaviour changed:**\n- No longer returns `5  # Type V` when `round(k, precision) == 1`\n- Now returns `1 if c2 < 0 else 6` when `c0 == 0`\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "boltons/statsutils.py::Stats._calc_pearson_type::1d62a903",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Stats._calc_pearson_type: c0_zero_skew2`: When c0 == 0 the old code raised ZeroDivisionError computing k = c1**2/(4*c0*c2); the new guard returns the limiting type (k\u2192-inf gives Type 1 'Beta' when c2<0)\n\n**Not verified by any test:** `Stats._calc_pearson_type`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2001,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Stats._calc_pearson_type: c0_zero_skew2",
+    "before": [
+     "returns",
+     "tuple['err', 'ZeroDivisionError']"
+    ],
+    "after": [
+     "returns",
+     "1"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from boltons.statsutils import Stats\n\n\ndef _mk(skew, kurt):\n    class S(Stats):\n        skewness = skew\n        kurtosis = kurt\n    return S([1, 2, 3])\n\n\ndef _run(skew, kurt):\n    try:\n        return _mk(skew, kurt).pearson_type\n    except Exception as e:\n        return ('err', type(e).__name__)\n\n\ndef _real(data):\n    try:\n        return Stats(data).pearson_type\n    except Exception as e:\n        return ('err', type(e).__name__)\n\n\nCASES = [\n    (\"c0_zero_skew2\", lambda: _run(2.0, 3.0)),\n    (\"c0_zero_skew_neg2\", lambda: _run(-2.0, 3.0)),\n    (\"c0_zero_skew4\", lambda: _run(4.0, 12.0)),\n    (\"c0_zero_skew_half\", lambda: _run(0.5, 0.1875)),\n    (\"c0_zero_skew1\", lambda: _run(1.0, 0.75)),\n    (\"c0_zero_skew3\", lambda: _run(3.0, 6.75)),\n    (\"normal\", lambda: _run(0.0, 3.0)),\n    (\"sym_beta\", lambda: _run(0.0, 1.8)),\n    (\"type7\", lambda: _run(0.0, 5.0)),\n    (\"gamma\", lambda: _run(2.0, 9.0)),\n    (\"type_beta_k_neg\", lambda: _run(1.0, 2.0)),\n    (\"type4\", lambda: _run(0.5, 4.0)),\n    (\"type6\", lambda: _run(1.5, 4.5)),\n    (\"real_uniform\", lambda: _real(list(range(20)))),\n    (\"real_skewed\", lambda: _real([1, 1, 1, 2, 2, 3, 10, 20, 50])),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "Stats._calc_pearson_type: c0_zero_skew2",
+      [
+       "returns",
+       "tuple['err', 'ZeroDivisionError']"
+      ],
+      [
+       "returns",
+       "1"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Stats._calc_pearson_type: c0_zero_skew_neg2",
+      [
+       "returns",
+       "tuple['err', 'ZeroDivisionError']"
+      ],
+      [
+       "returns",
+       "1"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Stats._calc_pearson_type: c0_zero_skew4",
+      [
+       "returns",
+       "tuple['err', 'ZeroDivisionError']"
+      ],
+      [
+       "returns",
+       "1"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "When c0 == 0 the old code raised ZeroDivisionError computing k = c1**2/(4*c0*c2); the new guard returns the limiting type (k\u2192-inf gives Type 1 'Beta' when c2<0), turning a crash on valid stats into a sensible classification."
+    },
+    "function": "Stats._calc_pearson_type",
+    "path": "boltons/statsutils.py",
+    "line": 469
+   }
+  ],
+  "seconds": 54.3,
+  "log": "witness: _calc_pearson_type: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 5 passed in 1.24s)\nwitness: explore: Stats._calc_pearson_type: 13 inputs, 0 differ\nwitness: explore: Stats._calc_pearson_type: probe\nwitness: explore: Stats._calc_pearson_type: 15 inputs, 6 differ\nwitness: prosecuted Stats._calc_pearson_type: intended, probe same or none (c0=0 requires kurtosis = 0.75\u00b7skewness\u00b2, which no real dataset can produce because kurtosis \u2265 skewness\u00b2+1 always holds; on that synthetic input the old code crashed with ZeroDivisionError and the new )\nwitness: judged Stats._calc_pearson_type: intended (When c0 == 0 the old code raised ZeroDivisionError computing k = c1**2/(4*c0*c2); the new guard returns the limiting type (k\u2192-inf gives Type 1 'Beta' when c2<0), turning a crash on valid stats into a sensible classification.)\n"
+ }
+}

@@ -1,0 +1,323 @@
+{
+ "case": "pygments-2",
+ "fixed": "64226095eb736dbf23e16786f04c82f3a3a86b92",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "pygments/regexopt.py::regex_opt"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pygments/regexopt.py",
+    "line": 101,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `regex_opt` (Witness ran both versions, no AI): for `regex_opt(strings=['acd', 'ccd', 'bde', 'cee', 'bbb', 'aee', 'eee', 'abc', 'dde', 'acc', 'bdd', 'd\u2026, prefix='', suffix='', with strings=['acd', 'acd'])`, the old code returns `'(acd)'` and this change returns `'(acd(?:(?:)?))'`.\n\nThe input is a variant of a call recorded while running `tests/test_regexopt.py::test_randomly` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 381 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "pygments/regexopt.py::regex_opt::diff::a3486ab1",
+    "risk": 8000
+   },
+   {
+    "path": "pygments/regexopt.py",
+    "line": 101,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `regex_opt` (Witness ran both versions, no AI): for `regex_opt: duplicates_simple`, the old code returns `tuple['([ab])', list[tuple['a', 1], tuple['b', 1], tuple['c', None]]]` and this change returns `tuple['([aab])', list[tuple['a', 1], tuple['b', 1], tuple['c', None]]]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "pygments/regexopt.py::regex_opt::diff::35b553db",
+    "risk": 8000
+   },
+   {
+    "path": "pygments/regexopt.py",
+    "line": 101,
+    "side": "RIGHT",
+    "body": "**`regex_opt`**\n\n**Used outside this pull request** by 2 functions. Do they still get what they expect?\n- `pygments/lexer.py:497` in `words.get` \u00b7 `return regex_opt(self.words, prefix=self.prefix, suffix=self.suffix)`\n- `pygments/lexer.py:920` in `ProfilingRegexLexerMeta._process_regex` \u00b7 `rex = regex_opt(regex.words, prefix=regex.prefix,`\n\n\u2705 Reached by tests: `test_regexopt.py`",
+    "key": "pygments/regexopt.py::regex_opt::68cdece2",
+    "risk": 52
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.2831,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "regex_opt(strings=['acd', 'ccd', 'bde', 'cee', 'bbb', 'aee', 'eee', 'abc', 'dde', 'acc', 'bdd', 'd\u2026, prefix='', suffix='', with strings=['acd', 'acd'])",
+    "before": [
+     "returns",
+     "'(acd)'"
+    ],
+    "after": [
+     "returns",
+     "'(acd(?:(?:)?))'"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_regexopt.py::test_randomly` (one argument changed to an edge case)",
+    "tried": 381,
+    "by": "replay",
+    "variant": true,
+    "differing": 42,
+    "examples": [
+     [
+      "regex_opt(strings=['acd', 'ccd', 'bde', 'cee', 'bbb', 'aee', 'eee', 'abc', 'dde', 'acc', 'bdd', 'd\u2026, prefix='', suffix='', with strings=['acd', 'acd'])",
+      [
+       "returns",
+       "'(acd)'"
+      ],
+      [
+       "returns",
+       "'(acd(?:(?:)?))'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt(strings=['acd', 'ccd', 'bde', 'cee', 'bbb', 'aee', 'eee', 'abc', 'dde', 'acc', 'bdd', 'd\u2026, prefix='', suffix='', with strings=['acd', 'ccd', 'bde', 'cee', 'bbb', 'aee', 'eee', 'abc', 'dde', 'acc', 'bdd', 'd\u2026)",
+      [
+       "returns",
+       "'(a(?:a(?:[abcd])|b(?:[bcde])|c(?:[cde])|d(?:[de])|ee)|b(?:b(?:[bcde])|c(?:[cde])|d(?:[de])|ee)|c(?:c(?:[cde])|d(?:[de])|ee)|d(?:d(?:[de])|ee)|eee)'"
+      ],
+      [
+       "returns",
+       "'(a(?:a(?:[abcd])|b(?:[bcde])|c(?:[cde])|d(?:[dee])|ee)|b(?:b(?:[bcde])|c(?:[cde])|d(?:[de])|ee)|c(?:c(?:[cde])|d(?:[de])|ee)|d(?:d(?:[de])|ee)|eee)'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt(strings=['acd', 'ccd', 'bde', 'cee', 'bbb', 'aee', 'eee', 'abc', 'dde', 'acc', 'bdd', 'd\u2026, prefix='', suffix='', with strings=['acd', 'acd', 'acd', 'acd', 'acd', 'acd', 'acd', 'acd', 'acd', 'acd', 'acd', 'a\u2026)",
+      [
+       "returns",
+       "'(acd)'"
+      ],
+      [
+       "returns",
+       "'(acd(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?))'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With duplicated input, regex_opt(['acd']*1500 + ['bde']) returns the 9-character regex '(acd|bde)'-equivalent on the old version but raises RecursionError on the new one, and smaller duplicate counts make the output grow linearly (258 characters at n=50), so removing set() turns a defined result int",
+     "checked": true
+    },
+    "function": "regex_opt",
+    "path": "pygments/regexopt.py",
+    "line": 101
+   },
+   {
+    "call": "regex_opt: duplicates_simple",
+    "before": [
+     "returns",
+     "tuple['([ab])', list[tuple['a', 1], tuple['b', 1], tuple['c', None]]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['([aab])', list[tuple['a', 1], tuple['b', 1], tuple['c', None]]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import re\nfrom pygments.regexopt import regex_opt\nfrom pygments.lexer import words\n\n\ndef _m(strs, tests, **kw):\n    r = regex_opt(strs, **kw)\n    rex = re.compile(r)\n    return (r, [(t, (rex.match(t).end() if rex.match(t) else None)) for t in tests])\n\n\nCASES = [\n    (\"duplicates_simple\", lambda: _m(['a', 'a', 'b'], ['a', 'b', 'c'])),\n    (\"duplicates_all_same\", lambda: _m(['foo', 'foo', 'foo'], ['foo', 'fo'])),\n    (\"duplicates_prefix_common\", lambda: _m(['abc', 'abc', 'abd', 'abd'], ['abc', 'abd', 'abe'])),\n    (\"duplicates_with_suffix_opt\", lambda: _m(['afoo', 'afoo', 'abfoo'], ['afoo', 'abfoo'])),\n    (\"empty_list\", lambda: regex_opt([])),\n    (\"single\", lambda: regex_opt(['x'])),\n    (\"single_dup\", lambda: regex_opt(['x', 'x'])),\n    (\"empty_string_dups\", lambda: regex_opt(['', '', 'a'])),\n    (\"special_chars_dups\", lambda: regex_opt(['a.b', 'a.b', '[x]', '[x]', '+'])),\n    (\"prefix_suffix_dups\", lambda: regex_opt(['if', 'if', 'else', 'else'], prefix=r'\\b', suffix=r'\\b')),\n    (\"single_chars_dups\", lambda: regex_opt(['a', 'b', 'a', 'c', 'b'])),\n    (\"words_obj\", lambda: words(['x', 'x', 'xy', 'xy'], prefix=r'\\b', suffix=r'\\b').get()),\n    (\"tuple_input_dups\", lambda: regex_opt(('ab', 'ab', 'ac', 'ac', 'a'))),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "regex_opt: duplicates_simple",
+      [
+       "returns",
+       "tuple['([ab])', list[tuple['a', 1], tuple['b', 1], tuple['c', None]]]"
+      ],
+      [
+       "returns",
+       "tuple['([aab])', list[tuple['a', 1], tuple['b', 1], tuple['c', None]]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt: duplicates_all_same",
+      [
+       "returns",
+       "tuple['(foo)', list[tuple['foo', 3], tuple['fo', None]]]"
+      ],
+      [
+       "returns",
+       "tuple['(foo(?:(?:(?:)?)?))', list[tuple['foo', 3], tuple['fo', None]]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt: duplicates_prefix_common",
+      [
+       "returns",
+       "tuple['(ab(?:[cd]))', list[tuple['abc', 3], tuple['abd', 3], tuple['abe', None]]]"
+      ],
+      [
+       "returns",
+       "tuple['(ab(?:[ccdd]))', list[tuple['abc', 3], tuple['abd', 3], tuple['abe', None]]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Dropping set() makes duplicate inputs produce redundant regexes ('([aab])', '(foo(?:(?:(?:)?)?))'), and the probe showed regex_opt(['foo']*1100) now raises RecursionError while the old version returned '(foo)'. That turns a defined result into a crash on input that words() callers can plausibly pass",
+     "checked": true
+    },
+    "function": "regex_opt",
+    "path": "pygments/regexopt.py",
+    "line": 101
+   }
+  ],
+  "seconds": 101.3,
+  "log": "witness: replay: regex_opt: 18 recorded calls\nwitness: explore: regex_opt: 13 inputs, 11 differ\nwitness: lead on regex_opt: Removing `set()` means duplicate input strings are no longer removed, so they reach `regex_opt_inner` and produce redundant output: duplicated charset members like `[aa]`, extra nested optional groups\nwitness: lead on regex_opt: Dropping `set()` means duplicate input strings (common in lexer `words()` lists) are no longer removed, so `regex_opt_inner` handles them as distinct entries: duplicates become redundant alternatives \nwitness: judged regex_opt: bug (With duplicated input, regex_opt(['acd']*1500 + ['bde']) returns the 9-character regex '(acd|bde)'-equivalent on the old version but raises RecursionError on the new one, and smaller duplicate counts make the output grow linearly (258 characters at n=50), so removing set() turns a defined result int)\nwitness: judged regex_opt: bug (Dropping set() makes duplicate inputs produce redundant regexes ('([aab])', '(foo(?:(?:(?:)?)?))'), and the probe showed regex_opt(['foo']*1100) now raises RecursionError while the old version returned '(foo)'. That turns a defined result into a crash on input that words() callers can plausibly pass)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pygments/regexopt.py",
+    "line": 101,
+    "side": "RIGHT",
+    "body": "**`regex_opt`**\n\n**Used outside this pull request** by 2 functions. Do they still get what they expect?\n- `pygments/lexer.py:497` in `words.get` \u00b7 `return regex_opt(self.words, prefix=self.prefix, suffix=self.suffix)`\n- `pygments/lexer.py:920` in `ProfilingRegexLexerMeta._process_regex` \u00b7 `rex = regex_opt(regex.words, prefix=regex.prefix,`\n\n\u2705 Reached by tests: `test_regexopt.py`",
+    "key": "pygments/regexopt.py::regex_opt::68cdece2",
+    "risk": 52
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `regex_opt(strings=['aae', 'aee', 'bde', 'bdd', 'abc', 'aac', 'cde', 'bbd', 'bbc', 'abe'], prefix='', suffix='', with str`: Deduplicating input yields equivalent but cleaner regexes (old produced redundant '(?:(?:)?)' and '[cee]'), matching the docstring 'matches any string in the gi\n- `regex_opt: dup_two`: Old output like '([xx])' and '(foo(?:(?:(?:)?)?))' are malformed-redundant artifacts of duplicates; new '(x)'/'(foo)' match the same strings as the docstring re",
+  "ai": null,
+  "cost": 0.0944,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "regex_opt(strings=['aae', 'aee', 'bde', 'bdd', 'abc', 'aac', 'cde', 'bbd', 'bbc', 'abe'], prefix='', suffix='', with strings=['aae', 'aae'])",
+    "before": [
+     "returns",
+     "'(aae(?:(?:)?))'"
+    ],
+    "after": [
+     "returns",
+     "'(aae)'"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_regexopt.py::test_randomly` (one argument changed to an edge case)",
+    "tried": 381,
+    "by": "replay",
+    "variant": true,
+    "differing": 42,
+    "examples": [
+     [
+      "regex_opt(strings=['aae', 'aee', 'bde', 'bdd', 'abc', 'aac', 'cde', 'bbd', 'bbc', 'abe'], prefix='', suffix='', with strings=['aae', 'aae'])",
+      [
+       "returns",
+       "'(aae(?:(?:)?))'"
+      ],
+      [
+       "returns",
+       "'(aae)'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt(strings=['aae', 'aee', 'bde', 'bdd', 'abc', 'aac', 'cde', 'bbd', 'bbc', 'abe'], prefix='', suffix='', with strings=['aae', 'aee', 'bde', 'bdd', 'abc', 'aac', 'cde', 'bbd', 'bbc', 'abe', 'abe'])",
+      [
+       "returns",
+       "'(a(?:a(?:[ce])|b(?:[cee])|ee)|b(?:b(?:[cd])|d(?:[de]))|cde)'"
+      ],
+      [
+       "returns",
+       "'(a(?:a(?:[ce])|b(?:[ce])|ee)|b(?:b(?:[cd])|d(?:[de]))|cde)'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt(strings=['aae', 'aee', 'bde', 'bdd', 'abc', 'aac', 'cde', 'bbd', 'bbc', 'abe'], prefix='', suffix='', with strings=['aae', 'aae', 'aae', 'aae', 'aae', 'aae', 'aae', 'aae', 'aae', 'aae'])",
+      [
+       "returns",
+       "'(aae(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:)?)?)?)?)?)?)?)?)?))'"
+      ],
+      [
+       "returns",
+       "'(aae)'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Deduplicating input yields equivalent but cleaner regexes (old produced redundant '(?:(?:)?)' and '[cee]'), matching the docstring 'matches any string in the given list' either way."
+    },
+    "function": "regex_opt",
+    "path": "pygments/regexopt.py",
+    "line": 101
+   },
+   {
+    "call": "regex_opt: dup_two",
+    "before": [
+     "returns",
+     "'([aab])'"
+    ],
+    "after": [
+     "returns",
+     "'([ab])'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import re\nfrom pygments.regexopt import regex_opt\nfrom pygments.lexer import RegexLexer, words\nfrom pygments.token import Keyword, Name\n\n\ndef _m(pattern, texts):\n    rex = re.compile(pattern)\n    return (pattern, [(t, (rex.match(t).group(0) if rex.match(t) else None)) for t in texts])\n\n\ndef c1():\n    return regex_opt(['a', 'a', 'b'])\n\n\ndef c2():\n    return regex_opt(['foo', 'foo', 'foo'])\n\n\ndef c3():\n    return regex_opt([])\n\n\ndef c4():\n    return regex_opt(['x', 'x'])\n\n\ndef c5():\n    return _m(regex_opt(['abc', 'abd', 'abc', 'abd', 'ab']), ['abc', 'abd', 'ab', 'abe'])\n\n\ndef c6():\n    return regex_opt(['if', 'if', 'else', 'else', 'elif'], prefix=r'\\b', suffix=r'\\b')\n\n\ndef c7():\n    return regex_opt(('a.b', 'a.b', 'a+b', 'a+b'))\n\n\ndef c8():\n    return regex_opt(['afoo', 'abfoo', 'afoo', 'abfoo'])\n\n\ndef c9():\n    return regex_opt(['', '', 'a', 'a'])\n\n\ndef c10():\n    return regex_opt(iter(['z', 'z', 'y', 'y', 'yz']))\n\n\ndef c11():\n    return regex_opt(['aa', 'ab', 'aa', 'ab', 'ac', 'ac', 'b', 'b'], prefix='(?:', suffix=')')\n\n\ndef c12():\n    class L(RegexLexer):\n        tokens = {\n            'root': [\n                (words(['for', 'for', 'while', 'while', 'in'], suffix=r'\\b'), Keyword),\n                (r'\\w+', Name),\n                (r'\\s+', Name),\n            ]\n        }\n    return [(str(t), v) for t, v in L().get_tokens('for while in x for')]\n\n\ndef c13():\n    return regex_opt(['a', 'A', 'a', 'A', 'ab', 'ab'])\n\n\nCASES = [\n    ('dup_two', c1),\n    ('dup_all_same', c2),\n    ('empty', c3),\n    ('single_dup', c4),\n    ('prefix_dups_match', c5),\n    ('prefix_suffix_words', c6),\n    ('escape_dups', c7),\n    ('suffix_opt_dups', c8),\n    ('empty_string_dups', c9),\n    ('iterator_input', c10),\n    ('common_prefix_groups', c11),\n    ('lexer_words', c12),\n    ('case_dups', c13),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "regex_opt: dup_two",
+      [
+       "returns",
+       "'([aab])'"
+      ],
+      [
+       "returns",
+       "'([ab])'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt: dup_all_same",
+      [
+       "returns",
+       "'(foo(?:(?:(?:)?)?))'"
+      ],
+      [
+       "returns",
+       "'(foo)'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "regex_opt: single_dup",
+      [
+       "returns",
+       "'([xx])'"
+      ],
+      [
+       "returns",
+       "'(x)'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Old output like '([xx])' and '(foo(?:(?:(?:)?)?))' are malformed-redundant artifacts of duplicates; new '(x)'/'(foo)' match the same strings as the docstring requires."
+    },
+    "function": "regex_opt",
+    "path": "pygments/regexopt.py",
+    "line": 101
+   }
+  ],
+  "seconds": 53.7,
+  "log": "witness: replay: regex_opt: 18 recorded calls\nwitness: explore: regex_opt: 13 inputs, 11 differ\nwitness: prosecuted regex_opt: intended, probe differs (The probe compiled both regexes and fullmatched the inputs plus 'aa', 'zzz' and ''. Old and new gave identical results: every list member matched and every non-member was rejected. Only the redundant )\nwitness: judged regex_opt: intended (Deduplicating input yields equivalent but cleaner regexes (old produced redundant '(?:(?:)?)' and '[cee]'), matching the docstring 'matches any string in the given list' either way.)\nwitness: judged regex_opt: intended (Old output like '([xx])' and '(foo(?:(?:(?:)?)?))' are malformed-redundant artifacts of duplicates; new '(x)'/'(foo)' match the same strings as the docstring requires.)\n"
+ }
+}

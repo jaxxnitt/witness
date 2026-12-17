@@ -1,0 +1,284 @@
+{
+ "case": "tomlkit-5",
+ "fixed": "29c31d2d08f6e6070345e07c8e0a0b9bb8a2ed85",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "tomlkit/container.py::Container._raw_append"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 546,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Container._raw_append` (Witness ran both versions, no AI): for `Container._raw_append: c3`, the old code returns `tuple['[[arr]]\\nn = 1\\n', list['arr']]` and this change returns `tuple['[[arr]]\\nn = 1\\n', list[]]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::Container._raw_append::diff::46e672b1",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Container._raw_append(key=<Key a>, item='A', with item='')`: Passing a plain str where an Item is required fails with AttributeError in both versions; only the missing attribute named in the message differs, because `is_t",
+  "ai": null,
+  "cost": 0.2722,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Container._raw_append(key=<Key a>, item='A', with item='')",
+    "before": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'value'"
+    ],
+    "after": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'is_table'"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_items.py::test_aot_unwrap` (one argument changed to an edge case)",
+    "tried": 440,
+    "by": "replay",
+    "variant": true,
+    "differing": 73,
+    "examples": [
+     [
+      "Container._raw_append(key=<Key a>, item='A', with item='')",
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'value'"
+      ],
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'is_table'"
+      ],
+      "{}",
+      "{}"
+     ],
+     [
+      "Container._raw_append(key=<Key a>, item='A', with item='\u00e9A')",
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'value'"
+      ],
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'is_table'"
+      ],
+      "{}",
+      "{}"
+     ],
+     [
+      "Container._raw_append(key=<Key a>, item='A', with item=' A ')",
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'value'"
+      ],
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'is_table'"
+      ],
+      "{}",
+      "{}"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Passing a plain str where an Item is required fails with AttributeError in both versions; only the missing attribute named in the message differs, because `is_table()` is now reached before `.value`, so callers see no real difference."
+    },
+    "function": "Container._raw_append",
+    "path": "tomlkit/container.py",
+    "line": 546
+   },
+   {
+    "call": "Container._raw_append: c3",
+    "before": [
+     "returns",
+     "tuple['[[arr]]\\nn = 1\\n', list['arr']]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[[arr]]\\nn = 1\\n', list[]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from tomlkit import parse, document, table, aot, item, dumps, inline_table, array, comment, nl\nfrom tomlkit.container import Container\nfrom tomlkit.items import Table, AoT, Key, SingleKey, String, Integer\n\n\ndef _state(c):\n    return (\n        dumps(c) if hasattr(c, \"as_string\") is False and False else c.as_string(),\n        list(c._table_keys) if hasattr(c, \"_table_keys\") else None,\n        sorted(str(k) for k in c._out_of_order_keys),\n    )\n\n\ndef c1():\n    d = document()\n    d.append(\"a\", table())\n    d.append(\"b\", 1)\n    return _state(d.value if hasattr(d, \"value\") and False else d._body and d) if False else (d.as_string(), [str(k) for k in d._table_keys])\n\n\ndef c2():\n    d = document()\n    t = table()\n    t.append(\"x\", 1)\n    d.append(\"t\", t)\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c3():\n    d = document()\n    a = aot()\n    t = table()\n    t.append(\"n\", 1)\n    a.append(t)\n    d.append(\"arr\", a)\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c4():\n    d = document()\n    d.append(\"i\", inline_table())\n    d[\"i\"].append(\"k\", 1)\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c5():\n    d = document()\n    d.append(\"arr\", array())\n    d.append(\"s\", \"str\")\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c6():\n    d = parse(\"[a]\\nx=1\\n[b]\\ny=2\\n[a.c]\\nz=3\\n\")\n    return d.as_string(), [str(k) for k in d._table_keys], sorted(str(k) for k in d._out_of_order_keys), d[\"a\"][\"x\"]\n\n\ndef c7():\n    d = parse(\"[[p]]\\na=1\\n[[p]]\\na=2\\n\")\n    return d.as_string(), [str(k) for k in d._table_keys], d[\"p\"][1][\"a\"]\n\n\ndef c8():\n    d = parse(\"a.b=1\\n[c]\\nd=1\\n\")\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c9():\n    d = document()\n    d.append(None, comment(\"hi\"))\n    d.append(None, nl())\n    d.append(\"k\", 1)\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c10():\n    d = document()\n    d.append(\"a\", 1)\n    try:\n        d.append(\"a\", 2)\n    except Exception as e:\n        return type(e).__name__, d.as_string()\n\n\ndef c11():\n    d = parse(\"[a.b]\\nx=1\\n[c]\\ny=1\\n[a.d]\\nz=1\\n\")\n    d[\"a\"][\"b\"][\"x\"] = 5\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c12():\n    d = parse(\"[a]\\nx=1\\n[b]\\n[a.c]\\ny=1\\n\")\n    return d[\"a\"].as_string() if hasattr(d[\"a\"], \"as_string\") else None, dict(d[\"a\"]), [str(k) for k in d._table_keys]\n\n\ndef c13():\n    d = parse(\"x = {a = 1}\\ny = [1,2]\\n[t]\\nk = 1\\n\")\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\ndef c14():\n    d = document()\n    d.add(\"t\", table())\n    d[\"t\"].add(\"sub\", table())\n    d[\"t\"][\"sub\"].add(\"v\", 1)\n    return d.as_string(), [str(k) for k in d._table_keys]\n\n\nCASES = [\n    (\"c1\", c1), (\"c2\", c2), (\"c3\", c3), (\"c4\", c4), (\"c5\", c5), (\"c6\", c6),\n    (\"c7\", c7), (\"c8\", c8), (\"c9\", c9), (\"c10\", c10), (\"c11\", c11),\n    (\"c12\", c12), (\"c13\", c13), (\"c14\", c14),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "Container._raw_append: c3",
+      [
+       "returns",
+       "tuple['[[arr]]\\nn = 1\\n', list['arr']]"
+      ],
+      [
+       "returns",
+       "tuple['[[arr]]\\nn = 1\\n', list[]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._raw_append: c7",
+      [
+       "returns",
+       "tuple['[[p]]\\na=1\\n[[p]]\\na=2\\n', list['p'], 2]"
+      ],
+      [
+       "returns",
+       "tuple['[[p]]\\na=1\\n[[p]]\\na=2\\n', list[], 2]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new check drops `AoT` keys from `_table_keys` (c3 and c7 return [] instead of ['arr'] and ['p']), and my probe showed that `Container.append` reads `self._table_keys[-1] != current_body_element[0]` to choose between merging a repeated super-table and appending it out of order. With an array of t",
+     "checked": true
+    },
+    "function": "Container._raw_append",
+    "path": "tomlkit/container.py",
+    "line": 546
+   }
+  ],
+  "seconds": 91.2,
+  "log": "witness: _raw_append: no literal calls to start from\nwitness: replay: Container._raw_append: 40 recorded calls\nwitness: explore: Container._raw_append: 14 inputs, 2 differ\nwitness: lead on Container._raw_append: `item.is_table()` is true only for `Table`, so array-of-tables (`AoT`) keys are no longer added to `_table_keys`; any logic that relies on `_table_keys` to know where tables begin (e.g. placing plain \nwitness: lead on Container._raw_append: `item.is_table()` returns True only for `Table` instances, so `AoT` keys are no longer recorded in `_table_keys`; plain key/value pairs added after an array of tables are then rendered after it, insid\nwitness: judged Container._raw_append: intended (Passing a plain str where an Item is required fails with AttributeError in both versions; only the missing attribute named in the message differs, because `is_table()` is now reached before `.value`, so callers see no real difference.)\nwitness: judged Container._raw_append: bug (The new check drops `AoT` keys from `_table_keys` (c3 and c7 return [] instead of ['arr'] and ['p']), and my probe showed that `Container.append` reads `self._table_keys[-1] != current_body_element[0]` to choose between merging a repeated super-table and appending it out of order. With an array of t)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Container._raw_append(key=<Key a>, item='A', with item='')`: Both versions raise AttributeError for a plain str, which violates the `item: Item` type hint, so only the error text differs and no valid behaviour changes.\n- `Container._raw_append: c2`: AoT entries are rendered as table headers (`[[a]]`), and the new code records their keys in `_table_keys` alongside Tables; the serialized output is unchanged, ",
+  "ai": null,
+  "cost": 0.2457,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Container._raw_append(key=<Key a>, item='A', with item='')",
+    "before": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'is_table'"
+    ],
+    "after": [
+     "raises",
+     "AttributeError: 'str' object has no attribute 'value'"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_items.py::test_aot_unwrap` (one argument changed to an edge case)",
+    "tried": 440,
+    "by": "replay",
+    "variant": true,
+    "differing": 73,
+    "examples": [
+     [
+      "Container._raw_append(key=<Key a>, item='A', with item='')",
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'is_table'"
+      ],
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'value'"
+      ],
+      "{}",
+      "{}"
+     ],
+     [
+      "Container._raw_append(key=<Key a>, item='A', with item='\u00e9A')",
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'is_table'"
+      ],
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'value'"
+      ],
+      "{}",
+      "{}"
+     ],
+     [
+      "Container._raw_append(key=<Key a>, item='A', with item=' A ')",
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'is_table'"
+      ],
+      [
+       "raises",
+       "AttributeError: 'str' object has no attribute 'value'"
+      ],
+      "{}",
+      "{}"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Both versions raise AttributeError for a plain str, which violates the `item: Item` type hint, so only the error text differs and no valid behaviour changes."
+    },
+    "function": "Container._raw_append",
+    "path": "tomlkit/container.py",
+    "line": 546
+   },
+   {
+    "call": "Container._raw_append: c2",
+    "before": [
+     "returns",
+     "tuple[list[], '[[a]]\\nx=1\\n[[a]]\\nx=2\\n']"
+    ],
+    "after": [
+     "returns",
+     "tuple[list['a'], '[[a]]\\nx=1\\n[[a]]\\nx=2\\n']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit import parse, dumps, document, table, aot, item, inline_table, array\nfrom tomlkit.container import Container\n\n\ndef _tk(c):\n    return list(c._table_keys) if hasattr(c, \"_table_keys\") else None\n\n\ndef _keys(k):\n    return [getattr(x, \"key\", x) for x in k]\n\n\ndef c1():\n    d = parse(\"[a]\\nx=1\\n[b]\\ny=2\\n\")\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c2():\n    d = parse(\"[[a]]\\nx=1\\n[[a]]\\nx=2\\n\")\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c3():\n    d = document()\n    d.append(\"t\", table())\n    d[\"t\"].append(\"k\", 1)\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c4():\n    d = document()\n    a = aot()\n    t = table()\n    t.append(\"n\", 1)\n    a.append(t)\n    d.append(\"arr\", a)\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c5():\n    d = document()\n    d.append(\"it\", inline_table())\n    d[\"it\"].append(\"a\", 1)\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c6():\n    d = document()\n    d.append(\"x\", 1)\n    d.append(\"arr\", array())\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c7():\n    d = parse(\"[a.b]\\nx=1\\n[c]\\ny=1\\n[a.d]\\nz=2\\n\")\n    return (_keys(d._table_keys), dumps(d), d[\"a\"][\"d\"][\"z\"])\n\n\ndef c8():\n    d = parse(\"[a]\\nx=1\\n[b]\\n[a.c]\\ny=2\\n\")\n    return (_keys(d._table_keys), dumps(d), dict(d[\"a\"]))\n\n\ndef c9():\n    d = parse(\"[[a]]\\nx=1\\n[b]\\nz=1\\n[[a]]\\nx=2\\n\")\n    return (_keys(d._table_keys), dumps(d), [dict(t) for t in d[\"a\"]])\n\n\ndef c10():\n    d = document()\n    d.append(\"a\", item({\"x\": {\"y\": 1}}))\n    d.add(\"b\", item([{\"q\": 1}, {\"q\": 2}]))\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c11():\n    d = parse(\"a = 1\\nb = [1,2]\\nc = {x=1}\\n[t]\\nk=1\\n\")\n    d[\"new\"] = {\"z\": 1}\n    return (_keys(d._table_keys), dumps(d))\n\n\ndef c12():\n    d = parse(\"[a]\\nx=1\\n\")\n    try:\n        d.append(\"a\", 5)\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c13():\n    d = parse(\"[a]\\nx=1\\n[b]\\n[a.c]\\ny=2\\n\")\n    d[\"a\"][\"w\"] = 3\n    del d[\"b\"]\n    return (_keys(d._table_keys), dumps(d))\n\n\nCASES = [(f.__name__, f) for f in [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13]]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "Container._raw_append: c2",
+      [
+       "returns",
+       "tuple[list[], '[[a]]\\nx=1\\n[[a]]\\nx=2\\n']"
+      ],
+      [
+       "returns",
+       "tuple[list['a'], '[[a]]\\nx=1\\n[[a]]\\nx=2\\n']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._raw_append: c4",
+      [
+       "returns",
+       "tuple[list[], '[[arr]]\\nn = 1\\n']"
+      ],
+      [
+       "returns",
+       "tuple[list['arr'], '[[arr]]\\nn = 1\\n']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Container._raw_append: c9",
+      [
+       "returns",
+       "tuple[list['b'], '[[a]]\\nx=1\\n[[a]]\\nx=2\\n[b]\\nz=1\\n', list[{'x': 1}, {'x': 2}]]"
+      ],
+      [
+       "returns",
+       "tuple[list['a', 'b'], '[[a]]\\nx=1\\n[[a]]\\nx=2\\n[b]\\nz=1\\n', list[{'x': 1}, {'x': 2}]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "AoT entries are rendered as table headers (`[[a]]`), and the new code records their keys in `_table_keys` alongside Tables; the serialized output is unchanged, and the tracking now matches what the document contains, so this looks like a deliberate fix rather than a regression."
+    },
+    "function": "Container._raw_append",
+    "path": "tomlkit/container.py",
+    "line": 546
+   }
+  ],
+  "seconds": 106.0,
+  "log": "witness: _raw_append: no literal calls to start from\nwitness: replay: Container._raw_append: 40 recorded calls\nwitness: explore: Container._raw_append: 13 inputs, 4 differ\nwitness: prosecuted Container._raw_append: intended, probe same or none (Both probes gave identical results on the old and new versions: parsing and round-tripping AoT-heavy documents (repeated [[a]], [[a.b]] under [a], AoT mixed with super-tables, and AoT/table key confli)\nwitness: lead on Container._raw_append: AoT keys are now added to `_table_keys`, but the code that walks `_table_keys` (such as the redefinition validation above, which does `current.value._map`) assumes each entry is a Table with a Contain\nwitness: judged Container._raw_append: intended (Both versions raise AttributeError for a plain str, which violates the `item: Item` type hint, so only the error text differs and no valid behaviour changes.)\nwitness: judged Container._raw_append: intended (AoT entries are rendered as table headers (`[[a]]`), and the new code records their keys in `_table_keys` alongside Tables; the serialized output is unchanged, and the tracking now matches what the document contains, so this looks like a deliberate fix rather than a regression.)\n"
+ }
+}

@@ -1,0 +1,441 @@
+{
+ "case": "boltons-6",
+ "fixed": "eb659013fbe4f355561fbead2116868366ba6e26",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 573,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Table.to_text` (Witness ran both versions, no AI): for `Table.to_text(with_headers=True, maxlen=None, with self.headers=[])`, the old code returns `'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '` and this change raises `IndexError: list index out of range`.\n\nThe input is a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 20 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/tableutils.py::Table.to_text::diff::47f827f7",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Table._set_width` (Witness ran both versions, no AI): for `Table._set_width: empty`, the old code returns `tuple['ok', tuple[list[], 0, 0, '', '<table>\\n</table>']]` and this change returns `tuple['ok', tuple[list[], 0, 0, '\\n', '<table>\\n</table>']]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "boltons/tableutils.py::Table._set_width::diff::1c404ee9",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 573,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Table.to_text` (Witness ran both versions, no AI): for `Table.to_text: c6`, the old code returns `''` and this change returns `tuple['EXC', 'ValueError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "boltons/tableutils.py::Table.to_text::diff::34966258",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `boltons/tableutils.py:293` **`Table._set_width`**\n\n**Not verified by any test:** `Table._set_width`, `Table.to_text`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2271,
+  "agreed": [
+   {
+    "path": "boltons/tableutils.py",
+    "name": "Table._set_width",
+    "inputs": 54,
+    "raised_same": 0
+   }
+  ],
+  "diffs": [
+   {
+    "call": "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+    "before": [
+     "returns",
+     "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+    ],
+    "after": [
+     "raises",
+     "IndexError: list index out of range"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case)",
+    "tried": 20,
+    "by": "replay",
+    "variant": true,
+    "differing": 2,
+    "examples": [
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+      [
+       "returns",
+       "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+      ],
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})"
+     ],
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=['id'])",
+      [
+       "returns",
+       "'id |     None    \\n---|-------------\\n1  |   John Doe  \\n2  | Dale Simmons\\n3  |  Kurt Rose  \\n4  |     None    '"
+      ],
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})"
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately handled empty or short headers by padding `headers` with None up to `self._width` and skipping the header row when `headers` was empty; the new code indexes `headers[idx]` for every column, so the recorded calls with headers=[] and ['id'] raise IndexError where the old vers",
+     "checked": true
+    },
+    "function": "Table.to_text",
+    "path": "boltons/tableutils.py",
+    "line": 573
+   },
+   {
+    "call": "Table._set_width: empty",
+    "before": [
+     "returns",
+     "tuple['ok', tuple[list[], 0, 0, '', '<table>\\n</table>']]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', tuple[list[], 0, 0, '\\n', '<table>\\n</table>']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from boltons.tableutils import Table\n\n\ndef _run(f):\n    try:\n        return (\"ok\", f())\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef _state(t):\n    return (t.headers, len(t), t._width, t.to_text(), t.to_html())\n\n\ndef c_empty():\n    return _run(lambda: _state(Table()))\n\n\ndef c_empty_list():\n    return _run(lambda: _state(Table([])))\n\n\ndef c_empty_with_headers_none():\n    return _run(lambda: _state(Table([], headers=None)))\n\n\ndef c_extend_empty():\n    def f():\n        t = Table(headers=['a', 'b'])\n        t.extend([])\n        return _state(t)\n    return _run(f)\n\n\ndef c_extend_empty_noheaders():\n    def f():\n        t = Table()\n        t.extend([])\n        return _state(t)\n    return _run(f)\n\n\ndef c_empty_rows_noheaders():\n    return _run(lambda: _state(Table([[], []], headers=None)))\n\n\ndef c_rows_noheaders():\n    return _run(lambda: _state(Table([[1, 2], [3]], headers=None)))\n\n\ndef c_headers_only_list():\n    return _run(lambda: _state(Table([['id', 'name']])))\n\n\ndef c_extend_after_rows():\n    def f():\n        t = Table([[1, 2, 3]], headers=None)\n        t.extend([[4, 5]])\n        return _state(t)\n    return _run(f)\n\n\ndef c_explicit_headers_empty_data():\n    return _run(lambda: _state(Table([], headers=['x', 'y'])))\n\n\ndef c_from_dict_empty():\n    return _run(lambda: _state(Table.from_dict({})))\n\n\ndef c_from_list_empty():\n    return _run(lambda: _state(Table.from_dict([])))\n\n\ndef c_from_object():\n    class T:\n        def __init__(self):\n            self.a = 1\n    return _run(lambda: _state(Table.from_object(T())))\n\n\ndef c_single_empty_row():\n    return _run(lambda: _state(Table([[]], headers=None)))\n\n\nCASES = [\n    (\"empty\", c_empty),\n    (\"empty_list\", c_empty_list),\n    (\"empty_headers_none\", c_empty_with_headers_none),\n    (\"extend_empty\", c_extend_empty),\n    (\"extend_empty_noheaders\", c_extend_empty_noheaders),\n    (\"empty_rows_noheaders\", c_empty_rows_noheaders),\n    (\"rows_noheaders\", c_rows_noheaders),\n    (\"headers_only_list\", c_headers_only_list),\n    (\"extend_after_rows\", c_extend_after_rows),\n    (\"explicit_headers_empty_data\", c_explicit_headers_empty_data),\n    (\"from_dict_empty\", c_from_dict_empty),\n    (\"from_list_empty\", c_from_list_empty),\n    (\"from_object\", c_from_object),\n    (\"single_empty_row\", c_single_empty_row),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "Table._set_width: empty",
+      [
+       "returns",
+       "tuple['ok', tuple[list[], 0, 0, '', '<table>\\n</table>']]"
+      ],
+      [
+       "returns",
+       "tuple['ok', tuple[list[], 0, 0, '\\n', '<table>\\n</table>']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table._set_width: empty_list",
+      [
+       "returns",
+       "tuple['ok', tuple[list[], 0, 0, '', '<table>\\n</table>']]"
+      ],
+      [
+       "returns",
+       "tuple['ok', tuple[list[], 0, 0, '\\n', '<table>\\n</table>']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table._set_width: empty_headers_none",
+      [
+       "returns",
+       "tuple['ok', tuple[list[], 0, 0, '', '<table>\\n</table>']]"
+      ],
+      [
+       "returns",
+       "tuple['ok', tuple[list[], 0, 0, '\\n', '<table>\\n</table>']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Probe showed Table([[]]).to_text() returns '' on the old version but raises ValueError: max() arg is an empty sequence on the new one, and Table().to_text() changes from '' to '\\n', both via public API.",
+     "checked": true
+    },
+    "function": "Table._set_width",
+    "path": "boltons/tableutils.py",
+    "line": 293
+   },
+   {
+    "call": "Table.to_text: c6",
+    "before": [
+     "returns",
+     "''"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'ValueError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from boltons.tableutils import Table\n\n\ndef _t(f):\n    def run():\n        try:\n            return f()\n        except Exception as e:\n            return (\"EXC\", type(e).__name__)\n    return run\n\n\ndef c1():\n    t = Table([['id', 'name'], [1, 'John Doe'], [2, 'Dale Simmons']])\n    return t.to_text()\n\n\ndef c2():\n    t = Table([['id', 'name'], [1, 'John Doe'], [2, 'Dale Simmons']])\n    return t.to_text(with_headers=False)\n\n\ndef c3():\n    t = Table([['id', 'name'], [1, 'John Doe']])\n    return t.to_text(maxlen=4)\n\n\ndef c4():\n    t = Table.from_dict([{'id': 1, 'name': 'a'}, {'id': 2, 'name': 'b'}])\n    t.extend([[3, 'Kurt Rose'], [4]])\n    return t.to_text()\n\n\ndef c5():\n    t = Table([['a', 'b', 'c']])\n    return t.to_text()\n\n\ndef c6():\n    t = Table([['a', 'b', 'c']])\n    return t.to_text(with_headers=False)\n\n\ndef c7():\n    t = Table([[1, 2], [3, 4]], headers=['x'])\n    return t.to_text()\n\n\ndef c8():\n    t = Table([[1, 2, 3], [4, 5, 6]], headers=[])\n    return t.to_text()\n\n\ndef c9():\n    t = Table([[1, 2, 3], [4, 5, 6]])\n    return t.to_text()\n\n\ndef c10():\n    t = Table([['h\u00e9llo', '\u00fc'], ['\u65e5\u672c', None]])\n    return t.to_text()\n\n\ndef c11():\n    t = Table([['longheader', 'h2'], [1, 2]])\n    return t.to_text(maxlen=5)\n\n\ndef c12():\n    t = Table([], headers=['a', 'b'])\n    return t.to_text()\n\n\ndef c13():\n    t = Table([])\n    return t.to_text()\n\n\ndef c14():\n    t = Table([[1, 2], [3, 4]], headers=['a', 'b', 'c'])\n    return t.to_text()\n\n\ndef c15():\n    t = Table([[1, 2], [3, 4]], headers=['a', 'b'])\n    return t.to_text(with_headers=False)\n\n\nCASES = [(f.__name__, _t(f)) for f in\n         [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15]]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "Table.to_text: c6",
+      [
+       "returns",
+       "''"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'ValueError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table.to_text: c8",
+      [
+       "returns",
+       "'1 | 2 | 3\\n4 | 5 | 6'"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table.to_text: c9",
+      [
+       "returns",
+       "'1 | 2 | 3\\n--|---|--\\n4 | 5 | 6'"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'AttributeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Public Table.to_text now raises where the old code returned correct text, as the observed old/new outputs show. Three cases break: an empty-data table with with_headers=False (c6) raises ValueError from max() of an empty list; empty headers (c8) raise IndexError; and default None headers (c9) raise ",
+     "checked": true
+    },
+    "function": "Table.to_text",
+    "path": "boltons/tableutils.py",
+    "line": 573
+   }
+  ],
+  "seconds": 75.2,
+  "log": "e previously it was skipped in that case.\nwitness: lead on Table.to_text: `h.center()` is called on raw header values rather than their `to_text` conversions, so non-string headers (None, ints) raise AttributeError and `maxlen` truncation is not applied, which misaligns the\nwitness: lead on Table._set_width: Removing `default=0` from `max()` raises ValueError when `_data` is empty and there are no headers, e.g. `Table([[]])`, where the empty islice is truthy so `extend` doesn't return early, or `_set_widt\nwitness: lead on Table.to_text: Removing `default=0` makes `max(cur_widths)` raise ValueError when the table has a nonzero width but no rows and `with_headers=False`.\nwitness: lead on Table.to_text: The header row now calls `.center()` on raw header values instead of their `to_text` versions, so non-string headers (ints, None) raise AttributeError and `maxlen` is not applied to headers.\nwitness: lead on Table.to_text: The header row and separator are now emitted whenever `with_headers` is True, even if the table has no headers, where previously they were skipped.\nwitness: judged Table.to_text: bug (The old code deliberately handled empty or short headers by padding `headers` with None up to `self._width` and skipping the header row when `headers` was empty; the new code indexes `headers[idx]` for every column, so the recorded calls with headers=[] and ['id'] raise IndexError where the old vers)\nwitness: judged Table._set_width: bug (Probe showed Table([[]]).to_text() returns '' on the old version but raises ValueError: max() arg is an empty sequence on the new one, and Table().to_text() changes from '' to '\\n', both via public API.)\nwitness: judged Table.to_text: bug (Public Table.to_text now raises where the old code returned correct text, as the observed old/new outputs show. Three cases break: an empty-data table with with_headers=False (c6) raises ValueError from max() of an empty list; empty headers (c8) raise IndexError; and default None headers (c9) raise )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "boltons/tableutils.py::Table._set_width::ea91af34",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Table.to_text(with_headers=True, maxlen=None, with self.headers=[])`: The old code raised IndexError when headers were empty or shorter than the row width. The new code pads missing headers with None, or omits the header block whe\n- `Table._set_width: empty_table_direct`: On an empty table `max([])` raised ValueError. With `default=0` the width becomes 0, and ragged data no longer leads to IndexError downstream.\n- `Table.to_text: empty_table`: The old code sized header columns from `to_text(header, maxlen)` but printed the raw header. The new code prints the same truncated header text it measures, mat\n\n**Not verified by any test:** `Table._set_width`, `Table.to_text`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2186,
+  "agreed": [
+   {
+    "path": "boltons/tableutils.py",
+    "name": "Table._set_width",
+    "inputs": 54,
+    "raised_same": 0
+   }
+  ],
+  "diffs": [
+   {
+    "call": "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+    "before": [
+     "raises",
+     "IndexError: list index out of range"
+    ],
+    "after": [
+     "returns",
+     "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case)",
+    "tried": 20,
+    "by": "replay",
+    "variant": true,
+    "differing": 2,
+    "examples": [
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      [
+       "returns",
+       "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})"
+     ],
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=['id'])",
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      [
+       "returns",
+       "'id |     None    \\n---|-------------\\n1  |   John Doe  \\n2  | Dale Simmons\\n3  |  Kurt Rose  \\n4  |     None    '"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old code raised IndexError when headers were empty or shorter than the row width. The new code pads missing headers with None, or omits the header block when there are no headers, so the table renders instead of crashing."
+    },
+    "function": "Table.to_text",
+    "path": "boltons/tableutils.py",
+    "line": 569
+   },
+   {
+    "call": "Table._set_width: empty_table_direct",
+    "before": [
+     "returns",
+     "tuple[tuple['EXC', 'ValueError'], 0]"
+    ],
+    "after": [
+     "returns",
+     "tuple[None, 0]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from boltons.tableutils import Table\n\n\ndef _safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__)\n\n\ndef c_empty_table_direct():\n    t = Table()\n    r = _safe(lambda: t._set_width())\n    return (r, t._width)\n\n\ndef c_empty_table_reset():\n    t = Table()\n    r = _safe(lambda: t._set_width(reset=True))\n    return (r, t._width)\n\n\ndef c_empty_with_headers():\n    t = Table(headers=['a', 'b'])\n    t._set_width()\n    return (t._width, len(t), t.to_text())\n\n\ndef c_extend_empty():\n    t = Table()\n    t.extend([])\n    return (t._width, len(t), t.headers)\n\n\ndef c_extend_empty_row():\n    t = Table()\n    r = _safe(lambda: t.extend([[]]))\n    return (r, t._width, t._data)\n\n\ndef c_ragged_no_headers():\n    t = Table(headers=[])\n    t.extend([[1], [1, 2, 3], [1, 2]])\n    return (t._width, t._data)\n\n\ndef c_ragged_text():\n    t = Table(headers=[])\n    t.extend([[1], [1, 2, 3]])\n    return _safe(lambda: t.to_text())\n\n\ndef c_headers_from_first_row():\n    t = Table([['id', 'name'], [1, 'x'], [2]])\n    return (t._width, t._data, t.to_text())\n\n\ndef c_reset_after_extend():\n    t = Table(headers=[])\n    t.extend([[1, 2]])\n    t.headers = []\n    t._data.append([1, 2, 3, 4])\n    t._set_width(reset=True)\n    return t._width\n\n\ndef c_reset_empty_after_data():\n    t = Table(headers=[])\n    t.extend([[1, 2]])\n    t._data = []\n    r = _safe(lambda: t._set_width(reset=True))\n    return (r, t._width)\n\n\ndef c_from_dict():\n    t = Table.from_dict({'a': 1, 'b': 2})\n    return (t._width, len(t), sorted(t.headers))\n\n\ndef c_no_reset_keeps_width():\n    t = Table(headers=[])\n    t.extend([[1, 2, 3]])\n    t._data = []\n    r = _safe(lambda: t._set_width())\n    return (r, t._width)\n\n\nCASES = [\n    (\"empty_table_direct\", c_empty_table_direct),\n    (\"empty_table_reset\", c_empty_table_reset),\n    (\"empty_with_headers\", c_empty_with_headers),\n    (\"extend_empty\", c_extend_empty),\n    (\"extend_empty_row\", c_extend_empty_row),\n    (\"ragged_no_headers\", c_ragged_no_headers),\n    (\"ragged_text\", c_ragged_text),\n    (\"headers_from_first_row\", c_headers_from_first_row),\n    (\"reset_after_extend\", c_reset_after_extend),\n    (\"reset_empty_after_data\", c_reset_empty_after_data),\n    (\"from_dict\", c_from_dict),\n    (\"no_reset_keeps_width\", c_no_reset_keeps_width),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "Table._set_width: empty_table_direct",
+      [
+       "returns",
+       "tuple[tuple['EXC', 'ValueError'], 0]"
+      ],
+      [
+       "returns",
+       "tuple[None, 0]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table._set_width: empty_table_reset",
+      [
+       "returns",
+       "tuple[tuple['EXC', 'ValueError'], 0]"
+      ],
+      [
+       "returns",
+       "tuple[None, 0]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table._set_width: ragged_text",
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      [
+       "returns",
+       "'1 | None | None\\n1 |  2   |  3  '"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "On an empty table `max([])` raised ValueError. With `default=0` the width becomes 0, and ragged data no longer leads to IndexError downstream."
+    },
+    "function": "Table._set_width",
+    "path": "boltons/tableutils.py",
+    "line": 293
+   },
+   {
+    "call": "Table.to_text: empty_table",
+    "before": [
+     "returns",
+     "'\\n'"
+    ],
+    "after": [
+     "returns",
+     "''"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from boltons.tableutils import Table\n\n\ndef _safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__)\n\n\ndef c_basic():\n    t = Table([['id', 'name'], [1, 'John Doe'], [2, 'Dale Simmons']])\n    return t.to_text()\n\n\ndef c_no_headers():\n    t = Table([['id', 'name'], [1, 'John Doe'], [2, 'Dale Simmons']])\n    return t.to_text(with_headers=False)\n\n\ndef c_ragged_rows():\n    t = Table.from_dict([{'id': 1, 'name': 'John Doe'}, {'id': 2, 'name': 'Dale Simmons'}])\n    t.extend([[3, 'Kurt Rose'], [4]])\n    return _safe(lambda: t.to_text())\n\n\ndef c_empty_table():\n    return _safe(lambda: Table().to_text())\n\n\ndef c_empty_table_no_headers():\n    return _safe(lambda: Table().to_text(with_headers=False))\n\n\ndef c_headers_only():\n    t = Table([['a', 'b', 'c']])\n    return _safe(lambda: (t.to_text(), t.to_text(with_headers=False)))\n\n\ndef c_maxlen():\n    t = Table([['id', 'name'], [1, 'abcdefghijklmnop'], [2, 'xy']])\n    return _safe(lambda: (t.to_text(maxlen=5), t.to_text(maxlen=1), t.to_text(maxlen=0)))\n\n\ndef c_from_dict_single():\n    t = Table.from_dict({'id': 1, 'name': 'John Doe'})\n    return _safe(lambda: t.to_text())\n\n\ndef c_from_object():\n    class T:\n        def __init__(self):\n            self.greeting = 'hi'\n    t = Table.from_object(T())\n    return _safe(lambda: t.to_text())\n\n\ndef c_no_headers_data_only():\n    t = Table([[1, 2], [3, 4]], headers=[])\n    return _safe(lambda: (t.to_text(), t.to_text(with_headers=False)))\n\n\ndef c_unicode_none():\n    t = Table([['k', 'v'], ['\u00e9', None], ['\u65e5\u672c', 3.5]])\n    return _safe(lambda: t.to_text())\n\n\ndef c_explicit_headers():\n    t = Table([[1, 2, 3], [4, 5, 6]], headers=['a', 'b', 'c'])\n    return _safe(lambda: (t.to_text(), t.to_text(with_headers=False)))\n\n\ndef c_short_headers():\n    t = Table([[1, 2, 3], [4, 5, 6]], headers=['a'])\n    return _safe(lambda: (t.to_text(), t.to_text(with_headers=False), t.headers))\n\n\ndef c_long_header():\n    t = Table([['verylongheader', 'x'], [1, 2]])\n    return _safe(lambda: t.to_text())\n\n\nCASES = [\n    (\"basic\", c_basic),\n    (\"no_headers\", c_no_headers),\n    (\"ragged_rows\", c_ragged_rows),\n    (\"empty_table\", c_empty_table),\n    (\"empty_no_headers\", c_empty_table_no_headers),\n    (\"headers_only\", c_headers_only),\n    (\"maxlen\", c_maxlen),\n    (\"from_dict_single\", c_from_dict_single),\n    (\"from_object\", c_from_object),\n    (\"no_headers_data_only\", c_no_headers_data_only),\n    (\"unicode_none\", c_unicode_none),\n    (\"explicit_headers\", c_explicit_headers),\n    (\"short_headers\", c_short_headers),\n    (\"long_header\", c_long_header),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "Table.to_text: empty_table",
+      [
+       "returns",
+       "'\\n'"
+      ],
+      [
+       "returns",
+       "''"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table.to_text: headers_only",
+      [
+       "returns",
+       "tuple['EXC', 'ValueError']"
+      ],
+      [
+       "returns",
+       "tuple['a | b | c\\n--|---|--', '']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Table.to_text: maxlen",
+      [
+       "returns",
+       "tuple['id |  name\\n---|------\\n1  | ab...\\n2  |   xy ', ' id |        name      \\n----|------------------\\n 1  | abcdefghijklmn...\\n 2  |        ...       ', 'id |       name      \\n---|-----------------\\n1  | abcdefghijklmnop\\n2  |        xy       ']"
+      ],
+      [
+       "returns",
+       "tuple['id |  name\\n---|------\\n1  | ab...\\n2  |   xy ', '... |       na...      \\n----|------------------\\n 1  | abcdefghijklmn...\\n 2  |        ...       ', 'id |       name      \\n---|-----------------\\n1  | abcdefghijklmnop\\n2  |        xy       ']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old code sized header columns from `to_text(header, maxlen)` but printed the raw header. The new code prints the same truncated header text it measures, matching how cells are truncated (e.g. 'xy' -> '...'). Empty and headers-only tables now render instead of raising ValueError or emitting a str"
+    },
+    "function": "Table.to_text",
+    "path": "boltons/tableutils.py",
+    "line": 569
+   }
+  ],
+  "seconds": 79.0,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: replay: Table._set_width: 4 recorded calls\nwitness: replay: Table.to_text: 1 recorded calls\nwitness: explore: Table._set_width: 12 inputs, 4 differ\nwitness: explore: Table.to_text: 14 inputs, 4 differ\nwitness: prosecuted Table.to_text: intended, probe differs (The old version crashes on these inputs and the new one renders them sensibly. With empty headers the old code raised IndexError and the new code prints the rows with no header block. For Table([[1,'J)\nwitness: prosecuted Table._set_width: intended, probe differs (Through the public API an empty table never crashed on either version: len() is 0 and to_html() is identical on both; the only change is that to_text()/from_data([]).to_text() returns '' instead of '\\)\nwitness: judged Table.to_text: intended (The old code raised IndexError when headers were empty or shorter than the row width. The new code pads missing headers with None, or omits the header block when there are no headers, so the table renders instead of crashing.)\nwitness: judged Table._set_width: intended (On an empty table `max([])` raised ValueError. With `default=0` the width becomes 0, and ragged data no longer leads to IndexError downstream.)\nwitness: judged Table.to_text: intended (The old code sized header columns from `to_text(header, maxlen)` but printed the raw header. The new code prints the same truncated header text it measures, matching how cells are truncated (e.g. 'xy' -> '...'). Empty and headers-only tables now render instead of raising ValueError or emitting a str)\n"
+ }
+}
