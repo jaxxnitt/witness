@@ -476,7 +476,8 @@ def main(argv):
     if a.json:
         print(json.dumps({"inline": cs, "summary": summary, "ai": _plain(ai),
                           "cost": round(spent + ((ai or {}).get("cost") or 0), 4),
-                          "diffs": [{k: v for k, v in d.items() if k != "fn"} | {"function": d["fn"]["name"]}
+                          "diffs": [{k: v for k, v in d.items() if k != "fn"} | {"function": d["fn"]["name"],
+                                     "path": d["fn"].get("path"), "line": d["fn"].get("line")}
                                     for d in diffs or []]}, indent=2))
     else:
         for c in cs:

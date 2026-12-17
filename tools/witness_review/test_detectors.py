@@ -279,6 +279,21 @@ class PrecisionTest(unittest.TestCase):
         high = [f for f in r["findings"] if f["severity"] in ("high", "critical")]
         self.assertEqual([f["detector"] for f in high], ["D-R4"])
 
+    def test_catch_all_handlers_are_flagged_like_blind_except(self):
+        base = {"shop/count.py": "import json\n\ndef total(path):\n    return len(json.load(open(path)))\n\n"
+                                 "def get(d, k):\n    return d[k]\n"}
+        head = {"shop/count.py": "import json, logging\n\ndef total(path):\n    try:\n        return len(json.load(open(path)))\n"
+                                 "    except Exception:\n        return 0\n\n"
+                                 "def get(d, k):\n    try:\n        return d[k]\n    except KeyError:\n        return None\n\n"
+                                 "def load(p):\n    try:\n        return open(p).read()\n    except:\n        logging.warning('no file')\n        return None\n\n"
+                                 "def save(p, t):\n    try:\n        open(p, 'w').write(t)\n    except OSError:\n        pass\n\n"
+                                 "def strict(p):\n    try:\n        return open(p).read()\n    except Exception as e:\n        raise RuntimeError(p) from e\n"}
+        e1 = {(f["line"], f["severity"]) for f in review(base, head)["findings"] if f["detector"] == "D-E1"}
+        self.assertEqual(e1, {(6, "medium"),    # existing function now hides every error behind 0
+                              (18, "medium"),   # new function, bare except that logs and returns None
+                              (25, "high")})    # new function, handler that does nothing
+        # not flagged: except KeyError: return None (narrow, ordinary), and a catch-all that rethrows
+
     def test_method_named_eval_is_not_code_injection(self):
         base = {"calc.py": "class Calc:\n    def run(self, e):\n        return e\n"}
         head = {"calc.py": "class Calc:\n    def eval(self, e):\n        return self.run(e)\n\n"
@@ -883,6 +898,36 @@ class CodemapTest(unittest.TestCase):
         page = codemap.render_html(codemap.to_json(g, rv))
         self.assertIn('"schema":"witness-codemap/1"', page)
         self.assertNotIn("/*__DATA__*/", page)
+
+
+class BehaviourCheckTest(unittest.TestCase):
+    """The default review runs the changed function's old and new versions (no AI): an off-by-one that no static
+    check can see is reported with the input and both results."""
+
+    def test_off_by_one_is_reported_and_no_run_skips_it(self):
+        d = tempfile.mkdtemp()
+        files = {"shop/__init__.py": "",
+                 "shop/pager.py": "def page(items, n, size=10):\n    start = (n - 1) * size\n    return items[start:start + size]\n",
+                 "tests/test_pager.py": "from shop.pager import page\n\ndef test_first_page():\n"
+                                        "    assert page(list(range(25)), 1) == list(range(10))\n"}
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(t)
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", d] + c, check=True)
+        with open(os.path.join(d, "shop/pager.py"), "w") as fh:
+            fh.write(files["shop/pager.py"].replace("(n - 1) * size", "n * size"))
+        out = os.path.join(d, "r.json")
+        main(["--repo", d, "--base", "HEAD", "--session", "none", "--quiet", "--out", out])
+        with open(out) as fh:
+            b1 = [f for f in json.load(fh)["findings"] if f["detector"] == "D-B1"]
+        self.assertEqual(len(b1), 1)
+        self.assertIn("list[0, 1, 2", b1[0]["text"])
+        self.assertIn("list[10, 11, 12", b1[0]["text"])
+        main(["--repo", d, "--base", "HEAD", "--session", "none", "--quiet", "--out", out, "--no-run"])
+        with open(out) as fh:
+            self.assertFalse([f for f in json.load(fh)["findings"] if f["detector"] == "D-B1"])
 
 
 class CacheTrustTest(unittest.TestCase):

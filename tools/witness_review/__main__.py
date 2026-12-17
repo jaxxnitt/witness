@@ -208,6 +208,47 @@ def merge_java_review(old, files):
     return old.get("agentQuestions", [])
 
 
+def behaviour_check(a, root, base, changes, findings):
+    """D-B1: run the changed Python functions' old and new versions on inputs taken from the project's own code and
+    tests (no AI), and report each one whose result changed. Static checks can't see an off-by-one; running it can.
+    Returns a one-line note when the check was skipped or gave up, else None."""
+    if a.no_run or a.base_dir or base.startswith("dir:") or os.environ.get("WITNESS_IN_BEHAVIOUR_CHECK"):
+        return None  # never nest: the check's own child process must not start another check
+    if not any(fc.path.endswith(".py") and fc.status != "D" and not fc.formatting_only for fc in changes):
+        return None
+    if a.staged and subprocess.run(["git", "-C", root, "diff", "--quiet", "--", "*.py"]).returncode:
+        return "behaviour check skipped: unstaged Python edits, so the working copy is not what is being committed"
+    cmd = [sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json"]
+    env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) +
+               os.pathsep + os.environ.get("PYTHONPATH", ""))
+    # its own process group, so giving up stops every process it started (test runs, recorders), not just the first
+    p = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        so, se = p.communicate(timeout=a.run_budget)
+    except subprocess.TimeoutExpired:
+        import signal
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        p.communicate()
+        return "behaviour check gave up after %.0f s (raise --run-budget, or --no-run to skip it)" % a.run_budget
+    try:
+        d = json.loads(so[so.index("{"):])
+    except ValueError:
+        return "behaviour check could not run: %s" % ((se or "").strip().splitlines() or ["no output"])[-1][:160]
+    from .diffexec import _say
+    for x in d.get("diffs") or []:
+        how = x.get("how") or "an input from the project's code"
+        findings.append(detectors.finding(
+            "D-B1", "medium", x.get("path"), x.get("line") or 1,
+            "Behaviour changed in %s: for %s the old code %s and the new code %s (input: %s). Is this change intended?"
+            % (detectors.code(x["function"], 40), detectors.code(str(x.get("call")), 80), _say(x["before"]),
+               _say(x["after"]), how)))
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo")
@@ -226,6 +267,11 @@ def main(argv=None):
                     help="exit with status 2 when a finding is this severe or worse (default: none)")
     ap.add_argument("--github", action="store_true", help="print GitHub Actions annotations and write $GITHUB_STEP_SUMMARY")
     ap.add_argument("--note", help="a line added to the CI summary (e.g. why the gate was relaxed)")
+    ap.add_argument("--no-run", action="store_true",
+                    help="skip the behaviour check (by default Witness runs the old and new versions of changed Python "
+                         "functions on inputs from the project's own code and tests, no AI; it runs this repository's code)")
+    ap.add_argument("--run-budget", type=float, default=float(os.environ.get("WITNESS_RUN_BUDGET", "60")),
+                    help="seconds the behaviour check may take before Witness gives up on it (default 60)")
     ap.add_argument("--install-hook", action="store_true", help="install the git pre-commit hook and exit")
     ap.add_argument("--force", action="store_true", help="with --install-hook: replace an existing pre-commit hook")
     a = ap.parse_args(argv)
@@ -275,6 +321,10 @@ def main(argv=None):
     t = time.perf_counter()
     detectors.dependency_detectors(changes, findings, check_registry=a.registry)
     timings["dependencies"] = time.perf_counter() - t
+
+    t = time.perf_counter()
+    run_note = behaviour_check(a, root, base, changes, findings)
+    timings["behaviour"] = time.perf_counter() - t
 
     sess, file_status = None, {}
     t = time.perf_counter()
@@ -345,7 +395,7 @@ def main(argv=None):
                      claim=S.claims_tests_pass(sess.final_text)) if sess else None,
         agentQuestions=[dict(severity=SEVINT[x["severity"]], text=x["text"], file=x["file"]) for x in global_findings] + merged_agent,
         findings=findings, files=files,
-        timings={k: round(v * 1000, 1) for k, v in timings.items()})
+        timings={k: round(v * 1000, 1) for k, v in timings.items()}, notes=[run_note] if run_note else [])
     review["gate"] = ci.gate(review, a.fail_on)
     out = a.out or os.path.join(root, ".witness", "review.json")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -360,6 +410,8 @@ def main(argv=None):
                   file=sys.stderr)
         if len(findings) > 15:
             print("  … %d more in %s" % (len(findings) - 15, out), file=sys.stderr)
+        if run_note:
+            print("Witness: " + run_note, file=sys.stderr)
         g = review["gate"]
         if g["failed"]:
             print("Witness: blocked, %d finding(s) at %s or worse. Answer them, or skip once with --no-verify "

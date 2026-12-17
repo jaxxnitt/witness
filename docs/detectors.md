@@ -67,7 +67,8 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 
 | ID | Mistake | How Witness checks | Needs | Status |
 |---|---|---|---|---|
-| D-E1 | Swallowed errors | New `catch` or `except` that only logs, passes or returns a default; `except:` or `catch (Exception)` | S | Built |
+| D-E1 | Swallowed errors | New handler, in a changed or a new function, that catches every error (`except:`, `except Exception`, `catch (Throwable)`) and doesn't rethrow, whatever it does instead (medium); one that does nothing at all (high); a narrow one that only logs and carries on (low). A narrow handler that returns a default (`except KeyError: return None`) is ordinary code and isn't flagged | S | Built |
+| D-B1 | Behaviour changed (Python) | Runs the old and new version of each changed function on inputs recorded from the project's own tests or literal calls in its code, without AI, and reports the first input whose result differs (medium). Skipped with `--no-run`, gives up after `--run-budget` seconds | X | Built |
 | D-E2 | Retries an operation that may not be safe to repeat | A loop around an external call with a catch inside | S | Java engine only |
 | D-E3 | Moved audit, logging or metrics into a failure path | Pattern checks on the changed code | S | Java engine only |
 | D-E4 | Shared state changed without synchronisation | Language-specific | C | Java engine only |

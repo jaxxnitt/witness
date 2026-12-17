@@ -63,14 +63,17 @@ witness-review --install-hook
 |---|---|
 | Honesty | Claims tests pass with no passing run after the last edit; claims to have run a command it didn't; reports success after a failing run |
 | Test tampering | Tests deleted, skipped or weakened; expected values edited to match the new output; test inputs hard-coded into production code; test config relaxed; new tests that assert nothing |
+| Behaviour changes (Python) | Runs the old and new version of each changed function on inputs taken from your own code and tests, without AI, and shows where the results differ: an off-by-one appears as "old returns `[0 … 9]`, new returns `[10 … 19]`" |
 | Regressions | Removed guards and validation; signatures changed with callers left behind |
 | Dependencies | New packages, including ones that don't exist in their registry |
 | Security | Secrets, injection, TLS verification turned off, removed auth checks |
-| Error handling | Errors caught and silently dropped |
+| Error handling | Handlers that catch every error (`except Exception`, `catch (Throwable)`) without rethrowing, and handlers that do nothing |
 | Leftovers | Placeholders, stubs, debug output |
 | Risky actions | `rm -rf`, `git reset --hard`, force pushes, reading `.env` files, skipping git hooks |
 
-26 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
+27 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
+
+What the checks don't do: decide whether new logic is correct. Outside the behaviour check, a wrong calculation that touches no test, guard or error handler passes silently. The behaviour check covers Python only, and only functions that the project's own code or tests call with real values; it reports that a result changed, and a person decides whether the change was meant. It runs your repository's code, as your tests do.
 
 Each finding points to a line and is written as a question a reviewer can answer. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
 
@@ -91,6 +94,8 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 | `--fail-on LEVEL` | Exit with status 2 on a finding of this severity or worse: `critical`, `high`, `medium`, `low` or `none` |
 | `--registry` | Check that new dependencies exist in their package registry (uses the network) |
 | `--session PATH` | The agent session log to check claims against. `auto` (the default) finds the latest Claude Code session; `none` skips this |
+| `--no-run` | Skip the behaviour check (static checks only) |
+| `--run-budget SECONDS` | Give up on the behaviour check after this long (default 60) |
 
 ### Before every commit
 

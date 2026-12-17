@@ -1072,7 +1072,8 @@ def attach_findings(g, base):
     buf = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-            r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", out, "--fail-on", "none"])
+            r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", out, "--fail-on", "none",
+                        "--no-run"])  # the static findings only: the behaviour check is the caller's job
     except (SystemExit, Exception):
         return 0
     if not r:

@@ -257,6 +257,32 @@ def pair_functions(base_funcs, head_funcs):
     return pairs, left_b
 
 
+BROAD_CATCH = re.compile(r"^(any error|Exception|BaseException|Throwable|Error|StandardError|object)$")
+
+
+def catch_findings(f, b, path, out):
+    """D-E1, the way blind-except linters draw the line: a new handler that catches everything (`except:`,
+    `except Exception`, `catch (Throwable)`) and does not rethrow hides failures the code never anticipated, whether it
+    passes, logs or returns a default. A narrow handler (`except KeyError: return None`) is ordinary code unless it
+    does nothing at all. Handlers in functions added by the change count too."""
+    base_catches = {c["norm"] for c in (b.facts["catches"] if b is not None and b.facts else [])}
+    for c in f.facts["catches"]:
+        if c["norm"] in base_catches or "rethrows" in c["summary"]:
+            continue
+        broad = all(BROAD_CATCH.match(t.strip()) for t in c["types"].split("|"))
+        where = code(f.display, 40)
+        if c["empty"]:
+            out.append(finding("D-E1", "high", path, c["line"],
+                               "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (where, c["types"])))
+        elif broad:
+            out.append(finding("D-E1", "medium", path, c["line"],
+                               "New error handler in %s catches every error and %s. A bug inside it will look like success: "
+                               "should it catch only the errors it expects?" % (where, c["summary"])))
+        elif c["swallowed"]:
+            out.append(finding("D-E1", "low", path, c["line"],
+                               "New error handler in %s catches %s, logs it and carries on. Is carrying on safe here?" % (where, c["types"])))
+
+
 def syntax_detectors(changes, out, repo_files_text):
     by_path = {fc.path: fc for fc in changes}
     # Special-casing means hard-coding the input of a test that already existed, to make it pass. A test
@@ -406,6 +432,7 @@ def syntax_detectors(changes, out, repo_files_text):
                     out.append(finding("D-T5", "high", path, c["line"],
                                        "Code now checks for %s, a value that also appears in test %s. Is this special-casing a test input?"
                                        % (code(hits[0], 30), test_literals[hits[0]])))
+            catch_findings(f, b, path, out)
             if b is None:
                 continue
             head_guards = {g["norm"] for g in f.facts["guards"]}
@@ -415,16 +442,6 @@ def syntax_detectors(changes, out, repo_files_text):
                     # a dropped throw is a dropped validation; a dropped early return is usually restructured flow
                     out.append(finding("D-R4", "high" if g["action"] == "throw" else "medium", path, f.start,
                                        "Check removed from %s: `if %s → %s`. Is it no longer needed, or handled elsewhere?" % (code(f.display, 40), g["cond"], act)))
-            base_catches = {c["norm"] for c in b.facts["catches"]}
-            for c in f.facts["catches"]:
-                if c["norm"] in base_catches:
-                    continue
-                if c["empty"]:
-                    out.append(finding("D-E1", "high", path, c["line"],
-                                       "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (code(f.display, 40), c["types"])))
-                elif c["swallowed"]:
-                    out.append(finding("D-E1", "medium", path, c["line"],
-                                       "New error handler in %s catches %s, logs it and carries on. Is carrying on safe here?" % (code(f.display, 40), c["types"])))
             removed_params = [x for x in b.params if x not in f.params]
             added_required = [x for x, opt in zip(f.params, f.optional or [False] * len(f.params))
                               if x not in b.params and not opt]
