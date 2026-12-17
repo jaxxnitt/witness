@@ -181,6 +181,29 @@ def _route_tests(g, i, routes, slug, sha, new_lines=None):
     return out
 
 
+def soften(allc, ctx, diffs):
+    """A static question ("Check removed ...") on a function whose old and new versions Witness ran, and whose change
+    the judge, after its probes and the refuting pass, called intended: keep the question, drop the alarm colour,
+    and say why. The static check alone can't tell an intended removal from an accidental one; running the code can."""
+    g = ctx.get("g")
+    intended = {}
+    for d in diffs:
+        j = d.get("judge") or {}
+        if j.get("verdict") == "intended" and g is not None:
+            n = g.nodes[d["fn"]["id"]]
+            intended["%s::%s" % (n["path"], n.get("qual") or n["name"])] = j.get("why", "")
+    for c in allc:
+        key = "::".join((c.get("key") or "").split("::")[:2])
+        why = intended.get(key)
+        if why is None:
+            continue
+        lines = c["body"].split("\n")
+        for i, line in enumerate(lines):
+            if line.startswith(("\U0001f534", "\U0001f7e0")):
+                lines[i] = "\U0001f7e1" + line[1:] + " Witness ran both versions and judged this change intended: " + why
+        c["body"] = "\n".join(lines)
+
+
 def by_name_why(n):
     q = n.get("qual") or n["name"]
     if "." in q:
@@ -494,6 +517,8 @@ def main(argv):
         for d in diffs:
             print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),
                   file=sys.stderr)
+    if diffs:
+        soften(allc, ctx, diffs)
     if a.ai and ctx.get("facts") is not None:
         from . import proofs as P
         ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []},

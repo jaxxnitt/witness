@@ -990,6 +990,25 @@ class PromptRenderTest(unittest.TestCase):
         self.assertIn("one lead", J.PROSECUTE.replace("{lead}", "one lead"))
 
 
+class SoftenTest(unittest.TestCase):
+    """A static alarm on a function the judge ran and called intended keeps its question but loses the alarm colour."""
+
+    def test_intended_softens_bug_does_not(self):
+        from witness_review import prcomments as P
+
+        class G:
+            nodes = {1: {"path": "a.py", "qual": "W.write", "name": "write"},
+                     2: {"path": "a.py", "qual": "W.seek", "name": "seek"}}
+        allc = [{"key": "a.py::W.write::x", "body": "**`W.write`**\n\U0001f534 Check removed from `write(s)`."},
+                {"key": "a.py::W.seek::y", "body": "**`W.seek`**\n\U0001f534 Check removed from `seek(p)`."}]
+        diffs = [{"fn": {"id": 1}, "judge": {"verdict": "intended", "why": "io protocol"}},
+                 {"fn": {"id": 2}, "judge": {"verdict": "bug", "why": "x"}}]
+        P.soften(allc, {"g": G()}, diffs)
+        self.assertIn("\U0001f7e1 Check removed", allc[0]["body"])
+        self.assertIn("judged this change intended: io protocol", allc[0]["body"])
+        self.assertIn("\U0001f534 Check removed", allc[1]["body"])
+
+
 class CacheTrustTest(unittest.TestCase):
     """Nothing in the repository under review is ever unpickled: a pull request can commit any file."""
 
