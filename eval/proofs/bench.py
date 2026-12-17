@@ -12,6 +12,7 @@ Writes eval/proofs/runs/<case>.json; eval/proofs/report.py turns them into resul
 """
 import argparse
 import getpass
+import glob
 import json
 import os
 import re
@@ -21,6 +22,15 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get("WITNESS_TOOLS") or os.path.join(HERE, "..", "..", "tools")  # a frozen copy keeps edits out of a running eval
+
+
+def code_id(tools=TOOLS):
+    """A short fingerprint of the reviewer code a run used, so a score never mixes results from different code."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in sorted(glob.glob(os.path.join(tools, "witness_review", "*.py"))):
+        h.update(os.path.basename(f).encode() + b"\0" + open(f, "rb").read())
+    return h.hexdigest()[:10]
 
 
 def sh(cmd, cwd=None, check=True):
@@ -173,7 +183,8 @@ def main():
             bi = info(os.path.join(bdir, "bug.info"))
             fixed = bi.get("fixed_commit_id", "").strip()
             patch = open(os.path.join(bdir, "bug_patch.txt")).read()
-            rec = {"case": "%s-%d" % (proj, n), "fixed": fixed}
+            rec = {"case": "%s-%d" % (proj, n), "fixed": fixed, "code": code_id(),
+                   "models": {k: os.environ[k] for k in ("WITNESS_JUDGE_MODEL", "WITNESS_LEAD_MODEL") if k in os.environ}}
             try:
                 sh(["git", "checkout", "-q", "-f", fixed], cwd=repo)
                 sh(["git", "clean", "-qfdx", "-e", ".witness"], cwd=repo)

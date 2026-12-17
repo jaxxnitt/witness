@@ -425,7 +425,7 @@ def main(argv):
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {}
     allc = comments(root, a.base, a.slug, sha, ctx)
-    ai, diffs = None, None
+    ai, diffs, spent = None, None, 0.0
     if (a.run or a.ai) and ctx.get("facts") is not None:
         from . import diffexec as D
         diffs, notes = D.check(ctx)
@@ -437,7 +437,8 @@ def main(argv):
             print("witness: %s" % m, file=sys.stderr)
     if a.judge and ctx.get("facts") is not None and diffs is not None:
         from . import explore as E
-        more, enotes, _ = E.check(ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")})
+        more, enotes, ecost = E.check(ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")})
+        spent += ecost or 0
         diffs += more
         for m in enotes:
             print("witness: %s" % m, file=sys.stderr)
@@ -445,11 +446,11 @@ def main(argv):
         ctx["intent"] = open(a.intent, errors="replace").read()
     if a.judge and diffs is not None and ctx.get("facts"):
         from . import judge as J
-        J.judge_all(ctx, diffs)
-        J.prosecute(ctx, diffs)  # leads from a model reviewing the diff alone, proven by running code or dropped
+        spent += J.judge_all(ctx, diffs) or 0
+        spent += J.prosecute(ctx, diffs) or 0  # leads from a model reviewing the diff alone, proven by running code or dropped
         for l in ctx.get("leads") or []:
             print("witness: lead on %s: %s" % (l["function"], l["issue"][:200]), file=sys.stderr)
-        J.refute(ctx, diffs)  # a finding is posted as a bug only if experiments fail to disprove it
+        spent += J.refute(ctx, diffs) or 0  # a finding is posted as a bug only if experiments fail to disprove it
         for d in diffs:
             print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),
                   file=sys.stderr)
@@ -474,6 +475,7 @@ def main(argv):
         return 0
     if a.json:
         print(json.dumps({"inline": cs, "summary": summary, "ai": _plain(ai),
+                          "cost": round(spent + ((ai or {}).get("cost") or 0), 4),
                           "diffs": [{k: v for k, v in d.items() if k != "fn"} | {"function": d["fn"]["name"]}
                                     for d in diffs or []]}, indent=2))
     else:
