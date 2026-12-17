@@ -1,0 +1,444 @@
+{
+ "case": "thefuck-17",
+ "fixed": "7ce4307c87c1e2e4106db2c961e48e249be987be",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/shells/bash.py::Bash.app_alias",
+  "thefuck/shells/bash.py::Bash.get_aliases",
+  "thefuck/shells/zsh.py::Zsh.get_aliases"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/shells/bash.py",
+    "line": 9,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Bash.app_alias` (Witness ran both versions, no AI): for `os.environ['TF_SHELL_ALIASES']=\"alias gs='git status'\"; Bash().from_shell('gs')  # old: 'git status', new: session alias lost`, the old code returns `['returns', '{\\'alias\\': \"TF_ALIAS=fuck alias fuck=\\'PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD\\'\", \\'aliases\\': {\\'gs\\': \\'git status\\', \\'ll\\': \\'ls -l\\'}, \\'expand\\': \\'git status\\'}']` and this change returns `['returns', '{\\'alias\\': \"TF_ALIAS=fuck alias fuck=\\'PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD\\'\", \\'aliases\\': \\'RuntimeError: witness: side effect blocked\\', \\'expand\\': \\'RuntimeError: witness: side effect blocked\\'}']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/shells/bash.py::Bash.app_alias::diff::911d65a0",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/shells/zsh.py",
+    "line": 27,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Zsh.get_aliases` (Witness ran both versions, no AI): for `Zsh.get_aliases: missing_env`, the old code returns `list[]` and this change returns `\"EXC KeyError: KeyError('TF_SHELL_ALIASES')\"`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 9 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/shells/zsh.py::Zsh.get_aliases::diff::2f43dacf",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/shells/bash.py",
+    "line": 9,
+    "side": "RIGHT",
+    "body": "**`Bash.app_alias`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/shells/bash.py::Bash.app_alias::655cd4f8",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Bash.get_aliases: env_only`: get_aliases now gets aliases from a cached `bash -ic alias` Popen call instead of the env var, which matches change 1 no longer setting TF_SHELL_ALIASES, so the\n\n**Also worth a look:**\n- `thefuck/shells/bash.py:26` **`Bash.get_aliases`**\n- `thefuck/shells/zsh.py:27` **`Zsh.get_aliases`**\n\n**Not verified by any test:** `Bash.app_alias`, `Bash.get_aliases`, `Zsh.get_aliases`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.9384,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "os.environ['TF_SHELL_ALIASES']=\"alias gs='git status'\"; Bash().from_shell('gs')  # old: 'git status', new: session alias lost",
+    "before": [
+     "returns",
+     "['returns', '{\\'alias\\': \"TF_ALIAS=fuck alias fuck=\\'PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD\\'\", \\'aliases\\': {\\'gs\\': \\'git status\\', \\'ll\\': \\'ls -l\\'}, \\'expand\\': \\'git status\\'}']"
+    ],
+    "after": [
+     "returns",
+     "['returns', '{\\'alias\\': \"TF_ALIAS=fuck alias fuck=\\'PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD\\'\", \\'aliases\\': \\'RuntimeError: witness: side effect blocked\\', \\'expand\\': \\'RuntimeError: witness: side effect blocked\\'}']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os, sys\n\ndef _load():\n    if 'thefuck.shells.bash' not in sys.modules:\n        real_open = builtins.open\n        def fake_open(f, *a, **k):\n            if f == os.devnull:\n                return io.StringIO()\n            return real_open(f, *a, **k)\n        builtins.open = fake_open\n        try:\n            import thefuck.shells.bash  # noqa\n        finally:\n            builtins.open = real_open\n    from thefuck.conf import settings\n    from thefuck.shells.bash import Bash\n    return settings, Bash\n\ndef _run(name, ah):\n    try:\n        settings, Bash = _load()\n    except Exception as e:\n        return \"import error: %r\" % (e,)\n    old = settings.get('alter_history', None) if hasattr(settings, 'get') else None\n    try:\n        settings.alter_history = ah\n        return Bash().app_alias(name)\n    except Exception as e:\n        return repr(e)\n    finally:\n        try:\n            settings.alter_history = old\n        except Exception:\n            pass\n\ndef _mk(name, ah):\n    return lambda: _run(name, ah)\n\nCASES = [\n    (\"fuck_hist\", _mk(\"fuck\", True)),\n    (\"fuck_nohist\", _mk(\"fuck\", False)),\n    (\"empty_hist\", _mk(\"\", True)),\n    (\"empty_nohist\", _mk(\"\", False)),\n    (\"quote_hist\", _mk(\"f'k\", True)),\n    (\"space_nohist\", _mk(\"a b\", False)),\n    (\"braces_hist\", _mk(\"{0}\", True)),\n    (\"unicode_nohist\", _mk(\"\u0444\u0430\u043a\", False)),\n    (\"dollar_hist\", _mk(\"$x\", True)),\n    (\"long_nohist\", _mk(\"x\" * 50, False)),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "os.environ['TF_SHELL_ALIASES']=\"alias gs='git status'\"; Bash().from_shell('gs')  # old: 'git status', new: session alias lost",
+      [
+       "returns",
+       "['returns', '{\\'alias\\': \"TF_ALIAS=fuck alias fuck=\\'PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD\\'\", \\'aliases\\': {\\'gs\\': \\'git status\\', \\'ll\\': \\'ls -l\\'}, \\'expand\\': \\'git status\\'}']"
+      ],
+      [
+       "returns",
+       "['returns', '{\\'alias\\': \"TF_ALIAS=fuck alias fuck=\\'PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD\\'\", \\'aliases\\': \\'RuntimeError: witness: side effect blocked\\', \\'expand\\': \\'RuntimeError: witness: side effect blocked\\'}']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.app_alias: fuck_hist",
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD'\""
+      ],
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.app_alias: fuck_nohist",
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD'\""
+      ],
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old app_alias exported the shell's live aliases through `TF_SHELL_ALIASES=$(alias)`, and the old get_aliases read that variable, so `from_shell('gs')` expanded a session-defined alias to 'git status'. The new app_alias drops that export and the new code runs `bash -ic alias` instead, which only ",
+     "prosecuted": "Removing `TF_SHELL_ALIASES=$(alias)` from the alias drops the aliases of the current session: the new `bash -ic alias` only sees aliases defined in rc files, so aliases created interactively or sourced elsewhere are no longer expanded.",
+     "checked": true
+    },
+    "function": "Bash.app_alias",
+    "path": "thefuck/shells/bash.py",
+    "line": 9
+   },
+   {
+    "call": "Bash.get_aliases: env_only",
+    "before": [
+     "returns",
+     "list[tuple['a', 'b']]"
+    ],
+    "after": [
+     "returns",
+     "list[]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import io, os, builtins\nfrom unittest import mock\n\n_real_open = builtins.open\n\ndef _fake_open(path, *a, **k):\n    if path == os.devnull:\n        return io.StringIO()\n    return _real_open(path, *a, **k)\n\ndef _load():\n    with mock.patch.object(builtins, 'open', _fake_open):\n        import thefuck.utils as u\n        import thefuck.shells.bash as b\n    return b\n\ndef _run(env_text, popen_text):\n    b = _load()\n    f = b.Bash.get_aliases\n    while hasattr(f, '__wrapped__'):\n        f = f.__wrapped__\n    sh = b.Bash()\n    fake = mock.MagicMock()\n    fake.return_value.stdout = io.BytesIO(popen_text.encode('utf-8'))\n    try:\n        with mock.patch.object(b, 'Popen', fake, create=True), \\\n             mock.patch.dict(os.environ, {'TF_SHELL_ALIASES': env_text}):\n            res = f(sh)\n        return sorted(res.items())\n    except Exception as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\ndef _same(text):\n    return lambda: _run(text, text + '\\n')\n\ndef _diff(env_text, popen_text):\n    return lambda: _run(env_text, popen_text)\n\nCASES = [\n    ('empty', _same('')),\n    ('single', _same(\"alias ll='ls -l'\")),\n    ('two', _same(\"alias ll='ls -l'\\nalias g=git\")),\n    ('no_equals_skipped', _same(\"alias ll='ls -l'\\nnonsense\\n\\n\")),\n    ('duplicates', _same(\"alias g=git\\nalias g=hub\")),\n    ('unicode', _same(\"alias \u00e9='echo \u00fcn\u00ef'\")),\n    ('equals_in_value', _same(\"alias x='a=b c'\")),\n    ('env_only', _diff(\"alias a=b\", \"\")),\n    ('popen_only', _diff(\"\", \"alias p=q\\n\")),\n    ('different_sources', _diff(\"alias e=env\", \"alias s=shell\\nalias t='tee -a'\\n\")),\n    ('blank_lines_popen', _diff(\"\", \"\\n\\nalias k=kubectl\\n\\n\")),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "Bash.get_aliases: env_only",
+      [
+       "returns",
+       "list[tuple['a', 'b']]"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.get_aliases: popen_only",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "list[tuple['p', 'q']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.get_aliases: different_sources",
+      [
+       "returns",
+       "list[tuple['e', 'env']]"
+      ],
+      [
+       "returns",
+       "list[tuple['s', 'shell'], tuple['t', 'tee -a']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "get_aliases now gets aliases from a cached `bash -ic alias` Popen call instead of the env var, which matches change 1 no longer setting TF_SHELL_ALIASES, so the different results for env-only and popen-only inputs follow from the new source."
+    },
+    "function": "Bash.get_aliases",
+    "path": "thefuck/shells/bash.py",
+    "line": 26
+   },
+   {
+    "call": "Zsh.get_aliases: missing_env",
+    "before": [
+     "returns",
+     "list[]"
+    ],
+    "after": [
+     "returns",
+     "\"EXC KeyError: KeyError('TF_SHELL_ALIASES')\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 9,
+    "by": "explore",
+    "code": "import builtins, io, types, os as _real_os\n\ndef _load():\n    orig_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == _real_os.devnull:\n            return io.StringIO()\n        return orig_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.shells.zsh as zmod\n    finally:\n        builtins.open = orig_open\n    return zmod\n\ndef _run(env):\n    try:\n        zmod = _load()\n    except Exception as e:\n        return 'IMPORT EXC %s: %r' % (type(e).__name__, e)\n    Zsh = zmod.Zsh\n    fake = types.SimpleNamespace(path=_real_os.path, sep=_real_os.sep,\n                                 pathsep=_real_os.pathsep, devnull=_real_os.devnull)\n    fake.environ = dict(env)\n    orig = zmod.os\n    zmod.os = fake\n    try:\n        fn = getattr(Zsh.get_aliases, '__wrapped__', None)\n        if fn is None:\n            fn = Zsh.get_aliases\n        res = fn(Zsh())\n        return sorted(res.items())\n    except Exception as e:\n        return 'EXC %s: %r' % (type(e).__name__, e)\n    finally:\n        zmod.os = orig\n\nCASES = [\n    ('missing_env', lambda: _run({})),\n    ('missing_env_other_vars', lambda: _run({'PATH': '/bin'})),\n    ('empty', lambda: _run({'TF_SHELL_ALIASES': ''})),\n    ('one', lambda: _run({'TF_SHELL_ALIASES': \"l='ls -CF'\"})),\n    ('newlines_only', lambda: _run({'TF_SHELL_ALIASES': '\\n\\n'})),\n    ('no_equals', lambda: _run({'TF_SHELL_ALIASES': 'foo\\nbar'})),\n    ('many', lambda: _run({'TF_SHELL_ALIASES':\n        \"fuck='eval $(thefuck $(fc -ln -1 | tail -n 1))'\\nl='ls -CF'\\nla='ls -A'\\nll='ls -alF'\"})),\n    ('duplicates', lambda: _run({'TF_SHELL_ALIASES': \"l='ls'\\nl='ls -l'\"})),\n    ('unicode', lambda: _run({'TF_SHELL_ALIASES': \"\u00fc='echo \u00f1'\\nx=y=z\"})),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "Zsh.get_aliases: missing_env",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "\"EXC KeyError: KeyError('TF_SHELL_ALIASES')\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "Zsh.get_aliases: missing_env_other_vars",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "\"EXC KeyError: KeyError('TF_SHELL_ALIASES')\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With TF_SHELL_ALIASES unset, the public caller Zsh().from_shell('ls -la') returned 'ls -la' on the old version but raises an uncaught KeyError('TF_SHELL_ALIASES') on the new version, so a defined fallback (empty aliases) became a crash.",
+     "checked": true
+    },
+    "function": "Zsh.get_aliases",
+    "path": "thefuck/shells/zsh.py",
+    "line": 27
+   }
+  ],
+  "seconds": 202.8,
+  "log": " '')` to `os.environ['TF_SHELL_ALIASES']` raises KeyError whenever thefuck runs under zsh without that variable set, for example when invoked directly or th\nwitness: lead on Zsh.get_aliases: Switching from `os.environ.get('TF_SHELL_ALIASES', '')` to `os.environ['TF_SHELL_ALIASES']` raises KeyError whenever thefuck runs without the variable set (e.g. invoked directly, from scripts, or with\nwitness: lead on Bash.app_alias: Removing `TF_SHELL_ALIASES=$(alias)` from the alias drops the aliases of the current session: the new `bash -ic alias` only sees aliases defined in rc files, so aliases created interactively or source\nwitness: lead on Bash.get_aliases: Spawning `bash -ic alias` runs the user's full interactive startup files on every uncached call, which can block or fail when there is no TTY (job-control warnings, prompts, or slow or erroring rc fil\nwitness: lead on Bash.get_aliases: The `@cache('.bashrc', '.bash_profile')` result is keyed only on those files, so aliases defined in other sourced files (such as ~/.bash_aliases) or added later stay stale until one of those two files\nwitness: judged Bash.app_alias: bug (The old app_alias exported the shell's live aliases through `TF_SHELL_ALIASES=$(alias)`, and the old get_aliases read that variable, so `from_shell('gs')` expanded a session-defined alias to 'git status'. The new app_alias drops that export and the new code runs `bash -ic alias` instead, which only )\nwitness: judged Bash.get_aliases: intended (get_aliases now gets aliases from a cached `bash -ic alias` Popen call instead of the env var, which matches change 1 no longer setting TF_SHELL_ALIASES, so the different results for env-only and popen-only inputs follow from the new source.)\nwitness: judged Zsh.get_aliases: bug (With TF_SHELL_ALIASES unset, the public caller Zsh().from_shell('ls -la') returned 'ls -la' on the old version but raises an uncaught KeyError('TF_SHELL_ALIASES') on the new version, so a defined fallback (empty aliases) became a crash.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/shells/bash.py",
+    "line": 8,
+    "side": "RIGHT",
+    "body": "**`Bash.app_alias`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/shells/bash.py::Bash.app_alias::655cd4f8",
+    "risk": 20
+   },
+   {
+    "path": "thefuck/shells/bash.py",
+    "line": 25,
+    "side": "RIGHT",
+    "body": "**`Bash.get_aliases`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/shells/bash.py::Bash.get_aliases::37cbf752",
+    "risk": 20
+   },
+   {
+    "path": "thefuck/shells/zsh.py",
+    "line": 27,
+    "side": "RIGHT",
+    "body": "**`Zsh.get_aliases`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/shells/zsh.py::Zsh.get_aliases::5b7ddab5",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Bash.app_alias: fuck_history`: The alias now runs `TF_SHELL_ALIASES=$(alias) thefuck ...`, which exports the live shell aliases to thefuck the same way the Zsh integration already does; it is\n- `Bash.get_aliases: env_unset_popen_has`: get_aliases now reads the TF_SHELL_ALIASES variable that change 1's alias sets, matching Zsh.get_aliases, instead of spawning `bash -ic alias`, so an empty resu\n- `Zsh.get_aliases: missing_env`: Using `os.environ.get('TF_SHELL_ALIASES', '')` makes a missing variable give `{}` instead of raising KeyError, the same graceful fallback the new Bash.get_alias\n\n**Not verified by any test:** `Bash.app_alias`, `Bash.get_aliases`, `Zsh.get_aliases`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 1.2818,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Bash.app_alias: fuck_history",
+    "before": [
+     "returns",
+     "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD'\""
+    ],
+    "after": [
+     "returns",
+     "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD'\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real = builtins.open\n    def fake(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real(f, *a, **k)\n    builtins.open = fake\n    try:\n        import thefuck.utils\n        from thefuck.shells.bash import Bash\n    finally:\n        builtins.open = real\n    from thefuck.conf import settings\n    return Bash, settings\n\ndef _run(name, flag):\n    Bash, settings = _load()\n    old = settings.get('alter_history')\n    try:\n        settings['alter_history'] = flag\n        return Bash().app_alias(name)\n    finally:\n        settings['alter_history'] = old\n\nCASES = [\n    ('fuck_history', lambda: _run('fuck', True)),\n    ('fuck_nohistory', lambda: _run('fuck', False)),\n    ('empty_name', lambda: _run('', False)),\n    ('empty_name_history', lambda: _run('', True)),\n    ('single_char', lambda: _run('f', True)),\n    ('dash_name', lambda: _run('my-fuck', False)),\n    ('unicode_name', lambda: _run('\u0444\u0430\u043a', True)),\n    ('quote_name', lambda: _run(\"it's\", False)),\n    ('braces_name', lambda: _run('{0}', True)),\n    ('dollar_name', lambda: _run('$x', False)),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "Bash.app_alias: fuck_history",
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD'\""
+      ],
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD && history -s $TF_CMD'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.app_alias: fuck_nohistory",
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD'\""
+      ],
+      [
+       "returns",
+       "\"TF_ALIAS=fuck alias fuck='PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.app_alias: empty_name",
+      [
+       "returns",
+       "\"TF_ALIAS= alias ='PYTHONIOENCODING=utf-8 TF_CMD=$(thefuck $(fc -ln -1)) &&  eval $TF_CMD'\""
+      ],
+      [
+       "returns",
+       "\"TF_ALIAS= alias ='PYTHONIOENCODING=utf-8 TF_CMD=$(TF_SHELL_ALIASES=$(alias) thefuck $(fc -ln -1)) &&  eval $TF_CMD'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The alias now runs `TF_SHELL_ALIASES=$(alias) thefuck ...`, which exports the live shell aliases to thefuck the same way the Zsh integration already does; it is the producer side of change 2."
+    },
+    "function": "Bash.app_alias",
+    "path": "thefuck/shells/bash.py",
+    "line": 8
+   },
+   {
+    "call": "Bash.get_aliases: env_unset_popen_has",
+    "before": [
+     "returns",
+     "list[tuple['g', 'git'], tuple['ll', 'ls -l']]"
+    ],
+    "after": [
+     "returns",
+     "list[]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _imp():\n    real_open = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real_open(f, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.utils as u\n        from thefuck.shells import bash as bm\n    finally:\n        builtins.open = real_open\n    return u, bm\n\ndef _run(popen_text, env_text):\n    u, bm = _imp()\n    try:\n        u.cache.disabled = True\n    except Exception:\n        pass\n    try:\n        from thefuck.conf import settings\n        settings.disabled_memoize = True\n    except Exception:\n        pass\n    data = popen_text.encode('utf-8')\n    class FakeProc(object):\n        def __init__(self, *a, **k):\n            self.stdout = io.BytesIO(data)\n    old_popen = getattr(bm, 'Popen', None)\n    old_env = os.environ.get('TF_SHELL_ALIASES')\n    try:\n        if old_popen is not None:\n            bm.Popen = FakeProc\n        if env_text is None:\n            os.environ.pop('TF_SHELL_ALIASES', None)\n        else:\n            os.environ['TF_SHELL_ALIASES'] = env_text\n        try:\n            return sorted(bm.Bash().get_aliases().items())\n        except Exception as e:\n            return 'err: ' + repr(e)\n    finally:\n        if old_popen is not None:\n            bm.Popen = old_popen\n        if old_env is None:\n            os.environ.pop('TF_SHELL_ALIASES', None)\n        else:\n            os.environ['TF_SHELL_ALIASES'] = old_env\n\nCASES = [\n    ('env_unset_popen_has', lambda: _run(\"alias ll='ls -l'\\nalias g=git\\n\", None)),\n    ('env_empty_popen_has', lambda: _run(\"alias g=git\\n\", '')),\n    ('env_has_popen_empty', lambda: _run('', \"alias k=kubectl\")),\n    ('both_differ', lambda: _run(\"alias p=popen\\n\", \"alias e=env\\nalias ll='ls -la'\")),\n    ('env_blank_lines', lambda: _run(\"alias p=x\\n\", \"\\n\\nalias g=git\\n\\n\")),\n    ('env_no_equals', lambda: _run(\"alias p=x\\n\", \"alias foo\\nalias g=git\")),\n    ('env_duplicates', lambda: _run(\"\", \"alias g=git\\nalias g='git status'\")),\n    ('env_value_equals', lambda: _run(\"alias x='c=d'\", \"alias x='a=b'\")),\n    ('env_empty_value', lambda: _run(\"alias e=z\", \"alias e=''\")),\n    ('env_double_quotes', lambda: _run(\"\", 'alias q=\"git status\"')),\n    ('env_unicode', lambda: _run(\"alias a=b\", \"alias \u00e9='echo \u00fc'\")),\n    ('both_empty', lambda: _run('', '')),\n]\n",
+    "differing": 12,
+    "examples": [
+     [
+      "Bash.get_aliases: env_unset_popen_has",
+      [
+       "returns",
+       "list[tuple['g', 'git'], tuple['ll', 'ls -l']]"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.get_aliases: env_empty_popen_has",
+      [
+       "returns",
+       "list[tuple['g', 'git'], tuple['ll', 'ls -l']]"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Bash.get_aliases: env_has_popen_empty",
+      [
+       "returns",
+       "list[tuple['g', 'git'], tuple['ll', 'ls -l']]"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "get_aliases now reads the TF_SHELL_ALIASES variable that change 1's alias sets, matching Zsh.get_aliases, instead of spawning `bash -ic alias`, so an empty result when the variable is unset or empty follows from that design."
+    },
+    "function": "Bash.get_aliases",
+    "path": "thefuck/shells/bash.py",
+    "line": 25
+   },
+   {
+    "call": "Zsh.get_aliases: missing_env",
+    "before": [
+     "returns",
+     "\"EXC KeyError: 'TF_SHELL_ALIASES'\""
+    ],
+    "after": [
+     "returns",
+     "{}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os, types\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.shells.zsh as z\n    finally:\n        builtins.open = real_open\n    return z\n\nclass _FakeOs(object):\n    def __init__(self, env):\n        self.environ = env\n\ndef _run(env):\n    z = _load()\n    f = z.Zsh.get_aliases\n    inner = getattr(f, '__wrapped__', None)\n    if inner is None and getattr(f, '__closure__', None):\n        for c in f.__closure__:\n            try:\n                if isinstance(c.cell_contents, types.FunctionType):\n                    inner = c.cell_contents\n            except Exception:\n                pass\n    g = dict(inner.__globals__)\n    g['os'] = _FakeOs(env)\n    fn = types.FunctionType(inner.__code__, g, inner.__name__,\n                            inner.__defaults__, inner.__closure__)\n    try:\n        return fn(z.Zsh())\n    except BaseException as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\nCASES = [\n    ('missing_env', lambda: _run({})),\n    ('missing_env_other_keys', lambda: _run({'PATH': '/bin', 'TF_ALIAS': 'fuck'})),\n    ('empty_string', lambda: _run({'TF_SHELL_ALIASES': ''})),\n    ('only_newlines', lambda: _run({'TF_SHELL_ALIASES': '\\n\\n'})),\n    ('one_alias', lambda: _run({'TF_SHELL_ALIASES': \"l='ls -CF'\"})),\n    ('example_set', lambda: _run({'TF_SHELL_ALIASES':\n        \"fuck='eval $(thefuck $(fc -ln -1 | tail -n 1))'\\nl='ls -CF'\\nla='ls -A'\\nll='ls -alF'\"})),\n    ('no_equals_line', lambda: _run({'TF_SHELL_ALIASES': \"garbage\\nll='ls -alF'\"})),\n    ('duplicates', lambda: _run({'TF_SHELL_ALIASES': \"l='ls'\\nl='ls -CF'\"})),\n    ('unquoted', lambda: _run({'TF_SHELL_ALIASES': \"g=git\\nst=git status\"})),\n    ('unicode', lambda: _run({'TF_SHELL_ALIASES': \"\u00fc='echo \u00f1'\"})),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "Zsh.get_aliases: missing_env",
+      [
+       "returns",
+       "\"EXC KeyError: 'TF_SHELL_ALIASES'\""
+      ],
+      [
+       "returns",
+       "{}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Zsh.get_aliases: missing_env_other_keys",
+      [
+       "returns",
+       "\"EXC KeyError: 'TF_SHELL_ALIASES'\""
+      ],
+      [
+       "returns",
+       "{}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Using `os.environ.get('TF_SHELL_ALIASES', '')` makes a missing variable give `{}` instead of raising KeyError, the same graceful fallback the new Bash.get_aliases uses."
+    },
+    "function": "Zsh.get_aliases",
+    "path": "thefuck/shells/zsh.py",
+    "line": 27
+   }
+  ],
+  "seconds": 123.1,
+  "log": "re: Bash.get_aliases: probe\nwitness: explore: Bash.get_aliases: probe\nwitness: explore: Bash.get_aliases: 12 inputs, 0 differ\nwitness: explore: Bash.get_aliases: probe\nwitness: explore: Bash.get_aliases: 12 inputs, 12 differ\nwitness: explore: Zsh.get_aliases: probe\nwitness: explore: Zsh.get_aliases: probe\nwitness: explore: Zsh.get_aliases: probe\nwitness: explore: Zsh.get_aliases: probe\nwitness: explore: Zsh.get_aliases: probe\nwitness: explore: Zsh.get_aliases: 10 inputs, 2 differ\nwitness: prosecuted Bash.app_alias: intended, probe differs (The new get_aliases reads TF_SHELL_ALIASES from the environment (probe returned {'ll': 'ls -l', 'g': 'git'}) instead of spawning `bash -ic alias`, so the alias must export `TF_SHELL_ALIASES=$(alias)` )\nwitness: prosecuted Bash.get_aliases: intended, probe differs (The probe shows the new Bash.app_alias wraps the thefuck call as `TF_SHELL_ALIASES=$(alias) thefuck ...`, so every real invocation through the alias fills the variable that the new get_aliases reads; )\nwitness: prosecuted Zsh.get_aliases: intended, probe same or none (When TF_SHELL_ALIASES is unset, which happens whenever thefuck runs outside its alias wrapper, the old code raises KeyError and crashes callers such as get_all_executables, while the new code returns )\nwitness: judged Bash.app_alias: intended (The alias now runs `TF_SHELL_ALIASES=$(alias) thefuck ...`, which exports the live shell aliases to thefuck the same way the Zsh integration already does; it is the producer side of change 2.)\nwitness: judged Bash.get_aliases: intended (get_aliases now reads the TF_SHELL_ALIASES variable that change 1's alias sets, matching Zsh.get_aliases, instead of spawning `bash -ic alias`, so an empty result when the variable is unset or empty follows from that design.)\nwitness: judged Zsh.get_aliases: intended (Using `os.environ.get('TF_SHELL_ALIASES', '')` makes a missing variable give `{}` instead of raising KeyError, the same graceful fallback the new Bash.get_aliases uses.)\n"
+ }
+}

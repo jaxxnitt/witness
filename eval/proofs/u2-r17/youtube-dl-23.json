@@ -1,0 +1,332 @@
+{
+ "case": "youtube-dl-23",
+ "fixed": "b3ee552e4b918fb720111b23147e24fa5475a74b",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "youtube_dl/utils.py::js_to_json",
+  "youtube_dl/utils.py::js_to_json.fix_kv"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2110,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `js_to_json: line_comment_only`, the old code returns `''` and this change returns `'// \"comment\"'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::4e85ced9",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2110,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json.fix_kv` (Witness ran both versions, no AI): for `js_to_json.fix_kv: line_comment_after`, the old code returns `'{\"a\": 1} '` and this change returns `'{\"a\": 1} // \"comment\"'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json.fix_kv::diff::af4f2279",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2110,
+    "side": "RIGHT",
+    "body": "**`js_to_json.fix_kv`**\n\n**Behaviour changed:**\n- No longer returns `\"\"` when `v.startswith('/*') or v.startswith('//') or v == ','`\n- Now returns `\"\"` when `v.startswith('/*') or v == ','`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udfe0 Check removed from `fix_kv(m)`: `if v.startswith('/*') or v.startswith('//') or v ==\u2026 \u2192 return \"\"`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::js_to_json.fix_kv::1c9f9e07",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `youtube_dl/utils.py:2110` **`js_to_json`**\n\n**Not verified by any test:** `js_to_json.fix_kv`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2639,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "js_to_json: line_comment_only",
+    "before": [
+     "returns",
+     "''"
+    ],
+    "after": [
+     "returns",
+     "'// \"comment\"'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\ndef _safe(code):\n    try:\n        return js_to_json(code)\n    except Exception as e:\n        return ('EXC', type(e).__name__, str(e))\n\n\nCASES = [\n    (\"line_comment_only\", lambda: _safe('// comment')),\n    (\"line_comment_then_value\", lambda: _safe('// c\\n{\"a\": 1}')),\n    (\"line_comment_after_pair\", lambda: _safe('{\"a\": 1 // note\\n}')),\n    (\"line_comment_with_quotes\", lambda: _safe(\"{\\\"a\\\": 1, // it's here\\n\\\"b\\\": 2}\")),\n    (\"line_comment_with_identifier\", lambda: _safe('{a: 1, // foo bar\\nb: 2}')),\n    (\"line_comment_trailing_comma\", lambda: _safe('[1, 2, // x\\n]')),\n    (\"block_comment\", lambda: _safe('{/* c */\"a\": 1}')),\n    (\"block_comment_with_slashes\", lambda: _safe('{\"a\": /* // */ 1}')),\n    (\"url_in_string\", lambda: _safe('{\"u\": \"http://example.com/x\"}')),\n    (\"url_in_single_quoted\", lambda: _safe(\"{'u': 'http://example.com/x'}\")),\n    (\"double_slash_unquoted\", lambda: _safe('{a: 1} // tail')),\n    (\"empty\", lambda: _safe('')),\n    (\"trailing_comma_object\", lambda: _safe('{a: 1,}')),\n    (\"hex_octal_keys\", lambda: _safe('{0x1F: 0777, 010: 5}')),\n    (\"literals\", lambda: _safe('[true, false, null, foo]')),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "js_to_json: line_comment_only",
+      [
+       "returns",
+       "''"
+      ],
+      [
+       "returns",
+       "'// \"comment\"'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: line_comment_then_value",
+      [
+       "returns",
+       "'\\n{\"a\": 1}'"
+      ],
+      [
+       "returns",
+       "'// \"c\"\\n{\"a\": 1}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: line_comment_after_pair",
+      [
+       "returns",
+       "'{\"a\": 1 \\n}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": 1 // \"note\"\\n}'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe showed that the old js_to_json turned '{a: 1, // foo\\nb: 2}' and '// c\\n{\"a\": 1}' into JSON that json.loads parses, while the new version leaves the comments in and quotes the words inside them ('// \"foo\"'), so json.loads fails; the old code stripped // comments deliberately and no tests s",
+     "checked": true
+    },
+    "function": "js_to_json",
+    "path": "youtube_dl/utils.py",
+    "line": 2110
+   },
+   {
+    "call": "js_to_json.fix_kv: line_comment_after",
+    "before": [
+     "returns",
+     "'{\"a\": 1} '"
+    ],
+    "after": [
+     "returns",
+     "'{\"a\": 1} // \"comment\"'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\nimport json\n\n\ndef _run(s, **kw):\n    try:\n        return js_to_json(s, **kw)\n    except Exception as e:\n        return \"EXC:%s:%s\" % (type(e).__name__, e)\n\n\ndef c1():\n    return _run('{\"a\": 1} // comment')\n\n\ndef c2():\n    return _run('// only comment')\n\n\ndef c3():\n    return _run('{\"a\": 1, // c\\n\"b\": 2}')\n\n\ndef c4():\n    return _run('/* block */ {\"a\": 1}')\n\n\ndef c5():\n    return _run('{\"a\": 1}\\n// trailing\\n')\n\n\ndef c6():\n    return _run('[1, 2, // x\\n 3]')\n\n\ndef c7():\n    return _run('{\"url\": \"http://example.com\"}')\n\n\ndef c8():\n    return _run(\"{'a': 'b//c'}\")\n\n\ndef c9():\n    return _run('//')\n\n\ndef c10():\n    return _run('{a: 1, // c1\\n b: 0x10, // c2\\n c: 010}')\n\n\ndef c11():\n    r = _run('{\"a\": 1} // comment')\n    try:\n        return json.loads(r)\n    except Exception as e:\n        return \"EXC:%s\" % type(e).__name__\n\n\ndef c12():\n    return _run('x // comment\\n')\n\n\ndef c13():\n    return _run('[true, false, null] // end')\n\n\nCASES = [\n    (\"line_comment_after\", c1),\n    (\"only_line_comment\", c2),\n    (\"line_comment_in_object\", c3),\n    (\"block_comment\", c4),\n    (\"trailing_comment_newline\", c5),\n    (\"line_comment_in_array\", c6),\n    (\"url_in_string\", c7),\n    (\"slashes_in_single_quoted\", c8),\n    (\"bare_double_slash\", c9),\n    (\"unquoted_keys_and_ints_with_comments\", c10),\n    (\"loads_after_comment\", c11),\n    (\"identifier_then_comment\", c12),\n    (\"literals_then_comment\", c13),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "js_to_json.fix_kv: line_comment_after",
+      [
+       "returns",
+       "'{\"a\": 1} '"
+      ],
+      [
+       "returns",
+       "'{\"a\": 1} // \"comment\"'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: only_line_comment",
+      [
+       "returns",
+       "''"
+      ],
+      [
+       "returns",
+       "'// \"only\" \"comment\"'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: line_comment_in_object",
+      [
+       "returns",
+       "'{\"a\": 1, \\n\"b\": 2}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": 1, // \"c\"\\n\"b\": 2}'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows the old js_to_json removed `//` comments and json.loads parsed the result (e.g. {'a': 1, 'b': 2}). The new version leaves `// \"c\"` in the output, and json.loads raises JSONDecodeError on all three inputs, so line comments in JS objects are no longer stripped.",
+     "checked": true
+    },
+    "function": "js_to_json.fix_kv",
+    "path": "youtube_dl/utils.py",
+    "line": 2110
+   }
+  ],
+  "seconds": 314.1,
+  "log": "witness: js_to_json: no literal calls to start from\nwitness: fix_kv: no literal calls to start from\nwitness: replay: recording failed (timed out)\nwitness: explore: js_to_json: 15 inputs, 7 differ\nwitness: explore: js_to_json.fix_kv: 13 inputs, 10 differ\nwitness: lead on js_to_json: Removing the `//[^\\n]*` alternative from the regex, and the matching `v.startswith('//')` branch in fix_kv at line 2110, means js_to_json no longer strips JavaScript single-line comments, so the words\nwitness: lead on js_to_json: Removing the `//[^\\n]*` alternative means `js_to_json` no longer strips single-line `//` comments, so the comment text is parsed as identifiers and quoted (e.g. `// foo bar` becomes `//\"foo\" \"bar\"`), \nwitness: lead on js_to_json: Dropping the `v.startswith('//')` branch together with the regex change is a regression from previous behaviour, where `//` comments were removed; callers that pass JS with line comments now fail in `\nwitness: judged js_to_json: bug (The probe showed that the old js_to_json turned '{a: 1, // foo\\nb: 2}' and '// c\\n{\"a\": 1}' into JSON that json.loads parses, while the new version leaves the comments in and quotes the words inside them ('// \"foo\"'), so json.loads fails; the old code stripped // comments deliberately and no tests s)\nwitness: judged js_to_json.fix_kv: bug (The probe shows the old js_to_json removed `//` comments and json.loads parsed the result (e.g. {'a': 1, 'b': 2}). The new version leaves `// \"c\"` in the output, and json.loads raises JSONDecodeError on all three inputs, so line comments in JS objects are no longer stripped.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2110,
+    "side": "RIGHT",
+    "body": "**`js_to_json.fix_kv`**\n\n**Behaviour changed:**\n- No longer returns `\"\"` when `v.startswith('/*') or v == ','`\n- Now returns `\"\"` when `v.startswith('/*') or v.startswith('//') or v == ','`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udfe0 Check removed from `fix_kv(m)`: `if v.startswith('/*') or v == ',' \u2192 return \"\"`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::js_to_json.fix_kv::d8c109f8",
+    "risk": 150
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2110,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 14 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:526` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/ntvde.py:46` in `NTVDeIE._real_extract` \u00b7 `transform_source=lambda s: js_to_json(re.sub(r'advertising:\\s*{[^}]+},', '', s)))`\n- `youtube_dl/extractor/onet.py:148` in `OnetChannelIE._real_extract` \u00b7 `transform_source=lambda s: js_to_json(re.sub(r'\\'\\s*\\+\\s*\\'', '', s)))`\n- \u2026 and 9 more\n\n**Behaviour changed:**\n- No longer returns `\"\"` when `v.startswith('/*') or v == ','`\n- Now returns `\"\"` when `v.startswith('/*') or v.startswith('//') or v == ','`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::e789feb2",
+    "risk": 94
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `js_to_json: line_comment_mid`: The new `//[^\\n]*` alternative strips JavaScript line comments, so inputs like '{\"a\": 1, // \"comment\"\\n\"b\": 2}' that previously failed with JSONDecodeError now \n- `js_to_json.fix_kv: inline_comment`: fix_kv's new `v.startswith('//')` branch returns \"\" for matched line comments, just as the existing '/*' branch does for block comments, so comment text no long\n\n**Not verified by any test:** `js_to_json.fix_kv`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2505,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "js_to_json: line_comment_mid",
+    "before": [
+     "returns",
+     "tuple['{\"a\": 1, // \"comment\"\\n\"b\": 2}', 'ERR', 'JSONDecodeError']"
+    ],
+    "after": [
+     "returns",
+     "tuple['{\"a\": 1, \\n\"b\": 2}', {'a': 1, 'b': 2}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import json\nfrom youtube_dl.utils import js_to_json\n\n\ndef _r(code):\n    out = js_to_json(code)\n    try:\n        return (out, json.loads(out))\n    except Exception as e:\n        return (out, 'ERR', type(e).__name__)\n\n\ndef c1():\n    return _r('{\"a\": 1, // comment\\n\"b\": 2}')\n\n\ndef c2():\n    return _r('// only comment')\n\n\ndef c3():\n    return _r('{\"a\": 1} // trailing')\n\n\ndef c4():\n    return _r('{\"url\": \"http://example.com/x\"}')\n\n\ndef c5():\n    return _r(\"{'u': 'http://a.b//c'} // end\\n\")\n\n\ndef c6():\n    return _r('[1, 2, // c\\n 3]')\n\n\ndef c7():\n    return _r('{\"a\": 1, // trailing comma comment\\n}')\n\n\ndef c8():\n    return _r('{\"a\": 1 /* block */, // line\\n\"b\": true}')\n\n\ndef c9():\n    return _r('// c1\\n// c2\\n{\"x\": null}')\n\n\ndef c10():\n    return _r('{\"a\": 1 //')\n\n\ndef c11():\n    return _r('{a: 0x10, // hex\\n b: 010}')\n\n\ndef c12():\n    return _r('{\"a\": 1,\\r\\n// win comment\\r\\n\"b\": 2}')\n\n\ndef c13():\n    return _r('/* // nested */ {\"a\": 2}')\n\n\ndef c14():\n    return _r('{\"a\": \"x\"} //  \"quoted\" \\'stuff\\' ,]')\n\n\nCASES = [\n    ('line_comment_mid', c1),\n    ('only_comment', c2),\n    ('trailing_comment', c3),\n    ('url_in_string', c4),\n    ('single_quote_url_then_comment', c5),\n    ('array_comment', c6),\n    ('trailing_comma_comment', c7),\n    ('block_and_line', c8),\n    ('multiple_comments', c9),\n    ('empty_comment_unterminated', c10),\n    ('hex_octal_comment', c11),\n    ('crlf_comment', c12),\n    ('block_containing_slashes', c13),\n    ('comment_with_quotes', c14),\n]\n",
+    "differing": 12,
+    "examples": [
+     [
+      "js_to_json: line_comment_mid",
+      [
+       "returns",
+       "tuple['{\"a\": 1, // \"comment\"\\n\"b\": 2}', 'ERR', 'JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": 1, \\n\"b\": 2}', {'a': 1, 'b': 2}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: only_comment",
+      [
+       "returns",
+       "tuple['// \"only\" \"comment\"', 'ERR', 'JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['', 'ERR', 'JSONDecodeError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: trailing_comment",
+      [
+       "returns",
+       "tuple['{\"a\": 1} // \"trailing\"', 'ERR', 'JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": 1} ', {'a': 1}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new `//[^\\n]*` alternative strips JavaScript line comments, so inputs like '{\"a\": 1, // \"comment\"\\n\"b\": 2}' that previously failed with JSONDecodeError now parse to valid JSON; this matches the function's purpose of converting JS to JSON, and the comment-only input still errors either way."
+    },
+    "function": "js_to_json",
+    "path": "youtube_dl/utils.py",
+    "line": 2110
+   },
+   {
+    "call": "js_to_json.fix_kv: inline_comment",
+    "before": [
+     "returns",
+     "'{\"a\": 1, // \"comment\"\\n \"b\": 2}'"
+    ],
+    "after": [
+     "returns",
+     "'{\"a\": 1, \\n \"b\": 2}'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\nimport json\n\n\ndef _run(s, **kw):\n    try:\n        return js_to_json(s, **kw)\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e))\n\n\ndef c1():\n    return _run('{\"a\": 1, // comment\\n \"b\": 2}')\n\n\ndef c2():\n    return _run('// leading comment\\n{\"a\": 1}')\n\n\ndef c3():\n    return _run('{\"a\": 1} // trailing')\n\n\ndef c4():\n    return _run('{\"a\": 1, // c1\\n \"b\": 2, // c2\\n \"c\": 3}')\n\n\ndef c5():\n    return _run('[1, 2, // x\\n 3]')\n\n\ndef c6():\n    return _run('{\"url\": \"http://example.com\"}')\n\n\ndef c7():\n    return _run('{\"a\": 1, /* block */ \"b\": 2}')\n\n\ndef c8():\n    return _run('{a: 0x1F, // hex\\n b: 017}')\n\n\ndef c9():\n    return _run('{\"a\": 1, //\\n \"b\": 2}')\n\n\ndef c10():\n    return _run(\"{'a': 'b // not comment', // real\\n c: true}\")\n\n\ndef c11():\n    return _run('{\"a\": 1} //')\n\n\ndef c12():\n    r = _run('{\"a\": 1, // comment\\n \"b\": [null, false]}')\n    try:\n        return json.loads(r)\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, r)\n\n\ndef c13():\n    return _run('// only comment')\n\n\nCASES = [\n    (\"inline_comment\", c1),\n    (\"leading_comment\", c2),\n    (\"trailing_comment\", c3),\n    (\"multiple_comments\", c4),\n    (\"array_comment\", c5),\n    (\"url_in_string\", c6),\n    (\"block_comment\", c7),\n    (\"hex_octal_with_comment\", c8),\n    (\"empty_comment\", c9),\n    (\"string_with_slashes\", c10),\n    (\"empty_trailing_comment\", c11),\n    (\"parsed_result\", c12),\n    (\"only_comment\", c13),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "js_to_json.fix_kv: inline_comment",
+      [
+       "returns",
+       "'{\"a\": 1, // \"comment\"\\n \"b\": 2}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": 1, \\n \"b\": 2}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: leading_comment",
+      [
+       "returns",
+       "'// \"leading\" \"comment\"\\n{\"a\": 1}'"
+      ],
+      [
+       "returns",
+       "'\\n{\"a\": 1}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: trailing_comment",
+      [
+       "returns",
+       "'{\"a\": 1} // \"trailing\"'"
+      ],
+      [
+       "returns",
+       "'{\"a\": 1} '"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "fix_kv's new `v.startswith('//')` branch returns \"\" for matched line comments, just as the existing '/*' branch does for block comments, so comment text no longer leaks into the output as quoted tokens like '// \"leading\" \"comment\"'."
+    },
+    "function": "js_to_json.fix_kv",
+    "path": "youtube_dl/utils.py",
+    "line": 2110
+   }
+  ],
+  "seconds": 326.3,
+  "log": "witness: js_to_json: no literal calls to start from\nwitness: fix_kv: no literal calls to start from\nwitness: replay: recording failed (timed out)\nwitness: explore: js_to_json: 14 inputs, 12 differ\nwitness: explore: js_to_json.fix_kv: 13 inputs, 11 differ\nwitness: prosecuted js_to_json: intended, probe differs (On '{a: 1, // note\\n}', '{a: 1, /* x */ }' and '[1, 2, // c\\n]' the probe shows json.loads raising JSONDecodeError on both the old and the new version, so the leftover trailing comma is an existing li)\nwitness: prosecuted js_to_json.fix_kv: intended, probe same or none (The old output `{\"a\": 1, // \"comment\"\n \"b\": 2}` is not valid JSON, so json.loads would fail on it. The new output `{\"a\": 1, \n \"b\": 2}` parses to {'a':1,'b':2}. This matches how the existing '/*' branc)\nwitness: lead on js_to_json: The trailing-comma lookahead `,(?=\\s*[\\]}])` does not allow a `//` comment between the comma and the closing bracket, so input like `{a: 1, // note\n}` keeps its comma and yields invalid JSON `{\"a\": 1,\nwitness: judged js_to_json: intended (The new `//[^\\n]*` alternative strips JavaScript line comments, so inputs like '{\"a\": 1, // \"comment\"\\n\"b\": 2}' that previously failed with JSONDecodeError now parse to valid JSON; this matches the function's purpose of converting JS to JSON, and the comment-only input still errors either way.)\nwitness: judged js_to_json.fix_kv: intended (fix_kv's new `v.startswith('//')` branch returns \"\" for matched line comments, just as the existing '/*' branch does for block comments, so comment text no longer leaks into the output as quoted tokens like '// \"leading\" \"comment\"'.)\n"
+ }
+}

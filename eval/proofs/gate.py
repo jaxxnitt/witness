@@ -95,6 +95,12 @@ def evaluate(name, suite, bar, dirs=None):
             if (case, x["function"]) not in N.AUDITED:
                 fails.append("%s: bug posted on the correct fix, not audited: %s: %s" % (
                     case, x["function"], (x.get("judge") or {}).get("why", "")[:200]))
+        # a red or orange question on the correct fix is what a reviewer sees as an alarm, proven bug or not
+        for body in (x.get("body") or "" for x in clean.get("inline") or []):
+            for line in body.splitlines():
+                if line.startswith(("\U0001f534", "\U0001f7e0")) and "Proven bug" not in line \
+                        and (case, line[2:62].strip()) not in N.AUDITED_QUESTIONS:
+                    fails.append("%s: alarm on the correct fix: %s" % (case, line[:160]))
         secs.append((bug.get("seconds") or 0) + (clean.get("seconds") or 0))
         if "cost" in bug or "cost" in clean:
             costs.append((bug.get("cost") or 0) + (clean.get("cost") or 0))

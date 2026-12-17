@@ -133,3 +133,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# Red/orange questions Witness posts on a correct fix that were checked by hand and are fair: the change really does
+# remove what the question names (case, first 60 characters of the question after its icon).
+AUDITED_QUESTIONS = set()

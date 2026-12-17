@@ -1,0 +1,186 @@
+{
+ "case": "youtube-dl-29",
+ "fixed": "6a750402787dfc1f39a9ad347f2d78ae1c94c52c",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "youtube_dl/utils.py::unified_strdate"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 914,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unified_strdate` (Witness ran both versions, no AI): for `unified_strdate: empty`, the old code returns `tuple['ok', None]` and this change returns `tuple['ok', 'None']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unified_strdate::diff::ff7083de",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 914,
+    "side": "RIGHT",
+    "body": "**`unified_strdate`**\n\n**Used outside this pull request** by 75 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobetv.py:44` in `AdobeTVIE._real_extract` \u00b7 `upload_date = unified_strdate(`\n- `youtube_dl/extractor/archiveorg.py:45` in `ArchiveOrgIE._real_extract` \u00b7 `upload_date = unified_strdate(get_optional(data, 'date'))`\n- `youtube_dl/extractor/ard.py:243` in `ARDIE._real_extract` \u00b7 `upload_date = unified_strdate(xpath_text(`\n- `youtube_dl/extractor/arte.py:110` in `ArteTVPlus7IE._extract_from_json_url` \u00b7 `'upload_date': unified_strdate(upload_date_str),`\n- `youtube_dl/extractor/atttechchannel.py:42` in `ATTTechChannelIE._real_extract` \u00b7 `upload_date = unified_strdate(self._search_regex(`\n- \u2026 and 73 more\n\n**Behaviour changed:**\n- No longer returns `compat_str(upload_date)` when `upload_date is not None`\n- Now returns `compat_str(upload_date)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udfe0 Check removed from `unified_strdate(date_str, day_first)`: `if upload_date is not None \u2192 return compat_str(upload_date)`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::unified_strdate::af2d987f",
+    "risk": 275
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `unified_strdate`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.132,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "unified_strdate: empty",
+    "before": [
+     "returns",
+     "tuple['ok', None]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', 'None']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unified_strdate\n\n\ndef _safe(f):\n    def run():\n        try:\n            return ('ok', f())\n        except Exception as e:\n            return ('exc', type(e).__name__, str(e))\n    return run\n\n\nCASES = [\n    (\"iso_date\", _safe(lambda: unified_strdate('2014-03-25'))),\n    (\"none\", _safe(lambda: unified_strdate(None))),\n    (\"empty\", _safe(lambda: unified_strdate(''))),\n    (\"garbage\", _safe(lambda: unified_strdate('not a date'))),\n    (\"month_name\", _safe(lambda: unified_strdate('December 21, 2010'))),\n    (\"rfc2822\", _safe(lambda: unified_strdate('Sat, 25 Jan 2014 12:00:00 +0100'))),\n    (\"day_first_slash\", _safe(lambda: unified_strdate('03/04/2014'))),\n    (\"month_first_slash\", _safe(lambda: unified_strdate('03/04/2014', day_first=False))),\n    (\"invalid_day\", _safe(lambda: unified_strdate('2014-02-31'))),\n    (\"iso_datetime_z\", _safe(lambda: unified_strdate('2014-03-25T10:20:30Z'))),\n    (\"digits_only\", _safe(lambda: unified_strdate('12345'))),\n    (\"whitespace\", _safe(lambda: unified_strdate('   '))),\n    (\"ampm_garbage\", _safe(lambda: unified_strdate('PM'))),\n    (\"dotted\", _safe(lambda: unified_strdate('25.03.2014 10:20'))),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "unified_strdate: empty",
+      [
+       "returns",
+       "tuple['ok', None]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'None']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_strdate: garbage",
+      [
+       "returns",
+       "tuple['ok', None]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'None']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_strdate: invalid_day",
+      [
+       "returns",
+       "tuple['ok', None]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'None']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "For unparseable inputs ('', 'not a date', '2014-02-31') the old code returned None, but the new code returns the truthy string 'None', which breaks the docstring's YYYYMMDD promise and the `is None` / falsy checks extractors use for upload_date.",
+     "checked": true
+    },
+    "function": "unified_strdate",
+    "path": "youtube_dl/utils.py",
+    "line": 914
+   }
+  ],
+  "seconds": 276.0,
+  "log": "witness: unified_strdate: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 6 failed, 1380 passed, 405 warnings in 264.34s (0:04:24))\nwitness: explore: unified_strdate: 14 inputs, 5 differ\nwitness: lead on unified_strdate: When no format matches and `parsedate_tz` fails, `upload_date` is still None, so the function now returns the string 'None' instead of None; this breaks callers that check for a falsy or None result.\nwitness: lead on unified_strdate: With the `is not None` guard removed, an unparseable date string now returns the literal string 'None' via `compat_str(None)` instead of None, so callers that check for a missing date treat 'None' as \nwitness: judged unified_strdate: bug (For unparseable inputs ('', 'not a date', '2014-02-31') the old code returned None, but the new code returns the truthy string 'None', which breaks the docstring's YYYYMMDD promise and the `is None` / falsy checks extractors use for upload_date.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 914,
+    "side": "RIGHT",
+    "body": "**`unified_strdate`**\n\n**Used outside this pull request** by 75 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobetv.py:44` in `AdobeTVIE._real_extract` \u00b7 `upload_date = unified_strdate(`\n- `youtube_dl/extractor/archiveorg.py:45` in `ArchiveOrgIE._real_extract` \u00b7 `upload_date = unified_strdate(get_optional(data, 'date'))`\n- `youtube_dl/extractor/ard.py:243` in `ARDIE._real_extract` \u00b7 `upload_date = unified_strdate(xpath_text(`\n- `youtube_dl/extractor/arte.py:110` in `ArteTVPlus7IE._extract_from_json_url` \u00b7 `'upload_date': unified_strdate(upload_date_str),`\n- `youtube_dl/extractor/atttechchannel.py:42` in `ATTTechChannelIE._real_extract` \u00b7 `upload_date = unified_strdate(self._search_regex(`\n- \u2026 and 73 more\n\n**Behaviour changed:**\n- No longer returns `compat_str(upload_date)`\n- Now returns `compat_str(upload_date)` when `upload_date is not None`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/utils.py::unified_strdate::3267e9ed",
+    "risk": 175
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `unified_strdate: unparseable`: Old code returned the string 'None' for unparseable input (compat_str(None)), which callers can't distinguish from a real date; the new code returns None, consi\n\n**Not verified by any test:** `unified_strdate`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.1274,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "unified_strdate: unparseable",
+    "before": [
+     "returns",
+     "'None'"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unified_strdate\n\n\ndef _c(*args, **kwargs):\n    return lambda: unified_strdate(*args, **kwargs)\n\n\nCASES = [\n    (\"none\", _c(None)),\n    (\"iso_date\", _c('2014-03-25')),\n    (\"unparseable\", _c('not a date')),\n    (\"empty\", _c('')),\n    (\"rfc2822\", _c('Tue, 25 Mar 2014 10:20:30 +0100')),\n    (\"day_first_slash\", _c('05/06/2014')),\n    (\"month_first_slash\", _c('05/06/2014', day_first=False)),\n    (\"iso_datetime_z\", _c('2014-03-25T10:20:30Z')),\n    (\"month_name\", _c('March 25, 2014')),\n    (\"pm_tz\", _c('Mar 25th 2014 10:20 PM PST')),\n    (\"invalid_day\", _c('2014-02-31')),\n    (\"digits_only\", _c('12345')),\n    (\"whitespace\", _c('   ')),\n    (\"offset_stripped\", _c('2014-03-25 10:20:30 +01:00')),\n    (\"type_of_none_result\", lambda: type(unified_strdate('garbage')).__name__),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "unified_strdate: unparseable",
+      [
+       "returns",
+       "'None'"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_strdate: empty",
+      [
+       "returns",
+       "'None'"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "unified_strdate: pm_tz",
+      [
+       "returns",
+       "'None'"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Old code returned the string 'None' for unparseable input (compat_str(None)), which callers can't distinguish from a real date; the new code returns None, consistent with the function's own `if date_str is None: return None` handling and the docstring promise of a YYYYMMDD string (never 'None')."
+    },
+    "function": "unified_strdate",
+    "path": "youtube_dl/utils.py",
+    "line": 914
+   }
+  ],
+  "seconds": 255.6,
+  "log": "witness: unified_strdate: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 6 failed, 1380 passed, 405 warnings in 239.59s (0:03:59))\nwitness: explore: unified_strdate: 15 inputs, 6 differ\nwitness: prosecuted unified_strdate: intended, probe same or none (For unparseable input the old code returned compat_str(None) == 'None'. That string is truthy and looks like a real upload_date, so callers that test `if upload_date` would carry the bogus 'None' into)\nwitness: judged unified_strdate: intended (Old code returned the string 'None' for unparseable input (compat_str(None)), which callers can't distinguish from a real date; the new code returns None, consistent with the function's own `if date_str is None: return None` handling and the docstring promise of a YYYYMMDD string (never 'None').)\n"
+ }
+}

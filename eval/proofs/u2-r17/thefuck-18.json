@@ -1,0 +1,186 @@
+{
+ "case": "thefuck-18",
+ "fixed": "c3b1ba763708b8faaaf55717c436c4cd4c57a7ea",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/rules/sudo.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/sudo.py",
+    "line": 23,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `match` (Witness ran both versions, no AI): for `match: sudo_perm_denied_stderr`, the old code returns `False` and this change returns `True`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/sudo.py::match::diff::f0376ec6",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/sudo.py",
+    "line": 23,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `False` when `command.script_parts and command.script_parts[0] == 'sudo'`\n\n\u2705 Reached by tests: `test_sudo.py`\n\n\ud83d\udfe0 Check removed from `match(command)`: `if command.script_parts and command.script_parts[0]\u2026 \u2192 return False`. Is it no longer needed, or handled elsewhere?",
+    "key": "thefuck/rules/sudo.py::match::17eb3d06",
+    "risk": 130
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.2366,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "match: sudo_perm_denied_stderr",
+    "before": [
+     "returns",
+     "False"
+    ],
+    "after": [
+     "returns",
+     "True"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from thefuck.rules import sudo as _sudo\n\n\nclass _Cmd(object):\n    def __init__(self, script='', stdout='', stderr=''):\n        self.script = script\n        self.stdout = stdout\n        self.stderr = stderr\n        self.script_parts = script.split() if script else []\n\n\ndef _m(script, stdout='', stderr=''):\n    try:\n        return _sudo.match(_Cmd(script, stdout, stderr))\n    except Exception as e:\n        return 'ERR ' + type(e).__name__\n\n\nCASES = [\n    ('sudo_perm_denied_stderr', lambda: _m('sudo ls', stderr='Permission denied')),\n    ('sudo_perm_denied_stdout', lambda: _m('sudo rm -rf /x', stdout='permission denied')),\n    ('sudo_no_output', lambda: _m('sudo ls')),\n    ('plain_perm_denied', lambda: _m('ls', stderr='Permission denied')),\n    ('plain_no_match', lambda: _m('ls', stderr='No such file')),\n    ('empty_script_match', lambda: _m('', stderr='permission denied')),\n    ('empty_everything', lambda: _m('')),\n    ('sudo_only_word', lambda: _m('sudo', stderr='Operation not permitted')),\n    ('sudo_upper_case_err', lambda: _m('sudo apt-get install vim', stderr='E: COULD NOT OPEN LOCK FILE')),\n    ('sudoedit_not_sudo', lambda: _m('sudoedit f', stderr='Permission denied')),\n    ('sudo_second_word', lambda: _m('echo sudo', stderr='permission denied')),\n    ('sudo_root_required', lambda: _m('sudo pip install x', stderr='you must be root')),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "match: sudo_perm_denied_stderr",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: sudo_perm_denied_stdout",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: sudo_only_word",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code had a deliberate guard (`script_parts[0] == 'sudo'` returns False). Without it, `sudo ls` with 'Permission denied' now matches, and the probe showed `get_new_command` then suggests the useless `sudo sudo ls`. Neither the docs nor the remaining tests ask for this, and the gap of blank li",
+     "checked": true
+    },
+    "function": "match",
+    "path": "thefuck/rules/sudo.py",
+    "line": 23
+   }
+  ],
+  "seconds": 43.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 19 errors in 13.88s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 12 inputs, 4 differ\nwitness: lead on match: Removing the `script_parts[0] == 'sudo'` guard means a command already run with sudo that still fails with a permission error now matches, so `get_new_command` produces a useless `sudo sudo ...` corre\nwitness: lead on match: Removing the `script_parts[0] == 'sudo'` guard means commands already run with sudo that still output 'permission denied' (or similar) now match, so get_new_command suggests a useless `sudo sudo ...` \nwitness: judged match: bug (The old code had a deliberate guard (`script_parts[0] == 'sudo'` returns False). Without it, `sudo ls` with 'Permission denied' now matches, and the probe showed `get_new_command` then suggests the useless `sudo sudo ls`. Neither the docs nor the remaining tests ask for this, and the gap of blank li)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/sudo.py",
+    "line": 23,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- Now returns `False` when `command.script_parts and command.script_parts[0] == 'sudo'`\n\n\u2705 Reached by tests: `test_sudo.py`",
+    "key": "thefuck/rules/sudo.py::match::82c5ae10",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: sudo_perm_denied`: The new early return deliberately skips commands already run with sudo, because prefixing `sudo` again (e.g. `sudo sudo ...`) cannot fix a permission-denied err",
+  "ai": null,
+  "cost": 0.2595,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "match: sudo_perm_denied",
+    "before": [
+     "returns",
+     "True"
+    ],
+    "after": [
+     "returns",
+     "False"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from thefuck.rules import sudo as r\n\n\nclass C:\n    def __init__(self, script, stdout='', stderr=''):\n        self.script = script\n        self.script_parts = script.split()\n        self.stdout = stdout\n        self.stderr = stderr\n\n\ndef _m(script, stdout='', stderr=''):\n    try:\n        return r.match(C(script, stdout, stderr))\n    except Exception as e:\n        return 'EXC: ' + repr(e)\n\n\nCASES = [\n    ('sudo_perm_denied', lambda: _m('sudo ls', stderr='permission denied')),\n    ('plain_perm_denied', lambda: _m('ls', stderr='permission denied')),\n    ('empty_script', lambda: _m('', stderr='permission denied')),\n    ('sudo_alone', lambda: _m('sudo', stderr='Permission Denied')),\n    ('sudo_stdout_eacces', lambda: _m('sudo npm install', stdout='EACCES error')),\n    ('sudo_no_match', lambda: _m('sudo ls', stderr='all fine')),\n    ('SUDO_upper', lambda: _m('SUDO ls', stderr='permission denied')),\n    ('sudo_not_first', lambda: _m('echo sudo', stderr='permission denied')),\n    ('sudoedit', lambda: _m('sudoedit f', stderr='permission denied')),\n    ('plain_no_match', lambda: _m('ls', stderr='ok')),\n    ('pkg_insufficient', lambda: _m('pkg install x', stderr='pkg: Insufficient privileges')),\n    ('sudo_root_msg', lambda: _m('sudo apt', stdout='you cannot perform this operation unless you are root')),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "match: sudo_perm_denied",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: sudo_alone",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: sudo_stdout_eacces",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new early return deliberately skips commands already run with sudo, because prefixing `sudo` again (e.g. `sudo sudo ...`) cannot fix a permission-denied error, so the rule no longer matching `sudo_perm_denied`, `sudo_alone` and `sudo_stdout_eacces` is the purpose of the added check, not a side e"
+    },
+    "function": "match",
+    "path": "thefuck/rules/sudo.py",
+    "line": 23
+   }
+  ],
+  "seconds": 35.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 19 errors in 11.50s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 12 inputs, 4 differ\nwitness: prosecuted match: intended, probe differs (The probe shows the old version matched `sudo apt update && apt install foo` but its get_new_command produced `sudo sudo apt update && apt install foo`, which still leaves `apt install foo` unprivileg)\nwitness: lead on match: The rule now refuses every command whose first word is `sudo`, including chained ones like `sudo apt update && apt install foo`, where only the second command lacked privileges; these used to match an\nwitness: judged match: intended (The new early return deliberately skips commands already run with sudo, because prefixing `sudo` again (e.g. `sudo sudo ...`) cannot fix a permission-denied error, so the rule no longer matching `sudo_perm_denied`, `sudo_alone` and `sudo_stdout_eacces` is the purpose of the added check, not a side e)\n"
+ }
+}

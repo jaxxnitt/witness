@@ -1,0 +1,169 @@
+{
+ "case": "packaging-3",
+ "fixed": "826426fc88773515fab149a5f6bde85761e57fbb",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/pylock.py",
+    "line": 789,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Pylock.select` (Witness ran both versions, no AI): for `Pylock.select: empty_tags_wheel_sdist`, the old code returns `list[tuple['a', 'PackageSdist', 'a-1.0.tar.gz']]` and this change returns `list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "src/packaging/pylock.py::Pylock.select::diff::d7704273",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.3094,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Pylock.select: empty_tags_wheel_sdist",
+    "before": [
+     "returns",
+     "list[tuple['a', 'PackageSdist', 'a-1.0.tar.gz']]"
+    ],
+    "after": [
+     "returns",
+     "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "from packaging.pylock import Pylock\nfrom packaging.tags import Tag\n\nENV = {\"python_full_version\": \"3.12.0\"}\nH = {\"sha256\": \"a\" * 64}\n\n\ndef wheel(name):\n    return {\"name\": name, \"url\": \"https://x/\" + name, \"hashes\": H}\n\n\ndef pkg(name, wheels=None, sdist=False):\n    d = {\"name\": name, \"version\": \"1.0\"}\n    if wheels:\n        d[\"wheels\"] = [wheel(w) for w in wheels]\n    if sdist:\n        d[\"sdist\"] = {\"name\": name + \"-1.0.tar.gz\", \"url\": \"https://x/\" + name + \".tgz\", \"hashes\": H}\n    return d\n\n\ndef lock(*pkgs):\n    return Pylock.from_dict(\n        {\"lock-version\": \"1.0\", \"created-by\": \"t\", \"packages\": list(pkgs)}\n    )\n\n\ndef run(lk, **kw):\n    try:\n        out = []\n        for p, src in lk.select(environment=ENV, **kw):\n            out.append((p.name, type(src).__name__, getattr(src, \"name\", None)))\n        return out\n    except Exception as e:\n        return (\"ERR\", type(e).__name__, str(e))\n\n\nW = \"a-1.0-py3-none-any.whl\"\n\n\ndef c_empty_tags_wheel_sdist():\n    return run(lock(pkg(\"a\", [W], True)), tags=[])\n\n\ndef c_empty_tags_wheel_only():\n    return run(lock(pkg(\"a\", [W])), tags=[])\n\n\ndef c_empty_tags_sdist_only():\n    return run(lock(pkg(\"a\", None, True)), tags=[])\n\n\ndef c_none_tags_wheel():\n    return run(lock(pkg(\"a\", [W], True)), tags=None)\n\n\ndef c_explicit_matching_tag():\n    return run(lock(pkg(\"a\", [W], True)), tags=[Tag(\"py3\", \"none\", \"any\")])\n\n\ndef c_explicit_nonmatching_tag():\n    return run(lock(pkg(\"a\", [W], True)), tags=[Tag(\"cp39\", \"cp39\", \"win32\")])\n\n\ndef c_tuple_empty_tags():\n    return run(lock(pkg(\"a\", [W], True)), tags=())\n\n\ndef c_empty_tags_multi():\n    return run(\n        lock(\n            pkg(\"a\", [W], True),\n            pkg(\"b\", [\"b-1.0-cp39-cp39-win32.whl\"], True),\n            pkg(\"c\", None, True),\n        ),\n        tags=[],\n    )\n\n\ndef c_empty_tags_prefer_sdist():\n    return run(lock(pkg(\"a\", [W], True)), tags=[], prefer_sdist_predicate=lambda n: True)\n\n\ndef c_empty_tags_no_prefer():\n    return run(lock(pkg(\"a\", [W], True)), tags=[], prefer_sdist_predicate=lambda n: False)\n\n\ndef c_empty_tags_no_packages():\n    return run(lock(), tags=[])\n\n\nCASES = [\n    (\"empty_tags_wheel_sdist\", c_empty_tags_wheel_sdist),\n    (\"empty_tags_wheel_only\", c_empty_tags_wheel_only),\n    (\"empty_tags_sdist_only\", c_empty_tags_sdist_only),\n    (\"none_tags_wheel\", c_none_tags_wheel),\n    (\"explicit_matching_tag\", c_explicit_matching_tag),\n    (\"explicit_nonmatching_tag\", c_explicit_nonmatching_tag),\n    (\"tuple_empty_tags\", c_tuple_empty_tags),\n    (\"empty_tags_multi\", c_empty_tags_multi),\n    (\"empty_tags_prefer_sdist\", c_empty_tags_prefer_sdist),\n    (\"empty_tags_no_prefer\", c_empty_tags_no_prefer),\n    (\"empty_tags_no_packages\", c_empty_tags_no_packages),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "Pylock.select: empty_tags_wheel_sdist",
+      [
+       "returns",
+       "list[tuple['a', 'PackageSdist', 'a-1.0.tar.gz']]"
+      ],
+      [
+       "returns",
+       "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Pylock.select: empty_tags_wheel_only",
+      [
+       "returns",
+       "tuple['ERR', 'PylockSelectError', \"No wheel found matching the provided tags for package 'a' at packages[0], and no sdist available as a fallback\"]"
+      ],
+      [
+       "returns",
+       "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Pylock.select: tuple_empty_tags",
+      [
+       "returns",
+       "list[tuple['a', 'PackageSdist', 'a-1.0.tar.gz']]"
+      ],
+      [
+       "returns",
+       "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately checked `tags if tags is not None else sys_tags()` so that an explicit empty tag sequence matches no wheels. With `tags=[]` or `tags=()`, the old version falls back to the sdist or raises PylockSelectError. The new `tags or sys_tags()` swaps in the interpreter's tags and se",
+     "checked": true
+    },
+    "function": "Pylock.select",
+    "path": "src/packaging/pylock.py",
+    "line": 789
+   }
+  ],
+  "seconds": 59.0,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests could not run here (1 error in 8.96s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: Pylock.select: 11 inputs, 5 differ\nwitness: lead on Pylock.select: Replacing `tags if tags is not None else sys_tags()` with `tags or sys_tags()` means an explicitly passed empty tags sequence (e.g. `[]`, meaning no compatible wheel tags) now silently falls back to t\nwitness: lead on Pylock.select: Using `tags or sys_tags()` means an explicitly passed empty tags sequence (e.g. `[]` to say no wheel is compatible) is falsy and silently replaced by the running interpreter's `sys_tags()`, so wheels \nwitness: judged Pylock.select: bug (The old code deliberately checked `tags if tags is not None else sys_tags()` so that an explicit empty tag sequence matches no wheels. With `tags=[]` or `tags=()`, the old version falls back to the sdist or raises PylockSelectError. The new `tags or sys_tags()` swaps in the interpreter's tags and se)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Pylock.select: empty_tags_wheel_only`: The docstring says sys_tags() is used only when tags is \"unspecified\", so an explicitly passed empty tags sequence should match no wheels; the new `tags if tags",
+  "ai": null,
+  "cost": 0.2261,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Pylock.select: empty_tags_wheel_only",
+    "before": [
+     "returns",
+     "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ERR', 'PylockSelectError', \"No wheel found matching the provided tags for package 'a' at packages[0], and no sdist available as a fallback\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from packaging.pylock import Pylock\nfrom packaging.tags import Tag\n\nENV = {\n    \"implementation_name\": \"cpython\",\n    \"implementation_version\": \"3.12.0\",\n    \"os_name\": \"posix\",\n    \"platform_machine\": \"x86_64\",\n    \"platform_release\": \"5.0\",\n    \"platform_system\": \"Linux\",\n    \"platform_version\": \"1\",\n    \"python_full_version\": \"3.12.0\",\n    \"platform_python_implementation\": \"CPython\",\n    \"python_version\": \"3.12\",\n    \"sys_platform\": \"linux\",\n}\n\nH = {\"sha256\": \"a\" * 64}\n\n\ndef wheel(name):\n    return {\"name\": name, \"url\": \"https://x/\" + name, \"hashes\": H}\n\n\ndef sdist(name):\n    return {\"name\": name, \"url\": \"https://x/\" + name, \"hashes\": H}\n\n\ndef make(packages):\n    return Pylock.from_dict(\n        {\"lock-version\": \"1.0\", \"created-by\": \"t\", \"packages\": packages}\n    )\n\n\ndef pkg_wheel_only():\n    return {\"name\": \"a\", \"version\": \"1.0\", \"wheels\": [wheel(\"a-1.0-py3-none-any.whl\")]}\n\n\ndef pkg_wheel_sdist():\n    return {\n        \"name\": \"a\",\n        \"version\": \"1.0\",\n        \"wheels\": [wheel(\"a-1.0-py3-none-any.whl\")],\n        \"sdist\": sdist(\"a-1.0.tar.gz\"),\n    }\n\n\ndef pkg_sdist_only():\n    return {\"name\": \"a\", \"version\": \"1.0\", \"sdist\": sdist(\"a-1.0.tar.gz\")}\n\n\ndef run(packages, **kw):\n    try:\n        lock = make(packages)\n        out = []\n        for p, s in lock.select(environment=ENV, **kw):\n            out.append((p.name, type(s).__name__, getattr(s, \"name\", None) or getattr(s, \"url\", None)))\n        return out\n    except Exception as e:\n        return (\"ERR\", type(e).__name__, str(e))\n\n\nANY = [Tag(\"py3\", \"none\", \"any\")]\nOTHER = [Tag(\"cp39\", \"cp39\", \"win32\")]\n\n\ndef c1():\n    return run([pkg_wheel_only()], tags=[])\n\n\ndef c2():\n    return run([pkg_wheel_sdist()], tags=[])\n\n\ndef c3():\n    return run([pkg_sdist_only()], tags=[])\n\n\ndef c4():\n    return run([pkg_wheel_only()], tags=ANY)\n\n\ndef c5():\n    return run([pkg_wheel_only()], tags=OTHER)\n\n\ndef c6():\n    return run([pkg_wheel_sdist()], tags=OTHER)\n\n\ndef c7():\n    return run([pkg_wheel_only()], tags=())\n\n\ndef c8():\n    return run([pkg_wheel_only()], tags=None)\n\n\ndef c9():\n    return run([pkg_wheel_sdist()], tags=[], prefer_sdist_predicate=lambda n: True)\n\n\ndef c10():\n    return run([pkg_wheel_sdist()], tags=[], prefer_sdist_predicate=lambda n: False)\n\n\ndef c11():\n    return run([pkg_wheel_sdist()], tags=ANY)\n\n\ndef c12():\n    return run([], tags=[])\n\n\nCASES = [\n    (\"empty_tags_wheel_only\", c1),\n    (\"empty_tags_wheel_and_sdist\", c2),\n    (\"empty_tags_sdist_only\", c3),\n    (\"any_tags_wheel\", c4),\n    (\"other_tags_wheel_only\", c5),\n    (\"other_tags_fallback_sdist\", c6),\n    (\"empty_tuple_tags\", c7),\n    (\"none_tags\", c8),\n    (\"empty_tags_prefer_sdist\", c9),\n    (\"empty_tags_predicate_false\", c10),\n    (\"any_tags_wheel_and_sdist\", c11),\n    (\"empty_tags_no_packages\", c12),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "Pylock.select: empty_tags_wheel_only",
+      [
+       "returns",
+       "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'PylockSelectError', \"No wheel found matching the provided tags for package 'a' at packages[0], and no sdist available as a fallback\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Pylock.select: empty_tags_wheel_and_sdist",
+      [
+       "returns",
+       "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+      ],
+      [
+       "returns",
+       "list[tuple['a', 'PackageSdist', 'a-1.0.tar.gz']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Pylock.select: empty_tuple_tags",
+      [
+       "returns",
+       "list[tuple['a', 'PackageWheel', 'a-1.0-py3-none-any.whl']]"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'PylockSelectError', \"No wheel found matching the provided tags for package 'a' at packages[0], and no sdist available as a fallback\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The docstring says sys_tags() is used only when tags is \"unspecified\", so an explicitly passed empty tags sequence should match no wheels; the new `tags if tags is not None` check honours that, falling back to the sdist or raising the documented \"No wheel found matching the provided tags\" error, whe"
+    },
+    "function": "Pylock.select",
+    "path": "src/packaging/pylock.py",
+    "line": 789
+   }
+  ],
+  "seconds": 46.2,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests could not run here (1 error in 9.10s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: Pylock.select: 12 inputs, 4 differ\nwitness: prosecuted Pylock.select: intended, probe same or none (The old docstring says sys_tags() is used only when tags is 'unspecified'. Old code used `tags or sys_tags()`, so an explicit empty list was silently swapped for the host's tags and wheels matched any)\nwitness: judged Pylock.select: intended (The docstring says sys_tags() is used only when tags is \"unspecified\", so an explicitly passed empty tags sequence should match no wheels; the new `tags if tags is not None` check honours that, falling back to the sdist or raising the documented \"No wheel found matching the provided tags\" error, whe)\n"
+ }
+}

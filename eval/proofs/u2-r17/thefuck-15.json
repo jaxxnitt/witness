@@ -1,0 +1,322 @@
+{
+ "case": "thefuck-15",
+ "fixed": "41707b80c61acadb7c87b0efcbf10f4186dc5937",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/rules/git_add.py::get_new_command",
+  "thefuck/rules/git_add.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_add.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/git_add.py::match::efd2c189",
+    "risk": 20
+   },
+   {
+    "path": "thefuck/rules/git_add.py",
+    "line": 12,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/git_add.py::get_new_command::965b5736",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: no_forget`: The new code also requires git's hint \"Did you forget to 'git add'?\" before matching, so the rule stops firing on other 'did not match any file(s) known to git'\n- `get_new_command: nohint`: get_new_command's output ('gnc') is identical in old and new for every differing input, and the only change in its body is a reindent and a switch to double quo\n\n**Not verified by any test:** `match`, `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.6157,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "match: no_forget",
+    "before": [
+     "returns",
+     "True"
+    ],
+    "after": [
+     "returns",
+     "False"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real = builtins.open\n    def fake(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real(f, *a, **k)\n    builtins.open = fake\n    try:\n        import thefuck.rules.git_add as g\n        from thefuck.types import Command\n    finally:\n        builtins.open = real\n    return g, Command\n\nBASE = \"error: pathspec 'unknown' did not match any file(s) known to git.\"\nFORGET = \"Did you forget to 'git add'?\"\n\ndef _m(script, stderr, stdout=''):\n    g, C = _load()\n    try:\n        return g.match(C(script, stdout, stderr))\n    except Exception as e:\n        return repr(e)\n\nCASES = [\n    ('full', lambda: _m('git commit unknown', BASE + \"\\n\" + FORGET)),\n    ('no_forget', lambda: _m('git commit unknown', BASE)),\n    ('forget_only', lambda: _m('git commit unknown', FORGET)),\n    ('empty', lambda: _m('git commit unknown', '')),\n    ('submodule_no_forget', lambda: _m('git submodule update unknown', BASE)),\n    ('forget_trailing_quote', lambda: _m('git checkout x', BASE + \"\\n\" + FORGET + \"'\")),\n    ('reversed_order', lambda: _m('git checkout x', FORGET + \"\\n\" + BASE)),\n    ('in_stdout_only', lambda: _m('git checkout x', '', BASE + \"\\n\" + FORGET)),\n    ('non_git', lambda: _m('ls unknown', BASE + \"\\n\" + FORGET)),\n    ('unicode_path', lambda: _m('git commit \u00f1\u00e9', \"error: pathspec '\u00f1\u00e9' did not match any file(s) known to git.\")),\n    ('lowercase_forget', lambda: _m('git commit x', BASE + \"\\ndid you forget to 'git add'?\")),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "match: no_forget",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: submodule_no_forget",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: unicode_path",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code also requires git's hint \"Did you forget to 'git add'?\" before matching, so the rule stops firing on other 'did not match any file(s) known to git' errors (such as checking out a nonexistent branch), where suggesting `git add` is wrong; inputs without the hint are deliberately excluded."
+    },
+    "function": "match",
+    "path": "thefuck/rules/git_add.py",
+    "line": 6
+   },
+   {
+    "call": "get_new_command: nohint",
+    "before": [
+     "returns",
+     "{'match': True, 'gnc': 'git add -- a && git commit a'}"
+    ],
+    "after": [
+     "returns",
+     "{'match': False, 'gnc': 'git add -- a && git commit a'}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real = builtins.open\n    def fake(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real(f, *a, **k)\n    builtins.open = fake\n    try:\n        from thefuck.rules.git_add import match, get_new_command\n        from tests.utils import Command\n    finally:\n        builtins.open = real\n    return match, get_new_command, Command\n\ndef _err(t, hint=True):\n    e = \"error: pathspec '{}' did not match any file(s) known to git.\".format(t)\n    if hint:\n        e += \"\\nDid you forget to 'git add'?'\"\n    return e\n\ndef _both(script, stderr):\n    match, gnc, Command = _load()\n    c = Command(script, stderr=stderr)\n    r = {}\n    try:\n        r['match'] = match(c)\n    except Exception as ex:\n        r['match'] = repr(ex)\n    try:\n        r['gnc'] = gnc(c)\n    except Exception as ex:\n        r['gnc'] = repr(ex)\n    return r\n\nCASES = [\n    ('nohint', lambda: _both('git commit a', _err('a', False))),\n    ('hint', lambda: _both('git commit a', _err('a'))),\n    ('empty', lambda: _both('git commit a', '')),\n    ('nohint_path', lambda: _both('git submodule update foo/bar.txt', _err('foo/bar.txt', False))),\n    ('hint_path', lambda: _both('git submodule update foo/bar.txt', _err('foo/bar.txt'))),\n    ('hint_only', lambda: _both('git commit a', \"Did you forget to 'git add'?\")),\n    ('space_name', lambda: _both('git commit \"my file\"', _err('my file'))),\n    ('space_name_nohint', lambda: _both('git commit \"my file\"', _err('my file', False))),\n    ('empty_target', lambda: _both('git commit \"\"', _err(''))),\n    ('unicode', lambda: _both('git commit \u00fc.txt', _err('\u00fc.txt', False))),\n    ('two_errors', lambda: _both('git commit a b', _err('a', False) + '\\n' + _err('b'))),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "get_new_command: nohint",
+      [
+       "returns",
+       "{'match': True, 'gnc': 'git add -- a && git commit a'}"
+      ],
+      [
+       "returns",
+       "{'match': False, 'gnc': 'git add -- a && git commit a'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: nohint_path",
+      [
+       "returns",
+       "{'match': True, 'gnc': 'git add -- foo/bar.txt && git submodule update foo/bar.txt'}"
+      ],
+      [
+       "returns",
+       "{'match': False, 'gnc': 'git add -- foo/bar.txt && git submodule update foo/bar.txt'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: space_name_nohint",
+      [
+       "returns",
+       "{'match': True, 'gnc': 'git add -- my file && git commit \"my file\"'}"
+      ],
+      [
+       "returns",
+       "{'match': False, 'gnc': 'git add -- my file && git commit \"my file\"'}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "get_new_command's output ('gnc') is identical in old and new for every differing input, and the only change in its body is a reindent and a switch to double quotes; the difference is just the 'match' field, which comes from change 1's stricter hint check."
+    },
+    "function": "get_new_command",
+    "path": "thefuck/rules/git_add.py",
+    "line": 12
+   }
+  ],
+  "seconds": 77.9,
+  "log": "witness: match: no literal calls to start from\nwitness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 1 warning in 0.91s)\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 11 inputs, 4 differ\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 4 differ\nwitness: prosecuted match: intended, probe same or none (Real git gives the same error, with no 'Did you forget' hint, for a missing branch (`git checkout nobranch`) as for a missing file, so the old rule would also suggest `git add` for a branch typo. The )\nwitness: prosecuted get_new_command: intended, probe same or none (When fed real git output (`error: pathspec 'a' did not match any file(s) known to git`, with no hint) for `git commit a` and `git checkout a`, both old and new return match=False, so the only divergen)\nwitness: judged match: intended (The new code also requires git's hint \"Did you forget to 'git add'?\" before matching, so the rule stops firing on other 'did not match any file(s) known to git' errors (such as checking out a nonexistent branch), where suggesting `git add` is wrong; inputs without the hint are deliberately excluded.)\nwitness: judged get_new_command: intended (get_new_command's output ('gnc') is identical in old and new for every differing input, and the only change in its body is a reindent and a switch to double quotes; the difference is just the 'match' field, which comes from change 1's stricter hint check.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_add.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/git_add.py::match::efd2c189",
+    "risk": 20
+   },
+   {
+    "path": "thefuck/rules/git_add.py",
+    "line": 11,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/git_add.py::get_new_command::965b5736",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: no_forget`: Newer git versions print \"error: pathspec 'x' did not match any file(s) known to git.\" without the \"Did you forget to 'git add'?\" hint, so dropping that second \n- `get_new_command: no_hint`: get_new_command's code only changed quote style and indentation, and the 'new' output is identical; the only difference is the 'match' field, which follows from\n\n**Not verified by any test:** `match`, `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.4649,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "match: no_forget",
+    "before": [
+     "returns",
+     "'False'"
+    ],
+    "after": [
+     "returns",
+     "'True'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    orig = builtins.open\n    def fake(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return orig(f, *a, **k)\n    builtins.open = fake\n    try:\n        import thefuck.rules.git_add as g\n        from tests.utils import Command\n    finally:\n        builtins.open = orig\n    return g, Command\n\nE = \"error: pathspec '{}' did not match any file(s) known to git.\"\nF = \"\\nDid you forget to 'git add'?'\"\n\ndef _m(script, stderr):\n    g, Command = _load()\n    try:\n        return repr(g.match(Command(script=script, stderr=stderr)))\n    except Exception as ex:\n        return 'EXC ' + type(ex).__name__\n\nCASES = [\n    ('no_forget', lambda: _m('git submodule update unknown', E.format('unknown'))),\n    ('with_forget', lambda: _m('git submodule update unknown', E.format('unknown') + F)),\n    ('commit_no_forget', lambda: _m('git commit unknown', E.format('unknown'))),\n    ('empty', lambda: _m('git commit foo', '')),\n    ('forget_only', lambda: _m('git commit foo', \"Did you forget to 'git add'?\")),\n    ('unicode_target', lambda: _m('git checkout \u00f1\u6587\u4ef6', E.format('\u00f1\u6587\u4ef6'))),\n    ('space_target', lambda: _m(\"git checkout 'a b'\", E.format('a b'))),\n    ('multiline_no_forget', lambda: _m('git commit a b', E.format('a') + '\\n' + E.format('b'))),\n    ('not_git', lambda: _m('ls foo', E.format('foo'))),\n    ('partial', lambda: _m('git commit foo', 'did not match any file(s)')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "match: no_forget",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'True'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: commit_no_forget",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'True'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: unicode_target",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'True'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Newer git versions print \"error: pathspec 'x' did not match any file(s) known to git.\" without the \"Did you forget to 'git add'?\" hint, so dropping that second check lets the rule fire for current git output; get_new_command still only needs the pathspec line to build a correct fix."
+    },
+    "function": "match",
+    "path": "thefuck/rules/git_add.py",
+    "line": 6
+   },
+   {
+    "call": "get_new_command: no_hint",
+    "before": [
+     "returns",
+     "{'match': False, 'new': 'git add -- unknown && git submodule update unknown'}"
+    ],
+    "after": [
+     "returns",
+     "{'match': True, 'new': 'git add -- unknown && git submodule update unknown'}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    orig = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return orig(f, *a, **k)\n    builtins.open = fake_open\n    try:\n        from tests.utils import Command\n        from thefuck.rules.git_add import match, get_new_command\n    finally:\n        builtins.open = orig\n    return Command, match, get_new_command\n\nHINT = \"\\nDid you forget to 'git add'?'\"\n\ndef _err(target, hint=True):\n    e = \"error: pathspec '{}' did not match any file(s) known to git.\".format(target)\n    return e + (HINT if hint else '')\n\ndef _run(script, stderr):\n    try:\n        Command, match, gnc = _load()\n    except Exception as e:\n        return 'IMPORT EXC ' + repr(e)\n    out = {}\n    try:\n        out['match'] = match(Command(script, stderr=stderr))\n    except Exception as e:\n        out['match'] = 'EXC ' + repr(e)\n    try:\n        out['new'] = gnc(Command(script, stderr=stderr))\n    except Exception as e:\n        out['new'] = 'EXC ' + repr(e)\n    return out\n\nCASES = [\n    ('with_hint', lambda: _run('git submodule update unknown', _err('unknown'))),\n    ('no_hint', lambda: _run('git submodule update unknown', _err('unknown', False))),\n    ('commit_no_hint', lambda: _run('git commit unknown', _err('unknown', False))),\n    ('empty_stderr', lambda: _run('git commit foo', '')),\n    ('hint_only', lambda: _run('git commit foo', \"Did you forget to 'git add'?\")),\n    ('space_name_no_hint', lambda: _run('git commit \"a b\"', _err('a b', False))),\n    ('unicode_name', lambda: _run('git commit \u00fc.txt', _err('\u00fc.txt'))),\n    ('dup_errors_no_hint', lambda: _run('git commit a b', _err('a', False) + '\\n' + _err('b', False))),\n    ('not_git', lambda: _run('ls foo', _err('foo', False))),\n    ('empty_target_no_hint', lambda: _run('git commit \"\"', _err('', False))),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "get_new_command: no_hint",
+      [
+       "returns",
+       "{'match': False, 'new': 'git add -- unknown && git submodule update unknown'}"
+      ],
+      [
+       "returns",
+       "{'match': True, 'new': 'git add -- unknown && git submodule update unknown'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: commit_no_hint",
+      [
+       "returns",
+       "{'match': False, 'new': 'git add -- unknown && git commit unknown'}"
+      ],
+      [
+       "returns",
+       "{'match': True, 'new': 'git add -- unknown && git commit unknown'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: space_name_no_hint",
+      [
+       "returns",
+       "{'match': False, 'new': 'git add -- a b && git commit \"a b\"'}"
+      ],
+      [
+       "returns",
+       "{'match': True, 'new': 'git add -- a b && git commit \"a b\"'}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "get_new_command's code only changed quote style and indentation, and the 'new' output is identical; the only difference is the 'match' field, which follows from the deliberate relaxation of match in change 1."
+    },
+    "function": "get_new_command",
+    "path": "thefuck/rules/git_add.py",
+    "line": 11
+   }
+  ],
+  "seconds": 75.5,
+  "log": "start from\nwitness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 1 warning in 0.81s)\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 10 inputs, 5 differ\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 10 inputs, 5 differ\nwitness: prosecuted match: intended, probe same or none (The reviewer's case can't be shown to regress with real git: both versions returned match()=False for `git checkout nonexistent` and for `git commit new.txt` on real git output. The cause is that curr)\nwitness: prosecuted get_new_command: intended, probe same or none (On real git output for commit, submodule update and checkout ('error: pathspec 'unknown' did not match any file(s) known to git', with no hint), old and new match() both returned False, so no realisti)\nwitness: lead on match: Dropping the \"Did you forget to 'git add'?\" check makes the rule match any pathspec error, such as `git checkout nonexistent-branch`, so it wrongly suggests `git add -- <name> && <cmd>` for branches o\nwitness: lead on match: Without the \"Did you forget to 'git add'?\" check, the rule now matches every 'pathspec ... did not match any file(s) known to git' error, including mistyped branch names in `git checkout foo` and path\nwitness: judged match: intended (Newer git versions print \"error: pathspec 'x' did not match any file(s) known to git.\" without the \"Did you forget to 'git add'?\" hint, so dropping that second check lets the rule fire for current git output; get_new_command still only needs the pathspec line to build a correct fix.)\nwitness: judged get_new_command: intended (get_new_command's code only changed quote style and indentation, and the 'new' output is identical; the only difference is the 'match' field, which follows from the deliberate relaxation of match in change 1.)\n"
+ }
+}
