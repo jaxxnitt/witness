@@ -1,5 +1,5 @@
 name: Witness
-description: Deterministic check for AI-agent mistakes in a pull request (deleted or weakened tests, removed checks, swallowed errors, secrets and more). No LLM; nothing leaves the runner.
+description: Checks a pull request for AI-agent mistakes (deleted or weakened tests, removed checks, swallowed errors, secrets, changed behaviour). No AI by default; the optional ai input sends changed code to Anthropic's API.
 branding:
   icon: eye
   color: purple
@@ -21,11 +21,14 @@ inputs:
     description: On a pull request, post review comments on the changed lines with what the diff doesn't show (callers outside the pull request, changed behaviour, tests that reach it). Needs the pull-requests write permission.
     default: "true"
   ai:
-    description: Have an AI propose bugs in the riskiest changed functions, and post only those a test proves (the test is written by the AI and run by Witness on the base branch and on the change). Needs an ANTHROPIC_API_KEY secret passed as env, and the project's test dependencies installed before this step.
+    description: Experimental. Have an AI propose bugs in the riskiest changed functions, and post only those a test proves (the test is written by the AI and run by Witness on the base branch and on the change). Needs an ANTHROPIC_API_KEY secret passed as env, and the project's test dependencies installed before this step.
     default: "false"
   test-command:
     description: With ai, how to run one test file, with {file} for its path. Default, worked out from the project (pytest, Maven, Gradle, go test, vitest/jest).
     default: ""
+  run:
+    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped automatically on pull requests from forks. "false" turns it off.
+    default: "true"
   python-version:
     description: Python used to run Witness.
     default: "3.12"
@@ -59,6 +62,9 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         BASE: ${{ inputs.base }}
         REGISTRY: ${{ inputs.registry }}
+        RUN: ${{ inputs.run }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        BASE_REPO: ${{ github.repository }}
         PR_BASE: ${{ github.event.pull_request.base.sha }}
         PUSH_BEFORE: ${{ github.event.before }}
         ACCEPTED: ${{ github.event.pull_request && contains(github.event.pull_request.labels.*.name, inputs.accept-label) }}
@@ -86,6 +92,10 @@ runs:
           fail_on="none"; note="Findings accepted by a reviewer with the \`$ACCEPT_LABEL\` label."
         fi
         args=(--base "$mb" --session none --github --fail-on "$fail_on" --out "$RUNNER_TEMP/witness/review.json")
+        # the behaviour check runs the pull request's code: never for a fork's pull request, or when turned off
+        if [ "$RUN" != "true" ] || { [ -n "$HEAD_REPO" ] && [ "$HEAD_REPO" != "$BASE_REPO" ]; }; then
+          args+=(--no-run)
+        fi
         [ "$REGISTRY" = "true" ] && args+=(--registry)
         [ -n "$note" ] && args+=(--note "$note")
 
@@ -110,16 +120,23 @@ runs:
         PR_HEAD: ${{ github.event.pull_request.head.sha }}
         SLUG: ${{ github.repository }}
         AI: ${{ inputs.ai }}
+        RUN: ${{ inputs.run }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        BASE_REPO: ${{ github.repository }}
         WITNESS_TEST_CMD: ${{ inputs.test-command }}
       run: |
         mb="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || echo "$PR_BASE")"
         extra=()
+        if [ "$RUN" = "true" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
+          extra+=(--run)  # comments show behaviour changes too, except on a fork's pull request
+        fi
         if [ "$AI" = "true" ]; then
           python -m pip install --quiet anthropic
           extra+=(--ai)
         fi
         [ -z "$WITNESS_TEST_CMD" ] && unset WITNESS_TEST_CMD
-        witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" || true
+        witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" \
+          || echo "::warning::Witness could not post its review comments (exit $?). The findings above are unaffected."
 
     - name: Keep review.json
       if: always()

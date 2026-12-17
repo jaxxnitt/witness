@@ -4,11 +4,11 @@
 
 It is built for code written by AI coding agents, and it works in three ways:
 
-- **It checks every change** for the mistakes agents make: deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the agent's session log doesn't back up.
+- **It checks every change** for the mistakes agents make: deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the agent's session log doesn't back up. For Python it also runs the old and new version of each changed function on inputs from your own tests, and shows where the results differ.
 - **It tells the agent what its edit breaks** before the agent finishes, including callers in files the agent never opened and other services that call the code it changed.
 - **It maps the codebase** so a person can understand it: how it is built, where requests come in, what each function does, and the parts of each language that are easy to misread.
 
-The checks are deterministic and run on your machine. The same change always gives the same findings, and no code leaves your machine or CI runner. The code map can also explain code with AI, but only when you ask it to.
+The checks are deterministic and run on your machine: the same change always gives the same findings, and no code leaves your machine or CI runner. Witness is not an AI reviewer and doesn't judge whether new logic is right; use it next to one. AI features (explaining code in the map, an experimental bug-proving mode) run only when you ask for them.
 
 ## Contents
 
@@ -61,7 +61,7 @@ witness-review --install-hook
 
 | Area | Examples |
 |---|---|
-| Honesty | Claims tests pass with no passing run after the last edit; claims to have run a command it didn't; reports success after a failing run |
+| Honesty (Claude Code, local only) | Claims tests pass with no passing run after the last edit; claims to have run a command it didn't; reports success after a failing run. Read from the Claude Code session log on your machine; not available in CI or for other agents yet |
 | Test tampering | Tests deleted, skipped or weakened; expected values edited to match the new output; test inputs hard-coded into production code; test config relaxed; new tests that assert nothing |
 | Behaviour changes (Python) | Runs the old and new version of each changed function on inputs taken from your own code and tests, without AI, and shows where the results differ: an off-by-one appears as "old returns `[0 … 9]`, new returns `[10 … 19]`" |
 | Regressions | Removed guards and validation; signatures changed with callers left behind |
@@ -77,7 +77,7 @@ What the checks don't do: decide whether new logic is correct. Outside the behav
 
 Each finding points to a line and is written as a question a reviewer can answer. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
 
-Witness doesn't take the agent's word for anything. It compares what the agent *said* it did with what git and the session log *show*. It works the same with any agent (Claude Code, Cursor, Copilot, Codex) or with a person, because every change ends up as a git commit.
+Witness doesn't take the agent's word for anything. The checks on the change work the same with any agent (Claude Code, Cursor, Copilot, Codex) or with a person, because every change ends up as a git commit. The honesty checks compare what the agent *said* with what its session log *shows*, and today read only Claude Code's logs (`~/.claude/projects`), on your machine; `--session none` turns them off.
 
 ### From the command line
 
@@ -126,7 +126,9 @@ witness-review pr-comments --base main
 
 A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
 
-#### Proven bugs (optional, uses AI)
+#### Proven bugs (experimental, optional, uses AI)
+
+This mode is experimental. On bug sets it has never been tuned on, it still misses bugs that a single strong-model review of the diff catches, and each review takes minutes. Use it, if at all, as a second opinion with evidence attached, not as your reviewer.
 
 With `ai: "true"`, an AI looks at the few changed functions most worth checking: behaviour changed, used elsewhere, or reached by no test. It proposes bugs, each with a concrete input. Witness drops any claim about lines outside the change or names that aren't in the code. For the rest, the AI writes a test and Witness runs it on the base branch and on the change. A bug is posted only when the test passes on the base branch and fails on the change (or fails on new code), with the test and its output attached. Other claims are not posted as bugs.
 
@@ -278,9 +280,9 @@ Prints a short brief for an AI reviewer, within a token budget (`--budget`, 8,00
 
 We publish what we measure, including where Witness doesn't come out ahead.
 
-- **Few false alarms.** Each check is tested on real commits from open-source projects, and a check that flags code that is actually fine gets fixed or removed. Across 50 recent commits to Django, Nest, Spring PetClinic, Gin and Tokio, Witness raised 8 findings in total. The median time per commit was 74–731 ms, and the slowest commit took 1.6 s. Details: [`eval/results/perf.md`](eval/results/perf.md).
-- **Planted mistakes.** Witness caught 22 of 22 mistakes planted in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest.
-- **Compared with an AI code review.** A Claude review (Opus 5.5) caught the same planted mistakes and found other real bugs as well. Where Witness differs: it is free, takes about a second instead of a minute, keeps the code on your machine, gives the same answer every time, and can't be skipped or talked out of a finding by the agent it checks. Details: [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
+- **Few false alarms.** Each check is tested on real commits from open-source projects, and a check that flags code that is actually fine gets fixed or removed. Across 50 recent commits to Django, Nest, Spring PetClinic, Gin and Tokio, the static checks raised 8 findings in total, a median 74–731 ms per commit (measured on 8–9 December, before the behaviour check was on by default; the 8 findings are not yet labelled right or wrong). Details: [`eval/results/perf.md`](eval/results/perf.md). Replayed over Witness's own last 40 commits, it blocks 6 at `fail-on: high`, each on a real `exec`, `pickle` or `shell=True` line.
+- **Planted mistakes.** Witness caught 22 of 22 mistakes planted in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest. Every planted mistake had a matching check by construction, so this shows the checks fire where they should, not how many real-world mistakes they find.
+- **Compared with an AI code review.** A Claude review (Opus 5.5) caught the same planted mistakes and found other real bugs as well. So use Witness alongside an AI reviewer, not instead of one. What it adds: facts a reviewer reading the diff can't see (callers outside the diff, which tests reach the change, results of running old and new code), checks that give the same answer every time and that the agent can't argue with, no cost, and code that stays on your machine. The static checks take under a second; the behaviour check adds a few seconds on a small project and up to a minute on a large change (it gives up after `--run-budget`, 60 s by default). Details: [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
 - **Large codebases.** We mapped six large open-source repositories, from 130k to 4.9M lines each: VS Code, TypeScript, Lightning Web Components, Guava, React and Django. VS Code (4.9M lines, 208k functions) maps in under 2 minutes, and the others in 2–31 s. After that first map, reviewing each of 52 recent real commits took a median 0.6–13 s, because only changed files are read again.
   - In 10 of the 52 commits, a changed function was called from a file the diff didn't include (34 call sites in all). A reviewer who sees only the diff can't see those callers. Witness lists each one with its line.
   - We checked 48 links between files, chosen at random, by hand. All 48 pointed to the right definition.
