@@ -239,6 +239,21 @@ def behaviour_check(a, root, base, changes, findings):
     except ValueError:
         return "behaviour check could not run: %s" % ((se or "").strip().splitlines() or ["no output"])[-1][:160]
     from .diffexec import _say
+    # a removed check, guard or security line in a function whose old and new versions agreed on every recorded input,
+    # including inputs that made the old code raise, still behaves as before: say so, and don't block on it
+    agreed = {(x["path"], x["name"].split(".")[-1]): x for x in d.get("agreed") or []}
+    for f in findings:
+        if f["detector"] not in ("D-R4", "D-S3") or f["severity"] not in ("high", "critical", "medium"):
+            continue
+        m = re.search(r"from `([\w.]+)", f["text"])
+        a = agreed.get((f["file"], m.group(1).split(".")[-1])) if m else None
+        # a dropped throw needs inputs that made the old code raise; a dropped early return needs a few inputs
+        if a and (a["raised_same"] if "→ throw" in f["text"] else a["inputs"] >= 3):
+            f["severity"] = "low"
+            f["text"] += " Witness ran the old and new versions on %d recorded input%s: same results%s." % (
+                a["inputs"], "" if a["inputs"] == 1 else "s",
+                ", including %d that made the old code raise, so the check still fires" % a["raised_same"]
+                if a["raised_same"] else "")
     for x in d.get("diffs") or []:
         how = x.get("how") or "an input from the project's code"
         findings.append(detectors.finding(

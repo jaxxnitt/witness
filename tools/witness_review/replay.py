@@ -512,14 +512,22 @@ def check(ctx, python=None):
             notes.append("replay: %s: %d recorded calls" % (t["qual"], len(s["calls"])))
             A = {x["id"]: x for x in a["res"]}
             B = {x["id"]: x for x in b["res"]}
-            differs = []
+            differs, compared, raised_same = [], 0, 0
             for z in h["res"]:
                 x, y = A.get(z["id"]), B.get(z["id"])
                 if not x or not y or x != y or x["r"][0] == "skip" or z["r"][0] == "skip":
                     continue  # not run on both, timed out, or the old version isn't deterministic
+                compared += 1
                 if (x["r"], x["state"]) != (z["r"], z["state"]):
                     differs.append((x, z))
+                elif x["r"][0] == "raises":
+                    raised_same += 1
             if not differs:
+                # evidence for the other side: old and new agreed on every input both ran, including any that made
+                # the old code raise (a check that still fires the same way)
+                if compared:
+                    ctx.setdefault("agreed", []).append({"path": t["fact"]["path"], "name": t["fact"]["name"],
+                                                         "inputs": compared, "raised_same": raised_same})
                 continue
             # a recorded input beats a variant of one; an input the old code handled beats one it rejected
             differs.sort(key=lambda p: (p[0]["variant"], p[0]["r"][0] == "raises"))

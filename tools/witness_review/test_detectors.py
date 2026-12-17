@@ -930,6 +930,41 @@ class BehaviourCheckTest(unittest.TestCase):
             self.assertFalse([f for f in json.load(fh)["findings"] if f["detector"] == "D-B1"])
 
 
+class SemanticBlockTest(unittest.TestCase):
+    """A removed check blocks only when running the code can't show it still fires."""
+
+    def run_on(self, head_src):
+        d = tempfile.mkdtemp()
+        files = {"shop/__init__.py": "",
+                 "shop/pricing.py": "def apply_discount(price, pct):\n    if pct < 0 or pct > 100:\n"
+                                    "        raise ValueError('bad pct')\n    return price * (100 - pct) / 100\n",
+                 "tests/test_pricing.py": "import pytest\nfrom shop.pricing import apply_discount\n\ndef test_ok():\n"
+                                          "    assert apply_discount(100, 10) == 90\n\ndef test_bad():\n"
+                                          "    with pytest.raises(ValueError):\n        apply_discount(100, 101)\n"}
+        for p, t in files.items():
+            os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(d, p), "w") as fh:
+                fh.write(t)
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", d] + c, check=True)
+        with open(os.path.join(d, "shop/pricing.py"), "w") as fh:
+            fh.write(head_src)
+        out = os.path.join(d, "r.json")
+        main(["--repo", d, "--base", "HEAD", "--session", "none", "--quiet", "--out", out])
+        with open(out) as fh:
+            return [f for f in json.load(fh)["findings"] if f["detector"] == "D-R4"]
+
+    def test_equivalent_check_in_helper_does_not_block(self):
+        r4 = self.run_on("def _check(pct):\n    if not 0 <= pct <= 100:\n        raise ValueError('bad pct')\n\n"
+                         "def apply_discount(price, pct):\n    _check(pct)\n    return price * (100 - pct) / 100\n")
+        self.assertEqual([f["severity"] for f in r4], ["low"])
+        self.assertIn("still fires", r4[0]["text"])
+
+    def test_really_removed_check_still_blocks(self):
+        r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
+        self.assertEqual([f["severity"] for f in r4], ["high"])
+
+
 class CacheTrustTest(unittest.TestCase):
     """Nothing in the repository under review is ever unpickled: a pull request can commit any file."""
 

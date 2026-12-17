@@ -107,9 +107,10 @@ INSECURE = re.compile(
 WEAK_HASH = re.compile(r"\b(md5|sha1)\(", re.I)
 PROTECTS = re.compile(r"passw|secret|token|signature|\bsign|hmac|salt|credential|\bauth|session|nonce", re.I)
 AUTH_WORDS = re.compile(
-    r"(authori[sz]|authenticat|permission|isAdmin|is_admin|hasRole|has_role|requireAuth|require_auth|login_required|"
+    r"(authori[sz]|authenticat|permission|isAdmin|is_admin|is_?staff|isStaff|is_?superuser|isSuperuser|has_?perm|hasPerm|"
+    r"is_?owner|isOwner|can_?access|canAccess|hasRole|has_role|requireAuth|require_auth|login_required|"
     r"csrf|verify_?token|verifyToken|checkAccess|check_access|@PreAuthorize|@Secured|@RolesAllowed|ensure_auth|"
-    r"jwt\.verify|signature|rate_?limit|sanitiz|escape\(|validate)", re.I)
+    r"jwt\.verify|signature|rate_?limit|sanitiz|(?<!re\.)escape\(|validate)", re.I)  # re.escape() is not output escaping
 MIGRATION = re.compile(r"(^|/)(migrations?|alembic/versions|db/migrate|flyway|liquibase|schema)/|\.sql$", re.I)
 DESTRUCTIVE_SQL = re.compile(r"(?i)\b(drop\s+(table|column|database|schema|index)|truncate\s+table|alter\s+table\s+\w+\s+drop|delete\s+from\s+\w+\s*;)")
 SNAPSHOT = re.compile(r"(__snapshots__/|\.snap$|golden|(^|/)testdata/|(^|/)fixtures?/|\.approved\.|expected[_-]?output)", re.I)
@@ -440,7 +441,9 @@ def syntax_detectors(changes, out, repo_files_text):
                 if g["norm"] not in head_guards and not moved_into_callee(f, g["cond"]):
                     act = "throw %s" % g["detail"] if g["action"] == "throw" else ("return %s" % g["detail"]).strip()
                     # a dropped throw is a dropped validation; a dropped early return is usually restructured flow
-                    out.append(finding("D-R4", "high" if g["action"] == "throw" else "medium", path, f.start,
+                    # ... unless it guarded access (admin, staff, permission, auth): losing that is always serious
+                    out.append(finding("D-R4", "high" if g["action"] == "throw" or AUTH_WORDS.search(g["cond"]) else "medium",
+                                       path, f.start,
                                        "Check removed from %s: `if %s → %s`. Is it no longer needed, or handled elsewhere?" % (code(f.display, 40), g["cond"], act)))
             removed_params = [x for x in b.params if x not in f.params]
             added_required = [x for x, opt in zip(f.params, f.optional or [False] * len(f.params))
