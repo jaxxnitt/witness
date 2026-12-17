@@ -145,19 +145,54 @@ def _import_tokens(text):
 _SCAN_CACHE = {}
 
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
+
+
+def _cache_dir():
+    """The parse cache lives in the user's own cache folder, never in the repository under review: a pull request
+    (or an agent) can commit any file to the repository, and a cache read from there would let it run code."""
+    base = os.environ.get("WITNESS_CACHE_DIR") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "witness")
+    return os.path.join(base, "scans")
 
 
 def _cache_path(root):
-    return os.path.join(root, ".witness", "cache", "scans-v%d.pickle" % CACHE_VERSION)
+    import hashlib
+    key = hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:16]
+    return os.path.join(_cache_dir(), "%s-v%d.pickle" % (key, CACHE_VERSION))
+
+
+def _cache_key():
+    """A per-user secret: each cache file is signed with it, and a file whose signature doesn't match is ignored."""
+    path = os.path.join(_cache_dir(), "key")
+    try:
+        with open(path, "rb") as fh:
+            k = fh.read()
+        if len(k) == 32:
+            return k
+    except OSError:
+        pass
+    k = os.urandom(32)
+    os.makedirs(_cache_dir(), mode=0o700, exist_ok=True)
+    fd = os.open(path + ".%d.tmp" % os.getpid(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(k)
+    os.replace(path + ".%d.tmp" % os.getpid(), path)
+    return k
 
 
 def load_scan_cache(root):
     """Parse results saved by an earlier run, so a new process (a hook, the CLI) re-parses only changed files."""
+    import hashlib
+    import hmac
     import pickle
     try:
         with open(_cache_path(root), "rb") as fh:
-            got = pickle.load(fh)
+            blob = fh.read()
+        sig, data = blob[:32], blob[32:]
+        if not hmac.compare_digest(sig, hmac.new(_cache_key(), data, hashlib.sha256).digest()):
+            return  # not written by this user's Witness: never unpickle it
+        got = pickle.loads(data)
         if isinstance(got, dict):
             _SCAN_CACHE.update(got)
     except Exception:  # missing, from another version, or damaged: rebuild it
@@ -171,16 +206,15 @@ def save_scan_cache(root, g):
     for k, v in _SCAN_CACHE.items():
         if k[0] in g.files and g.files[k[0]] is v:
             keep[k] = v
+    import hashlib
+    import hmac
     path = _cache_path(root)
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        ign = os.path.join(os.path.dirname(path), ".gitignore")
-        if not os.path.exists(ign):
-            with open(ign, "w") as fh:
-                fh.write("*\n")
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        data = pickle.dumps(keep, protocol=pickle.HIGHEST_PROTOCOL)
         tmp = path + ".%d.tmp" % os.getpid()
         with open(tmp, "wb") as fh:
-            pickle.dump(keep, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            fh.write(hmac.new(_cache_key(), data, hashlib.sha256).digest() + data)
         os.replace(tmp, path)
     except OSError:
         pass

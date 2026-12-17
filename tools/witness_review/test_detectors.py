@@ -827,6 +827,60 @@ class CodemapTest(unittest.TestCase):
         self.assertNotIn("/*__DATA__*/", page)
 
 
+class CacheTrustTest(unittest.TestCase):
+    """Nothing in the repository under review is ever unpickled: a pull request can commit any file."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.cache = tempfile.mkdtemp()
+        self.old = os.environ.get("WITNESS_CACHE_DIR")
+        os.environ["WITNESS_CACHE_DIR"] = self.cache
+        self.marker = os.path.join(tempfile.mkdtemp(), "pwned")
+        import pickle
+
+        class Evil:
+            def __reduce__(s):
+                return (os.system, ("touch %s" % self.marker,))
+        self.evil = pickle.dumps(Evil())
+        os.makedirs(os.path.join(self.d, ".witness", "cache"))
+        for v in (3, 4):
+            with open(os.path.join(self.d, ".witness", "cache", "scans-v%d.pickle" % v), "wb") as fh:
+                fh.write(self.evil)
+        with open(os.path.join(self.d, "a.py"), "w") as fh:
+            fh.write("def f(x):\n    return x\n")
+        for c in (["init", "-q"], ["add", "-A", "-f"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", self.d] + c, check=True)
+
+    def tearDown(self):
+        if self.old is None:
+            os.environ.pop("WITNESS_CACHE_DIR", None)
+        else:
+            os.environ["WITNESS_CACHE_DIR"] = self.old
+
+    def test_committed_cache_is_never_loaded(self):
+        from witness_review import codemap
+        codemap.load_scan_cache(self.d)
+        self.assertFalse(os.path.exists(self.marker))
+
+    def test_forged_cache_file_is_ignored(self):
+        from witness_review import codemap
+        path = codemap._cache_path(self.d)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(b"\0" * 32 + self.evil)
+        codemap.load_scan_cache(self.d)
+        self.assertFalse(os.path.exists(self.marker))
+
+    def test_own_cache_round_trips(self):
+        from witness_review import codemap
+        g = codemap.build(self.d)
+        codemap.save_scan_cache(self.d, g)
+        self.assertFalse(os.path.exists(os.path.join(self.d, ".witness", "cache", "scans-v4.pickle.tmp")))
+        codemap._SCAN_CACHE.clear()
+        codemap.load_scan_cache(self.d)
+        self.assertTrue(codemap._SCAN_CACHE)
+
+
 class ExplainTest(unittest.TestCase):
     """AI explanations: prompts carry the right context, answers are cached, no AI means a clear message."""
 
