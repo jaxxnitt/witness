@@ -181,6 +181,34 @@ def _route_tests(g, i, routes, slug, sha, new_lines=None):
     return out
 
 
+def by_name_why(n):
+    q = n.get("qual") or n["name"]
+    if "." in q:
+        return "they use `%s` and call `.%s(`" % (q.rsplit(".", 1)[0].split(".")[-1], n["name"])
+    return "they call `%s(`" % n["name"]
+
+
+def _tests_by_name(g, root, n):
+    """Test files that very likely call the function even though the call graph can't show it, usually a method
+    called on an attribute (`self.flo.write(...)` with `self.flo = SpooledBytesIO()` set in setUp)."""
+    q = n.get("qual") or n["name"]
+    name = n["name"]
+    if len(name) < 3 or name.startswith("__") and name != "__init__":
+        return []
+    cls = q.rsplit(".", 1)[0].split(".")[-1] if "." in q else None
+    call = re.compile(r"\.%s\s*\(" % re.escape(name) if cls else r"\b%s\s*\(" % re.escape(name))
+    if cls and name == "__init__":
+        call = re.compile(r"\b%s\s*\(" % re.escape(cls))
+    out = []
+    for p, info in g.files.items():
+        if not info.get("test") and not re.search(r"(^|/)(tests?|spec)/|test_[^/]*$|_test\.|\.test\.|\.spec\.", p):
+            continue
+        text = "\n".join(C._lines(root, p))
+        if call.search(text) and (cls is None or re.search(r"\b%s\b" % re.escape(cls), text)):
+            out.append(p)
+    return sorted(out)
+
+
 def comments(root, base, slug=None, sha=None, ctx=None):
     """[{path, line, side, body, key}] for the change from base to the working copy, most important first.
     With ctx (a dict), also fills ctx with the graph and the facts about every changed function, for proofs."""
@@ -281,8 +309,14 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                 L.append("\n✅ Reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in tests[:4]) +
                          (" and %d more" % (len(tests) - 4) if len(tests) > 4 else ""))
             else:
-                L.append("\n⚠️ **No test reaches this function.**")
-                risk += 20
+                by_name = _tests_by_name(g, root, n)
+                if by_name:
+                    L.append("\n✅ Probably reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in by_name[:4])
+                             + " (%s)" % by_name_why(n))
+                else:
+                    L.append("\n⚠️ Witness found no test that calls this function, directly or through up to %d calls."
+                             % C.TEST_REACH_DEPTH)
+                    risk += 20
         if st != "D":
             facts.append({"id": i, "path": path, "name": name, "status": st, "line": line,
                           "behaviour": ch if st == "M" else [], "outside": outside, "tests": tests,

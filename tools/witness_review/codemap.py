@@ -769,6 +769,9 @@ def _module_consts(text, funcs):
     return out
 
 
+TEST_REACH_DEPTH = 8
+
+
 def review(g, base):
     root = g.root
     names = git(root, "diff", "--name-status", "-M", base, "--").splitlines()
@@ -883,7 +886,7 @@ def review(g, base):
     impact = {}
     for nid in changed_fns:
         frontier, seen_c, hops = {nid}, {nid}, {}
-        for depth in (1, 2, 3, 4):
+        for depth in range(1, TEST_REACH_DEPTH + 1):  # library tests reach internals through many layers
             nxt = set()
             for x in frontier:
                 for c in callers.get(x, ()):

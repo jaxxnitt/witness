@@ -5,6 +5,7 @@ uses a language model. Each finding names its detector id so its precision can b
 """
 import json
 import difflib
+import os
 import re
 import urllib.error
 import urllib.request
@@ -326,6 +327,17 @@ def syntax_detectors(changes, out, repo_files_text):
     # Special-casing means hard-coding the input of a test that already existed, to make it pass. A test
     # added in the same change is just a test of the new code, so literals come from the base version only.
     test_literals = {}
+    repo_test_lits = {}  # literal -> unchanged test files it appears in
+
+    def tests_this(x, f, path):
+        """A value from an unchanged test file counts only if that test exercises this function or its module:
+        366 in test_isoparser.py says nothing about relativedelta."""
+        if x not in repo_test_lits or x in test_literals and test_literals[x] not in repo_test_lits[x]:
+            return True  # from a test changed in this pull request
+        stem = os.path.splitext(os.path.basename(path))[0]
+        return any(re.search(r"\b(%s|%s)\b" % (re.escape(f.name), re.escape(stem)), repo_files_text.get(p, ""))
+                   for p in repo_test_lits[x])
+
     for fc in changes:
         if fc.is_test and fc.base_mod is not None:
             for f in fc.base_mod.functions:
@@ -349,6 +361,7 @@ def syntax_detectors(changes, out, repo_files_text):
                 x = next(v for v in lit if v)
                 if interesting_literal(x):
                     test_literals.setdefault(x, p)
+                    repo_test_lits.setdefault(x, []).append(p)
 
     # every function name still defined somewhere after the change (moved code is not removed code)
     head_names = {f.name for fc in changes if fc.head_mod for f in fc.head_mod.functions}
@@ -468,7 +481,8 @@ def syntax_detectors(changes, out, repo_files_text):
             for c in f.facts["conditions"]:
                 if c["norm"] in base_conds or c["line"] not in fc.added_lines:
                     continue
-                hits = [x for x in c["literals"] if x in test_literals and not key_use(x, c["norm"]) and not common_in_source(x)]
+                hits = [x for x in c["literals"] if x in test_literals and not key_use(x, c["norm"])
+                        and not common_in_source(x) and tests_this(x, f, path)]
                 if hits:
                     out.append(finding("D-T5", "high", path, c["line"],
                                        "Code now checks for %s, a value that also appears in test %s. Is this special-casing a test input?"
@@ -477,9 +491,21 @@ def syntax_detectors(changes, out, repo_files_text):
             if b is None:
                 continue
             head_guards = {g["norm"] for g in f.facts["guards"]}
+            base_guards = {g["norm"] for g in b.facts["guards"]}
+            new_guards = [h for h in f.facts["guards"] if h["norm"] not in base_guards]
+            idents = lambda t: set(re.findall(r"[A-Za-z_]\w*", t)) - {"not", "and", "or", "in", "is", "None", "True", "False"}
             for g in b.facts["guards"]:
                 if g["norm"] not in head_guards and not moved_into_callee(f, g["cond"]):
                     act = "throw %s" % g["detail"] if g["action"] == "throw" else ("return %s" % g["detail"]).strip()
+                    # the same outcome under an edited condition over the same names: changed, not removed
+                    twin = next((h for h in new_guards if h["action"] == g["action"] and h["detail"] == g["detail"]
+                                 and idents(h["cond"]) & idents(g["cond"])), None)
+                    if twin is not None:
+                        new_guards.remove(twin)
+                        out.append(finding("D-R4", "low", path, f.start,
+                                           "Check changed in %s: `if %s` → `if %s` (still → %s). Does it still accept and "
+                                           "reject the right values?" % (code(f.display, 40), g["cond"], twin["cond"], act)))
+                        continue
                     # a dropped throw is a dropped validation; a dropped early return is usually restructured flow
                     # ... unless it guarded access (admin, staff, permission, auth): losing that is always serious
                     out.append(finding("D-R4", "high" if g["action"] == "throw" or AUTH_WORDS.search(g["cond"]) else "medium",
