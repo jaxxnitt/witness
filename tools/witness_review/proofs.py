@@ -379,8 +379,11 @@ def test_command(root, path):
         return os.environ["WITNESS_TEST_CMD"].replace("{file}", path)
     ext = os.path.splitext(path)[1]
     has = lambda f: os.path.exists(os.path.join(root, f))  # noqa: E731
-    if ext == ".py":
-        return "python -m pytest -q -x -p no:cacheprovider %s" % path
+    if ext == ".py":  # the Python Witness runs on (or WITNESS_PYTHON), not whatever `python` is first on PATH
+        import shlex
+        import sys
+        return "%s -m pytest -q -x -p no:cacheprovider %s" % (
+            shlex.quote(os.environ.get("WITNESS_PYTHON") or sys.executable), path)
     if ext in (".java", ".kt"):
         cls = os.path.splitext(os.path.basename(path))[0]
         if has("mvnw") or has("pom.xml"):
@@ -393,6 +396,10 @@ def test_command(root, path):
         return "npx --no-install vitest run %s || npx --no-install jest %s" % (path, path)
     return None
 
+
+# the test runner itself is missing: no test can prove or disprove anything, so say so instead of guessing
+NO_RUNNER = re.compile(r"No module named pytest|command not found|is not recognized as an internal or external command|"
+                       r"npx: command not found|could not determine executable to run")
 
 ERRORS = re.compile(r"\b(ImportError|ModuleNotFoundError|SyntaxError|NameError|IndentationError)\b|COMPILATION ERROR|"
                     r"cannot find symbol|(?<![A-Za-z])error: |Cannot find module|undefined: |errors? during collection")
@@ -410,6 +417,8 @@ def _run(cwd, cmd, timeout=600):
     out = (r.stdout or "") + (r.stderr or "")
     if r.returncode == 0:
         return "pass", out[-1500:]
+    if r.returncode == 127 or NO_RUNNER.search(out):
+        return "no-runner", out[-1500:]
     if FAILED_ASSERT.search(out):
         return "fail", out[-1500:]
     return ("error" if ERRORS.search(out) else "fail"), out[-1500:]
@@ -449,6 +458,9 @@ def prove(ctx, claim, ask=X.ask, run=_run):
                 return {"verdict": "not proven", "why": "don't know how to run %s" % path, "cost": cost}
             head, out = _with_file(root, path, t["content"], lambda: run(root, cmd))
             last = {"test": {"path": path, "content": t["content"]}, "output": out, "cost": cost}
+            if head == "no-runner":
+                return dict(last, verdict="not proven", error=True,
+                            why="could not run the tests: the test runner is missing (%s)" % out.strip().splitlines()[-1][:120])
             if head == "error":  # one more try, with the error
                 prompt = base_prompt + "\n\nYOUR LAST TEST DID NOT RUN:\n%s\n\n%s" % (t["content"], out[-800:])
                 continue
@@ -465,6 +477,9 @@ def prove(ctx, claim, ask=X.ask, run=_run):
                 wt = tempfile.mkdtemp(prefix="witness-base-")
                 C.git(root, "worktree", "add", "--detach", "-f", wt, ctx["base"])
             based, bout = _with_file(wt, path, t["content"], lambda: run(wt, cmd))
+            if based == "no-runner":
+                return dict(last, verdict="not proven", error=True,
+                            why="could not run the tests on the base branch: the test runner is missing")
             if based == "pass":
                 return dict(last, verdict="regression", baseOutput=bout)
             last = dict(last, verdict="not proven", why="the test fails on the base branch too", baseOutput=bout)

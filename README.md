@@ -111,7 +111,7 @@ If you use [pre-commit](https://pre-commit.com), add the `witness` hook from thi
 
 Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary.
 
-Witness also posts review comments on the changed functions, with what the diff doesn't show:
+Witness also posts review comments on the changed functions, with what the diff doesn't show. (The review comments and the `ai`, `comments` and `test-command` inputs came after the v0.4.0 release: use `@main` until the next release is tagged.)
 
 - **Behaviour changed:** what the function now throws, needs or returns, compared with the base branch.
 - **Used outside this pull request:** the exact lines elsewhere that call it, with links. If its parameters changed and those callers weren't updated, the comment says so.
@@ -133,7 +133,7 @@ With `ai: "true"`, an AI looks at the few changed functions most worth checking:
 At most three comments go on the changed lines, proven bugs first; the rest are listed in the review summary, with the changed code no test reaches. It needs an `ANTHROPIC_API_KEY` secret and the project's test dependencies installed before the Witness step:
 
 ```yaml
-      - uses: jaxxnitt/witness@v0.4.0
+      - uses: jaxxnitt/witness@main   # the ai input is not in v0.4.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
