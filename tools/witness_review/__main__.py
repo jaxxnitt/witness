@@ -362,6 +362,10 @@ def main(argv=None):
             uniq.append(x)
     # one removed check is one finding: drop "security-related line removed" when a removed-check finding on the
     # same file already quotes that line, and keep one such finding per line
+    # one skipped test is one finding: the line check and the test-function check both see it
+    t2 = [x for x in uniq if x["detector"] == "D-T2" and x["text"].startswith("Test ")]
+    uniq = [x for x in uniq if not (x["detector"] == "D-T2" and x["text"].startswith("A test was skipped") and
+                                    any(y["file"] == x["file"] and abs(y["line"] - x["line"]) <= 3 for y in t2))]
     r4 = [x for x in uniq if x["detector"] == "D-R4"]
     out, s3 = [], set()
     for x in uniq:
@@ -414,6 +418,11 @@ def main(argv=None):
     review["gate"] = ci.gate(review, a.fail_on)
     out = a.out or os.path.join(root, ".witness", "review.json")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    if not a.out:  # keep Witness's own output out of `git add -A`
+        ign = os.path.join(root, ".witness", ".gitignore")
+        if not os.path.exists(ign):
+            with open(ign, "w") as fh:
+                fh.write("*\n")
     with open(out, "w") as fh:
         json.dump(review, fh, indent=1)
     if not a.quiet:
