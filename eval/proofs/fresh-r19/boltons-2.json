@@ -1,0 +1,547 @@
+{
+ "case": "boltons-2",
+ "fixed": "4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d",
+ "code": "a866763a24",
+ "models": {},
+ "truth": [
+  "boltons/ioutils.py::SpooledBytesIO.write",
+  "boltons/ioutils.py::SpooledStringIO.seek",
+  "boltons/ioutils.py::SpooledStringIO.write"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 302,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledBytesIO.write` (Witness ran both versions, no AI): for `SpooledBytesIO.write(s=b'I am equal!')`, the old code returns `11` and this change returns `None`.\n\nThe input is recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`. If this change isn't intended, it's a bug. Witness tried 247 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledBytesIO.write::diff::342bd908",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 403,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.write` (Witness ran both versions, no AI): for `SpooledStringIO.write(s='I am equal!')`, the old code returns `11` and this change returns `None`.\n\nThe input is recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`. If this change isn't intended, it's a bug. Witness tried 308 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledStringIO.write::diff::50fdac4b",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 444,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.seek` (Witness ran both versions, no AI): for `SpooledStringIO.seek(pos=0, mode=0, with pos=-1)`, the old code raises `ValueError: negative seek position` and this change returns `-1`.\n\nThe input is a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledStringIO::test_truthy` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 15 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::diff::caa49408",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `boltons/ioutils.py:444` \ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.seek` (Witness ran both versions, no AI): for `SpooledStringIO.seek: set_neg`, the old code returns `tuple['err', 'V\n- `boltons/ioutils.py:444` **`SpooledStringIO.seek`**\n- `boltons/ioutils.py:302` **`SpooledBytesIO.write`**\n- `boltons/ioutils.py:403` **`SpooledStringIO.write`**\n\n**Not verified by any test:** `SpooledBytesIO.write`, `SpooledStringIO.write`, `SpooledStringIO.seek`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.3648,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "SpooledBytesIO.write(s=b'I am equal!')",
+    "before": [
+     "returns",
+     "11"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 247,
+    "by": "replay",
+    "variant": false,
+    "differing": 178,
+    "examples": [
+     [
+      "SpooledBytesIO.write(s=b'I am equal!')",
+      [
+       "returns",
+       "11"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledBytesIO.write(s=b'Armado en los EE, UU. para S. P. Richards co.,')",
+      [
+       "returns",
+       "46"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledBytesIO.write(s=b'I am a!')",
+      [
+       "returns",
+       "7"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "iter[]",
+      "iter[]"
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows the old SpooledBytesIO.write returned the byte count (3 for b'abc'), matching the reference io.BytesIO().write(b'abc') == 3, while the new one returns None. It also now raises TypeError for bytearray and memoryview, which the old version wrote successfully (b'xy' and b'zz').",
+     "checked": true
+    },
+    "function": "SpooledBytesIO.write",
+    "path": "boltons/ioutils.py",
+    "line": 302
+   },
+   {
+    "call": "SpooledStringIO.write(s='I am equal!')",
+    "before": [
+     "returns",
+     "11"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 308,
+    "by": "replay",
+    "variant": false,
+    "differing": 239,
+    "examples": [
+     [
+      "SpooledStringIO.write(s='I am equal!')",
+      [
+       "returns",
+       "11"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledStringIO.write(s='\u2014\u2014\u2014')",
+      [
+       "returns",
+       "3"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledStringIO.write(s=\"Remember kids, always use an emdash: '\u2014'\")",
+      [
+       "returns",
+       "40"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "iter[]",
+      "iter[]"
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe showed the old SpooledStringIO.write('\u2014\u2014\u2014') returning 3, which matches stdlib io.StringIO().write('\u2014\u2014\u2014') == 3, while the new version returns None (SpooledBytesIO.write regressed the same way), breaking the io write contract that callers rely on.",
+     "checked": true
+    },
+    "function": "SpooledStringIO.write",
+    "path": "boltons/ioutils.py",
+    "line": 403
+   },
+   {
+    "call": "SpooledStringIO.seek(pos=0, mode=0, with pos=-1)",
+    "before": [
+     "raises",
+     "ValueError: negative seek position"
+    ],
+    "after": [
+     "returns",
+     "-1"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledStringIO::test_truthy` (one argument changed to an edge case)",
+    "tried": 15,
+    "by": "replay",
+    "variant": true,
+    "differing": 1,
+    "examples": [
+     [
+      "SpooledStringIO.seek(pos=0, mode=0, with pos=-1)",
+      [
+       "raises",
+       "ValueError: negative seek position"
+      ],
+      [
+       "returns",
+       "-1"
+      ],
+      "iter[]",
+      "iter[]"
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The stdlib reference `io.StringIO(\"abc\").seek(-1)` raises `ValueError` on both versions, and the old SpooledStringIO deliberately guarded this case with `ValueError(\"negative seek position\")`. The new version instead returns -1 and leaves `tell()` at -1, an invalid file position, with `read()` retur",
+     "checked": true
+    },
+    "function": "SpooledStringIO.seek",
+    "path": "boltons/ioutils.py",
+    "line": 444
+   },
+   {
+    "call": "SpooledStringIO.seek: set_neg",
+    "before": [
+     "returns",
+     "tuple['err', 'ValueError', 'negative seek position']"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', tuple[-1, -1]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from boltons.ioutils import SpooledStringIO\n\n\ndef _mk(text=\"hello world\"):\n    s = SpooledStringIO()\n    s.write(text)\n    s.seek(0)\n    return s\n\n\ndef _try(f):\n    try:\n        return (\"ok\", f())\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef c_set_neg():\n    s = _mk()\n    return _try(lambda: (s.seek(-1), s.tell()))\n\n\ndef c_set_zero():\n    s = _mk()\n    return (s.seek(0), s.read())\n\n\ndef c_set_mid():\n    s = _mk()\n    return (s.seek(4), s.read(), s.tell())\n\n\ndef c_cur_forward():\n    s = _mk()\n    s.seek(2)\n    return (s.seek(3, 1), s.read(), s.tell())\n\n\ndef c_cur_back():\n    s = _mk()\n    s.seek(6)\n    return _try(lambda: (s.seek(-2, 1), s.tell(), s.read()))\n\n\ndef c_cur_neg_beyond():\n    s = _mk()\n    s.seek(2)\n    return _try(lambda: (s.seek(-5, 1), s.tell(), s.read()))\n\n\ndef c_cur_zero():\n    s = _mk()\n    s.seek(3)\n    return (s.seek(0, 1), s.read())\n\n\ndef c_unicode_back():\n    s = _mk(\"h\u00e9llo w\u00f6rld \u2603 end\")\n    s.seek(8)\n    return _try(lambda: (s.seek(-3, 1), s.tell(), s.read()))\n\n\ndef c_unicode_cur_fwd():\n    s = _mk(\"\u2603\u00e9\u2603\u00e9abc\")\n    s.seek(1)\n    return _try(lambda: (s.seek(2, 1), s.tell(), s.read()))\n\n\ndef c_end():\n    s = _mk()\n    return _try(lambda: (s.seek(3, 2), s.tell(), s.read()))\n\n\ndef c_bad_mode():\n    s = _mk()\n    return _try(lambda: s.seek(0, 5))\n\n\ndef c_empty_cur_neg():\n    s = SpooledStringIO()\n    return _try(lambda: (s.seek(-1, 1), s.tell()))\n\n\ndef c_back_then_write():\n    s = _mk(\"abcdef\")\n    s.seek(4)\n    def f():\n        s.seek(-2, 1)\n        s.write(\"XY\")\n        s.seek(0)\n        return s.read()\n    return _try(f)\n\n\nCASES = [\n    (\"set_neg\", c_set_neg),\n    (\"set_zero\", c_set_zero),\n    (\"set_mid\", c_set_mid),\n    (\"cur_forward\", c_cur_forward),\n    (\"cur_back\", c_cur_back),\n    (\"cur_neg_beyond\", c_cur_neg_beyond),\n    (\"cur_zero\", c_cur_zero),\n    (\"unicode_back\", c_unicode_back),\n    (\"unicode_cur_fwd\", c_unicode_cur_fwd),\n    (\"end\", c_end),\n    (\"bad_mode\", c_bad_mode),\n    (\"empty_cur_neg\", c_empty_cur_neg),\n    (\"back_then_write\", c_back_then_write),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "SpooledStringIO.seek: set_neg",
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'negative seek position']"
+      ],
+      [
+       "returns",
+       "tuple['ok', tuple[-1, -1]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SpooledStringIO.seek: cur_back",
+      [
+       "returns",
+       "tuple['ok', tuple[4, 4, 'o world']]"
+      ],
+      [
+       "returns",
+       "tuple['ok', tuple[4, 4, '']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SpooledStringIO.seek: cur_neg_beyond",
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'negative seek position']"
+      ],
+      [
+       "returns",
+       "tuple['ok', tuple[-3, -3, '']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "After seek(6); seek(-2,1) the new version reports tell()==4 but read() returns '' (old: 'o world'), so the reported position and the buffer disagree; the new version also accepts seek(-1), which both the old code and io.StringIO reject with ValueError.",
+     "checked": true
+    },
+    "function": "SpooledStringIO.seek",
+    "path": "boltons/ioutils.py",
+    "line": 444
+   }
+  ],
+  "seconds": 107.5,
+  "log": " written and returns None instead, which breaks the io write contract and any callers that check the return value.\nwitness: lead on SpooledStringIO.write: SpooledStringIO.write no longer returns len(s) and returns None instead, so callers relying on the io contract break.\nwitness: lead on SpooledStringIO.seek: Removing the negative-position check means seek(-n) with SEEK_SET reads forward through the whole file and sets _tell to a negative value instead of raising ValueError.\nwitness: lead on SpooledStringIO.seek: A SEEK_CUR seek with a negative offset now calls _traverse_codepoints with negative n, which reads forward (possibly to EOF) while _tell claims a backward move, so the reported position and the real b\nwitness: judged SpooledBytesIO.write: bug (The probe shows the old SpooledBytesIO.write returned the byte count (3 for b'abc'), matching the reference io.BytesIO().write(b'abc') == 3, while the new one returns None. It also now raises TypeError for bytearray and memoryview, which the old version wrote successfully (b'xy' and b'zz').)\nwitness: judged SpooledStringIO.write: bug (The probe showed the old SpooledStringIO.write('\u2014\u2014\u2014') returning 3, which matches stdlib io.StringIO().write('\u2014\u2014\u2014') == 3, while the new version returns None (SpooledBytesIO.write regressed the same way), breaking the io write contract that callers rely on.)\nwitness: judged SpooledStringIO.seek: bug (The stdlib reference `io.StringIO(\"abc\").seek(-1)` raises `ValueError` on both versions, and the old SpooledStringIO deliberately guarded this case with `ValueError(\"negative seek position\")`. The new version instead returns -1 and leaves `tell()` at -1, an invalid file position, with `read()` retur)\nwitness: judged SpooledStringIO.seek: bug (After seek(6); seek(-2,1) the new version reports tell()==4 but read() returns '' (old: 'o world'), so the reported position and the buffer disagree; the new version also accepts seek(-1), which both the old code and io.StringIO reject with ValueError.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 302,
+    "side": "RIGHT",
+    "body": "**`SpooledBytesIO.write`**\n\n**Behaviour changed:**\n- Throws: `TypeError` \u2192 nothing\n- Now returns `self.buffer.write(view)`\n\n\u2705 Probably reached by tests: `test_ioutils.py` (they use `SpooledBytesIO` and call `.write(`)\n\n\ud83d\udfe1 Check removed from `write(s)`: `if not isinstance(s, bytes) \u2192 throw TypeError`. Is it no longer needed, or handled elsewhere? Witness ran both versions and judged this change intended: The io write protocol (e.g. BytesIO.write) returns the number of bytes written, and the new code returns `self.buffer.write(view)`, which gives the correct counts such as 11 for b'I am equal!'.",
+    "key": "boltons/ioutils.py::SpooledBytesIO.write::31e2b4ea",
+    "risk": 130
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 402,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.write`**\n\n**Behaviour changed:**\n- Now returns `len(s)`\n\n\u2705 Probably reached by tests: `test_ioutils.py` (they use `SpooledStringIO` and call `.write(`)",
+    "key": "boltons/ioutils.py::SpooledStringIO.write::2432ac29",
+    "risk": 30
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 435,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.seek`**\n\n**Behaviour changed:**\n- Now returns `self.seek(destination)` when `pos < 0`\n\n\u2705 Probably reached by tests: `test_ioutils.py` (they use `SpooledStringIO` and call `.seek(`)",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::ed388a50",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `SpooledBytesIO.write(s=b'I am equal!')`: The io write protocol (e.g. BytesIO.write) returns the number of bytes written, and the new code returns `self.buffer.write(view)`, which gives the correct coun\n- `SpooledStringIO.write(s='I am equal!')`: Returning `len(s)` brings SpooledStringIO.write in line with TextIOBase.write, which returns the number of characters written (3 for '\u2014\u2014\u2014'); the stored data is \n- `SpooledStringIO.seek(pos=0, mode=0, with pos=-1)`: Standard io.StringIO.seek(-1) raises `ValueError: negative seek position`; the old code returned an invalid position of -1 instead.\n- `SpooledStringIO.seek: set_neg`: The old code left the stream in a corrupt state, with a negative tell and empty reads after a backward SEEK_CUR; the new code rejects negative positions without\n\n**Not verified by any test:** `SpooledBytesIO.write`, `SpooledStringIO.write`, `SpooledStringIO.seek`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.3003,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "SpooledBytesIO.write(s=b'I am equal!')",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "returns",
+     "11"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 247,
+    "by": "replay",
+    "variant": false,
+    "differing": 178,
+    "examples": [
+     [
+      "SpooledBytesIO.write(s=b'I am equal!')",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "11"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledBytesIO.write(s=b'Armado en los EE, UU. para S. P. Richards co.,')",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "46"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledBytesIO.write(s=b'I am a!')",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "7"
+      ],
+      "iter[]",
+      "iter[]"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The io write protocol (e.g. BytesIO.write) returns the number of bytes written, and the new code returns `self.buffer.write(view)`, which gives the correct counts such as 11 for b'I am equal!'."
+    },
+    "function": "SpooledBytesIO.write",
+    "path": "boltons/ioutils.py",
+    "line": 302
+   },
+   {
+    "call": "SpooledStringIO.write(s='I am equal!')",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "returns",
+     "11"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 308,
+    "by": "replay",
+    "variant": false,
+    "differing": 239,
+    "examples": [
+     [
+      "SpooledStringIO.write(s='I am equal!')",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "11"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledStringIO.write(s='\u2014\u2014\u2014')",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "3"
+      ],
+      "iter[]",
+      "iter[]"
+     ],
+     [
+      "SpooledStringIO.write(s=\"Remember kids, always use an emdash: '\u2014'\")",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "40"
+      ],
+      "iter[]",
+      "iter[]"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Returning `len(s)` brings SpooledStringIO.write in line with TextIOBase.write, which returns the number of characters written (3 for '\u2014\u2014\u2014'); the stored data is unchanged."
+    },
+    "function": "SpooledStringIO.write",
+    "path": "boltons/ioutils.py",
+    "line": 402
+   },
+   {
+    "call": "SpooledStringIO.seek(pos=0, mode=0, with pos=-1)",
+    "before": [
+     "returns",
+     "-1"
+    ],
+    "after": [
+     "raises",
+     "ValueError: negative seek position"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledStringIO::test_truthy` (one argument changed to an edge case)",
+    "tried": 15,
+    "by": "replay",
+    "variant": true,
+    "differing": 1,
+    "examples": [
+     [
+      "SpooledStringIO.seek(pos=0, mode=0, with pos=-1)",
+      [
+       "returns",
+       "-1"
+      ],
+      [
+       "raises",
+       "ValueError: negative seek position"
+      ],
+      "iter[]",
+      "iter[]"
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Standard io.StringIO.seek(-1) raises `ValueError: negative seek position`; the old code returned an invalid position of -1 instead."
+    },
+    "function": "SpooledStringIO.seek",
+    "path": "boltons/ioutils.py",
+    "line": 435
+   },
+   {
+    "call": "SpooledStringIO.seek: set_neg",
+    "before": [
+     "returns",
+     "tuple['ok', -1]"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'ValueError', 'negative seek position']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from boltons.ioutils import SpooledStringIO\nimport os\n\n\ndef make(text=\"h\u00e9llo w\u00f6rld \u00f1\"):\n    f = SpooledStringIO()\n    f.write(text)\n    f.seek(0)\n    return f\n\n\ndef catch(fn):\n    try:\n        return (\"ok\", fn())\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef c_set_neg():\n    f = make()\n    return catch(lambda: f.seek(-1))\n\n\ndef c_set_neg_state():\n    f = make()\n    f.seek(3)\n    r = catch(lambda: f.seek(-2))\n    return (r, f.tell(), f.read())\n\n\ndef c_cur_forward():\n    f = make()\n    f.seek(2)\n    r = f.seek(3, os.SEEK_CUR)\n    return (r, f.tell(), f.read())\n\n\ndef c_cur_backward():\n    f = make()\n    f.seek(6)\n    r = f.seek(-3, os.SEEK_CUR)\n    return (r, f.tell(), f.read())\n\n\ndef c_cur_backward_to_zero():\n    f = make()\n    f.seek(4)\n    r = f.seek(-4, os.SEEK_CUR)\n    return (r, f.tell(), f.read())\n\n\ndef c_cur_before_zero():\n    f = make()\n    f.seek(2)\n    r = catch(lambda: f.seek(-5, os.SEEK_CUR))\n    return (r, f.tell(), f.read())\n\n\ndef c_cur_zero():\n    f = make()\n    f.seek(5)\n    r = f.seek(0, os.SEEK_CUR)\n    return (r, f.read())\n\n\ndef c_cur_backward_multibyte():\n    f = make(\"\u65e5\u672c\u8a9e\u30c6\u30ad\u30b9\u30c8\")\n    f.seek(5)\n    r = f.seek(-2, os.SEEK_CUR)\n    return (r, f.read(2), f.tell())\n\n\ndef c_cur_after_read():\n    f = make()\n    f.read(4)\n    r = f.seek(-2, os.SEEK_CUR)\n    return (r, f.read())\n\n\ndef c_end():\n    f = make()\n    r = f.seek(2, os.SEEK_END)\n    return (r, f.tell())\n\n\ndef c_bad_mode():\n    f = make()\n    return catch(lambda: f.seek(0, 5))\n\n\ndef c_closed():\n    f = make()\n    f.close()\n    return catch(lambda: f.seek(0))\n\n\ndef c_empty_cur():\n    f = SpooledStringIO()\n    return (catch(lambda: f.seek(-1, os.SEEK_CUR)), catch(lambda: f.seek(0, os.SEEK_CUR)))\n\n\ndef c_cur_forward_then_back():\n    f = make()\n    f.seek(1)\n    a = f.seek(4, os.SEEK_CUR)\n    b = f.seek(-2, os.SEEK_CUR)\n    return (a, b, f.read())\n\n\nCASES = [\n    (\"set_neg\", c_set_neg),\n    (\"set_neg_state\", c_set_neg_state),\n    (\"cur_forward\", c_cur_forward),\n    (\"cur_backward\", c_cur_backward),\n    (\"cur_backward_to_zero\", c_cur_backward_to_zero),\n    (\"cur_before_zero\", c_cur_before_zero),\n    (\"cur_zero\", c_cur_zero),\n    (\"cur_backward_multibyte\", c_cur_backward_multibyte),\n    (\"cur_after_read\", c_cur_after_read),\n    (\"end\", c_end),\n    (\"bad_mode\", c_bad_mode),\n    (\"closed\", c_closed),\n    (\"empty_cur\", c_empty_cur),\n    (\"cur_forward_then_back\", c_cur_forward_then_back),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "SpooledStringIO.seek: set_neg",
+      [
+       "returns",
+       "tuple['ok', -1]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'negative seek position']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SpooledStringIO.seek: set_neg_state",
+      [
+       "returns",
+       "tuple[tuple['ok', -2], -2, '']"
+      ],
+      [
+       "returns",
+       "tuple[tuple['err', 'ValueError', 'negative seek position'], 3, 'lo w\u00f6rld \u00f1']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SpooledStringIO.seek: cur_backward",
+      [
+       "returns",
+       "tuple[3, 3, '']"
+      ],
+      [
+       "returns",
+       "tuple[3, 3, 'lo w\u00f6rld \u00f1']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old code left the stream in a corrupt state, with a negative tell and empty reads after a backward SEEK_CUR; the new code rejects negative positions without changing state and correctly re-traverses from the start, so reading at position 3 returns 'lo w\u00f6rld \u00f1'."
+    },
+    "function": "SpooledStringIO.seek",
+    "path": "boltons/ioutils.py",
+    "line": 435
+   }
+  ],
+  "seconds": 84.2,
+  "log": "from\nwitness: replay: SpooledBytesIO.write: 22 recorded calls\nwitness: replay: SpooledStringIO.write: 18 recorded calls\nwitness: replay: SpooledStringIO.seek: 36 recorded calls\nwitness: explore: SpooledStringIO.seek: 14 inputs, 9 differ\nwitness: prosecuted SpooledBytesIO.write: intended, probe differs (The new version returns 11, which is the byte count BytesIO.write gives under the io protocol. Old and new store identical data (getvalue()==b'I am equal!'), and str input still raises TypeError on bo)\nwitness: prosecuted SpooledStringIO.write: intended, probe differs (The probe shows that the new SpooledStringIO.write returns the character count, which matches io.StringIO().write: (11, 11) for 'I am equal!' and (3, 3) for '\u2014\u2014\u2014'; the stored data and tell() are uncha)\nwitness: prosecuted SpooledStringIO.seek: intended, probe differs (The probe shows the old seek(-1) put the file at tell()==-1 and read() returned '' (invalid state), while io.StringIO.seek(-1) raises ValueError; the new version matches the stdlib file contract.)\nwitness: judged SpooledBytesIO.write: intended (The io write protocol (e.g. BytesIO.write) returns the number of bytes written, and the new code returns `self.buffer.write(view)`, which gives the correct counts such as 11 for b'I am equal!'.)\nwitness: judged SpooledStringIO.write: intended (Returning `len(s)` brings SpooledStringIO.write in line with TextIOBase.write, which returns the number of characters written (3 for '\u2014\u2014\u2014'); the stored data is unchanged.)\nwitness: judged SpooledStringIO.seek: intended (Standard io.StringIO.seek(-1) raises `ValueError: negative seek position`; the old code returned an invalid position of -1 instead.)\nwitness: judged SpooledStringIO.seek: intended (The old code left the stream in a corrupt state, with a negative tell and empty reads after a backward SEEK_CUR; the new code rejects negative positions without changing state and correctly re-traverses from the start, so reading at position 3 returns 'lo w\u00f6rld \u00f1'.)\n"
+ }
+}

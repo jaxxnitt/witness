@@ -330,6 +330,10 @@ def comment_for(ctx, d):
         "" if d["tried"] == 1 else "s")
     if d.get("by") == "replay":
         body = body.replace("taken from the code", "recorded from this project's own tests")
+    j = d.get("judge") or {}
+    if j.get("verdict") == "unsure":
+        # the AI check ran its probes and could not call it a bug: a fact to know, not an alarm
+        body = "\U0001f7e1" + body[1:] + "\n\nWitness's AI check couldn't tell whether this is intended: %s" % j.get("why", "")
     if d.get("via"):
         body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
     key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])

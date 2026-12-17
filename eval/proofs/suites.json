@@ -2,26 +2,53 @@
  "_doc": "Bug suites the gate scores. cases: project:first-last (BugsInPy). witness: result folders under eval/proofs, later ones override earlier ones case by case. baseline: the same cases reviewed by the best model alone. seen: true once Witness was tuned on any of its cases, so its score no longer shows how Witness does on bugs it has never met.",
  "suites": {
   "fresh-1": {
-   "cases": ["boltons:1-6", "dateutil:1-1", "packaging:1-6", "pygments:1-2", "tomlkit:1-6", "toolz:1-1"],
-   "witness": ["r9-fresh"],
+   "cases": [
+    "boltons:1-6",
+    "dateutil:1-1",
+    "packaging:1-6",
+    "pygments:1-2",
+    "tomlkit:1-6",
+    "toolz:1-1"
+   ],
+   "witness": [
+    "fresh-r19"
+   ],
    "baseline": "fresh-baseline-opus-high",
    "seen": true
   },
   "heldout-1": {
-   "cases": ["youtube-dl:1-20", "tqdm:1-9", "PySnooper:1-3"],
-   "witness": ["r9-heldout", "r10-try"],
+   "cases": [
+    "youtube-dl:1-20",
+    "tqdm:1-9",
+    "PySnooper:1-3"
+   ],
+   "witness": [
+    "r9-heldout",
+    "r10-try"
+   ],
    "baseline": "runs-baseline-opus-high",
    "seen": true
   },
   "unseen-1": {
-   "cases": ["thefuck:1-14", "httpie:1-5", "cookiecutter:1-4"],
-   "witness": ["u1-witness"],
+   "cases": [
+    "thefuck:1-14",
+    "httpie:1-5",
+    "cookiecutter:1-4"
+   ],
+   "witness": [
+    "u1-witness"
+   ],
    "baseline": "u1-baseline-opus-high",
    "seen": true
   },
   "unseen-2": {
-   "cases": ["thefuck:15-32", "youtube-dl:21-30"],
-   "witness": ["u2-witness"],
+   "cases": [
+    "thefuck:15-32",
+    "youtube-dl:21-30"
+   ],
+   "witness": [
+    "u2-r17"
+   ],
    "baseline": "u2-baseline-opus-high",
    "seen": true
   }
