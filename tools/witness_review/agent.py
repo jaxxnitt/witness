@@ -265,7 +265,7 @@ def _cross(root, g, base, changed, changed_files):
         base_src = {p: t for p, t in ((p, C._show(root, "%s:%s" % (base, p))) for p in files) if t}
         sub_base = C.build(root, sources=base_src)
         before = K.extract(root, sub_base, all_files=list(g.files), sources=base_src)
-    except Exception:
+    except Exception:  # noqa: BLE001 - the base map is optional: without it the brief just has fewer facts
         return out
     if not (now["provides"] or now["consumes"] or before["provides"]):
         return out  # the change touches no contract: skip the whole-repository scan
@@ -348,7 +348,7 @@ def hook(stdin):
         return None
     try:
         text, _facts = brief(root)
-    except Exception as e:  # never stop the agent because Witness failed
+    except Exception as e:  # noqa: BLE001 - never stop the agent because Witness failed; the error is printed
         print("witness agent-check: %s" % e, file=sys.stderr)
         return None
     if not text:

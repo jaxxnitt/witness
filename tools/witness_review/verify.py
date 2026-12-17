@@ -167,7 +167,7 @@ def enclosing(spans, line):
 def _src(node, n=60):
     try:
         t = ast.unparse(node)
-    except Exception:
+    except (ValueError, TypeError, AttributeError, RecursionError):
         return "…"
     t = re.sub(r"\s+", " ", t)
     return t if len(t) <= n else t[: n - 1] + "…"
@@ -303,7 +303,7 @@ def plant(path, source):
                     break
             try:
                 mutated = ast.unparse(ast.fix_missing_locations(fresh))
-            except Exception:
+            except (ValueError, TypeError, AttributeError, RecursionError):
                 continue
             fn = enclosing(spans, line)
             says, fix = explain(node, parents, fn[2] if fn else None, desc, new_src)

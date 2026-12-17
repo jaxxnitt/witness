@@ -373,7 +373,7 @@ def _named(ctx, t):
     for src in (head, base):
         try:
             vals += [v for v in D._named_values(D._dedent(src)) if isinstance(v, (str, int, float)) or v is None]
-        except Exception:
+        except Exception:  # noqa: BLE001 - extra seed values are optional; replay works without them
             pass
     return list(dict.fromkeys(vals))[:12]
 

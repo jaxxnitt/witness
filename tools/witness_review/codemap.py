@@ -195,7 +195,7 @@ def load_scan_cache(root):
         got = pickle.loads(data)
         if isinstance(got, dict):
             _SCAN_CACHE.update(got)
-    except Exception:  # missing, from another version, or damaged: rebuild it
+    except Exception:  # noqa: BLE001 - a cache that won't load is rebuilt
         pass
 
 
@@ -1063,7 +1063,7 @@ def attach_findings(g, base):
     """Witness review findings on the changed code, placed on the function (or file) they are in."""
     try:
         from . import __main__ as M
-    except Exception:
+    except ImportError:
         return 0
     import contextlib
     import io
@@ -1074,7 +1074,7 @@ def attach_findings(g, base):
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
             r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", out, "--fail-on", "none",
                         "--no-run"])  # the static findings only: the behaviour check is the caller's job
-    except (SystemExit, Exception):
+    except (SystemExit, Exception):  # noqa: BLE001 - findings are an extra on the map; the map is still drawn without them
         return 0
     if not r:
         return 0
@@ -1148,7 +1148,7 @@ def make(root, base=None, review_mode=True, findings=True, embed=True, design=Tr
         from . import design as DZ
         try:
             des = DZ.analyze(g)
-        except Exception as ex:  # the map still works without the design view
+        except Exception as ex:  # noqa: BLE001 - the design view is optional and the error is printed
             print("design view skipped: %s" % ex, file=sys.stderr)
     if review_mode:
         b = base or pick_base(root)

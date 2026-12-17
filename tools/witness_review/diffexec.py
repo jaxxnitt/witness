@@ -83,7 +83,7 @@ def _module(path):
 def _literal(node):
     try:
         return ast.literal_eval(node)
-    except Exception:
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
         return _NO
 
 

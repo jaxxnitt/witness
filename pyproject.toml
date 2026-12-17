@@ -28,3 +28,12 @@ packages = ["witness_review"]
 
 [tool.setuptools.package-data]
 witness_review = ["*.html"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 160
+extend-exclude = ["eval", "demo", "examples", "intellij", "vscode", "src"]
+
+[tool.ruff.lint]
+# pyflakes (unused names, undefined names), pycodestyle errors, and catch-alls (the same line Witness's D-E1 draws)
+select = ["F", "E9", "BLE"]

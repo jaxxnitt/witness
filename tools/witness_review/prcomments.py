@@ -98,7 +98,7 @@ def _behaviour_change(g, root, base, n):
     blines, hlines = before.splitlines(), C._lines(root, n["path"])
     try:
         was = DZ.function_facts(info["lang"], blines, f, [], [])
-    except Exception:
+    except Exception:  # noqa: BLE001 - the old version's facts are optional context for one comment
         return []
     out = []
     def thrown(d, lines):
@@ -190,7 +190,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
     try:
         from . import design as DZ
         routes = DZ.analyze(g)["entries"]["routes"]  # also adds `does` (role, throws, returns) to functions
-    except Exception:
+    except Exception:  # noqa: BLE001 - routes are optional context; comments are still posted without them
         pass
     rv = C.review(g, base)
     if not rv["changedFns"]:

@@ -46,7 +46,7 @@ def parser_for(lang):
             try:
                 p = pack.get_parser(name)
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - parser loading differs by tree-sitter version; the first error is kept and raised later
                 err = err or e
     except ImportError:
         p = None

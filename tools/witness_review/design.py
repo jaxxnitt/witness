@@ -622,7 +622,7 @@ def packages(root, dirs):
             try:
                 pj = json.load(open(os.path.join(base, "package.json")))
                 got += list((pj.get("dependencies") or {}).keys())
-            except Exception:
+            except (OSError, ValueError):
                 pass
         if "requirements.txt" in names:
             t = C.read_text(os.path.join(base, "requirements.txt")) or ""
@@ -683,7 +683,7 @@ def _git_churn(root):
     try:
         out = subprocess.run(["git", "-C", root, "log", "-n", "3000", "--relative", "--format=--%ct", "--name-only"],
                              capture_output=True, text=True, timeout=30).stdout
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return {}, 0
     churn, ts, n = {}, 0, 0
     for ln in out.splitlines():
@@ -751,7 +751,7 @@ def analyze(g, contracts_manifest=None):
         try:
             from . import contracts as K
             contracts_manifest = K.extract(root, g)
-        except Exception:
+        except Exception:  # noqa: BLE001 - contracts are optional facts for the design view
             contracts_manifest = {"provides": [], "consumes": []}
     for r in contracts_manifest.get("provides", []):
         label = ("%s %s" % (r.get("method") or "", r.get("raw") or r.get("path") or "")).strip() if r["kind"] == "http" \
@@ -770,7 +770,7 @@ def analyze(g, contracts_manifest=None):
         return g.fn_ids.get((path, best["qual"])) if best else None
 
     # per file
-    files, fn_io, churn_cnt = {}, {}, None
+    files, fn_io = {}, {}
     churn, ncommits = _git_churn(root)
     route_files = defaultdict(int)
     for r in routes:
@@ -1250,7 +1250,7 @@ def describe_functions(g, files_info, routes):
                 continue
             try:
                 d = function_facts(lang, lines, f, by_file[path].get(nid, []), pre.get(f["qual"].rsplit(".", 1)[0], []))
-            except Exception:
+            except Exception:  # noqa: BLE001 - one function's facts failing must not drop the rest of the view
                 d = {}
             if d:
                 g.nodes[nid]["does"] = d

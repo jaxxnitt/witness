@@ -157,7 +157,6 @@ def line_detectors(fc, out, moved=frozenset()):
     path, lang, test = fc.path, fc.lang, fc.is_test
     prose = bool(PROSE.search(path))  # docs describe risky code; they don't run it
     cli = bool(re.search(r"__main__|argparse|click\.command|package main|fn main\(|cli|bin/|scripts?/", (fc.head or "") + path))
-    removed_text = "\n".join(t for _, t in fc.removed)
     added_text = "\n".join(t for _, t in fc.added)
     for ln, t in fc.added:
         s = t.strip()
@@ -574,7 +573,7 @@ def registry_check(eco, name, timeout=4):
         if e.code in (404, 410):
             return False, "not found on %s" % eco
         return None, "registry returned %d" % e.code
-    except Exception as e:  # offline, DNS, timeout
+    except Exception as e:  # noqa: BLE001 - offline, DNS or timeout: the registry check reports it could not run
         return None, "could not reach %s (%s)" % (eco, type(e).__name__)
 
 
