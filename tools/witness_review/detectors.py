@@ -332,7 +332,8 @@ def catch_findings(f, b, path, out):
         broad = all(BROAD_CATCH.match(t.strip()) for t in c["types"].split("|"))
         where = code(f.display, 40)
         if c["empty"] and explained(f, c["line"]):
-            out.append(finding("D-E1", "low", path, c["line"],
+            # a comment is cheap for an agent to write: it earns "not blocking", not "barely shown"
+            out.append(finding("D-E1", "medium", path, c["line"],
                                "New error handler in %s ignores %s on purpose, says its comment. Is that still right for "
                                "every error it can catch?" % (where, c["types"])))
         elif c["empty"]:

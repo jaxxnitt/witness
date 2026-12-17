@@ -26,7 +26,7 @@ function of the same name is not a caller.
 
 | Repository | Commit | Finding | Label |
 |---|---|---|---|
-| nestjs/nest | e7cd2e76af | low D-E1 "ignores any error on purpose, says its comment. Is that still right for every error it can catch?" | Fair question, not a bug |
+| nestjs/nest | e7cd2e76af | medium D-E1 "ignores any error on purpose, says its comment. Is that still right for every error it can catch?" (medium since round 3: a comment is cheap for an agent to write) | Fair question, not a bug |
 | gin-gonic/gin | e8f24969d5 | low D-T1 "renamed ... and its body changed slightly. Was what it expects changed on purpose?" | Fair question: it was, the commit adds QUERY to `Any` |
 
 The fixes were made on these same commits, so this second run is not an unbiased measure of false alarms on new
