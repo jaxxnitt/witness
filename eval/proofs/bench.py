@@ -154,6 +154,38 @@ def scrub(text, work):
     return text.replace(getpass.getuser(), "<user>")
 
 
+def parallel(a, runs):
+    """Split the cases over a.jobs worker processes. Each worker has its own clone of every project (a local clone
+    of the shared one, so no network), because a case checks out commits and edits files in its repo."""
+    todo = []
+    for spec in a.cases:
+        proj, rng = spec.split(":")
+        lo, hi = map(int, rng.split("-"))
+        todo += [(proj, n) for n in range(lo, hi + 1)
+                 if not os.path.exists(os.path.join(runs, "%s-%d.json" % (proj, n)))]
+    for proj in {p for p, _ in todo}:
+        shared = os.path.join(a.work, proj)
+        if not os.path.isdir(shared):
+            url = info(os.path.join(a.bugsinpy, "projects", proj, "project.info"))["github_url"]
+            sh(["git", "clone", "-q", url, shared])
+    jobs = min(a.jobs, len(todo))
+    procs = []
+    for i in range(jobs):
+        mine = todo[i::jobs]
+        if not mine:
+            continue
+        wdir = os.path.join(a.work, "w%d" % i)
+        os.makedirs(wdir, exist_ok=True)
+        for proj in {p for p, _ in mine}:
+            if not os.path.isdir(os.path.join(wdir, proj)):
+                sh(["git", "clone", "-q", os.path.join(a.work, proj), os.path.join(wdir, proj)])
+        cmd = [sys.executable, os.path.abspath(__file__), "--bugsinpy", a.bugsinpy, "--work", wdir,
+               "--cases"] + ["%s:%d-%d" % (p, n, n) for p, n in mine] + ["--out", os.path.basename(runs)] + \
+              (["--ai"] if a.ai else []) + (["--judge"] if a.judge else [])
+        procs.append(subprocess.Popen(cmd))
+    return max([p.wait() for p in procs] or [0])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bugsinpy", required=True)
@@ -162,9 +194,12 @@ def main():
     ap.add_argument("--ai", action="store_true")
     ap.add_argument("--judge", action="store_true", help="judge behaviour changes found by running code")
     ap.add_argument("--out", help="folder name under eval/proofs (default runs or runs-ai)")
+    ap.add_argument("--jobs", type=int, default=1, help="review this many cases at once, each in its own clone")
     a = ap.parse_args()
     runs = os.path.join(HERE, a.out or "runs" + ("-ai" if a.ai else ""))
     os.makedirs(runs, exist_ok=True)
+    if a.jobs > 1:
+        return parallel(a, runs)
     for spec in a.cases:
         proj, rng = spec.split(":")
         lo, hi = map(int, rng.split("-"))

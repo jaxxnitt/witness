@@ -161,7 +161,7 @@ def run(a):
     shutil.copytree(os.path.join(HERE, "..", "..", "tools"), os.path.join(frozen, "tools"))
     env = dict(os.environ, WITNESS_TOOLS=os.path.join(frozen, "tools"))
     cmd = [sys.executable, os.path.join(HERE, "bench.py"), "--bugsinpy", a.bugsinpy, "--work", a.work,
-           "--cases"] + (a.only or suite["cases"]) + ["--judge", "--out", a.out]
+           "--cases"] + (a.only or suite["cases"]) + ["--judge", "--out", a.out, "--jobs", str(a.jobs)]
     print("gate: frozen code in %s" % frozen, file=sys.stderr)
     return subprocess.call(cmd, env=env)
 
@@ -257,6 +257,7 @@ def main():
     r.add_argument("suite")
     r.add_argument("--out", required=True)
     r.add_argument("--only", nargs="+", help="project:first-last, a subset of the suite's cases")
+    r.add_argument("--jobs", type=int, default=4, help="cases reviewed at once (each in its own clone)")
     r.add_argument("--bugsinpy", default=os.environ.get("BUGSINPY", ""))
     r.add_argument("--work", default=os.environ.get("WITNESS_WORK", ""))
     x = sub.add_parser("accept")
