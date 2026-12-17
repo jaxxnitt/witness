@@ -447,6 +447,8 @@ def main(argv):
         from . import judge as J
         J.judge_all(ctx, diffs)
         J.prosecute(ctx, diffs)  # leads from a model reviewing the diff alone, proven by running code or dropped
+        for l in ctx.get("leads") or []:
+            print("witness: lead on %s: %s" % (l["function"], l["issue"][:200]), file=sys.stderr)
         J.refute(ctx, diffs)  # a finding is posted as a bug only if experiments fail to disprove it
         for d in diffs:
             print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),

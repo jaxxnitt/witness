@@ -40,6 +40,15 @@ _YTDL19 = ("youtube-dl's fix expands environment variables before %-formatting, 
            "(e.g. /data/100%done) crashes prepare_filename with TypeError; worked before. Still crashes on youtube-dl "
            "master 41b856099 (2026-11-28).")
 AUDITED.update({
+    ("httpie-1", "get_filename_max_length"):
+        "httpie's fix calls os.pathconf, which Windows lacks, and catches only OSError, so downloads that pick a filename "
+        "raise AttributeError there. Upstream later added `hasattr(os, 'pathconf')`.",
+    ("thefuck-11", "get_new_command"):
+        "thefuck's fix pops the token after -u unconditionally, so `git push -u` raises IndexError. Upstream later added "
+        "'In case of `git push -u` we don't have next argument' (master c7e7e1d).",
+    ("thefuck-3", "Fish.info"):
+        "thefuck's fix takes split()[-1] of `fish --version`, so empty stdout raises IndexError where the old code returned "
+        "'Fish Shell '. Upstream later wrapped the version lookup in try/except (master c7e7e1d, Generic.info).",
     ("tqdm-9", "tqdm.__len__"): _TQDM9,
     ("youtube-dl-19", "YoutubeDL.prepare_filename"): _YTDL19,
     ("youtube-dl-7", "js_to_json"): _YTDL7,

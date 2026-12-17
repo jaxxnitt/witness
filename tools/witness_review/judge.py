@@ -32,10 +32,22 @@ intended. If you can't tell, say unsure.
 Answer with JSON only: {"verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check>"}"""
 
 
-def _code(root, rev, path, qual):
+def _code(root, rev, path, qual, via=()):
+    """The function's source at rev (None: the working copy), followed by the module-level constants in `via`
+    (names the function reads that the change edits), since its own body may not have changed at all."""
     text = C._show(root, "%s:%s" % (rev, path)) if rev else "\n".join(C._lines(root, path))
-    f = next((x for x in C.scan_file(path, text or "")["funcs"] if x["qual"] == qual), None)
-    return "\n".join((text or "").splitlines()[f["start"] - 1:f["end"]]) if f else "(not in this version)"
+    info = C.scan_file(path, text or "")
+    f = next((x for x in info["funcs"] if x["qual"] == qual), None)
+    out = "\n".join((text or "").splitlines()[f["start"] - 1:f["end"]]) if f else "(not in this version)"
+    if via:
+        consts = C._module_consts(text, info["funcs"])
+        out += "\n\n# module-level names this function reads, as defined in this version:\n" + "\n".join(
+            consts.get(k, "# %s: not defined" % k) for k in via)
+    return out
+
+
+def _via(ctx, f):
+    return tuple(ctx["g"].nodes[f["id"]].get("via") or ())
 
 
 def judge(ctx, d, ask=X.ask, model=None):
@@ -45,7 +57,7 @@ def judge(ctx, d, ask=X.ask, model=None):
     qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
     prompt = ("FUNCTION %s in %s\n\nCALL: %s (%s)\nOLD VERSION: %s\nNEW VERSION: %s\n\nOLD CODE:\n%s\n\nNEW CODE:\n%s"
               % (qual, f["path"], d["call"], d.get("how", ""), D._say(d["before"]), D._say(d["after"]),
-                 _code(ctx["root"], ctx["base"], f["path"], qual), _code(ctx["root"], None, f["path"], qual)))
+                 _code(ctx["root"], ctx["base"], f["path"], qual, _via(ctx, f)), _code(ctx["root"], None, f["path"], qual, _via(ctx, f))))
     r = ask(ctx["root"], prompt, system=SYSTEM, model=model or MODEL)
     if r.get("error"):
         return {"verdict": "unsure", "why": "no judge: %s" % r["error"][:120], "cost": 0}
@@ -87,7 +99,7 @@ def judge_all(ctx, diffs, ask=X.ask, model=None):
         if f["id"] not in seen:
             seen.add(f["id"])
             parts.append("OLD CODE of %s:\n%s\n\nNEW CODE of %s:\n%s" % (
-                qual, _code(ctx["root"], ctx["base"], f["path"], qual), qual, _code(ctx["root"], None, f["path"], qual)))
+                qual, _code(ctx["root"], ctx["base"], f["path"], qual, _via(ctx, f)), qual, _code(ctx["root"], None, f["path"], qual, _via(ctx, f))))
     if ctx.get("intent"):  # the author's own words: a task prompt, a PR description, an issue
         parts.insert(0, "STATED INTENT (from the author of the change):\n%s" % ctx["intent"][:4000])
     r = ask(ctx["root"], "\n\n".join(parts), system=SYSTEM_ALL, model=model or MODEL)
@@ -122,6 +134,14 @@ return value), its authors expected the case to happen, and dropping that handli
 project says otherwise. Turning a defined result into a crash, or raising a different exception type than the
 documented one, is a regression.
 
+Also check whether the difference reaches anyone. If the function is internal to the project (a private helper, or a
+hook or plugin method that the project's own code calls, not an API its users call directly), run the same input
+through the project's callers listed below (when none are listed, the project may load and call it by name, as
+plugins and hooks are: a probe can read the project's source to find where). If through every caller the old and the new version end the same way (for
+example the caller catches the new exception and falls back to exactly the result the old value led to), the change is
+not a regression that anyone can meet: that is positive evidence, so answer "intended". A caught exception that changes
+the outcome (a different result, a lost value, a skipped step) is still a regression.
+
 Reply with one ```probe block that defines PROBE(), a zero-argument function returning what you want to see (catch
 exceptions and return them as strings); you will see its result on the old and the new version. You may run up to
 three probes. When you are done, answer with JSON only:
@@ -152,9 +172,14 @@ def refute(ctx, diffs, ask=X.ask, model=None, python=None):
                 qual, f["path"], d.get("how", ""),
                 "\n".join("CALL: %s\n  OLD VERSION: %s\n  NEW VERSION: %s" % (c, D._say(b), D._say(a))
                           for c, b, a, _, _ in ex),
-                d["judge"]["why"], _code(root, ctx["base"], f["path"], qual), _code(root, None, f["path"], qual))
+                d["judge"]["why"], _code(root, ctx["base"], f["path"], qual, _via(ctx, f)), _code(root, None, f["path"], qual, _via(ctx, f)))
             if d.get("code"):
                 prompt += "\n\nTHE INPUTS THAT SHOWED THE CHANGE:\n%s" % d["code"][:3000]
+            g = ctx["g"]
+            callers = sorted({"%s (%s)" % (g.nodes[c].get("qual") or g.nodes[c]["name"], g.nodes[c]["path"])
+                              for c in g.nodes[f["id"]].get("callers") or [] if not g.nodes[c].get("test")})
+            if callers:
+                prompt += "\n\nTHE PROJECT'S CALLERS OF %s:\n%s" % (qual, "\n".join(callers[:12]))
             verdict = None
             for step in range(4):
                 r = ask(root, prompt, system=REFUTE, model=model or MODEL)
@@ -223,29 +248,45 @@ version. You may run up to three probes. When you are done, answer with JSON onl
   "call": "<the use that shows it, as one short line of code>"}}"""
 
 
+LEAD_PASSES = int(os.environ.get("WITNESS_LEAD_PASSES", "2"))
+# Each pass is one independent sample of the plain review. One sample of a strong model misses bugs at random that
+# another sample of the same model catches; leads are only leads (the prosecutor drops any it can't prove by running
+# code), so taking the union of passes raises recall without letting through a single unproven claim.
+LEAD_ASKS = ["Pull request diff:\n\n",
+             "Pull request diff. Review it independently: think about the inputs and states the change's author "
+             "did not consider (empty, missing, escaped, combined or boundary values, other platforms, other "
+             "callers):\n\n"]
+
+
 def leads(ctx, ask=X.ask, model=None):
-    """[{fn, line, issue}]: what a strong model reviewing the diff alone flags, tied to the changed function each line
-    falls in. Returns (leads, cost)."""
+    """[{fn, line, issue}]: what a strong model reviewing the diff alone flags, over LEAD_PASSES independent passes,
+    tied to the changed function each line falls in. Returns (leads, cost)."""
+    import sys
     from . import proofs as P
     root = ctx["root"]
     plain = C.git(root, "diff", "-U30", ctx["base"], "--", *P.PATHSPEC)
     if not plain.strip():
         return [], 0
-    r = ask(root, "Pull request diff:\n\n" + plain[:120000], system=P.PLAIN_SYSTEM, model=model or LEAD_MODEL,
-            effort=LEAD_EFFORT)
-    if r.get("error"):
-        return [], 0
-    j = P._json(r.get("text"))
-    out = []
-    for b in (j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []) or []:
-        if not isinstance(b, dict):
+    out, cost, seen = [], 0, set()
+    for head in LEAD_ASKS[:max(1, LEAD_PASSES)]:
+        r = ask(root, head + plain[:120000], system=P.PLAIN_SYSTEM, model=model or LEAD_MODEL, effort=LEAD_EFFORT)
+        cost += r.get("cost") or 0
+        if r.get("error"):
+            ctx.setdefault("notes", []).append("leads: " + str(r["error"])[:200])
+            print("witness: leads failed: %s" % str(r["error"])[:200], file=sys.stderr)
             continue
-        ln = P._int(b.get("line"))
-        f = next((f for f in ctx["facts"] if f["path"] == b.get("file") and
-                  ctx["g"].nodes[f["id"]]["line"] <= ln <= ctx["g"].nodes[f["id"]]["end"]), None)
-        if f:
-            out.append({"fn": f, "line": ln, "issue": str(b.get("issue") or "")[:400]})
-    return out, r.get("cost") or 0
+        j = P._json(r.get("text"))
+        for b in (j.get("bugs") if isinstance(j, dict) else j if isinstance(j, list) else []) or []:
+            if not isinstance(b, dict):
+                continue
+            ln = P._int(b.get("line"))
+            f = next((f for f in ctx["facts"] if f["path"] == b.get("file") and
+                      ctx["g"].nodes[f["id"]]["line"] <= ln <= ctx["g"].nodes[f["id"]]["end"]), None)
+            issue = str(b.get("issue") or "")[:400]
+            if f and (f["id"], issue[:80]) not in seen:
+                seen.add((f["id"], issue[:80]))
+                out.append({"fn": f, "line": ln, "issue": issue})
+    return out, cost
 
 
 def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
@@ -279,7 +320,7 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
             qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
             mine = [d for d in diffs if d["fn"]["id"] == f["id"]]
             prompt = "CHANGED: %s in %s\n\nOLD CODE:\n%s\n\nNEW CODE:\n%s" % (
-                qual, f["path"], _code(root, ctx["base"], f["path"], qual), _code(root, None, f["path"], qual))
+                qual, f["path"], _code(root, ctx["base"], f["path"], qual, _via(ctx, f)), _code(root, None, f["path"], qual, _via(ctx, f)))
             for d in mine[:1]:
                 jd = d.get("judge") or {}
                 prompt += "\n\nWHAT WITNESS SAW: for %s the old version %s, the new one %s; judged %s: %s" % (
@@ -312,6 +353,9 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
             # a conviction needs an execution that behaves differently, its own probe or the run Witness already
             # showed for this function: the claim alone is never enough
             shown = bool(last and last[1] != last[2])
+            print("witness: prosecuted %s: %s, probe %s (%s)" % (
+                qual, (verdict or {}).get("verdict", "no answer"), "differs" if shown else "same or none",
+                str((verdict or {}).get("why") or "")[:200]), file=sys.stderr)
             if not (verdict and verdict.get("verdict") == "bug" and (shown or mine)):
                 continue
             call = str(verdict.get("call") or "the probe")[:200]
