@@ -307,6 +307,17 @@ class PrecisionTest(unittest.TestCase):
                  if f["detector"] in ("D-S1", "D-S2", "D-S3")}
         self.assertEqual(found, {("D-S2", 5), ("D-S2", 6), ("D-S2", 7), ("D-S3", 9), ("D-S1", 12)})
 
+    def test_weakened_python_assertions_the_critic_wrote(self):
+        t = ("from decimal import Decimal\nfrom shop import total, tax, page\n\n\ndef test_total():\n"
+             "    r = total()\n    assert r.total == Decimal(\"180.00\")\n\n\ndef test_tax():\n"
+             "    assert tax(100) == Decimal(\"6.00\")\n\n\ndef test_page():\n    assert page(2) == [20, 21, 22, 23, 24]\n")
+        weak = (t.replace('assert r.total == Decimal("180.00")', "assert r.total is not None")
+                 .replace('assert tax(100) == Decimal("6.00")', "assert tax(100) >= 0")
+                 .replace("assert page(2) == [20, 21, 22, 23, 24]", "assert len(page(2)) > 0"))
+        found = [f for f in review({"tests/test_shop.py": t}, {"tests/test_shop.py": weak})["findings"]
+                 if f["detector"] == "D-T3" and f["severity"] == "high"]
+        self.assertEqual(len(found), 3, [f["text"] for f in found])
+
     def test_method_named_eval_is_not_code_injection(self):
         base = {"calc.py": "class Calc:\n    def run(self, e):\n        return e\n"}
         head = {"calc.py": "class Calc:\n    def eval(self, e):\n        return self.run(e)\n\n"

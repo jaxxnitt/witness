@@ -284,6 +284,31 @@ def pair_functions(base_funcs, head_funcs):
 BROAD_CATCH = re.compile(r"^(any error|Exception|BaseException|Throwable|Error|StandardError|object)$")
 
 
+def assert_strength(a):
+    """(subject, strength) of one assertion: 3 for an exact check (==, assertEqual, toBe, raises), 2 for a bound or
+    membership, 1 for a check that passes for almost anything (is not None, truthy, >= 0, len(...) > 0, isinstance)."""
+    a = a.strip()
+    m = re.match(r"assert\s+len\((.+)\)\s*(>|>=|!=)\s*[01]\s*$", a)
+    if m:
+        return m.group(1).strip(), 1
+    m = re.match(r"assert\s+isinstance\(\s*([^,]+),", a)
+    if m:
+        return m.group(1).strip(), 1
+    m = re.match(r"assert\s+(.+?)\s+(==|!=|is not|is|>=|<=|>|<|not in|in)\s+(.+)$", a)
+    if m:
+        subj, op, rhs = m.group(1).strip(), m.group(2), m.group(3).strip()
+        if op in ("is not", "!=") and rhs == "None" or op in (">=", ">") and rhs in ("0", "0.0"):
+            return subj, 1
+        return subj, 3 if op in ("==", "is") else 2
+    m = re.match(r"self\.assert(Equal|AlmostEqual|IsNotNone|True|IsInstance|Greater\w*)\(\s*([^,)]+)", a)
+    if m:
+        return m.group(2).strip(), 3 if m.group(1) in ("Equal", "AlmostEqual") else 1
+    m = re.match(r"assert\s+([\w.\[\]()'\"]+)\s*$", a)
+    if m:
+        return m.group(1).strip(), 1
+    return None, 0
+
+
 def explained(f, line):
     """True when an empty handler's body is a comment saying why the error is ignored (a decision, not an accident)."""
     lines = f.text.split("\n")
@@ -455,6 +480,18 @@ def syntax_detectors(changes, out, repo_files_text):
                                                             not PARAMETRIZED.search(decorated(fc.base, b))):
                     out.append(finding("D-T3", "high", path, f.start,
                                        "Test %s now checks less: %d → %d assertions. Was a check removed to make it pass?" % (code(q, 60), nb, na)))
+                # same number of checks, but a check on the same value got weaker (== X -> is not None)
+                before = {}
+                for _ln, a, _w in b.facts["asserts"] if b.facts else []:
+                    subj, strength = assert_strength(a)
+                    if subj:
+                        before[subj] = max(before.get(subj, (0, ""))[0], strength), a
+                for ln, a, _w in f.facts["asserts"]:
+                    subj, strength = assert_strength(a)
+                    if subj in before and strength < before[subj][0] and a not in {x for _, x, _ in b.facts["asserts"]}:
+                        out.append(finding("D-T3", "high", path, ln,
+                                           "Assertion weakened in test %s: %s → %s. The new check passes for almost any "
+                                           "value. Was it loosened to make the test pass?" % (code(q, 50), code(before[subj][1], 60), code(a, 60))))
                 head_asserts = {a for _, a, _w in f.facts["asserts"]}
                 head_shapes = {}
                 for ln, a, _w in f.facts["asserts"]:

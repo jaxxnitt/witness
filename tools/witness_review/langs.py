@@ -131,7 +131,8 @@ ASSERT_CALL = re.compile(
 # loose assertions: they pass for almost any value
 LOOSE_ASSERT = re.compile(
     r"\b(assertNotNull|assertIsNotNone|toBeTruthy|toBeDefined|not\.toBeNull|assert\s+True\b|assertTrue\(\s*true\s*\)|"
-    r"expect\(\s*true\s*\)|toBeGreaterThanOrEqual\(\s*0\s*\)|assert\s+\w+\s+is\s+not\s+None|assert_ok|isNotNull\(\))"
+    r"expect\(\s*true\s*\)|toBeGreaterThanOrEqual\(\s*0\s*\)|assert\s+[\w.\[\]()'\"]+\s+is\s+not\s+None\s*$|assert_ok|isNotNull\(\)|"
+    r"assert\s+[\w.\[\]()'\"]+\s*>=\s*0\s*$|assert\s+len\(.+\)\s*(>\s*0|>=\s*1|!=\s*0)\s*$|assert\s+isinstance\()"
 )
 
 JS_TEST_FN = {"it", "test", "specify"}
