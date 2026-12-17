@@ -1,0 +1,178 @@
+{
+ "case": "thefuck-11",
+ "fixed": "db7dffdb44ae5c7be8de088765463fbda96197d1",
+ "truth": [
+  "thefuck/rules/git_push.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push.py",
+    "line": 11,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_new_command` (Witness ran both versions, no AI): for `get_new_command: u_origin`, the old code returns `'git push --set-upstream origin master'` and this change returns `'git push --set-upstream origin master -u origin'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/git_push.py::get_new_command::diff::f8ca9637",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command: u_origin",
+    "before": [
+     "returns",
+     "'git push --set-upstream origin master'"
+    ],
+    "after": [
+     "returns",
+     "'git push --set-upstream origin master -u origin'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.rules.git_push as gp\n        try:\n            from thefuck.types import Command as TC\n        except BaseException:\n            TC = None\n    finally:\n        builtins.open = real_open\n    return gp, TC\n\nclass _C(object):\n    def __init__(self, script, stdout='', stderr=''):\n        self.script = script\n        self.stdout = stdout\n        self.stderr = stderr\n        self.script_parts = script.split()\n    def update(self, **kw):\n        d = dict(script=self.script, stdout=self.stdout, stderr=self.stderr)\n        d.update(kw)\n        return _C(**d)\n\nSTDERR = '''fatal: The current branch master has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin master\n\n'''\n\ndef _run(script, stderr=STDERR):\n    try:\n        gp, TC = _load()\n    except BaseException as e:\n        return 'IMPORT ERR ' + repr(e)\n    c = None\n    if TC is not None:\n        try:\n            c = TC(script, '', stderr)\n        except BaseException:\n            c = None\n    if c is None:\n        c = _C(script, stderr=stderr)\n    try:\n        return gp.get_new_command(c)\n    except BaseException as e:\n        return 'ERR ' + repr(e)\n\nCASES = [\n    ('plain', lambda: _run('git push')),\n    ('quiet', lambda: _run('git push --quiet')),\n    ('u_origin', lambda: _run('git push -u origin')),\n    ('u_only', lambda: _run('git push -u')),\n    ('set_upstream_origin', lambda: _run('git push --set-upstream origin')),\n    ('set_upstream_quiet', lambda: _run('git push --set-upstream origin --quiet')),\n    ('both_flags', lambda: _run('git push --set-upstream origin -u origin')),\n    ('extra_spaces', lambda: _run('git  push   --force')),\n    ('u_then_force', lambda: _run('git push -u origin --force')),\n    ('quoted_arg', lambda: _run('git push \"my branch\"')),\n    ('branch_arg', lambda: _run('git push origin master')),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "get_new_command: u_origin",
+      [
+       "returns",
+       "'git push --set-upstream origin master'"
+      ],
+      [
+       "returns",
+       "'git push --set-upstream origin master -u origin'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: u_only",
+      [
+       "returns",
+       "\"ERR IndexError('pop index out of range')\""
+      ],
+      [
+       "returns",
+       "'git push --set-upstream origin master -u'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: set_upstream_origin",
+      [
+       "returns",
+       "'git push --set-upstream origin master'"
+      ],
+      [
+       "returns",
+       "'git push --set-upstream origin master --set-upstream origin'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately stripped '-u'/'--set-upstream' and their argument, and its comment explains why. The new code drops that, so 'git push -u origin' now yields 'git push --set-upstream origin master -u origin' and 'git push --set-upstream origin' yields a duplicated '--set-upstream origin'. T",
+     "checked": true
+    },
+    "function": "get_new_command"
+   }
+  ],
+  "seconds": 32.3,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 8 differ\nwitness: lead on get_new_command: Removing the code that strips `--set-upstream`/`-u` and its argument means a command like `git push -u origin` becomes `git push --set-upstream origin master -u origin`, which duplicates the upstream \nwitness: judged get_new_command: bug (The old code deliberately stripped '-u'/'--set-upstream' and their argument, and its comment explains why. The new code drops that, so 'git push -u origin' now yields 'git push --set-upstream origin master -u origin' and 'git push --set-upstream origin' yields a duplicated '--set-upstream origin'. T)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push.py",
+    "line": 11,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_new_command` (Witness ran both versions, no AI): for `get_new_command(Command('git push -u', '', STDERR))`, the old code returns `['returns', \"{'u_alone': 'git push --set-upstream origin master -u', 'first': 'git push --set-upstream origin master -u origin', 'second': 'git push --set-upstream origin master -u origin', 'parts_after': ['git', 'push', '-u', 'origin']}\"]` and this change returns `['returns', \"{'u_alone': 'IndexError: pop index out of range', 'first': 'git push --set-upstream origin master', 'second': 'git push --set-upstream origin master', 'parts_after': ['git', 'push']}\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/git_push.py::get_new_command::diff::8167136d",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/git_push.py",
+    "line": 11,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n\u2705 Reached by tests: `test_git_push.py`\n\n\ud83d\udd34 New error handler in `get_new_command(command)` ignores ValueError completely. Should the caller find out this failed?\n\ud83d\udd34 New error handler in `get_new_command(command)` ignores ValueError completely. Should the caller find out this failed?",
+    "key": "thefuck/rules/git_push.py::get_new_command::c0549b62",
+    "risk": 200
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command(Command('git push -u', '', STDERR))",
+    "before": [
+     "returns",
+     "['returns', \"{'u_alone': 'git push --set-upstream origin master -u', 'first': 'git push --set-upstream origin master -u origin', 'second': 'git push --set-upstream origin master -u origin', 'parts_after': ['git', 'push', '-u', 'origin']}\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"{'u_alone': 'IndexError: pop index out of range', 'first': 'git push --set-upstream origin master', 'second': 'git push --set-upstream origin master', 'parts_after': ['git', 'push']}\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real = builtins.open\n    def fake(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real(f, *a, **k)\n    builtins.open = fake\n    try:\n        from thefuck.rules.git_push import get_new_command\n        from thefuck.types import Command\n    finally:\n        builtins.open = real\n    return get_new_command, Command\n\nSTDERR = 'fatal: The current branch master has no upstream branch.\\nTo push the current branch and set the remote as upstream, use\\n\\n    git push --set-upstream origin master\\n\\n'\n\ndef _run(script):\n    def f():\n        g, C = _load()\n        c = C(script, '', STDERR)\n        try:\n            return g(c)\n        except Exception as e:\n            return repr(e)\n    return f\n\nCASES = [\n    ('plain', _run('git push')),\n    ('quiet', _run('git push --quiet')),\n    ('u_origin', _run('git push -u origin')),\n    ('u_origin_master_quiet', _run('git push -u origin master --quiet')),\n    ('set_upstream_long', _run('git push --set-upstream origin')),\n    ('set_upstream_full', _run('git push --set-upstream origin master')),\n    ('both_flags', _run('git push --set-upstream a -u b')),\n    ('u_last', _run('git push --quiet -u origin')),\n    ('u_alone_end', _run('git push -u')),\n    ('dup_u', _run('git push -u origin -u other')),\n    ('extra_spaces', _run('git  push   --force')),\n    ('quoted', _run('git push \"my remote\" -u origin')),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "get_new_command(Command('git push -u', '', STDERR))",
+      [
+       "returns",
+       "['returns', \"{'u_alone': 'git push --set-upstream origin master -u', 'first': 'git push --set-upstream origin master -u origin', 'second': 'git push --set-upstream origin master -u origin', 'parts_after': ['git', 'push', '-u', 'origin']}\"]"
+      ],
+      [
+       "returns",
+       "['returns', \"{'u_alone': 'IndexError: pop index out of range', 'first': 'git push --set-upstream origin master', 'second': 'git push --set-upstream origin master', 'parts_after': ['git', 'push']}\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: u_origin",
+      [
+       "returns",
+       "'git push --set-upstream origin master -u origin'"
+      ],
+      [
+       "returns",
+       "'git push --set-upstream origin master'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: u_origin_master_quiet",
+      [
+       "returns",
+       "'git push --set-upstream origin master -u origin master --quiet'"
+      ],
+      [
+       "returns",
+       "'git push --set-upstream origin master master --quiet'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "For `git push -u` with git's set-upstream stderr, the old version returns 'git push --set-upstream origin master -u', but the new version raises 'IndexError: pop index out of range'. The new code pops the element after `-u` without checking that one exists. Removing `-u origin` as in the u_origin ca",
+     "prosecuted": "When `-u` or `--set-upstream` is the last token (e.g. `git push -u`, which still triggers the set-upstream hint), the second `pop` raises IndexError and the rule crashes.",
+     "checked": true
+    },
+    "function": "get_new_command"
+   }
+  ],
+  "seconds": 52.4,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 12 inputs, 10 differ\nwitness: lead on get_new_command: When `-u` or `--set-upstream` is the last token (e.g. `git push -u`, which still triggers the set-upstream hint), the second `pop` raises IndexError and the rule crashes.\nwitness: lead on get_new_command: `command.script_parts` is the command's cached list, and this mutates it in place, so every other rule and later evaluation sees the corrupted token list.\nwitness: judged get_new_command: bug (For `git push -u` with git's set-upstream stderr, the old version returns 'git push --set-upstream origin master -u', but the new version raises 'IndexError: pop index out of range'. The new code pops the element after `-u` without checking that one exists. Removing `-u origin` as in the u_origin ca)\n"
+ }
+}

@@ -1,0 +1,279 @@
+{
+ "case": "httpie-5",
+ "fixed": "90af1f742230831792d74d303d1e7ce56c96d4bd",
+ "truth": [
+  "httpie/cli.py::KeyValueType.__call__",
+  "httpie/cli.py::KeyValueType.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "httpie/cli.py",
+    "line": 37,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `KeyValueType.__init__` (Witness ran both versions, no AI): for `KeyValueType.__init__: simple_colon`, the old code returns `tuple[KeyValue['Header', 'value', ':', 'Header:value'], tuple[':', '='], list['\\\\\\\\:', '\\\\\\\\=']]` and this change returns `tuple[KeyValue['Header', 'value', ':', 'Header:value'], tuple[':', '='], None]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "httpie/cli.py::KeyValueType.__init__::diff::319903be",
+    "risk": 8000
+   },
+   {
+    "path": "httpie/cli.py",
+    "line": 40,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `KeyValueType.__call__` (Witness ran both versions, no AI): for `KeyValueType('=', ':')('=a:b')`, the old code returns `['returns', \"{'=a:b': ('', 'a:b', '='), ':=1': ('', '=1', ':'), ':x': ('', 'x', ':'), 'a=b': ('a', 'b', '=')}\"]` and this change returns `['returns', '{\\'=a:b\\': (\\'=a\\', \\'b\\', \\':\\'), \\':=1\\': (\\':\\', \\'1\\', \\'=\\'), \\':x\\': \\'ArgumentTypeError: \":x\" is not a valid value\\', \\'a=b\\': (\\'a\\', \\'b\\', \\'=\\')}']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "httpie/cli.py::KeyValueType.__call__::diff::0d7a42d7",
+    "risk": 8000
+   },
+   {
+    "path": "httpie/cli.py",
+    "line": 37,
+    "side": "RIGHT",
+    "body": "**`KeyValueType.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "httpie/cli.py::KeyValueType.__init__::993cb954",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `httpie/cli.py:40` **`KeyValueType.__call__`**\n\n**Not verified by any test:** `KeyValueType.__init__`, `KeyValueType.__call__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "KeyValueType.__init__: simple_colon",
+    "before": [
+     "returns",
+     "tuple[KeyValue['Header', 'value', ':', 'Header:value'], tuple[':', '='], list['\\\\\\\\:', '\\\\\\\\=']]"
+    ],
+    "after": [
+     "returns",
+     "tuple[KeyValue['Header', 'value', ':', 'Header:value'], tuple[':', '='], None]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from httpie.cli import KeyValueType\n\n\ndef run(seps, s):\n    def f():\n        kv = KeyValueType(*seps)\n        try:\n            r = kv(s)\n        except Exception as e:\n            r = ('EXC', type(e).__name__, str(e))\n        return (r, tuple(kv.separators), getattr(kv, 'escapes', None))\n    return f\n\n\nCASES = [\n    (\"simple_colon\", run((':', '='), 'Header:value')),\n    (\"simple_equals\", run((':', '='), 'name=value')),\n    (\"sep_at_start\", run((':', '='), ':value')),\n    (\"no_separator\", run((':', '='), 'plain')),\n    (\"empty_string\", run((':', '='), '')),\n    (\"escaped_sep\", run((':', '='), 'a\\\\:b:c')),\n    (\"escaped_only\", run((':', '='), 'a\\\\:b')),\n    (\"both_seps_earliest\", run((':', '='), 'a=b:c')),\n    (\"both_seps_other_order\", run((':', '='), 'a:b=c')),\n    (\"double_equals\", run(('==', '=', ':'), 'q==v')),\n    (\"single_char_key\", run(('=',), 'k=v=w')),\n    (\"no_seps_configured\", run((), 'a=b')),\n    (\"empty_value\", run((':', '='), 'key=')),\n    (\"sep_twice_escaped_first\", run(('=',), 'a\\\\=b=c')),\n]\n",
+    "differing": 14,
+    "examples": [
+     [
+      "KeyValueType.__init__: simple_colon",
+      [
+       "returns",
+       "tuple[KeyValue['Header', 'value', ':', 'Header:value'], tuple[':', '='], list['\\\\\\\\:', '\\\\\\\\=']]"
+      ],
+      [
+       "returns",
+       "tuple[KeyValue['Header', 'value', ':', 'Header:value'], tuple[':', '='], None]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "KeyValueType.__init__: simple_equals",
+      [
+       "returns",
+       "tuple[KeyValue['name', 'value', '=', 'name=value'], tuple[':', '='], list['\\\\\\\\:', '\\\\\\\\=']]"
+      ],
+      [
+       "returns",
+       "tuple[KeyValue['name', 'value', '=', 'name=value'], tuple[':', '='], None]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "KeyValueType.__init__: sep_at_start",
+      [
+       "returns",
+       "tuple[KeyValue['', 'value', ':', ':value'], tuple[':', '='], list['\\\\\\\\:', '\\\\\\\\=']]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['EXC', 'ArgumentTypeError', '\":value\" is not a valid value'], tuple[':', '='], None]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "unsure",
+     "why": "Dropping `self.escapes` is an internal refactor, since `__call__` no longer reads it. The only observable effect is the `sep_at_start` case (':value' now raises ArgumentTypeError), which comes from the new regex in `__call__`; nothing in the project says whether an empty key should be accepted."
+    },
+    "function": "KeyValueType.__init__"
+   },
+   {
+    "call": "KeyValueType('=', ':')('=a:b')",
+    "before": [
+     "returns",
+     "['returns', \"{'=a:b': ('', 'a:b', '='), ':=1': ('', '=1', ':'), ':x': ('', 'x', ':'), 'a=b': ('a', 'b', '=')}\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', '{\\'=a:b\\': (\\'=a\\', \\'b\\', \\':\\'), \\':=1\\': (\\':\\', \\'1\\', \\'=\\'), \\':x\\': \\'ArgumentTypeError: \":x\" is not a valid value\\', \\'a=b\\': (\\'a\\', \\'b\\', \\'=\\')}']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from httpie.cli import KeyValueType\n\n\ndef _run(kvt, s):\n    try:\n        r = kvt(s)\n        return (r.key, r.value, r.sep, r.orig)\n    except Exception as e:\n        return (\"ERR\", type(e).__name__, str(e))\n\n\ndef _mk(*seps):\n    return KeyValueType(*seps)\n\n\nCASES = [\n    (\"simple_eq\", lambda: _run(_mk('=', ':'), 'foo=bar')),\n    (\"simple_colon\", lambda: _run(_mk('=', ':'), 'Header:value')),\n    (\"sep_at_start\", lambda: _run(_mk('=', ':'), '=value')),\n    (\"sep_at_end\", lambda: _run(_mk('=', ':'), 'key=')),\n    (\"escaped_sep\", lambda: _run(_mk('=', ':'), 'a\\\\=b=c')),\n    (\"only_escaped_sep\", lambda: _run(_mk('=', ':'), 'a\\\\=b')),\n    (\"no_sep\", lambda: _run(_mk('=', ':'), 'nothing')),\n    (\"empty_string\", lambda: _run(_mk('=', ':'), '')),\n    (\"earliest_sep_wins\", lambda: _run(_mk('=', ':'), 'a:b=c')),\n    (\"multi_char_sep\", lambda: _run(_mk('==', '=', ':='), 'k==v')),\n    (\"json_sep_prefix\", lambda: _run(_mk('=', ':=', ':'), 'k:=1')),\n    (\"duplicate_seps\", lambda: _run(_mk('=', ':'), 'a=b=c')),\n    (\"escaped_then_real_colon\", lambda: _run(_mk('=', ':'), 'a\\\\:b:c')),\n    (\"double_backslash\", lambda: _run(_mk('=', ':'), 'a\\\\\\\\=b')),\n    (\"escaped_in_value\", lambda: _run(_mk('=', ':'), 'k=v\\\\=w')),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "KeyValueType('=', ':')('=a:b')",
+      [
+       "returns",
+       "['returns', \"{'=a:b': ('', 'a:b', '='), ':=1': ('', '=1', ':'), ':x': ('', 'x', ':'), 'a=b': ('a', 'b', '=')}\"]"
+      ],
+      [
+       "returns",
+       "['returns', '{\\'=a:b\\': (\\'=a\\', \\'b\\', \\':\\'), \\':=1\\': (\\':\\', \\'1\\', \\'=\\'), \\':x\\': \\'ArgumentTypeError: \":x\" is not a valid value\\', \\'a=b\\': (\\'a\\', \\'b\\', \\'=\\')}']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "KeyValueType.__call__: sep_at_start",
+      [
+       "returns",
+       "tuple['', 'value', '=', '=value']"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'ArgumentTypeError', '\"=value\" is not a valid value']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The regex `[^\\\\]` + sep needs a character before the separator, so a separator at index 0 can never match. On the old version '=value' returns ('', 'value', '=') and ':x' returns ('', 'x', ':'); on the new version both raise ArgumentTypeError, and '=a:b' now splits at the later ':' instead of the ea",
+     "prosecuted": "The regex `'[^\\\\]' + sep` needs a character before the separator, so a separator at index 0 is never matched: an item like `=value` or `:value` now raises 'not a valid value' or splits at a later separator, where before it parsed with an empty key.",
+     "checked": true
+    },
+    "function": "KeyValueType.__call__"
+   }
+  ],
+  "seconds": 52.9,
+  "log": "witness: __init__: no literal calls to start from\nwitness: __call__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: KeyValueType.__init__: 14 inputs, 14 differ\nwitness: explore: KeyValueType.__call__: 15 inputs, 1 differ\nwitness: lead on KeyValueType.__call__: The regex `'[^\\\\]' + sep` needs a character before the separator, so a separator at index 0 is never matched: an item like `=value` or `:value` now raises 'not a valid value' or splits at a later sepa\nwitness: lead on KeyValueType.__call__: The regex '[^\\\\]' + sep needs a character before the separator, so a separator at index 0 (empty key such as '=value' or ':=1') is never matched. Such items now raise 'not a valid value' or split at a\nwitness: judged KeyValueType.__init__: unsure (Dropping `self.escapes` is an internal refactor, since `__call__` no longer reads it. The only observable effect is the `sep_at_start` case (':value' now raises ArgumentTypeError), which comes from the new regex in `__call__`; nothing in the project says whether an empty key should be accepted.)\nwitness: judged KeyValueType.__call__: bug (The regex `[^\\\\]` + sep needs a character before the separator, so a separator at index 0 can never match. On the old version '=value' returns ('', 'value', '=') and ':x' returns ('', 'x', ':'); on the new version both raise ArgumentTypeError, and '=a:b' now splits at the later ':' instead of the ea)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "httpie/cli.py",
+    "line": 37,
+    "side": "RIGHT",
+    "body": "**`KeyValueType.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "httpie/cli.py::KeyValueType.__init__::993cb954",
+    "risk": 20
+   },
+   {
+    "path": "httpie/cli.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`KeyValueType.__call__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "httpie/cli.py::KeyValueType.__call__::d7b93532",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `KeyValueType.__init__: init_state`: __init__ now also builds `self.escapes`, the escaped forms of each separator (e.g. `\\\\:`), which the rewritten __call__ uses; the separators tuple is unchanged,\n- `KeyValueType.__call__: sep_at_start`: The old regex `'[^\\\\]' + sep` needed some character before the separator, so an unescaped leading separator like \"=value\" was missed as a side effect; the new c\n\n**Not verified by any test:** `KeyValueType.__init__`, `KeyValueType.__call__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "KeyValueType.__init__: init_state",
+    "before": [
+     "returns",
+     "tuple[tuple[':', '=', '=='], None]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple[':', '=', '=='], list['\\\\\\\\:', '\\\\\\\\=', '\\\\\\\\==']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from httpie.cli import KeyValueType\n\n\ndef _call(seps, s):\n    def f():\n        t = KeyValueType(*seps)\n        try:\n            r = t(s)\n        except Exception as e:\n            return (\"exc\", type(e).__name__, str(e))\n        try:\n            return (\"ok\", vars(r))\n        except TypeError:\n            return (\"ok\", r)\n    return f\n\n\ndef _state():\n    t = KeyValueType(':', '=', '==')\n    return (t.separators, getattr(t, 'escapes', None))\n\n\nCASES = [\n    (\"init_state\", _state),\n    (\"init_empty\", lambda: (lambda t: (t.separators, getattr(t, 'escapes', None)))(KeyValueType())),\n    (\"simple_eq\", _call((':', '=', '=='), 'foo=bar')),\n    (\"simple_colon\", _call((':', '=', '=='), 'Header:value')),\n    (\"double_eq\", _call((':', '=', '=='), 'q==val')),\n    (\"escaped_sep\", _call((':', '=', '=='), 'foo\\\\\\\\=bar=baz')),\n    (\"escaped_only\", _call((':', '=', '=='), 'foo\\\\\\\\=bar')),\n    (\"sep_at_start\", _call((':', '=', '=='), '=bar')),\n    (\"no_sep\", _call((':', '=', '=='), 'nothing')),\n    (\"multiple_same\", _call((':', '=', '=='), 'a=b=c')),\n    (\"mixed_seps\", _call((':', '=', '=='), 'a:b=c')),\n    (\"empty_string\", _call((':', '=', '=='), '')),\n    (\"single_backslash\", _call((':', '=', '=='), 'foo\\\\=bar')),\n    (\"escaped_colon_then_colon\", _call((':', '=', '=='), 'a\\\\\\\\:b:c')),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "KeyValueType.__init__: init_state",
+      [
+       "returns",
+       "tuple[tuple[':', '=', '=='], None]"
+      ],
+      [
+       "returns",
+       "tuple[tuple[':', '=', '=='], list['\\\\\\\\:', '\\\\\\\\=', '\\\\\\\\==']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "KeyValueType.__init__: init_empty",
+      [
+       "returns",
+       "tuple[tuple[], None]"
+      ],
+      [
+       "returns",
+       "tuple[tuple[], list[]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "KeyValueType.__init__: sep_at_start",
+      [
+       "returns",
+       "tuple['exc', 'ArgumentTypeError', '\"=bar\" is not a valid value']"
+      ],
+      [
+       "returns",
+       "tuple['ok', KeyValue['', 'bar', '=', '=bar']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "__init__ now also builds `self.escapes`, the escaped forms of each separator (e.g. `\\\\:`), which the rewritten __call__ uses; the separators tuple is unchanged, and the sep_at_start difference comes from the __call__ change."
+    },
+    "function": "KeyValueType.__init__"
+   },
+   {
+    "call": "KeyValueType.__call__: sep_at_start",
+    "before": [
+     "returns",
+     "tuple['ERR', 'ArgumentTypeError', '\"=value\" is not a valid value']"
+    ],
+    "after": [
+     "returns",
+     "tuple['', 'value', '=', '=value']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from httpie.cli import KeyValueType\n\ndef _kv(kvt, s):\n    r = kvt(s)\n    return (r.key, r.value, r.sep, r.orig)\n\ndef _run(seps, s):\n    try:\n        return _kv(KeyValueType(*seps), s)\n    except Exception as e:\n        return ('ERR', type(e).__name__, str(e))\n\ndef c1():\n    return _run(['=', ':'], 'foo=bar')\n\ndef c2():\n    return _run(['=', ':'], 'foo:bar')\n\ndef c3():\n    return _run(['=', ':'], 'foo\\\\=bar=baz')\n\ndef c4():\n    return _run(['=', ':'], 'foo\\\\:bar:baz=qux')\n\ndef c5():\n    return _run(['=', ':'], 'novalue')\n\ndef c6():\n    return _run(['=', ':'], '=value')\n\ndef c7():\n    return _run(['=', ':'], 'a\\\\=b')\n\ndef c8():\n    return _run(['==', '='], 'foo==bar')\n\ndef c9():\n    return _run(['=', ':'], 'a=b:c')\n\ndef c10():\n    return _run(['=', ':'], 'a:b=c')\n\ndef c11():\n    return _run(['=', ':'], 'foo=')\n\ndef c12():\n    return _run(['=', ':'], 'a=b=c=d')\n\ndef c13():\n    return _run(['=', ':'], 'a\\\\\\\\=b')\n\ndef c14():\n    return _run(['=', ':'], '')\n\ndef c15():\n    return _run([':', '=', '@'], 'x\\\\@y@file=1')\n\nCASES = [\n    ('simple_eq', c1),\n    ('simple_colon', c2),\n    ('escaped_then_real', c3),\n    ('escaped_colon', c4),\n    ('no_sep', c5),\n    ('sep_at_start', c6),\n    ('only_escaped', c7),\n    ('multi_char_sep', c8),\n    ('earliest_eq', c9),\n    ('earliest_colon', c10),\n    ('empty_value', c11),\n    ('many_eq', c12),\n    ('double_backslash', c13),\n    ('empty_string', c14),\n    ('three_seps', c15),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "KeyValueType.__call__: sep_at_start",
+      [
+       "returns",
+       "tuple['ERR', 'ArgumentTypeError', '\"=value\" is not a valid value']"
+      ],
+      [
+       "returns",
+       "tuple['', 'value', '=', '=value']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old regex `'[^\\\\]' + sep` needed some character before the separator, so an unescaped leading separator like \"=value\" was missed as a side effect; the new code skips only separators that fall inside an escape span, matching the comment 'split the string at the earliest non-escaped separator' and"
+    },
+    "function": "KeyValueType.__call__"
+   }
+  ],
+  "seconds": 48.8,
+  "log": "witness: __init__: no literal calls to start from\nwitness: __call__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: KeyValueType.__init__: 14 inputs, 3 differ\nwitness: explore: KeyValueType.__call__: 15 inputs, 1 differ\nwitness: lead on KeyValueType.__call__: In an input like `a\\:=b`, where the user escapes only ':' and intends '=' as the separator, the escape regex for the ':=' separator matches `\\:=` and its span covers the '='. That '=' is then wrongly \nwitness: judged KeyValueType.__init__: intended (__init__ now also builds `self.escapes`, the escaped forms of each separator (e.g. `\\\\:`), which the rewritten __call__ uses; the separators tuple is unchanged, and the sep_at_start difference comes from the __call__ change.)\nwitness: judged KeyValueType.__call__: intended (The old regex `'[^\\\\]' + sep` needed some character before the separator, so an unescaped leading separator like \"=value\" was missed as a side effect; the new code skips only separators that fall inside an escape span, matching the comment 'split the string at the earliest non-escaped separator' and)\n"
+ }
+}

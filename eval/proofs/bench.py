@@ -81,6 +81,35 @@ def functions_at(repo, lines):
     return names
 
 
+def drop_disputed(repo, f, fixed):
+    """Remove from the (pre-fix) test file f every test function the fix changed or removed. Those encode the behaviour
+    the fix disputes: kept, they assert the buggy behaviour, so the correct code would fail its own tests (no real
+    repository is like that); taken from after the fix, they would give the answer away. Tests the fix left alone stay."""
+    sys.path.insert(0, TOOLS)
+    from witness_review import codemap as C
+    if not f.endswith(".py"):
+        return
+    path = os.path.join(repo, f)
+    old = open(path).read()
+    new = sh(["git", "show", "%s:%s" % (fixed, f)], cwd=repo, check=False)
+    rows, nrows = old.splitlines(), new.splitlines()
+    nf = {x["qual"]: "\n".join(nrows[x["start"] - 1:x["end"]]) for x in C.scan_file(f, new)["funcs"]}
+    cut = []
+    for x in C.scan_file(f, old)["funcs"]:
+        if not x["name"].startswith("test"):
+            continue
+        body = "\n".join(rows[x["start"] - 1:x["end"]])
+        if nf.get(x["qual"]) != body:
+            start = x["start"]
+            while start > 1 and rows[start - 2].lstrip().startswith("@"):  # its decorators go with it
+                start -= 1
+            cut.append((start, x["end"]))
+    for a, b in sorted(cut, reverse=True):
+        del rows[a - 1:b]
+    if cut:
+        open(path, "w").write("\n".join(rows) + "\n")
+
+
 def review(repo, base, ai, tests_from=None, judge=False):
     env = dict(os.environ, PYTHONPATH=TOOLS, WITNESS_REVIEW_PATHSPEC="*.py",
                WITNESS_REPLAY_TESTS_FROM=tests_from or "",  # tests from before the fix: its own test can't help
@@ -161,6 +190,7 @@ def main():
                     rolled.append(f)
                     if sh(["git", "cat-file", "-t", "%s^:%s" % (fixed, f)], cwd=repo, check=False).strip():
                         sh(["git", "checkout", "-q", fixed + "^", "--", f], cwd=repo)
+                        drop_disputed(repo, f, fixed)
                     else:
                         sh(["git", "rm", "-q", "-f", "--", f], cwd=repo)
                 sh(git + ["commit", "-q", "--allow-empty", "-am", "fixed, tests from before the fix"], cwd=repo)
@@ -169,9 +199,9 @@ def main():
                 sh(["git", "apply", "-R"] + ["--exclude=" + f for f in rolled] + [p], cwd=repo)
                 sh(git + ["commit", "-qam", "buggy", "--allow-empty"], cwd=repo)
                 buggy = sh(["git", "rev-parse", "HEAD"], cwd=repo).strip()
-                rec["bug"] = review(repo, fixed_ot, a.ai, fixed + "^", a.judge)     # head = buggy, base = fixed
+                rec["bug"] = review(repo, fixed_ot, a.ai, fixed_ot, a.judge)     # head = buggy, base = fixed
                 sh(["git", "checkout", "-q", "-f", fixed_ot], cwd=repo)
-                rec["clean"] = review(repo, buggy, a.ai, fixed + "^", a.judge)      # head = fixed, base = buggy
+                rec["clean"] = review(repo, buggy, a.ai, fixed_ot, a.judge)      # head = fixed, base = buggy
             except Exception as e:  # noqa: BLE001 - recorded, the run goes on
                 rec["error"] = str(e)[:600]
             open(out, "w").write(scrub(json.dumps(rec, indent=1), a.work))

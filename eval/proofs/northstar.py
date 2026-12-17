@@ -40,6 +40,10 @@ _YTDL19 = ("youtube-dl's fix expands environment variables before %-formatting, 
            "(e.g. /data/100%done) crashes prepare_filename with TypeError; worked before. Still crashes on youtube-dl "
            "master 41b856099 (2026-11-28).")
 AUDITED.update({
+    ("cookiecutter-4", "generate_files"):
+        "cookiecutter's fix deletes the project dir when pre_gen_project fails, even a pre-existing one kept with "
+        "overwrite_if_exists=True (user files lost). Upstream later deletes only a dir it created "
+        "(delete_project_on_failure = output_directory_created and ...).",
     ("httpie-1", "get_filename_max_length"):
         "httpie's fix calls os.pathconf, which Windows lacks, and catches only OSError, so downloads that pick a filename "
         "raise AttributeError there. Upstream later added `hasattr(os, 'pathconf')`.",

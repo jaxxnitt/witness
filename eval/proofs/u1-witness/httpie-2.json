@@ -1,0 +1,160 @@
+{
+ "case": "httpie-2",
+ "fixed": "e18b609ef7d867d6efa0efe42c832be5e0d09338",
+ "truth": [
+  "httpie/client.py::get_response",
+  "httpie/core.py::main"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "httpie/client.py",
+    "line": 40,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_response` (Witness ran both versions, no AI): for `get_response: default`, the old code returns `{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 30, 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}` and this change returns `{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 'default', 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "httpie/client.py::get_response::diff::704baf64",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_response: default",
+    "before": [
+     "returns",
+     "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 30, 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+    ],
+    "after": [
+     "returns",
+     "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 'default', 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import types\nfrom unittest import mock\n\nimport httpie.client as client\n\n\nclass FakeSession:\n    def __init__(self):\n        self.max_redirects = 'default'\n        self.calls = []\n\n    def request(self, **kwargs):\n        self.calls.append(kwargs)\n        return ('response', kwargs)\n\n\ndef make_args(**kw):\n    base = dict(\n        max_redirects=30,\n        session=None,\n        session_read_only=None,\n        debug=False,\n    )\n    base.update(kw)\n    return types.SimpleNamespace(**base)\n\n\ndef run(args, config_dir='/cfg'):\n    fake = FakeSession()\n    sess_calls = []\n\n    def fake_sessions_get_response(**kwargs):\n        sess_calls.append({\n            k: (v if k != 'requests_session' else 'SESSION')\n            for k, v in kwargs.items() if k != 'args'\n        })\n        sess_calls[-1]['session_max_redirects'] = kwargs['requests_session'].max_redirects\n        return 'session-response'\n\n    with mock.patch.object(client, 'get_requests_session', return_value=fake), \\\n         mock.patch.object(client, 'get_requests_kwargs',\n                           return_value={'method': 'GET', 'url': 'http://x'}), \\\n         mock.patch.object(client, 'dump_request') as dump, \\\n         mock.patch.object(client.sessions, 'get_response',\n                           side_effect=fake_sessions_get_response):\n        resp = client.get_response(args, config_dir)\n    return {\n        'resp': resp,\n        'max_redirects': fake.max_redirects,\n        'calls': fake.calls,\n        'sess_calls': sess_calls,\n        'dump_called': dump.called,\n    }\n\n\ndef c_default():\n    return run(make_args())\n\n\ndef c_zero():\n    return run(make_args(max_redirects=0))\n\n\ndef c_one():\n    return run(make_args(max_redirects=1))\n\n\ndef c_large():\n    return run(make_args(max_redirects=100000))\n\n\ndef c_none():\n    return run(make_args(max_redirects=None))\n\n\ndef c_session():\n    return run(make_args(session='mysess', max_redirects=5))\n\n\ndef c_session_ro():\n    return run(make_args(session_read_only='ro', max_redirects=7))\n\n\ndef c_both_sessions():\n    return run(make_args(session='a', session_read_only='b', max_redirects=3))\n\n\ndef c_debug():\n    return run(make_args(debug=True, max_redirects=2))\n\n\ndef c_negative():\n    return run(make_args(max_redirects=-1))\n\n\ndef c_empty_session_name():\n    return run(make_args(session='', session_read_only='', max_redirects=9))\n\n\ndef c_real_session_attr():\n    # real requests session creation, with request mocked out\n    import requests\n    args = make_args(max_redirects=4)\n    captured = {}\n\n    def fake_request(self, **kw):\n        captured['max_redirects'] = self.max_redirects\n        return 'ok'\n\n    with mock.patch.object(client, 'get_requests_kwargs',\n                           return_value={'method': 'GET', 'url': 'http://x'}), \\\n         mock.patch.object(requests.Session, 'request', fake_request):\n        try:\n            r = client.get_response(args, '/cfg')\n        except Exception as e:\n            return ('error', type(e).__name__)\n    return (r, captured)\n\n\nCASES = [\n    ('default', c_default),\n    ('zero', c_zero),\n    ('one', c_one),\n    ('large', c_large),\n    ('none', c_none),\n    ('session', c_session),\n    ('session_read_only', c_session_ro),\n    ('both_sessions', c_both_sessions),\n    ('debug', c_debug),\n    ('negative', c_negative),\n    ('empty_session_names', c_empty_session_name),\n    ('real_session', c_real_session_attr),\n]\n",
+    "differing": 12,
+    "examples": [
+     [
+      "get_response: default",
+      [
+       "returns",
+       "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 30, 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+      ],
+      [
+       "returns",
+       "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 'default', 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_response: zero",
+      [
+       "returns",
+       "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 0, 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+      ],
+      [
+       "returns",
+       "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 'default', 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_response: one",
+      [
+       "returns",
+       "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 1, 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+      ],
+      [
+       "returns",
+       "{'resp': tuple['response', {'method': 'GET', 'url': 'http://x'}], 'max_redirects': 'default', 'calls': list[{'method': 'GET', 'url': 'http://x'}], 'sess_calls': list[], 'dump_called': False}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "A source probe found that the new client.py no longer contains any max_redirects assignment and sessions.py has no redirect handling, so args.max_redirects (e.g. 0 or 1) is silently ignored and the session keeps the requests default, unlike the old version.",
+     "checked": true
+    },
+    "function": "get_response"
+   }
+  ],
+  "seconds": 84.0,
+  "log": "witness: get_response: does I/O, not run\nwitness: main: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_response: 12 inputs, 12 differ\nwitness: explore: main: 12 inputs, 0 differ\nwitness: explore: main: probe\nwitness: explore: main: 10 inputs, 0 differ\nwitness: explore: main: probe\nwitness: explore: main: 8 inputs, 0 differ\nwitness: judged get_response: bug (A source probe found that the new client.py no longer contains any max_redirects assignment and sessions.py has no redirect handling, so args.max_redirects (e.g. 0 or 1) is silently ignored and the session keeps the requests default, unlike the old version.)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_response: zero`: The new line `requests_session.max_redirects = args.max_redirects` deliberately wires the user's --max-redirects argument into the session; the outputs move fro",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_response: zero",
+    "before": [
+     "returns",
+     "tuple[tuple['response', 30], 30, 1]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['response', 0], 0, 1]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import types\nimport httpie.client as client\nimport httpie.sessions as sessions\n\n\nclass FakeSession:\n    def __init__(self):\n        self.max_redirects = 30\n        self.calls = []\n\n    def request(self, **kw):\n        self.calls.append(kw)\n        return (\"response\", self.max_redirects)\n\n\ndef make_args(**over):\n    d = dict(max_redirects=30, session=None, session_read_only=None, debug=False)\n    d.update(over)\n    return types.SimpleNamespace(**d)\n\n\ndef run(args, use_real=False):\n    orig = (client.get_requests_session, client.get_requests_kwargs,\n            client.dump_request, sessions.get_response)\n    holder = {}\n    sess = FakeSession()\n\n    def fake_sess():\n        holder[\"s\"] = sess\n        return sess\n\n    def fake_session_get_response(requests_session, args, config_dir,\n                                  session_name, read_only):\n        return (\"session-response\", requests_session.max_redirects,\n                session_name, read_only, config_dir)\n\n    try:\n        client.get_requests_session = fake_sess\n        client.get_requests_kwargs = lambda a: {\"method\": \"GET\", \"url\": \"http://x\"}\n        client.dump_request = lambda kw: None\n        sessions.get_response = fake_session_get_response\n        r = client.get_response(args, config_dir=\"cfg\")\n        return (r, sess.max_redirects, len(sess.calls))\n    finally:\n        (client.get_requests_session, client.get_requests_kwargs,\n         client.dump_request, sessions.get_response) = orig\n\n\ndef c_real_session():\n    import requests\n    orig_req = requests.Session.request\n    orig_kw = client.get_requests_kwargs\n    seen = {}\n\n    def fake_request(self, **kw):\n        seen[\"m\"] = self.max_redirects\n        return \"ok\"\n\n    try:\n        requests.Session.request = fake_request\n        client.get_requests_kwargs = lambda a: {\"method\": \"GET\", \"url\": \"http://x\"}\n        r = client.get_response(make_args(max_redirects=7), config_dir=\"cfg\")\n        return (r, seen)\n    finally:\n        requests.Session.request = orig_req\n        client.get_requests_kwargs = orig_kw\n\n\nCASES = [\n    (\"default_30\", lambda: run(make_args())),\n    (\"zero\", lambda: run(make_args(max_redirects=0))),\n    (\"one\", lambda: run(make_args(max_redirects=1))),\n    (\"five\", lambda: run(make_args(max_redirects=5))),\n    (\"large\", lambda: run(make_args(max_redirects=100000))),\n    (\"negative\", lambda: run(make_args(max_redirects=-1))),\n    (\"none\", lambda: run(make_args(max_redirects=None))),\n    (\"session_mode\", lambda: run(make_args(max_redirects=3, session=\"s1\"))),\n    (\"session_read_only\", lambda: run(make_args(max_redirects=4, session_read_only=\"ro\"))),\n    (\"debug_mode\", lambda: run(make_args(max_redirects=9, debug=True))),\n    (\"real_session\", c_real_session),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "get_response: zero",
+      [
+       "returns",
+       "tuple[tuple['response', 30], 30, 1]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['response', 0], 0, 1]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_response: one",
+      [
+       "returns",
+       "tuple[tuple['response', 30], 30, 1]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['response', 1], 1, 1]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_response: five",
+      [
+       "returns",
+       "tuple[tuple['response', 30], 30, 1]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['response', 5], 5, 1]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new line `requests_session.max_redirects = args.max_redirects` deliberately wires the user's --max-redirects argument into the session; the outputs move from the requests default of 30 to the passed value (0, 1, 5), which is the new feature working rather than a regression."
+    },
+    "function": "get_response"
+   }
+  ],
+  "seconds": 74.5,
+  "log": "witness: get_response: does I/O, not run\nwitness: main: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_response: 11 inputs, 10 differ\nwitness: explore: main: 13 inputs, 0 differ\nwitness: explore: main: probe\nwitness: explore: main: 7 inputs, 0 differ\nwitness: explore: main: probe\nwitness: explore: main: 9 inputs, 0 differ\nwitness: judged get_response: intended (The new line `requests_session.max_redirects = args.max_redirects` deliberately wires the user's --max-redirects argument into the session; the outputs move from the requests default of 30 to the passed value (0, 1, 5), which is the new feature working rather than a regression.)\n"
+ }
+}

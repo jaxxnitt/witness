@@ -1,0 +1,169 @@
+{
+ "case": "thefuck-12",
+ "fixed": "ca787a1cba3cc9b26b43919c5e60acb40ebcd919",
+ "truth": [
+  "thefuck/rules/no_command.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/no_command.py",
+    "line": 7,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `match` (Witness ran both versions, no AI): for `match: existing_ls`, the old code returns `'False'` and this change returns `'True'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/no_command.py::match::diff::6d3b4ead",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: existing_ls",
+    "before": [
+     "returns",
+     "'False'"
+    ],
+    "after": [
+     "returns",
+     "'True'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real = builtins.open\n    def fake(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real(path, *a, **k)\n    builtins.open = fake\n    try:\n        import thefuck.rules.no_command as m\n    finally:\n        builtins.open = real\n    try:\n        from thefuck.utils import memoize\n        memoize.disabled = True\n    except Exception:\n        pass\n    m.get_all_executables = lambda: ['vim', 'fsck', 'git', 'go', 'ls']\n    m.which = lambda name: '/bin/' + name if name in ('ls', 'git', 'go') else None\n    return m\n\ndef _cmd(script, err):\n    try:\n        from tests.utils import Command\n        return Command(script, stderr=err)\n    except Exception:\n        from thefuck.types import Command\n        return Command(script, '', err)\n\ndef _run(script, err):\n    try:\n        m = _load()\n        return repr(m.match(_cmd(script, err)))\n    except Exception as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\nCASES = [\n    ('typo_vom', lambda: _run('vom file.py', 'vom: not found')),\n    ('existing_ls', lambda: _run('ls', 'ls: not found')),\n    ('existing_git', lambda: _run('git commit', 'git: command not found')),\n    ('empty_script', lambda: _run('', 'not found')),\n    ('whitespace_script', lambda: _run('   ', 'not found')),\n    ('no_close', lambda: _run('qweqwe', 'qweqwe: not found')),\n    ('no_not_found', lambda: _run('vom file.py', 'some text')),\n    ('sudo_typo', lambda: _run('sudo vom', 'vom: not found')),\n    ('sudo_existing', lambda: _run('sudo ls', 'ls: not found')),\n    ('existing_go', lambda: _run('go build', 'go: not found')),\n    ('fucck', lambda: _run('fucck', 'fucck: not found')),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "match: existing_ls",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'True'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: existing_git",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'True'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: empty_script",
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      [
+       "returns",
+       "'[]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old match deliberately required `not which(script_parts[0])`. The new code drops that guard, so commands whose executable exists (`ls`, `git` with `which` mocked to return a path) now flip from False to True when stderr contains 'not found'; the project's tests/rules/test_no_command.py only cove",
+     "checked": true
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 83.1,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 11 inputs, 6 differ\nwitness: judged match: bug (The old match deliberately required `not which(script_parts[0])`. The new code drops that guard, so commands whose executable exists (`ls`, `git` with `which` mocked to return a path) now flip from False to True when stderr contains 'not found'; the project's tests/rules/test_no_command.py only cove)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/no_command.py",
+    "line": 7,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `match` (Witness ran both versions, no AI): for `match: vom_on_path`, the old code returns `'True'` and this change returns `'False'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/no_command.py::match::diff::ee4bf5c9",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: vom_on_path",
+    "before": [
+     "returns",
+     "'True'"
+    ],
+    "after": [
+     "returns",
+     "'False'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import builtins, io, os, importlib\nfrom unittest import mock\n\n_orig_open = builtins.open\ndef _fake_open(path, *a, **k):\n    if path == os.devnull:\n        return io.StringIO()\n    return _orig_open(path, *a, **k)\nbuiltins.open = _fake_open\ntry:\n    m = importlib.import_module('thefuck.rules.no_command')\n    from thefuck.types import Command\nfinally:\n    builtins.open = _orig_open\n\n\ndef _run(script, stderr, which_ret, execs=('vim', 'fsck', 'git', 'go')):\n    try:\n        with mock.patch.object(m, 'get_all_executables', return_value=list(execs)):\n            if hasattr(m, 'which'):\n                with mock.patch.object(m, 'which', return_value=which_ret):\n                    return repr(m.match(Command(script, '', stderr)))\n            return repr(m.match(Command(script, '', stderr)))\n    except Exception as e:\n        return 'EXC %s' % type(e).__name__\n\n\nCASES = [\n    ('vom_not_on_path', lambda: _run('vom file.py', 'vom: not found', None)),\n    ('vom_on_path', lambda: _run('vom file.py', 'vom: not found', '/usr/bin/vom')),\n    ('empty_script', lambda: _run('', 'not found', None)),\n    ('empty_script_found', lambda: _run('', 'not found', '/bin/x')),\n    ('sudo_not_on_path', lambda: _run('sudo vom', 'vom: not found', None)),\n    ('sudo_on_path', lambda: _run('sudo vom', 'vom: not found', '/bin/vom')),\n    ('got_command_not_found_found', lambda: _run('got commit', 'got: command not found', '/usr/local/bin/got')),\n    ('no_not_found_text', lambda: _run('vom file.py', 'some text', None)),\n    ('no_close_match', lambda: _run('qweqwe', 'qweqwe: not found', None)),\n    ('no_close_match_found', lambda: _run('qweqwe', 'qweqwe: not found', '/bin/qweqwe')),\n    ('exact_exec_found', lambda: _run('git status', 'git: not found', '/usr/bin/git')),\n    ('unicode_found', lambda: _run('v\u00efm x', 'v\u00efm: not found', '/bin/v\u00efm', ('vim', 'v\u00efm'))),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "match: vom_on_path",
+      [
+       "returns",
+       "'True'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: empty_script",
+      [
+       "returns",
+       "'[]'"
+      ],
+      [
+       "returns",
+       "'EXC IndexError'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: empty_script_found",
+      [
+       "returns",
+       "'[]'"
+      ],
+      [
+       "returns",
+       "'EXC IndexError'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old rule source has an explicit `command.script_parts and` guard. The new code indexes `script_parts[0]` without that guard, so an empty script raises IndexError instead of returning falsy `[]`. Rule.is_match swallows the error, but it logs it via logs.rule_failed, so dropping the guard turns a ",
+     "checked": true
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 95.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 12 inputs, 7 differ\nwitness: judged match: bug (The old rule source has an explicit `command.script_parts and` guard. The new code indexes `script_parts[0]` without that guard, so an empty script raises IndexError instead of returning falsy `[]`. Rule.is_match swallows the error, but it logs it via logs.rule_failed, so dropping the guard turns a )\n"
+ }
+}
