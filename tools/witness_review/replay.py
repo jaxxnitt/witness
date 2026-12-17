@@ -99,6 +99,93 @@ root = os.getcwd()
 sys.path[:0] = [root, os.path.join(root, "src")]
 def _no(*a, **k):
     raise RuntimeError("witness: side effect blocked")
+_REAL = dict(popen=subprocess.Popen, mkdir=os.mkdir, open=builtins.open, unlink=os.unlink, rmdir=os.rmdir)
+_ALLOWED = set(filter(None, os.environ.get("WITNESS_PROBE_PROGRAMS", "git").split(",")))
+_SCRATCH_ROOTS = []
+
+
+def _scratch_dir():
+    base = os.environ.get("TMPDIR") or os.environ.get("TEMP") or "/tmp"  # not tempfile: it test-writes a file
+    for i in range(1000):
+        d = os.path.join(base, "witness-scratch-%d-%d-%d" % (os.getpid(), len(_SCRATCH_ROOTS), i))
+        try:
+            _REAL["mkdir"](d, 0o700)
+        except FileExistsError:
+            continue
+        _SCRATCH_ROOTS.append(d)
+        return d
+    raise RuntimeError("witness: no scratch directory")
+
+
+def SCRATCH(files=None):
+    """A fresh temporary directory holding `files` ({relative path: text}); returns its path. The only place a
+    probe may write."""
+    d = _scratch_dir()
+    for rel, text in (files or {}).items():
+        path = os.path.normpath(os.path.join(d, rel))
+        if not path.startswith(d + os.sep):
+            raise RuntimeError("witness: scratch path escapes its directory")
+        parts = os.path.relpath(os.path.dirname(path), d).split(os.sep)
+        cur = d
+        for part in parts:
+            if part in ("", "."):
+                continue
+            cur = os.path.join(cur, part)
+            if not os.path.isdir(cur):
+                _REAL["mkdir"](cur, 0o700)
+        with _REAL["open"](path, "w") as fh:
+            fh.write(text)
+    return d
+
+
+def _cleanup():
+    for d in _SCRATCH_ROOTS:
+        for dp, dns, fns in os.walk(d, topdown=False):
+            for f in fns:
+                try:
+                    _REAL["unlink"](os.path.join(dp, f))
+                except OSError:
+                    pass
+            try:
+                _REAL["rmdir"](dp)
+            except OSError:
+                pass
+
+
+import atexit
+atexit.register(_cleanup)
+
+
+def REAL(args, files=None, timeout=20):
+    """Run an allowed program (git by default; WITNESS_PROBE_PROGRAMS widens it) inside a fresh scratch directory
+    holding `files`, to see what it really prints today. `args` is one command (["git", "status"]) or a list of
+    commands run in order in the same directory. Returns (exit code, stdout + stderr) of the last one."""
+    cmds = args if args and isinstance(args[0], (list, tuple)) else [args]
+    for c in cmds:
+        if not c or os.path.basename(c[0]) not in _ALLOWED:
+            raise RuntimeError("witness: only %s may be run from a probe" % ", ".join(sorted(_ALLOWED)))
+    d = SCRATCH(files)
+    rc, out = 0, ""
+    for c in cmds:
+        rc, out = _run_one(c, d, timeout)
+    return rc, out
+
+
+def _run_one(args, d, timeout):
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": d, "LC_ALL": "C",
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "w", "GIT_AUTHOR_EMAIL": "w@w",
+           "GIT_COMMITTER_NAME": "w", "GIT_COMMITTER_EMAIL": "w@w"}
+    p = _REAL["popen"](list(args), cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       stdin=subprocess.DEVNULL)
+    try:
+        out, _ = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        out, _ = p.communicate()
+    return p.returncode, out.decode("utf-8", "replace")[-4000:]
+
+
+builtins.REAL, builtins.SCRATCH = REAL, SCRATCH
 socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.socket.bind = _no
 socket.create_connection = _no
 subprocess.Popen = _no; os.system = _no

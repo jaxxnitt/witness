@@ -24,6 +24,13 @@ code; new behaviour that brings the code in line with it is intended. Quote that
 the author is given, judge against it the same way, but the project's own spec still wins over an intent that
 contradicts it.
 
+Text the pull request itself adds or rewrites (a new docstring, comment, name or message) was written together with the
+change, by the same author, so it can't show the change is right: an agent that breaks a function rewrites its docstring
+to match. Weigh it only as a claim to check against what callers, users and the project's older text and tests need.
+The OLD version's docstrings and comments are the project's contract before this change: a pull request that deletes or
+rewrites them does not cancel them. New behaviour that breaks what the old text promised (for example an __eq__ whose old
+docstring said it ignores a field) is a regression, unless the callers' results show the new behaviour is the right one.
+
 Otherwise judge from the code and the concrete results: which result would the function's callers and its documented
 purpose expect for this input? A change that makes a correct answer wrong, loses data, corrupts state, or turns working input
 into an error is a regression. A change that makes a wrong answer right, or handles a case the old code got wrong, is
@@ -140,8 +147,15 @@ through the project's callers listed below (when none are listed, the project ma
 plugins and hooks are: a probe can read the project's source to find where). If through every caller the old and the new version end the same way (for
 example the caller catches the new exception and falls back to exactly the result the old value led to), the change is
 not a regression that anyone can meet: that is positive evidence, so answer "intended". A caught exception that changes
-the outcome (a different result, a lost value, a skipped step) is still a regression.
+the outcome (a different result, a lost value, a skipped step) is still a regression, and so is one the caller shows to
+the user (a logged warning, a printed traceback, an error message): read what the caller does with it. Also positive
+evidence for "intended": the program's entry point rejects the input before it can reach this code (for example an empty
+command refused up front), so no user meets it.
 
+Probes run in a sandbox where new processes and file writes are blocked, with two exceptions you can call directly:
+REAL(cmd, files={...}) runs git in a fresh temporary directory that holds `files` and returns (exit code, output); cmd
+is one command (["git", "status"]) or a list of commands run in order. SCRATCH({path: text}) writes files into a fresh
+temporary directory and returns its path: use it when the code needs real files to exist (a path it checks or opens).
 Reply with one ```probe block that defines PROBE(), a zero-argument function returning what you want to see (catch
 exceptions and return them as strings); you will see its result on the old and the new version. You may run up to
 three probes. When you are done, answer with JSON only:
@@ -231,16 +245,31 @@ Settle the concern by running code, on the old and the new version. Chase the co
 and callers would meet it: through the public API, the attributes and return values they use (len(), attribute access,
 iterating, the data passed downstream), with ordinary arguments.
 
-Answer "bug" only on POSITIVE evidence, one of:
-- a probe where a reasonable use works or gives the right result on the old version and crashes or gives a wrong
-  result on the new one, and nothing in the project (docstrings, comments, tests, the evident purpose of the edit) asks
-  for the new behaviour; or
-- a probe showing the old and new versions behave differently on an input, where the project's own text (a docstring,
-  a comment next to the code, a quoted spec, an error message) states what should happen for that input, the old
-  behaviour follows it and the new one contradicts it. Quote that text in "why". An edit that looks deliberate is still
-  a regression when it contradicts the project's own stated rule. If the new result is what the edit plainly aims for (it
-fixes the old result), the concern is wrong. If the concern can't be shown with a probe, it is not a bug.
+Decide which result is right for a user meeting this input, the old one or the new one. Text the pull request itself
+adds or rewrites (docstrings, comments, names, the way the new code is written) was written with the change by the same
+author and can't show it is right: a broken edit always looks like it aims for its own result. Settle it with evidence
+from outside the edit:
+- what callers and users get: run the input through the project's callers and public API, and see whether a result
+  they relied on (a suggestion, a setting, an equality, a value) is lost, overridden, or turned into a crash;
+- the real environment: when the code matches, parses or builds input for another program (git, a shell, a compiler,
+  a web format), your FIRST probe runs that program with REAL(...) (or calls a reference implementation), to see what it really prints or accepts today, and feeds that real output to both versions. Don't
+  reason from memory about what a program prints;
+- the project's text and tests that existed before this change: the OLD docstrings and comments are the contract, and a
+  pull request that deletes or rewrites them doesn't cancel them; the old code's own handling (a guard, a fallback, a
+  specific return value) shows its authors expected the case;
+- a caught exception still counts when the caller shows it to the user (a logged warning, a printed traceback, an error
+  message): a crash the program catches and prints is a regression. An input the program rejects before it reaches this
+  code (an empty command refused at the entry point, say) is not realistic: check the entry point when unsure.
 
+Answer "bug" when a probe shows the old version gives the right result on a realistic input and the new one gives a
+wrong result, loses a result, ignores a user's setting or crashes, however deliberate the edit looks. Answer "intended"
+when the evidence shows the new result is the right one (the old result was wrong for that input, e.g. a rule firing on
+a command it shouldn't). If the concern can't be shown with a probe, it is not a bug.
+
+Probes run in a sandbox where new processes and file writes are blocked, with two exceptions you can call directly:
+REAL(cmd, files={...}) runs git in a fresh temporary directory that holds `files` and returns (exit code, output); cmd
+is one command (["git", "status"]) or a list of commands run in order. SCRATCH({path: text}) writes files into a fresh
+temporary directory and returns its path: use it when the code needs real files to exist (a path it checks or opens).
 Reply with one ```probe block that defines PROBE(), a zero-argument function returning what you want to see (catch
 exceptions and return them as strings, e.g. "AttributeError: ..."); you will see its result on the old and the new
 version. You may run up to three probes. When you are done, answer with JSON only:
@@ -289,7 +318,7 @@ def leads(ctx, ask=X.ask, model=None):
     return out, cost
 
 
-def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
+def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os.environ.get("WITNESS_PROSECUTE_MAX", "6"))):
     """Try to prove each lead on a function Witness found no bug in, by running code. A proven lead turns the
     function's finding into a bug (adding the probe as its example), or adds a new finding where there was none.
     Everything it convicts still goes through refute() after it. Returns cost."""
@@ -309,6 +338,17 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
             continue
         seen.add(fid)
         targets.append((l["fn"], [x["issue"] for x in ls if x["fn"]["id"] == fid]))
+    # a behaviour change Witness ran and saw, but judged intended without any probe, is a concern too: the judge
+    # reads only the code, and the code of a broken edit always looks like it means its own result
+    from . import diffexec as D0
+    for d in diffs:
+        fid = d["fn"]["id"]
+        if fid in bug_fns or fid in seen:
+            continue
+        seen.add(fid)
+        targets.append((d["fn"], ["Witness ran both versions: for %s the old version %s, the new one %s. Is the new "
+                                  "result right for the callers and users who meet this input, or a regression?" % (
+                                      d["call"], D0._say(d["before"]), D0._say(d["after"]))]))
     if not targets:
         return cost
     python = python or os.environ.get("WITNESS_PYTHON") or sys.executable
@@ -344,6 +384,8 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=4):
                     last = (pm.group(1), show(po), show(pn))
                     prompt += "\n\nYOUR PROBE:\n%s\nRESULT ON THE OLD VERSION: %s\nRESULT ON THE NEW VERSION: %s" % (
                         pm.group(1)[:2000], last[1], last[2])
+                    if step == 2:
+                        prompt += "\n\nThat was your last probe: answer now with the JSON only."
                     continue
                 try:
                     verdict = json.loads(t[t.index("{"):t.rindex("}") + 1])
