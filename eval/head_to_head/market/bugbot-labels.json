@@ -1,0 +1,36 @@
+{
+ "tool": "Cursor Bugbot",
+ "date": "2026-12-17",
+ "bug_prs": {
+  "caught": 19,
+  "of": 20,
+  "missed": [
+   "boltons-3"
+  ]
+ },
+ "fix_prs": {
+  "prs_with_claims": 2,
+  "claims": [
+   {
+    "case": "boltons-1",
+    "claim": "truncate keeps a position past the new end; later write misplaced",
+    "label": "real (introduced by the fix): truncate(3) at pos 8 then write gives 'h\u00e9lloX'"
+   },
+   {
+    "case": "boltons-1",
+    "claim": "unbounded MultiFileReader.read skips short-read remainder",
+    "label": "real, niche: short-reading raw stream loses 'cdef'"
+   },
+   {
+    "case": "tomlkit-2",
+    "claim": "nested removal leaves stale indexes; later update/delete raises",
+    "label": "real, introduced by the fix: parse '[a.b.c]..[a.b.e]', del a['b']['c']; del a['b'] works before the fix, IndexError after (same bug Witness proved)"
+   },
+   {
+    "case": "tomlkit-2",
+    "claim": "removed child stays in parent Table mapping",
+    "label": "unverified (counts as false alarm)"
+   }
+  ]
+ }
+}
