@@ -322,6 +322,8 @@ Run the tests:
 cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report false alarms and add checks, and [SECURITY.md](SECURITY.md) for reporting security problems privately.
+
 Witness began as a research engine for Java that explains a change through typed, evidence-backed claims, test runs on both versions, and a mutation-sensitivity experiment. That work is described in [`docs/vbe.md`](docs/vbe.md).
 
 ## Licence
