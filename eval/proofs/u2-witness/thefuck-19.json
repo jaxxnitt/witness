@@ -1,0 +1,176 @@
+{
+ "case": "thefuck-19",
+ "fixed": "dc23d67a42dad54308a753639edd1ea0d15cb2e7",
+ "truth": [
+  "thefuck/rules/git_push_force.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push_force.py",
+    "line": 13,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_new_command` (Witness ran both versions, no AI): for `get_new_command: plain`, the old code returns `'git push --force-with-lease'` and this change returns `'git push --force'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/git_push_force.py::get_new_command::diff::ef306f6e",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/git_push_force.py",
+    "line": 13,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/git_push_force.py::get_new_command::965b5736",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command: plain",
+    "before": [
+     "returns",
+     "'git push --force-with-lease'"
+    ],
+    "after": [
+     "returns",
+     "'git push --force'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os, sys\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.rules.git_push_force as m\n        try:\n            from thefuck.types import Command\n        except BaseException:\n            Command = None\n    finally:\n        builtins.open = real_open\n    return m, Command\n\nclass _Cmd(object):\n    def __init__(self, script, stdout='', stderr=''):\n        self.script = script\n        self.stdout = stdout\n        self.stderr = stderr\n    def update(self, **kw):\n        d = dict(script=self.script, stdout=self.stdout, stderr=self.stderr)\n        d.update(kw)\n        return _Cmd(**d)\n\ndef _run(script, stderr=''):\n    try:\n        m, Command = _load()\n    except BaseException as e:\n        return 'EXC load: %r' % (e,)\n    if Command is not None:\n        try:\n            return m.get_new_command(Command(script, '', stderr))\n        except BaseException:\n            pass\n    try:\n        return m.get_new_command.__wrapped__(_Cmd(script, '', stderr))\n    except BaseException as e:\n        return 'EXC: %r' % (e,)\n\nCASES = [\n    ('plain', lambda: _run('git push')),\n    ('remote', lambda: _run('git push nvbn')),\n    ('remote_branch', lambda: _run('git push nvbn master')),\n    ('with_flag', lambda: _run('git push -u origin feature')),\n    ('extra_spaces', lambda: _run('git  push   origin')),\n    ('push_in_branch_name', lambda: _run('git push origin push')),\n    ('pushed_word', lambda: _run('git push origin pushed-branch')),\n    ('git_options_before', lambda: _run('git -C repo push origin')),\n    ('unicode_branch', lambda: _run('git push origin f\\u00e9ature')),\n    ('hub', lambda: _run('hub push origin master')),\n    ('upstream_colon', lambda: _run('git push origin HEAD:refs/heads/x')),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "get_new_command: plain",
+      [
+       "returns",
+       "'git push --force-with-lease'"
+      ],
+      [
+       "returns",
+       "'git push --force'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: remote",
+      [
+       "returns",
+       "'git push --force-with-lease nvbn'"
+      ],
+      [
+       "returns",
+       "'git push --force nvbn'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: remote_branch",
+      [
+       "returns",
+       "'git push --force-with-lease nvbn master'"
+      ],
+      [
+       "returns",
+       "'git push --force nvbn master'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "README (both versions) documents that git_push_force 'adds `--force-with-lease` to a `git push`', but the new code returns e.g. 'git push --force nvbn master', dropping the documented lease safety check.",
+     "checked": true
+    },
+    "function": "get_new_command"
+   }
+  ],
+  "seconds": 73.0,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 0 differ\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 11 differ\nwitness: lead on get_new_command: Replacing `push --force-with-lease` with `push --force` is a safety regression: the suggested command now unconditionally overwrites the remote branch and can silently discard commits others have push\nwitness: judged get_new_command: bug (README (both versions) documents that git_push_force 'adds `--force-with-lease` to a `git push`', but the new code returns e.g. 'git push --force nvbn master', dropping the documented lease safety check.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push_force.py",
+    "line": 13,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/git_push_force.py::get_new_command::965b5736",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_new_command: plain`: The edit only swaps the suggested flag from '--force' to the safer '--force-with-lease' in every case, a deliberate change to the rule's suggestion with no proj\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command: plain",
+    "before": [
+     "returns",
+     "\"'git push --force'\""
+    ],
+    "after": [
+     "returns",
+     "\"'git push --force-with-lease'\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, os, io, sys\n\ndef _load():\n    if 'thefuck.rules.git_push_force' in sys.modules:\n        return sys.modules['thefuck.rules.git_push_force']\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.rules.git_push_force as m\n    finally:\n        builtins.open = real_open\n    return m\n\ndef _cmd(script, stderr=''):\n    _load()\n    try:\n        from tests.utils import Command\n        return Command(script=script, stderr=stderr)\n    except Exception:\n        from thefuck.types import Command\n        try:\n            return Command(script, '', stderr)\n        except TypeError:\n            return Command(script, stderr)\n\ndef _run(script, stderr=''):\n    m = _load()\n    try:\n        return repr(m.get_new_command(_cmd(script, stderr)))\n    except Exception as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\nCASES = [\n    ('plain', lambda: _run('git push')),\n    ('remote', lambda: _run('git push nvbn')),\n    ('remote_branch', lambda: _run('git push nvbn master')),\n    ('upstream_flag', lambda: _run('git push -u origin feature/x')),\n    ('trailing_space', lambda: _run('git push ')),\n    ('unicode_branch', lambda: _run('git push origin br\\u00e4nch')),\n    ('push_in_branch', lambda: _run('git push origin push')),\n    ('already_force', lambda: _run('git push --force origin main')),\n    ('alias_trace', lambda: _run('git p', \"trace: alias expansion: p => 'push'\\n\")),\n    ('tags', lambda: _run('git push --tags origin')),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "get_new_command: plain",
+      [
+       "returns",
+       "\"'git push --force'\""
+      ],
+      [
+       "returns",
+       "\"'git push --force-with-lease'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: remote",
+      [
+       "returns",
+       "\"'git push --force nvbn'\""
+      ],
+      [
+       "returns",
+       "\"'git push --force-with-lease nvbn'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: remote_branch",
+      [
+       "returns",
+       "\"'git push --force nvbn master'\""
+      ],
+      [
+       "returns",
+       "\"'git push --force-with-lease nvbn master'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The edit only swaps the suggested flag from '--force' to the safer '--force-with-lease' in every case, a deliberate change to the rule's suggestion with no project text contradicting it; the outputs differ exactly and only in that flag."
+    },
+    "function": "get_new_command"
+   }
+  ],
+  "seconds": 52.6,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 10 inputs, 10 differ\nwitness: judged get_new_command: intended (The edit only swaps the suggested flag from '--force' to the safer '--force-with-lease' in every case, a deliberate change to the rule's suggestion with no project text contradicting it; the outputs differ exactly and only in that flag.)\n"
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "case": "youtube-dl-23",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json",
+  "youtube_dl/utils.py::js_to_json.fix_kv"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2137,
+    "issue": "Removing the `//[^\\n]*` alternative from the `js_to_json` regex (and the matching `v.startswith('//')` check in `fix_kv`) means `//` line comments are no longer stripped, so the comment words get quoted as identifiers (e.g. `// foo` becomes `// \"foo\"`) and the output is invalid JSON.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0339
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0291
+ }
+}

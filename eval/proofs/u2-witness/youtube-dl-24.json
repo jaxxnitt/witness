@@ -1,0 +1,170 @@
+{
+ "case": "youtube-dl-24",
+ "fixed": "e5a088dc4be4fdcc96927a9f1b7284d4cd49c415",
+ "truth": [
+  "youtube_dl/utils.py::_match_one"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2348,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `_match_one` (Witness ran both versions, no AI): for `_match_one: str_field_int_eq`, the old code returns `tuple['ok', True]` and this change returns `tuple['ok', False]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::_match_one::diff::a0342639",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "_match_one: str_field_int_eq",
+    "before": [
+     "returns",
+     "tuple['ok', True]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', False]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import match_str\n\n\ndef _try(f):\n    try:\n        return ('ok', f())\n    except Exception as e:\n        return ('err', type(e).__name__, str(e))\n\n\nCASES = [\n    ('str_field_int_eq', lambda: _try(lambda: match_str('id = 123', {'id': '123'}))),\n    ('str_field_int_ne', lambda: _try(lambda: match_str('id != 123', {'id': '123'}))),\n    ('str_field_int_gt', lambda: _try(lambda: match_str('id > 123', {'id': '123'}))),\n    ('int_field_int_eq', lambda: _try(lambda: match_str('id = 123', {'id': 123}))),\n    ('str_field_size_eq', lambda: _try(lambda: match_str('size = 10k', {'size': '10k'}))),\n    ('str_field_strval', lambda: _try(lambda: match_str('ext = mp4', {'ext': 'mp4'}))),\n    ('missing_none_inclusive', lambda: _try(lambda: match_str('id >? 5', {}))),\n    ('missing_plain', lambda: _try(lambda: match_str('id = 5', {}))),\n    ('invalid_int_missing', lambda: _try(lambda: match_str('id = 1.2.3', {}))),\n    ('invalid_int_present', lambda: _try(lambda: match_str('id = 1.2.3', {'id': '1.2.3'}))),\n    ('str_field_float_str', lambda: _try(lambda: match_str('v = 1.5', {'v': '1.5'}))),\n    ('int_field_size', lambda: _try(lambda: match_str('n >= 1k', {'n': 2000}))),\n    ('str_field_lt_int_none_incl', lambda: _try(lambda: match_str('id <? 10', {'id': '5'}))),\n    ('combined', lambda: _try(lambda: match_str('id = 7 & ext = mp4', {'id': '7', 'ext': 'mp4'}))),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "_match_one: str_field_int_eq",
+      [
+       "returns",
+       "tuple['ok', True]"
+      ],
+      [
+       "returns",
+       "tuple['ok', False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_match_one: str_field_int_ne",
+      [
+       "returns",
+       "tuple['ok', False]"
+      ],
+      [
+       "returns",
+       "tuple['ok', True]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_match_one: str_field_int_gt",
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'Operator > does not support string values!']"
+      ],
+      [
+       "returns",
+       "tuple['err', 'TypeError', \"'>' not supported between instances of 'str' and 'int'\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code had a deliberate guard, commented with issue 11082, that compared string fields as strings. The new code drops it: match_str('id = 123', {'id': '123'}) now returns False instead of True, '!=' flips from False to True, and 'id > 123' raises TypeError instead of the documented ValueError ",
+     "checked": true
+    },
+    "function": "_match_one"
+   }
+  ],
+  "seconds": 295.0,
+  "log": "witness: replay: _match_one: 28 recorded calls\nwitness: explore: _match_one: 14 inputs, 8 differ\nwitness: lead on _match_one: This reverts the fix for issue #11082: a numeric-looking comparison value against a string field (e.g. `format_id=123`) is now parsed as an int, so `'123' == 123` is always False and the filter silent\nwitness: lead on _match_one: This change removes the handling from issue #11082: when the field holds a string (e.g. `format_id='22'` or a numeric-looking `id`/`uploader_id`), a numeric comparison value is now converted to an int\nwitness: judged _match_one: bug (The old code had a deliberate guard, commented with issue 11082, that compared string fields as strings. The new code drops it: match_str('id = 123', {'id': '123'}) now returns False instead of True, '!=' flips from False to True, and 'id > 123' raises TypeError instead of the documented ValueError )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2348,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `_match_one` (Witness ran both versions, no AI): for `_match_one('title = ', {'title': ''})`, the old code returns `['returns', '{\"title = {\\'title\\': \\'\\'}\": True, \"title != {\\'title\\': \\'\\'}\": False, \"title = {\\'title\\': \\'abc\\'}\": False, \"title != {\\'title\\': \\'abc\\'}\": True, \\'match_str\\': True}']` and this change returns `['returns', '{\"title = {\\'title\\': \\'\\'}\": False, \"title != {\\'title\\': \\'\\'}\": True, \"title = {\\'title\\': \\'abc\\'}\": False, \"title != {\\'title\\': \\'abc\\'}\": True, \\'match_str\\': False}']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::_match_one::diff::0e887a7b",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "_match_one('title = ', {'title': ''})",
+    "before": [
+     "returns",
+     "['returns', '{\"title = {\\'title\\': \\'\\'}\": True, \"title != {\\'title\\': \\'\\'}\": False, \"title = {\\'title\\': \\'abc\\'}\": False, \"title != {\\'title\\': \\'abc\\'}\": True, \\'match_str\\': True}']"
+    ],
+    "after": [
+     "returns",
+     "['returns', '{\"title = {\\'title\\': \\'\\'}\": False, \"title != {\\'title\\': \\'\\'}\": True, \"title = {\\'title\\': \\'abc\\'}\": False, \"title != {\\'title\\': \\'abc\\'}\": True, \\'match_str\\': False}']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import _match_one, match_str\n\n\ndef _try(f):\n    try:\n        return ('ok', f())\n    except Exception as e:\n        return ('err', type(e).__name__, str(e))\n\n\ndef c1():\n    return _try(lambda: _match_one('id = 123', {'id': '123'}))\n\n\ndef c2():\n    return _try(lambda: _match_one('id = 123', {'id': 123}))\n\n\ndef c3():\n    return _try(lambda: _match_one('id != 123', {'id': '456'}))\n\n\ndef c4():\n    return _try(lambda: _match_one('id > 5', {'id': '10'}))\n\n\ndef c5():\n    return _try(lambda: _match_one('id = 10k', {'id': '10k'}))\n\n\ndef c6():\n    return _try(lambda: _match_one('id = 5?', {}))\n\n\ndef c7():\n    return _try(lambda: _match_one('id = abc', {'id': 'abc'}))\n\n\ndef c8():\n    return _try(lambda: _match_one('id < abc', {'id': 'abc'}))\n\n\ndef c9():\n    return _try(lambda: _match_one('id = 1.5', {'id': '1.5'}))\n\n\ndef c10():\n    return _try(lambda: _match_one('id = 0', {'id': '0'}))\n\n\ndef c11():\n    return _try(lambda: _match_one('id >= 1k', {'id': 2000}))\n\n\ndef c12():\n    return _try(lambda: match_str('id = 12 & title = abc', {'id': '12', 'title': 'abc'}))\n\n\ndef c13():\n    return _try(lambda: _match_one('id = ', {'id': ''}))\n\n\ndef c14():\n    return _try(lambda: _match_one('id = 5?', {'id': None}))\n\n\ndef c15():\n    return _try(lambda: _match_one('id >= 5', {'id': u'\\u00e9'}))\n\n\nCASES = [\n    ('str_eq_num', c1),\n    ('int_eq_num', c2),\n    ('str_ne_num', c3),\n    ('str_gt_num', c4),\n    ('str_eq_filesize', c5),\n    ('none_inclusive_missing', c6),\n    ('str_eq_str', c7),\n    ('str_lt_str', c8),\n    ('str_eq_float', c9),\n    ('str_eq_zero', c10),\n    ('int_ge_filesize', c11),\n    ('match_str_combo', c12),\n    ('empty_strval', c13),\n    ('none_value_inclusive', c14),\n    ('unicode_ge', c15),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "_match_one('title = ', {'title': ''})",
+      [
+       "returns",
+       "['returns', '{\"title = {\\'title\\': \\'\\'}\": True, \"title != {\\'title\\': \\'\\'}\": False, \"title = {\\'title\\': \\'abc\\'}\": False, \"title != {\\'title\\': \\'abc\\'}\": True, \\'match_str\\': True}']"
+      ],
+      [
+       "returns",
+       "['returns', '{\"title = {\\'title\\': \\'\\'}\": False, \"title != {\\'title\\': \\'\\'}\": True, \"title = {\\'title\\': \\'abc\\'}\": False, \"title != {\\'title\\': \\'abc\\'}\": True, \\'match_str\\': False}']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_match_one: str_eq_num",
+      [
+       "returns",
+       "tuple['ok', False]"
+      ],
+      [
+       "returns",
+       "tuple['ok', True]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_match_one: str_gt_num",
+      [
+       "returns",
+       "tuple['err', 'TypeError', \"'>' not supported between instances of 'str' and 'int'\"]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'ValueError', 'Operator > does not support string values!']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Through the public caller match_str, the filter 'title = ' on {'title': ''} returns True on the old version and False on the new one, and 'title != ' flips from False to True. The strval regex `[a-z0-9A-Z]*` deliberately accepts an empty value and the old code tested `is not None`, but the new `m.gr",
+     "prosecuted": "When `strval` matches an empty string (e.g. a filter like `description=` or `title!=`), `m.group('strval') or m.group('intval')` now evaluates to None instead of '', so equality filters against an empty string stop matching and `!=` filters always pass.",
+     "checked": true
+    },
+    "function": "_match_one"
+   }
+  ],
+  "seconds": 313.8,
+  "log": "witness: replay: _match_one: 28 recorded calls\nwitness: explore: _match_one: 15 inputs, 8 differ\nwitness: prosecuted _match_one: bug, probe differs (With an empty string value, `_match_one('title = ', {'title': ''})` returns True on the old version but False on the new one, and `'title != '` flips from False to True. This happens because `m.group()\nwitness: lead on _match_one: When `strval` matches an empty string (e.g. a filter like `description=` or `title!=`), `m.group('strval') or m.group('intval')` now evaluates to None instead of '', so equality filters against an emp\nwitness: lead on _match_one: The strval group can match an empty string (e.g. `title=` or `uploader!=`), and `m.group('strval') or m.group('intval')` then evaluates to None instead of '', so the filter compares against None: `=` \nwitness: judged _match_one: bug (Through the public caller match_str, the filter 'title = ' on {'title': ''} returns True on the old version and False on the new one, and 'title != ' flips from False to True. The strval regex `[a-z0-9A-Z]*` deliberately accepts an empty value and the old code tested `is not None`, but the new `m.gr)\n"
+ }
+}

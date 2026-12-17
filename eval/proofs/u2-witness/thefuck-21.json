@@ -1,0 +1,168 @@
+{
+ "case": "thefuck-21",
+ "fixed": "213791d3c2af379ffa37a140735998736b41912e",
+ "truth": [
+  "thefuck/rules/git_fix_stash.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_fix_stash.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `(splited_script[1] == 'stash'` when `len(splited_script) > 1`\n- No longer returns `False`\n- Now returns `(command.script.split()[1] == 'stash'`\n\n\u2705 Reached by tests: `test_git_fix_stash.py`",
+    "key": "thefuck/rules/git_fix_stash.py::match::5a06338e",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: git_alone`: Rule.is_match catches the IndexError and returns None for `git` with stash usage stderr, the same result as the old code's False, so rule selection does not cha",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: git_alone",
+    "before": [
+     "returns",
+     "'False'"
+    ],
+    "after": [
+     "returns",
+     "'EXC IndexError: list index out of range'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _imp():\n    orig = builtins.open\n    def fake(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return orig(f, *a, **k)\n    builtins.open = fake\n    try:\n        from thefuck.rules.git_fix_stash import match\n        from tests.utils import Command\n    finally:\n        builtins.open = orig\n    return match, Command\n\nERR = 'usage: git stash list [<options>]\\n   or: git stash show [<stash>]\\n'\n\ndef _run(script, stderr=ERR):\n    try:\n        match, Command = _imp()\n    except BaseException as e:\n        return 'IMPORT ' + repr(e)\n    try:\n        return repr(match(Command(script, stderr=stderr)))\n    except BaseException as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\nCASES = [\n    ('git_alone', lambda: _run('git')),\n    ('git_trailing_space', lambda: _run('git ')),\n    ('git_alone_no_usage', lambda: _run('git', stderr='')),\n    ('git_stash_opp', lambda: _run('git stash opp')),\n    ('git_stash_only', lambda: _run('git stash')),\n    ('git_commit', lambda: _run('git commit')),\n    ('git_stash_no_usage', lambda: _run('git stash opp', stderr='error')),\n    ('hub_stash', lambda: _run('hub stash opp')),\n    ('git_tabs', lambda: _run('git\\tstash\\tsaev msg')),\n    ('git_alone_spaces', lambda: _run('   git   ')),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "match: git_alone",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: git_trailing_space",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: git_alone_no_usage",
+      [
+       "returns",
+       "'False'"
+      ],
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Rule.is_match catches the IndexError and returns None for `git` with stash usage stderr, the same result as the old code's False, so rule selection does not change; the only visible difference is a [WARN] traceback that logs.rule_failed prints to stderr.",
+     "refuted": "When the script is just `git` (no subcommand), the new code indexes `split()[1]` without the old length guard, so instead of returning False it raises IndexError: `match` turned working input into a crash."
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 70.1,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 10 inputs, 3 differ\nwitness: lead on match: Removing the length check means `command.script.split()[1]` raises IndexError when the script is just `git` with no subcommand, so the rule crashes instead of returning False.\nwitness: lead on match: Removing the length check means a single-word script such as `git` makes `command.script.split()[1]` raise IndexError, so `match` crashes instead of returning False.\nwitness: judged match: intended (Rule.is_match catches the IndexError and returns None for `git` with stash usage stderr, the same result as the old code's False, so rule selection does not change; the only visible difference is a [WARN] traceback that logs.rule_failed prints to stderr.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_fix_stash.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `(command.script.split()[1] == 'stash'`\n- Now returns `(splited_script[1] == 'stash'` when `len(splited_script) > 1`\n- Now returns `False`\n\n\u2705 Reached by tests: `test_git_fix_stash.py`",
+    "key": "thefuck/rules/git_fix_stash.py::match::0fa51f21",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: bare_git`: For a bare `git`/`hub` script the old code raised IndexError on `split()[1]`, while the new code adds an explicit `len(splited_script) > 1` guard that returns F",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: bare_git",
+    "before": [
+     "returns",
+     "'EXC IndexError: list index out of range'"
+    ],
+    "after": [
+     "returns",
+     "'False'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os, sys\n\ndef _load():\n    if 'thefuck.rules.git_fix_stash' not in sys.modules:\n        real_open = builtins.open\n        def fake_open(f, *a, **k):\n            if f == os.devnull:\n                return io.StringIO()\n            return real_open(f, *a, **k)\n        builtins.open = fake_open\n        try:\n            import thefuck.utils\n            import thefuck.types\n            import thefuck.rules.git_fix_stash\n        finally:\n            builtins.open = real_open\n    from thefuck.rules.git_fix_stash import match\n    try:\n        from tests.utils import Command\n    except Exception:\n        from thefuck.types import Command\n        def Command(script='', stdout='', stderr='', _C=Command):\n            return _C(script, stdout, stderr)\n    return match, Command\n\nERR = 'usage: git stash list [<options>]\\n   or: git stash clear\\n'\n\ndef _run(script, stderr=ERR):\n    try:\n        match, Command = _load()\n        return repr(match(Command(script, stderr=stderr)))\n    except BaseException as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\nCASES = [\n    ('bare_git', lambda: _run('git')),\n    ('bare_git_spaces', lambda: _run('git   ')),\n    ('bare_hub', lambda: _run('hub')),\n    ('bare_git_no_usage', lambda: _run('git', stderr='')),\n    ('stash_opp', lambda: _run('git stash opp')),\n    ('stash_message', lambda: _run('git stash Some message')),\n    ('stash_no_usage', lambda: _run('git stash opp', stderr='error')),\n    ('git_status', lambda: _run('git status')),\n    ('hub_stash', lambda: _run('hub stash x')),\n    ('git_stash_only', lambda: _run('git stash')),\n    ('git_tab', lambda: _run('git\\t')),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "match: bare_git",
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: bare_git_spaces",
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: bare_hub",
+      [
+       "returns",
+       "'EXC IndexError: list index out of range'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "For a bare `git`/`hub` script the old code raised IndexError on `split()[1]`, while the new code adds an explicit `len(splited_script) > 1` guard that returns False; a rule's match should return a boolean rather than crash, so this is a deliberate crash fix."
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 64.3,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 11 inputs, 4 differ\nwitness: judged match: intended (For a bare `git`/`hub` script the old code raised IndexError on `split()[1]`, while the new code adds an explicit `len(splited_script) > 1` guard that returns False; a rule's match should return a boolean rather than crash, so this is a deliberate crash fix.)\n"
+ }
+}

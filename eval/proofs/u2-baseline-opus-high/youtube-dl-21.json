@@ -1,0 +1,28 @@
+{
+ "case": "youtube-dl-21",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::urljoin"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1751,
+    "issue": "Removing the bytes-to-str decoding of `path` makes `urljoin` return None for bytes paths that were previously decoded and joined correctly, which is a regression for callers passing bytes.",
+    "function": "urljoin"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1755,
+    "issue": "Removing the bytes-to-str decoding of `base` makes `urljoin` return None whenever the base URL is bytes, breaking joins that used to work.",
+    "function": "urljoin"
+   }
+  ],
+  "cost": 0.0253
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0175
+ }
+}

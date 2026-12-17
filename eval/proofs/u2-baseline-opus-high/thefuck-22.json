@@ -1,0 +1,22 @@
+{
+ "case": "thefuck-22",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/types.py::SortedCorrectedCommandsSequence._realise"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/types.py",
+    "line": 84,
+    "issue": "Removing the `if self._cached:` guard means that when the generator yields nothing, `self._cached` is empty and `self._cached[0]` raises IndexError, so `len()`, iteration, or indexing on an empty sequence now crashes instead of returning an empty result.",
+    "function": "SortedCorrectedCommandsSequence._realise"
+   }
+  ],
+  "cost": 0.0238
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0178
+ }
+}

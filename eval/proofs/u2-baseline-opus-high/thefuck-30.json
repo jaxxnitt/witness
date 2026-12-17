@@ -1,0 +1,29 @@
+{
+ "case": "thefuck-30",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/rules/fix_file.py::match"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/fix_file.py",
+    "line": 53,
+    "issue": "The `os.path.isfile(m.group('file'))` check was removed, so `match` now fires on any stderr line that merely looks like `something:123:` (or the other patterns), even when the captured 'file' does not exist, and `get_new_command` will then try to open a bogus path in the editor.",
+    "function": "match"
+   }
+  ],
+  "cost": 0.0221
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/fix_file.py",
+    "line": 58,
+    "issue": "`_search` returns only the first pattern match, and the `isfile` check runs on that match alone. If an earlier pattern captures a non-existent 'file' (e.g. a stray `foo:12:` line) while a later pattern would match a real file, the rule wrongly returns False. The existence check belongs inside `_search`, so `match` and `get_new_command` both pick the first match that is a real file.",
+    "function": "match"
+   }
+  ],
+  "cost": 0.0328
+ }
+}

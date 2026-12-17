@@ -59,6 +59,19 @@ AUDITED.update({
     ("youtube-dl-7", "js_to_json.fix_kv"): _YTDL7,
     ("youtube-dl-9", "YoutubeDL.build_format_selector"): _YTDL9,
     ("youtube-dl-9", "YoutubeDL.build_format_selector._parse_format_selection"): _YTDL9,
+    # fresh set #2 (u2), audited 2026-12-17 against upstream master
+    ("thefuck-15", "match"):
+        "the fix drops the \"Did you forget to 'git add'?\" check, so the rule fires on `git checkout nosuchbranch` "
+        "and suggests `git add`; upstream later added a Path(pathspec).exists() check.",
+    ("thefuck-24", "SortedCorrectedCommandsSequence._remove_duplicates"):
+        "the fix compares command.script (str) with a CorrectedCommand, always unequal, and keeps the lowest-priority "
+        "duplicate; upstream organize_commands compares commands and sorts by priority.",
+    ("thefuck-27", "get_new_command"):
+        "str.replace('open ', 'open http://') rewrites every 'open ' in the script; still on master.",
+    ("thefuck-31", "get_new_command"):
+        "str.replace of ' diff' turns `git difftool` into `git diff --stagedtool`; upstream switched to replace_argument.",
+    ("youtube-dl-24", "_match_one"):
+        "strval or intval treats an empty strval as missing, so `title = ` never matches an empty title; still on master.",
 })
 
 
