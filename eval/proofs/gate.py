@@ -1,4 +1,4 @@
-"""The quality gate: Witness must never score below the bar on any bug suite.
+"""The quality gate. The bar is perfection: every real bug caught, with proof, and zero false alarms, on every suite.
 
   python eval/proofs/gate.py check [SUITE ...] [--use SUITE=dir1+dir2]   score and fail on any breach (exit 1)
   python eval/proofs/gate.py run SUITE --out DIR [--only thefuck:21-21 ...]   review a suite's cases with frozen code
@@ -10,8 +10,9 @@ Suites live in suites.json, the bar in bar.json. A suite fails when:
   - a case has no result, or its review errored;
   - Witness posts a bug on a correct fix that is not audited as a real upstream bug (northstar.AUDITED). Audit it
     against upstream and add it there if it is real; otherwise it is a false alarm to fix;
-  - the best model reviewing alone (the suite's baseline) catches a bug Witness misses;
-  - Witness misses a bug the bar says it catches (a regression: the bar only ever goes up);
+  - Witness misses any bug in it. The message says when the miss is also a regression (bar.json lists the bugs
+    Witness has caught before) or a bug the best model reviewing alone catches (the suite's baseline): those are the
+    worst misses, but every miss fails;
   - its results come from different versions of the reviewer code.
 It warns when a run costs or takes much more than the bar, and when a suite is "seen" (Witness was tuned on it, so
 its score is no evidence about bugs Witness has never met: only a new suite is).
@@ -100,12 +101,12 @@ def evaluate(name, suite, bar, dirs=None):
         b = base.get(case)
         if b and any(N.on(x.get("function"), t) for x in (b.get("bug") or {}).get("bugs") or []):
             best.append(case)
-    for case in best:
+    before = set((bar or {}).get("must_catch", []))
+    for case in scored:
         if case not in caught:
-            fails.append("%s: the best model alone (%s) catches it, Witness misses it" % (case, suite["baseline"]))
-    for case in (bar or {}).get("must_catch", []):
-        if case in scored and case not in caught:
-            fails.append("%s: regression, the bar says Witness catches it" % case)
+            tags = [t for t, on in (("regression: caught before", case in before),
+                                    ("the best model alone catches it", case in best)) if on]
+            fails.append("%s: missed%s" % (case, " (%s)" % ", ".join(tags) if tags else ""))
     known = {c: v for c, v in codes.items() if c != "unknown"}
     if len(known) > 1:
         fails.append("results come from %d code versions: %s" % (
@@ -120,8 +121,6 @@ def evaluate(name, suite, bar, dirs=None):
         warns.append("mean $%.3f per case, bar $%.3f" % (mean_cost, bar["cost_mean"]))
     if suite.get("seen"):
         warns.append("seen suite: Witness was tuned on it, so this score says little about new bugs")
-    if len(caught) < len(scored):
-        warns.append("north star not met: misses %s" % ", ".join(c for c in scored if c not in caught))
     stats = {"scored": len(scored), "caught": caught, "best": len(best), "seconds_median": med,
              "cost_mean": mean_cost}
     return fails, warns, stats
@@ -137,8 +136,8 @@ def check(a):
         dirs = use[name].split("+") if name in use else None
         fails, warns, s = evaluate(name, suites[name], bar.get(name), dirs)
         cost = "" if s["cost_mean"] is None else ", $%.3f a case" % s["cost_mean"]
-        print("%s %s: caught %d/%d (best model alone %d), median %.0fs a case%s" % (
-            "FAIL" if fails else "pass", name, len(s["caught"]), s["scored"], s["best"], s["seconds_median"], cost))
+        print("%s %s: caught %d/%d, bar %d/%d (best model alone %d), median %.0fs a case%s" % (
+            "FAIL" if fails else "pass", name, len(s["caught"]), s["scored"], s["scored"], s["scored"], s["best"], s["seconds_median"], cost))
         for f in fails:
             print("  FAIL  " + f)
         for w in warns:
@@ -234,11 +233,12 @@ def selftest(a=None):
     rec("err", "p-1"), rec("err", "p-2"), rec("err", "p-3", error="boom")
     rec("gap", "p-1"), rec("gap", "p-2")
     rec("reg", "p-1"), rec("reg", "p-2"), rec("reg", "p-3", caught=False)
-    want = {"ok": None, "miss": "best model alone", "fa": "not audited", "mixed": "code versions",
-            "err": "errored", "gap": "no result", "reg": "regression"}
+    rec("plain", "p-1"), rec("plain", "p-2"), rec("plain", "p-3", caught=False)  # nobody caught p-3 before
+    want = {"ok": None, "miss": "p-2: missed (the best model alone", "fa": "not audited", "mixed": "code versions",
+            "err": "errored", "gap": "no result", "reg": "regression", "plain": "p-3: missed"}
     ok = True
     for d, needle in want.items():
-        fails, _, _ = evaluate("t", suite, {"must_catch": ["p-3"]}, [os.path.join(tmp, d)])
+        fails, _, _ = evaluate("t", suite, {} if d == "plain" else {"must_catch": ["p-3"]}, [os.path.join(tmp, d)])
         good = (not fails) if needle is None else any(needle in f for f in fails)
         ok &= good
         print("%s %-6s %s" % ("ok  " if good else "BAD ", d, fails or "passes"))
