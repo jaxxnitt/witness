@@ -261,6 +261,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
     if ctx is not None:
         ctx.update(g=g, routes=routes, rv=rv, changed_files=changed_files, hunks=hunks, facts=facts, root=root,
                    base=base, slug=slug, sha=sha)
+    posted = set()
     for i in rv["changedFns"]:
         n = g.nodes[i]
         if n.get("test"):
@@ -354,9 +355,34 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         body = "\n".join(L)
         same = re.sub(r"/blob/[^/)]+/", "/blob/", body)  # a new push changes the links, not the comment
         key = "%s::%s::%s" % (path, name, hashlib.sha1(same.encode()).hexdigest()[:8])
-        out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk})
+        out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk,
+                    "blocking": any(f.get("severity") in ("critical", "high") for f in fs)})
+        posted.add(i)
+    out += _loose_findings(g, root, base, changed_files, hunks, posted)
     out.sort(key=lambda c: -c["risk"])
     return out[:MAX_COMMENTS]
+
+
+def _loose_findings(g, root, base, changed_files, hunks, posted):
+    """Serious findings the per-function comments didn't carry: in tests (a deleted or loosened test), at file level
+    (a committed secret) or on a function with nothing else to say. Each goes on its own line."""
+    out = []
+    for nd in g.nodes:
+        if nd["id"] in posted or nd.get("path") not in changed_files:
+            continue
+        for f in nd.get("findings") or []:
+            if f.get("severity") not in ("critical", "high"):
+                continue
+            path, line = nd["path"], f.get("line") or 1
+            h = hunks.setdefault(path, _hunk_lines(root, base, path))
+            side = "RIGHT" if line in h["RIGHT"] else "LEFT" if line in h["LEFT"] else None
+            if side is None:
+                continue
+            body = "%s %s" % (SEV[f["severity"]], f["text"])
+            key = "%s::%d::%s" % (path, line, hashlib.sha1(f["text"].encode()).hexdigest()[:8])
+            out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "blocking": True,
+                        "risk": 600 if f["severity"] == "critical" else 400})
+    return out
 
 
 def _plain(ai):
@@ -424,7 +450,10 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     ordered += cs
     if ai and ai["unproven"]:
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
-    inline, rest = ordered[:max_inline], ordered[max_inline:]
+    # past the budget, serious static findings (a secret, a removed check, a deleted test) still go inline:
+    # in a summary line they are easy to miss, and they are what blocks the merge
+    inline = ordered[:max_inline] + [c for c in ordered[max_inline:] if c.get("blocking")]
+    rest = [c for c in ordered[max_inline:] if not c.get("blocking")]
     S = []
     if ai:
         S.append("**Witness** proved %d bug%s with a test%s. Facts are read from the code; bugs are proposed by AI "
