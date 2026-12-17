@@ -294,6 +294,19 @@ class PrecisionTest(unittest.TestCase):
                               (25, "high")})    # new function, handler that does nothing
         # not flagged: except KeyError: return None (narrow, ordinary), and a catch-all that rethrows
 
+    def test_secrets_sql_and_tls_the_critic_planted(self):
+        base = {"app/cfg.py": "import ssl\n\ndef conn(db, name):\n    return db\n"}
+        lines = ['API_TOKEN = "sk_' + 'live_51Hq8dK2eZvKYlo2CfLsTvDq1x"',
+                 'AWS_SECRET_ACCESS_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"',
+                 'DB_PASSWORD = "Xk9#mQ2vLp8!rT4wZ"',
+                 'ADMIN_PASSWORD = "please-change-me-now"',   # a placeholder: not flagged
+                 'CTX = ssl._create_unverified_context()']
+        head = {"app/cfg.py": base["app/cfg.py"] + "\n".join(lines) + "\n\ndef find(db, name):\n"
+                "    return db.execute(\"SELECT * FROM users WHERE name = '%s'\" % name)\n"}
+        found = {(f["detector"], f["line"]) for f in review(base, head)["findings"]
+                 if f["detector"] in ("D-S1", "D-S2", "D-S3")}
+        self.assertEqual(found, {("D-S2", 5), ("D-S2", 6), ("D-S2", 7), ("D-S3", 9), ("D-S1", 12)})
+
     def test_method_named_eval_is_not_code_injection(self):
         base = {"calc.py": "class Calc:\n    def run(self, e):\n        return e\n"}
         head = {"calc.py": "class Calc:\n    def eval(self, e):\n        return self.run(e)\n\n"

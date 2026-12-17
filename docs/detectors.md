@@ -59,7 +59,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 | ID | Mistake | How Witness checks | Needs | Status |
 |---|---|---|---|---|
 | D-S1 | Command, eval, SQL or deserialisation injection (CWE-78, 95, 89, 502) | Rule pack run only on changed lines, tied to user input where the language layer allows | S | Built |
-| D-S2 | Secrets committed | Secret patterns and entropy checks on added lines and new files | T | Built |
+| D-S2 | Secrets committed | Known key formats on added lines (AWS access and secret keys, GitHub, GitLab, npm, Slack, Google, Stripe, OpenAI and Anthropic keys, private keys), and any name containing key, secret, token or password assigned a literal that looks generated (16+ characters, at least 3.5 bits of entropy per character, not a placeholder such as "change-me"). Not a replacement for a dedicated scanner such as gitleaks over the whole history | T | Built |
 | D-S3 | Security check removed or bypassed | A deleted line or condition that mentions auth, permission, role, token, CSRF or TLS verification; `verify=False`, `rejectUnauthorized: false`, `InsecureSkipVerify` | S | Built |
 | D-S4 | A needed security step was omitted (the top silent-failure class) | Hard to detect in general. For known sensitive sinks (file paths from input, HTML output, shell, SQL), flag when no sanitiser or validator is on the path | S, C | Planned |
 

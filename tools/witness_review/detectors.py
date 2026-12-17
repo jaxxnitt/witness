@@ -85,23 +85,43 @@ INJECTION = [
      "unsafe deserialisation", "CWE-502"),
     (re.compile(r"new\s+Function\s*\(|dangerouslySetInnerHTML|\.innerHTML\s*=|v-html|\|\s*safe\b|mark_safe\("),
      "HTML or code built from strings", "CWE-79"),
-    (re.compile(r"(?i)[\"'`](\s*)(select|insert|update|delete)\b[^\"'`]*[\"'`]\s*(\+|%|\.format)|f[\"'](\s*)(select|insert|update|delete)\b[^\"']*\{",
-                ), "SQL built by string concatenation", "CWE-89"),
+    # each quote kind on its own, so "... name = '%s'" % name (the other quote inside) is still one string
+    (re.compile(r"(?i)(\"\s*(select|insert|update|delete)\b[^\"]*\"|'\s*(select|insert|update|delete)\b[^']*'|"
+                r"`\s*(select|insert|update|delete)\b[^`]*`)\s*(\+|%|\.format\()|"
+                r"\bf(\"\s*(select|insert|update|delete)\b[^\"]*\{|'\s*(select|insert|update|delete)\b[^']*\{)"),
+     "SQL built by string concatenation", "CWE-89"),
 ]
 SECRETS = [
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}"),
     re.compile(r"\bsk-(live|proj|ant)?-?[A-Za-z0-9_-]{20,}"),
+    re.compile(r"\b[rs]k_(live|test)_[A-Za-z0-9]{16,}"),            # Stripe
+    re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{36}"),  # GitLab, npm
+    re.compile(r"(?i)aws\w{0,20}secret\w{0,20}[\"']?\s*[:=]\s*[\"'][A-Za-z0-9/+]{40}[\"']"),  # AWS secret access key
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
     re.compile(r"\bAIza[0-9A-Za-z_-]{35}"),
-    re.compile(r"(?i)\b(api[_-]?key|secret|passw(or)?d|token|auth[_-]?key|private[_-]?key)\b\s*[:=]\s*[\"'][^\"'\s$<{]{12,}[\"']"),
+    re.compile(r"(?i)\b\w*(api[_-]?key|secret|passw(or)?d|token|auth[_-]?key|private[_-]?key|access[_-]?key)\w*[\"']?"
+               r"\s*[:=]\s*[\"']([^\"'\s$<{]{12,})[\"']"),
 ]
+def looks_random(value):
+    """True for a value that looks generated (a key or token) rather than written (a placeholder or a sentence):
+    Shannon entropy of at least 3.5 bits per character over 16+ characters, the cut-off secret scanners such as
+    detect-secrets use for base64-like strings."""
+    import math
+    if len(value) < 16 or re.search(r"(?i)(change.?me|example|placeholder|your[_-]|xxxx|dummy|sample|test)", value):
+        return False
+    counts = {c: value.count(c) for c in set(value)}
+    h = -sum(n / len(value) * math.log2(n / len(value)) for n in counts.values())
+    return h >= 3.5
+
+
 INSECURE = re.compile(
     r"(verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED|"
     r"CURLOPT_SSL_VERIFY(PEER|HOST)\s*,\s*(0|false)|TrustAll|ALLOW_ALL_HOSTNAME|setHostnameVerifier|@csrf_exempt|"
     r"csrf\(\)\.disable\(\)|\.permitAll\(\)|@PermitAll|Access-Control-Allow-Origin[\"']?\s*[:,]\s*[\"']\*|"
-    r"cors\(\s*\)|DEBUG\s*=\s*True|allowAll|chmod\s+(-R\s+)?777|Math\.random\(\).*(token|secret|password))",
+    r"cors\(\s*\)|DEBUG\s*=\s*True|allowAll|chmod\s+(-R\s+)?777|Math\.random\(\).*(token|secret|password)|"
+    r"_create_unverified_context|CERT_NONE|check_hostname\s*=\s*False)",
     re.I)
 # md5/sha1 are weak only where they protect something; as a cache key or a content id they're fine
 WEAK_HASH = re.compile(r"\b(md5|sha1)\(", re.I)
@@ -152,7 +172,10 @@ def line_detectors(fc, out, moved=frozenset()):
         for rx in SECRETS:
             if test and rx is SECRETS[-1]:  # generic `token = "…"` in a test is a fixture
                 continue
-            if rx.search(t):
+            m = rx.search(t)
+            if m and rx is SECRETS[-1] and not looks_random(m.group(m.lastindex)):
+                continue  # a name like `password = "please-change-me"` with a word-like value is a placeholder
+            if m:
                 out.append(finding("D-S2", "low" if test else "critical", path, ln,
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
                                    % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
