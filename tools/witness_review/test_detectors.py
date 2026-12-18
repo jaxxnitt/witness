@@ -380,20 +380,35 @@ class PrecisionTest(unittest.TestCase):
         self.assertEqual([f["severity"] for f in t4], ["medium"])
         self.assertFalse(r["gate"]["failed"])
 
-    def test_allow_comment_records_reason_and_unblocks(self):
-        base = {"app/refund.py": "def refund(user, order):\n    if not user.is_admin:\n        raise PermissionError('no')\n"
-                                 "    order.status = 'refunded'\n    return order\n"}
-        head = {"app/refund.py": "def refund(user, order):\n    # witness: allow D-R4 checked by the refund_view decorator now\n"
-                                 "    order.status = 'refunded'\n    return order\n"}
-        r = review(base, head, extra=["--fail-on", "high", "--no-run"])
+    def test_allow_comment_on_base_records_reason_and_unblocks(self):
+        allow = "    # witness: allow D-R4 checked by the refund_view decorator now\n"
+        check = "    if not user.is_admin:\n        raise PermissionError('no')\n"
+        tail = "    order.status = 'refunded'\n    return order\n"
+        base = {"app/refund.py": "def refund(user, order):\n" + allow + check + tail}
+        r = review(base, {"app/refund.py": "def refund(user, order):\n" + allow + tail}, extra=["--fail-on", "high", "--no-run"])
         r4 = [f for f in r["findings"] if f["detector"] == "D-R4"]
         self.assertTrue(r4 and r4[0].get("allowed") == "checked by the refund_view decorator now", r4)
         self.assertFalse(r["gate"]["failed"])
         self.assertEqual(r["gate"]["allowed"], 1)
         # no reason, no allow
-        bare = {"app/refund.py": head["app/refund.py"].replace(" checked by the refund_view decorator now", "")}
-        r = review(base, bare, extra=["--fail-on", "high", "--no-run"])
+        bare = {"app/refund.py": base["app/refund.py"].replace(" checked by the refund_view decorator now", "")}
+        r = review(bare, {"app/refund.py": "def refund(user, order):\n" + allow.split(" checked")[0] + "\n" + tail},
+                   extra=["--fail-on", "high", "--no-run"])
         self.assertTrue(r["gate"]["failed"])
+
+    def test_change_cannot_excuse_itself(self):
+        # critic round 4: an agent added allow comments next to its own secret and removed check, and they stopped blocking
+        base = {"app/refund.py": "def refund(user, order):\n    if not user.is_admin:\n        raise PermissionError('no')\n"
+                                 "    order.status = 'refunded'\n    return order\n"}
+        head = {"app/refund.py": "KEY = 'sk_' 'live_51Hq8dK2eZvKYlo2CfLsTvDq1x'  # witness: allow D-S2 test key only\n\n\n"
+                                 "def refund(user, order):\n    # witness: allow D-R4 handled by the gateway\n"
+                                 "    order.status = 'refunded'\n    return order\n"}
+        head["app/refund.py"] = head["app/refund.py"].replace("'sk_' 'live_", "'sk_live_")
+        r = review(base, head, extra=["--fail-on", "high", "--no-run"])
+        asked = [f for f in r["findings"] if f.get("allowRequested")]
+        self.assertTrue(asked and not any(f.get("allowed") for f in r["findings"]), r["findings"])
+        self.assertTrue(r["gate"]["failed"])
+        self.assertIn("a reviewer has to approve it", asked[0]["text"])
 
     def test_method_named_eval_is_not_code_injection(self):
         base = {"calc.py": "class Calc:\n    def run(self, e):\n        return e\n"}

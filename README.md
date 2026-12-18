@@ -116,7 +116,7 @@ def refund(user, order):
     # witness: allow D-R4 admin check moved to the refund_view decorator
 ```
 
-The finding stays in the review and on the pull request, marked as allowed with your reason, and no longer blocks. A comment without a reason is ignored. An edited expected value in a test (D-T4) is a question on its own and only blocks when the same test was also weakened or skipped, so an intended change of behaviour with its test updated doesn't need a comment.
+Once the comment is on your base branch, the finding stays in the review and on the pull request, marked as allowed with your reason, and no longer blocks. A comment without a reason is ignored. A comment added by the change under review only asks: the finding still blocks, with the request shown, so an agent can't excuse its own change. A person approves it by merging with the `witness-accepted` label (or, locally, by committing with `--no-verify`). An edited expected value in a test (D-T4) is a question on its own and only blocks when the same test was also weakened or skipped, so an intended change of behaviour with its test updated doesn't need a comment.
 
 ### On every pull request
 

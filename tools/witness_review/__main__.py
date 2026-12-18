@@ -325,7 +325,7 @@ def old_test_fails(root, base, path, name):
     try:
         with open(full, "w") as fh:
             fh.write(old.stdout)
-        r = subprocess.run(SB.wrap([python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "--no-header",
+        r = subprocess.run(SB.wrap([python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
                                     "%s::%s" % (tmp, name)]), cwd=root, capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
     except (OSError, subprocess.SubprocessError):
@@ -342,11 +342,12 @@ def old_test_fails(root, base, path, name):
 ALLOW = re.compile(r"witness:\s*allow\s+(D-[A-Z]+\d+)\b[\s:,-]*(.*?)\s*(?:\*/|-->)?\s*$", re.I)
 
 
-def apply_allows(root, findings):
+def apply_allows(root, findings, base=None):
     """A `witness: allow D-XX <reason>` comment within two lines of the finding (a removed check is reported on its
     function's first line, so the comment usually sits just below it, where the check was) marks the
     finding as allowed: it stays in the review with the reason, and no longer fails the gate. A reason is required,
-    so the choice is recorded where the next reviewer reads the code."""
+    so the choice is recorded where the next reviewer reads the code. Only comments already on the base count: the
+    change being reviewed (an agent's, say) can ask, not decide."""
     cache = {}
     for x in findings:
         path = x.get("file")
@@ -362,8 +363,30 @@ def apply_allows(root, findings):
         for ln in range(max(1, x["line"] - 2), x["line"] + 3):
             m = ALLOW.search(lines[ln - 1]) if ln <= len(lines) else None
             if m and m.group(1).upper() == x["detector"] and len(m.group(2).split()) >= 2:
-                x["allowed"] = m.group(2)
+                # the change under review can't excuse itself: an allow comment counts once it is on the base
+                # (reviewed and merged earlier); one added by this change is a request a person has to approve
+                if base and m.group(0).strip() not in _base_text(root, base, path, cache):
+                    x["allowRequested"] = m.group(2)
+                    x["text"] += (" An allow comment added in this change asks to skip this (\"%s\"); a reviewer has "
+                                  "to approve it, so it still blocks." % m.group(2))
+                else:
+                    x["allowed"] = m.group(2)
                 break
+
+
+def _base_text(root, base, path, cache):
+    k = ("base", path)
+    if k not in cache:
+        if base.startswith("dir:"):
+            try:
+                with open(os.path.join(base[4:], path), encoding="utf-8", errors="replace") as fh:
+                    cache[k] = fh.read()
+            except OSError:
+                cache[k] = ""
+        else:
+            cache[k] = subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True,
+                                      text=True).stdout
+    return cache[k]
 
 
 def corroborate_expected_values(findings):
@@ -498,7 +521,7 @@ def main(argv=None):
             s3.add((x["file"], x["line"]))
         out.append(x)
     corroborate_expected_values(out)
-    apply_allows(root, out)
+    apply_allows(root, out, base)
     findings = sorted(out, key=lambda x: (SEVINT[x["severity"]], x["file"] or "", x["line"]))
 
     files = []

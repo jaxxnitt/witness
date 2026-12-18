@@ -85,7 +85,10 @@ def _short(v):
 sys.setprofile(_prof); threading.setprofile(_prof)
 import pytest
 try:
-    pytest.main(["-q", "-p", "no:cacheprovider", "--no-header", "-o", "addopts="] + sys.argv[3:])
+    # old projects pin old pytest: --no-header needs pytest 6; a few broken test files must not stop the rest
+    _new = int(pytest.__version__.split(".")[0]) >= 6
+    pytest.main(["-q", "-p", "no:cacheprovider"] + (["--no-header"] if _new else []) +
+                ["-o", "addopts=", "--continue-on-collection-errors"] + sys.argv[3:])
 finally:
     sys.setprofile(None); threading.setprofile(None)
     json.dump({str(k): v for k, v in calls.items()}, open(out_path, "w"))
