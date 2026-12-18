@@ -524,7 +524,7 @@ def main(argv):
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {}
     allc = comments(root, a.base, a.slug, sha, ctx)
-    ai, diffs, spent = None, None, 0.0
+    ai, diffs, spent, costs = None, None, 0.0, {}
     if (a.run or a.ai) and ctx.get("facts") is not None:
         from . import diffexec as D
         diffs, notes = D.check(ctx)
@@ -538,6 +538,7 @@ def main(argv):
         from . import explore as E
         more, enotes, ecost = E.check(ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")})
         spent += ecost or 0
+        costs["explore"] = ecost or 0
         diffs += more
         for m in enotes:
             print("witness: %s" % m, file=sys.stderr)
@@ -545,11 +546,14 @@ def main(argv):
         ctx["intent"] = open(a.intent, errors="replace").read()
     if a.judge and diffs is not None and ctx.get("facts"):
         from . import judge as J
-        spent += J.judge_all(ctx, diffs) or 0
-        spent += J.prosecute(ctx, diffs) or 0  # leads from a model reviewing the diff alone, proven by running code or dropped
+        costs["judge"] = J.judge_all(ctx, diffs) or 0
+        costs["prosecute"] = J.prosecute(ctx, diffs) or 0  # leads from a model reviewing the diff alone, proven by running code or dropped
+        spent += costs["judge"] + costs["prosecute"]
         for l in ctx.get("leads") or []:
             print("witness: lead on %s: %s" % (l["function"], l["issue"][:200]), file=sys.stderr)
-        spent += J.refute(ctx, diffs) or 0  # a finding is posted as a bug only if experiments fail to disprove it
+        costs["refute"] = J.refute(ctx, diffs) or 0  # a finding is posted as a bug only if experiments fail to disprove it
+        spent += costs["refute"]
+        print("witness: AI cost by stage: %s" % ", ".join("%s $%.3f" % kv for kv in costs.items()), file=sys.stderr)
         for d in diffs:
             print("witness: judged %s: %s (%s)" % (d["fn"]["name"], d["judge"]["verdict"], d["judge"]["why"]),
                   file=sys.stderr)
@@ -577,6 +581,7 @@ def main(argv):
     if a.json:
         print(json.dumps({"inline": cs, "summary": summary, "ai": _plain(ai),
                           "cost": round(spent + ((ai or {}).get("cost") or 0), 4),
+                          "costs": {k: round(v, 4) for k, v in costs.items()},
                           "agreed": ctx.get("agreed", []),
                           "diffs": [{k: v for k, v in d.items() if k != "fn"} | {"function": d["fn"]["name"],
                                      "path": d["fn"].get("path"), "line": d["fn"].get("line")}
