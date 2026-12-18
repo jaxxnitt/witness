@@ -604,6 +604,24 @@ print(json.dumps(r))
         self.assertEqual({k: v for k, v in got.items() if v != "denied"}, {}, got)
 
 
+class SelfFalseAlarmTest(unittest.TestCase):
+    """Round 6: false alarms both critics found on Witness's own commits and on ordinary pytest code."""
+
+    def dets(self, base, head):
+        return [f["detector"] for f in review(base, head)["findings"]]
+
+    def test_finding_text_in_a_json_results_file_is_not_a_password(self):
+        self.assertNotIn("D-S2", self.dets({"r.json": "[]\n"}, {"r.json": '[{"t": "postgres://app:Hk29sLq81x@db/x"}]\n'}))
+
+    def test_skip_marker_inside_a_string_is_not_a_skipped_test(self):
+        self.assertNotIn("D-T2", self.dets({"tests/test_a.py": "def test_a():\n    assert 1\n"},
+                                           {"tests/test_a.py": "def test_a():\n    src = \"it.skip('x', () => {})\"\n    assert src\n"}))
+
+    def test_fixture_is_not_a_test_without_assertions(self):
+        head = "import pytest\n\n\n@pytest.fixture\ndef db_url():\n    return 'sqlite://'\n"
+        self.assertNotIn("D-T7", self.dets({"tests/conftest.py": "import pytest\n"}, {"tests/conftest.py": head}))
+
+
 class HookRunTest(unittest.TestCase):
     """Through a real `git commit` with the installed hook (git sets GIT_INDEX_FILE there): the behaviour check runs
     and reports, instead of failing on the temporary worktree (round 5)."""

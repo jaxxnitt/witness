@@ -227,8 +227,9 @@ def line_detectors(fc, out, moved=frozenset()):
                                    % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
                 break
         else:
-            cu = CRED_URL.search(t)
-            pw = PASSWORD_ASSIGN.search(t) if not test and not prose else None
+            data = bool(re.search(r"\.(json|jsonl|ndjson|csv|tsv|lock)$", path, re.I))  # results, fixtures, lockfiles
+            cu = CRED_URL.search(t) if not data else None
+            pw = PASSWORD_ASSIGN.search(t) if not test and not prose and not data else None
             if cu and not is_placeholder_value(cu.group(2)) and not lang_is_doc(path) \
                     and cu.group(2).lower() not in ("pass", "password", "pwd", "secret", cu.group(1).lower()) \
                     and not COMMENT_START.match(t.strip()) and not t.strip().startswith(("*", "#", "//")):
@@ -272,7 +273,8 @@ def line_detectors(fc, out, moved=frozenset()):
             elif jsc and not in_string(t, jsc):
                 out.append(finding("D-E1", "high", path, ln,
                                    "A promise's errors are thrown away: %s. Should the caller find out it failed?" % code(s, 60)))
-        if test and L.SKIP_MARKER.search(t):
+        sk = L.SKIP_MARKER.search(t) if test else None
+        if sk and not in_string(t, sk):  # `"test.skip("` inside a fixture string is data, not a skipped test
             sev, text = skip_kind(fc, ln, t)
             out.append(finding("D-T2", sev, path, ln, text % code(s)))
         if test and L.LOOSE_ASSERT.search(t):

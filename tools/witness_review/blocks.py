@@ -240,7 +240,7 @@ class _P:
         f.decorators = re.findall(r"[@#]\[?(\w[\w.]*)", head)
         f.in_class = bool(scope)
         f.is_test = self.is_test_file and bool(
-            re.match(r"(test|Test)", f.qual.split(".")[-1]) or re.search(r"@(Test|ParameterizedTest|pytest)\b|#\[test\]|\[(Fact|Test|Theory)\]", head))
+            re.match(r"(test|Test)", f.qual.split(".")[-1]) or re.search(r"@(Test|ParameterizedTest)\b|@pytest\.mark\b|#\[test\]|\[(Fact|Test|Theory)\]", head))  # a @pytest.fixture is not a test
         f.skipped = bool(L.SKIP_MARKER.search(head))
         f.kind = self.kind_of(n, f, head)
         f.display = "%s(%s)" % (f.name, ", ".join(f.params))
