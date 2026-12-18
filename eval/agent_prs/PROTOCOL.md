@@ -3,7 +3,7 @@
 Question: on real pull requests written by AI coding agents, how often does Witness (default static checks) block a
 pull request wrongly, and what do its blocking findings say that the human reviewers merged anyway?
 
-## Selection (select.py, frozen before running Witness)
+## Selection (pick.py, frozen before running Witness)
 - Source: GitHub search, public repositories, primary language Python, pull requests merged 2026-11-01..2026-12-15,
   newest first (`--sort created --order desc`).
 - Five agent signatures, 20 pull requests each (100 in all):
