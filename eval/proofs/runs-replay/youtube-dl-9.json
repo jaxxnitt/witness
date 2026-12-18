@@ -1,0 +1,267 @@
+{
+ "case": "youtube-dl-9",
+ "fixed": "cf2ac6df6896dac4d23918867bb86fac1e1088d9",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector",
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 934,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector: merge_choice_inside`, the old code returns `list[tuple['18', 'mp4', 'h264', 'aac']]` and this change returns `list[tuple['137+18', 'mp4', 'h264', 'aac']]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector::diff::60c9bb86",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 934,
+    "side": "RIGHT",
+    "body": "**`YoutubeDL.build_format_selector._parse_format_selection`**\n\n**Behaviour changed:**\n- Parameter `inside_choice` removed\n- Parameter `inside_group` removed\n- Parameter `inside_merge` removed\n- New parameter `endwith` (optional)\n\n\u2705 Reached by tests: `test_YoutubeDL.py`",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection::7c5e7927",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `YoutubeDL.build_format_selector._parse_format_selection: spec_7`: The old parser crashed with AttributeError ('NoneType' object has no attribute 'type') on these specs, and the new parser returns sensible merged selections ('v",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.build_format_selector: merge_choice_inside",
+    "before": [
+     "returns",
+     "list[tuple['18', 'mp4', 'h264', 'aac']]"
+    ],
+    "after": [
+     "returns",
+     "list[tuple['137+18', 'mp4', 'h264', 'aac']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\n\ndef _fmts():\n    return [\n        {'format_id': '139', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': '139'},\n        {'format_id': '140', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': '140'},\n        {'format_id': '160', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': '160', 'height': 144},\n        {'format_id': '137', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': '137', 'height': 1080},\n        {'format_id': '18', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'aac', 'format': '18', 'height': 360},\n        {'format_id': '22', 'ext': 'webm', 'vcodec': 'vp8', 'acodec': 'vorbis', 'format': '22', 'height': 720},\n    ]\n\n\ndef _run(spec, params=None):\n    try:\n        ydl = YoutubeDL(dict({'quiet': True, 'logtostderr': True}, **(params or {})))\n        sel = ydl.build_format_selector(spec)\n        res = sel(_fmts())\n        out = []\n        for f in res:\n            if f is None:\n                out.append(None)\n            else:\n                out.append((f.get('format_id'), f.get('ext'), f.get('vcodec'), f.get('acodec')))\n        return out\n    except BaseException as e:\n        return ('ERR', type(e).__name__, str(e))\n\n\ndef _mk(spec, params=None):\n    return lambda: _run(spec, params)\n\n\nCASES = [\n    ('merge_simple', _mk('137+140')),\n    ('merge_then_comma', _mk('137+140,18')),\n    ('merge_then_choice', _mk('137+140/18')),\n    ('merge_choice_inside', _mk('137+999/18')),\n    ('choice_then_merge', _mk('999/137+140')),\n    ('merge_in_group', _mk('(137+140)')),\n    ('group_choice_comma', _mk('(999/18),22')),\n    ('merge_comma_merge', _mk('160+139,137+140')),\n    ('bestvideo_audio_merge', _mk('bestvideo+bestaudio')),\n    ('merge_output_format', _mk('137+140', {'merge_output_format': 'mkv'})),\n    ('merge_with_filter', _mk('bestvideo[height<=200]+bestaudio')),\n    ('chained_merge', _mk('137+140+139')),\n    ('unbalanced_paren', _mk('(137+140')),\n    ('stray_close_paren', _mk('137)')),\n    ('unexpected_open_paren', _mk('18(137)')),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector: merge_choice_inside",
+      [
+       "returns",
+       "list[tuple['18', 'mp4', 'h264', 'aac']]"
+      ],
+      [
+       "returns",
+       "list[tuple['137+18', 'mp4', 'h264', 'aac']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "README documents 'bestvideo+bestaudio/best' as falling back to `best` when the merge isn't possible (grouping (V+A)/B), and the probe shows the old version returns ['18'] while the new one returns ['137+18'], i.e. '+' now binds over '/'.",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector"
+   },
+   {
+    "call": "YoutubeDL.build_format_selector._parse_format_selection: spec_7",
+    "before": [
+     "returns",
+     "\"ERR AttributeError: 'NoneType' object has no attribute 'type'\""
+    ],
+    "after": [
+     "returns",
+     "list['v1+a1', 'v1+b1']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\n\ndef _formats():\n    return [\n        {'format_id': 'a1', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'url': 'http://x/a1', 'abr': 64},\n        {'format_id': 'a2', 'ext': 'webm', 'vcodec': 'none', 'acodec': 'opus', 'url': 'http://x/a2', 'abr': 128},\n        {'format_id': 'v1', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none', 'url': 'http://x/v1', 'height': 360},\n        {'format_id': 'v2', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none', 'url': 'http://x/v2', 'height': 720},\n        {'format_id': 'b1', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'aac', 'url': 'http://x/b1', 'height': 240},\n        {'format_id': 'b2', 'ext': 'flv', 'vcodec': 'avc1', 'acodec': 'aac', 'url': 'http://x/b2', 'height': 480},\n    ]\n\n\ndef _run(spec):\n    try:\n        ydl = YoutubeDL({'quiet': True, 'no_warnings': True})\n        sel = ydl.build_format_selector(spec)\n        fmts = _formats()\n        try:\n            res = list(sel({'formats': fmts, 'incomplete_formats': False}))\n        except Exception:\n            res = list(sel(fmts))\n        return [f.get('format_id') for f in res]\n    except BaseException as e:\n        return 'ERR %s: %s' % (type(e).__name__, e)\n\n\ndef _mk(spec):\n    return lambda: _run(spec)\n\n\n_specs = [\n    'bestvideo+bestaudio',\n    'v1+a1,b1',\n    'v1+a1/b1',\n    'b1/v1+a1',\n    'v2+a2,v1+a1,b2',\n    '(v1+a1)',\n    '(v1,b1)/b2',\n    'v1+a1/b2,b1',\n    'bestvideo+bestaudio/best',\n    'v1+a2+a1',\n    '(v2+a1)/b1,a2',\n    'v1+(a1)',\n    '(v1+a1',\n    'v1+',\n    'b1[height<=300]+a1',\n]\n\nCASES = [('spec_%d' % i, _mk(s)) for i, s in enumerate(_specs)]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: spec_7",
+      [
+       "returns",
+       "\"ERR AttributeError: 'NoneType' object has no attribute 'type'\""
+      ],
+      [
+       "returns",
+       "list['v1+a1', 'v1+b1']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: spec_10",
+      [
+       "returns",
+       "\"ERR AttributeError: 'NoneType' object has no attribute 'type'\""
+      ],
+      [
+       "returns",
+       "list['v2+a1', 'a2']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old parser crashed with AttributeError ('NoneType' object has no attribute 'type') on these specs, and the new parser returns sensible merged selections ('v1+a1', 'v1+b1'), so input that used to fail now works."
+    },
+    "function": "YoutubeDL.build_format_selector._parse_format_selection"
+   }
+  ],
+  "seconds": 335.8,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: YoutubeDL.build_format_selector: 15 inputs, 1 differ\nwitness: explore: YoutubeDL.build_format_selector._parse_format_selection: 15 inputs, 2 differ\nwitness: judged YoutubeDL.build_format_selector: bug (README documents 'bestvideo+bestaudio/best' as falling back to `best` when the merge isn't possible (grouping (V+A)/B), and the probe shows the old version returns ['18'] while the new one returns ['137+18'], i.e. '+' now binds over '/'.)\nwitness: judged YoutubeDL.build_format_selector._parse_format_selection: intended (The old parser crashed with AttributeError ('NoneType' object has no attribute 'type') on these specs, and the new parser returns sensible merged selections ('v1+a1', 'v1+b1'), so input that used to fail now works.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 934,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector: merge_choice_comma`, the old code returns `list[tuple['merge', '137+140', 'mp4', list['137', '140']], tuple['merge', '137+18', 'mp4', list['137', '18']]]` and this change returns `tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector::diff::77360af8",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 934,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector._parse_format_selection` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector._parse_format_selection: spec_3_v2+a1/b,a2`, the old code returns `list['v2+a1', 'v2+a2']` and this change returns `\"ERR AttributeError: 'NoneType' object has no attribute 'type'\"`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection::diff::d2fd0359",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 934,
+    "side": "RIGHT",
+    "body": "**`YoutubeDL.build_format_selector._parse_format_selection`**\n\n**Behaviour changed:**\n- Parameter `endwith` removed\n- New parameter `inside_merge` (optional)\n- New parameter `inside_choice` (optional)\n- New parameter `inside_group` (optional)\n\n\u2705 Reached by tests: `test_YoutubeDL.py`",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._parse_format_selection::d55a326e",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.build_format_selector: merge_choice_comma",
+    "before": [
+     "returns",
+     "list[tuple['merge', '137+140', 'mp4', list['137', '140']], tuple['merge', '137+18', 'mp4', list['137', '18']]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\nFORMATS = [\n    {'format_id': '139', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': '139 - audio'},\n    {'format_id': '140', 'ext': 'webm', 'vcodec': 'none', 'acodec': 'vorbis', 'format': '140 - audio'},\n    {'format_id': '160', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': '160 - video', 'height': 144},\n    {'format_id': '137', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': '137 - video', 'height': 1080},\n    {'format_id': '18', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'aac', 'format': '18 - av', 'height': 360},\n    {'format_id': '22', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'aac', 'format': '22 - av', 'height': 720},\n]\n\n\ndef _run(spec, formats=None, params=None):\n    p = {'quiet': True}\n    if params:\n        p.update(params)\n    ydl = YoutubeDL(p)\n    try:\n        sel = ydl.build_format_selector(spec)\n        res = sel([dict(f) for f in (formats if formats is not None else FORMATS)])\n        out = []\n        for r in res:\n            if r is None:\n                out.append(None)\n            elif 'requested_formats' in r:\n                out.append(('merge', r['format_id'], r['ext'],\n                            [f['format_id'] for f in r['requested_formats']]))\n            else:\n                out.append(r['format_id'])\n        return out\n    except BaseException as e:\n        return ('ERR', type(e).__name__, str(e))\n\n\ndef _mk(spec, **kw):\n    return lambda: _run(spec, **kw)\n\n\nCASES = [\n    ('merge_simple', _mk('137+140')),\n    ('merge_then_comma', _mk('137+140,18')),\n    ('merge_then_choice', _mk('137+140/18')),\n    ('merge_choice_comma', _mk('137+140/22,18')),\n    ('choice_merge', _mk('999/137+140')),\n    ('choice_merge_comma', _mk('999/137+140,22')),\n    ('group_merge', _mk('(137+140)/18')),\n    ('group_merge_comma', _mk('(137+140,18)')),\n    ('group_choice', _mk('(999/22),18')),\n    ('merge_in_group_then_more', _mk('(bestvideo+bestaudio)/best')),\n    ('merge_filter', _mk('bestvideo[height<=200]+bestaudio/best')),\n    ('merge_missing_choice', _mk('999+140/18')),\n    ('unbalanced_paren', _mk('(137+140')),\n    ('extra_close_paren', _mk('137+140)')),\n    ('merge_audio_first_error', _mk('140+137')),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector: merge_choice_comma",
+      [
+       "returns",
+       "list[tuple['merge', '137+140', 'mp4', list['137', '140']], tuple['merge', '137+18', 'mp4', list['137', '18']]]"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: choice_merge_comma",
+      [
+       "returns",
+       "list[tuple['merge', '137+140', 'mp4', list['137', '140']], '22']"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'AttributeError', \"'NoneType' object has no attribute 'type'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: merge_missing_choice",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "list['18']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows the plain spec '22/18,140' (and '999/22,18') returns ['22','140'] on the old version but raises AttributeError ('NoneType' object has no attribute 'type') on the new one, while '22,18' still works. The new choice sub-parse pushes the ',' back with restore_last_token(), and the outer ",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector"
+   },
+   {
+    "call": "YoutubeDL.build_format_selector._parse_format_selection: spec_3_v2+a1/b,a2",
+    "before": [
+     "returns",
+     "list['v2+a1', 'v2+a2']"
+    ],
+    "after": [
+     "returns",
+     "\"ERR AttributeError: 'NoneType' object has no attribute 'type'\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydlmod\nfrom youtube_dl import YoutubeDL\n\n\ndef _fmts():\n    return [\n        {'format_id': 'a1', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'height': None, 'preference': None, 'abr': 64, 'url': 'http://x/a1'},\n        {'format_id': 'a2', 'ext': 'webm', 'vcodec': 'none', 'acodec': 'opus', 'height': None, 'preference': None, 'abr': 128, 'url': 'http://x/a2'},\n        {'format_id': 'v1', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none', 'height': 360, 'width': 640, 'preference': None, 'url': 'http://x/v1'},\n        {'format_id': 'v2', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none', 'height': 720, 'width': 1280, 'preference': None, 'url': 'http://x/v2'},\n        {'format_id': 'b', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'aac', 'height': 480, 'width': 854, 'preference': None, 'url': 'http://x/b'},\n    ]\n\n\ndef _run(spec):\n    try:\n        ydl = YoutubeDL({'quiet': True, 'format': spec})\n        sel = ydl.build_format_selector(spec)\n        formats = _fmts()\n        try:\n            res = list(sel({'formats': formats, 'incomplete_formats': False}))\n        except TypeError:\n            res = list(sel(formats))\n        return [r.get('format_id') for r in res]\n    except Exception as e:\n        return 'ERR %s: %s' % (type(e).__name__, e)\n\n\ndef _mk(spec):\n    return lambda: _run(spec)\n\n\n_specs = [\n    'v2+a1',\n    'v1+a1,b',\n    'v1+a1/b',\n    'v2+a1/b,a2',\n    '(v1+a1)/b',\n    'v1/v2+a1',\n    'v1+a2+a1',\n    '(v1,a1)',\n    'a1,v1+a1/b,a2',\n    'v2+a1,v1+a2',\n    'bad(',\n    'v1+',\n    '(v1+a1,b)+a2',\n    'v1+a1/b/a2',\n]\n\nCASES = [('spec_%d_%s' % (i, s), _mk(s)) for i, s in enumerate(_specs)]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: spec_3_v2+a1/b,a2",
+      [
+       "returns",
+       "list['v2+a1', 'v2+a2']"
+      ],
+      [
+       "returns",
+       "\"ERR AttributeError: 'NoneType' object has no attribute 'type'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._parse_format_selection: spec_8_a1,v1+a1/b,a2",
+      [
+       "returns",
+       "list['a1', 'v1+a1', 'v1+a2']"
+      ],
+      [
+       "returns",
+       "\"ERR AttributeError: 'NoneType' object has no attribute 'type'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "My probe showed that the minimal spec 'a1/b,a2' returns ['a1','a2'] on the old version but raises AttributeError ('NoneType' object has no attribute 'type') on the new version, while related specs ('b,a2', 'a1/b', 'a2,a1/b') behave the same on both; this matches the cause where the restored ',' afte",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector._parse_format_selection"
+   }
+  ],
+  "seconds": 361.8,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _parse_format_selection: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: YoutubeDL.build_format_selector: 15 inputs, 3 differ\nwitness: explore: YoutubeDL.build_format_selector._parse_format_selection: 14 inputs, 2 differ\nwitness: judged YoutubeDL.build_format_selector: bug (The probe shows the plain spec '22/18,140' (and '999/22,18') returns ['22','140'] on the old version but raises AttributeError ('NoneType' object has no attribute 'type') on the new one, while '22,18' still works. The new choice sub-parse pushes the ',' back with restore_last_token(), and the outer )\nwitness: judged YoutubeDL.build_format_selector._parse_format_selection: bug (My probe showed that the minimal spec 'a1/b,a2' returns ['a1','a2'] on the old version but raises AttributeError ('NoneType' object has no attribute 'type') on the new version, while related specs ('b,a2', 'a1/b', 'a2,a1/b') behave the same on both; this matches the cause where the restored ',' afte)\n"
+ }
+}

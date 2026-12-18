@@ -1,0 +1,176 @@
+{
+ "case": "boltons-6",
+ "fixed": "eb659013fbe4f355561fbead2116868366ba6e26",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 573,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Table.to_text` (Witness ran both versions, no AI): for `Table.to_text(with_headers=True, maxlen=None, with self.headers=[])`, the old code returns `'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '` and this change raises `IndexError: list index out of range`.\n\nThe input is a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 20 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/tableutils.py::Table.to_text::diff::47f827f7",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "boltons/tableutils.py::Table._set_width::ea91af34",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Table._set_width`, `Table.to_text`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [
+   {
+    "path": "boltons/tableutils.py",
+    "name": "Table._set_width",
+    "inputs": 54,
+    "raised_same": 0
+   }
+  ],
+  "diffs": [
+   {
+    "call": "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+    "before": [
+     "returns",
+     "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+    ],
+    "after": [
+     "raises",
+     "IndexError: list index out of range"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case)",
+    "tried": 20,
+    "by": "replay",
+    "variant": true,
+    "differing": 2,
+    "examples": [
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+      [
+       "returns",
+       "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+      ],
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})"
+     ],
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=['id'])",
+      [
+       "returns",
+       "'id |     None    \\n---|-------------\\n1  |   John Doe  \\n2  | Dale Simmons\\n3  |  Kurt Rose  \\n4  |     None    '"
+      ],
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})"
+     ]
+    ],
+    "function": "Table.to_text",
+    "path": "boltons/tableutils.py",
+    "line": 573
+   }
+  ],
+  "seconds": 7.9,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: replay: Table._set_width: 4 recorded calls\nwitness: replay: Table.to_text: 1 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 569,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Table.to_text` (Witness ran both versions, no AI): for `Table.to_text(with_headers=True, maxlen=None, with self.headers=[])`, the old code raises `IndexError: list index out of range` and this change returns `'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '`.\n\nThe input is a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 20 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/tableutils.py::Table.to_text::diff::6eb4aad5",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "boltons/tableutils.py::Table._set_width::ea91af34",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Table._set_width`, `Table.to_text`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [
+   {
+    "path": "boltons/tableutils.py",
+    "name": "Table._set_width",
+    "inputs": 54,
+    "raised_same": 0
+   }
+  ],
+  "diffs": [
+   {
+    "call": "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+    "before": [
+     "raises",
+     "IndexError: list index out of range"
+    ],
+    "after": [
+     "returns",
+     "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_tableutils.py::test_table_dicts` (one argument changed to an edge case)",
+    "tried": 20,
+    "by": "replay",
+    "variant": true,
+    "differing": 2,
+    "examples": [
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=[])",
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      [
+       "returns",
+       "'1 |   John Doe  \\n2 | Dale Simmons\\n3 |  Kurt Rose  \\n4 |     None    '"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list[], metadata={})"
+     ],
+     [
+      "Table.to_text(with_headers=True, maxlen=None, with self.headers=['id'])",
+      [
+       "raises",
+       "IndexError: list index out of range"
+      ],
+      [
+       "returns",
+       "'id |     None    \\n---|-------------\\n1  |   John Doe  \\n2  | Dale Simmons\\n3  |  Kurt Rose  \\n4  |     None    '"
+      ],
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})",
+      "Table(_data=list[list[1, 'John Doe'], list[2, 'Dale Simmons'], list[3, 'Kurt Rose'], list[4, None]], _width=2, headers=list['id'], metadata={})"
+     ]
+    ],
+    "function": "Table.to_text",
+    "path": "boltons/tableutils.py",
+    "line": 569
+   }
+  ],
+  "seconds": 7.3,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: replay: Table._set_width: 4 recorded calls\nwitness: replay: Table.to_text: 1 recorded calls\n"
+ }
+}

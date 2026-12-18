@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-4",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/jsinterp.py::JSInterpreter.interpret_expression"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/jsinterp.py",
+    "line": 200,
+    "issue": "Changing the args quantifier from `*` to `+` means calls with no arguments, such as `foo()`, no longer match this branch and now fall through to 'Unsupported JS expression', which is a regression.",
+    "function": "JSInterpreter.interpret_expression"
+   }
+  ],
+  "cost": 0.0099
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0106
+ }
+}

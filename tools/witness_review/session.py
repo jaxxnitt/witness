@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import re
+import time
 
 from .detectors import finding, code
 
@@ -74,11 +75,19 @@ def encode_project(path):
     return re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(path))
 
 
-def find_latest(project_root):
-    """Most recently modified Claude Code transcript for this project, or None."""
+MAX_AGE_HOURS = 12
+
+
+def find_latest(project_root, max_age_hours=MAX_AGE_HOURS):
+    """Most recently modified Claude Code transcript for this project, or None. Only this project's own transcript
+    folder is read, and a transcript untouched for longer than max_age_hours belongs to some earlier work, not to
+    the change being reviewed, so it is not used."""
     d = os.path.join(os.path.expanduser("~/.claude/projects"), encode_project(project_root))
     files = glob.glob(os.path.join(d, "*.jsonl"))
-    return max(files, key=os.path.getmtime) if files else None
+    if not files:
+        return None
+    f = max(files, key=os.path.getmtime)
+    return f if time.time() - os.path.getmtime(f) <= max_age_hours * 3600 else None
 
 
 def _text(content):

@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-13",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::urljoin"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1873,
+    "issue": "Narrowing the absolute-URL check to only http(s) means paths with other schemes (e.g. rtmp://, rtmpe://, mms://, ftp://) are no longer returned as-is and instead get passed to compat_urlparse.urljoin with the base, which yields wrong/mangled URLs for non-http protocols (a regression of previously supported behaviour).",
+    "function": "urljoin"
+   }
+  ],
+  "cost": 0.0171
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0169
+ }
+}

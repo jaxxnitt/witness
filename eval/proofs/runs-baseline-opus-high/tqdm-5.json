@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-5",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_tqdm.py",
+    "line": 757,
+    "issue": "The disabled early-return branch no longer sets `self.total`, so disabled bars have no `total` attribute; even an explicitly passed `total` is dropped, and code such as `__len__` or external `pbar.total` access raises AttributeError on disabled bars (e.g. `tqdm(total=100, disable=True)`).",
+    "function": "tqdm.__init__"
+   }
+  ],
+  "cost": 0.0193
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0074
+ }
+}

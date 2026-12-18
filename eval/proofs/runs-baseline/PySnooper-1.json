@@ -1,0 +1,37 @@
+{
+ "case": "PySnooper-1",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::get_source_from_frame",
+  "tests/utils.py::assert_output",
+  "tests/utils.py::assert_sample_output"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 98,
+    "issue": "The default source encoding was changed from 'utf-8' to 'ascii', so source files with non-ASCII characters and no coding declaration are decoded with replacement characters and produce corrupted snooped source lines.",
+    "function": "get_source_from_frame"
+   },
+   {
+    "file": "pysnooper/tracer.py",
+    "line": 130,
+    "issue": "The file is opened without encoding='utf-8', so output containing non-ASCII characters is written with the platform default encoding and can raise UnicodeEncodeError or be written in the wrong encoding.",
+    "function": "FileWriter.__init__"
+   },
+   {
+    "file": "pysnooper/pycompat.py",
+    "line": 10,
+    "issue": "PY2 was removed from pycompat, but other modules in the package (e.g. utils.py, variables.py) may still reference pycompat.PY2, which would raise AttributeError.",
+    "function": null
+   }
+  ],
+  "cost": 0.0204
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.02
+ }
+}

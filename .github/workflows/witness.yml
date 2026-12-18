@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   witness:
@@ -18,15 +19,38 @@ jobs:
           fetch-depth: 0
       - uses: ./
         with:
-          fail-on: high
+          fail-on: none  # advisory, as the README recommends
 
   tests:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:  # the oldest supported Python (ubuntu-latest, 26.04, no longer has it) and a current one
+          - {python-version: "3.9", os: ubuntu-24.04}
+          - {python-version: "3.12", os: ubuntu-latest}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --quiet -r tools/requirements.txt
+      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
+      - name: OS sandbox (bubblewrap), as the Action sets it up
+        run: |
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --ro-bind / / --unshare-net --dev /dev true && echo "bubblewrap works"
+      - run: cd tools && python -m unittest witness_review.test_detectors witness_review.test_ai_stages
+        env:
+          WITNESS_REQUIRE_OS_SANDBOX: "1"  # fail, rather than skip, if the sandbox isn't working
+
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --quiet -r tools/requirements.txt
-      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
-      - run: cd tools && python -m unittest witness_review.test_detectors
+      - run: python -m pip install --quiet ruff
+      - run: ruff check tools

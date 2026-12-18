@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tqdm/contrib/__init__.py::tenumerate"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/contrib/__init__.py",
+    "line": 42,
+    "issue": "`start` is now passed as tqdm's second positional argument (`desc`) instead of to `enumerate`, so the enumeration always starts at 0 and the start value becomes the progress bar's description.",
+    "function": null
+   }
+  ],
+  "cost": 0.0243
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0171
+ }
+}

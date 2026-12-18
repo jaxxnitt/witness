@@ -1,0 +1,121 @@
+{
+ "case": "tqdm-6",
+ "fixed": "6dad2e89019317e875c46d5a3a82a811ad6de2f9",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__len__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.__len__`: Returns None instead of raising an exception or using a default value when tqdm instance with iterable that has neither __len__ nor shape, and total=None. Witness couldn't prove this with a test (the test passes on this change), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::q::0606ec74",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "tqdm.__len__",
+     "line": 856,
+     "trigger": "tqdm instance with iterable that has neither __len__ nor shape, and total=None",
+     "consequence": "Returns None instead of raising an exception or using a default value",
+     "expect": "Should return self.total (which might be 0) when no length can be determined",
+     "symbols": [
+      "self",
+      "self.iterable",
+      "self.total"
+     ],
+     "reached_from": "none",
+     "by": "local",
+     "reach": "named None",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_len_no_len_or_shape.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_len_no_len_or_shape_returns_total():\n    \"\"\"Test that __len__ returns self.total when iterable has neither __len__ nor shape\"\"\"\n    class NoLenOrShape:\n        def __iter__(self):\n            return iter(range(5))\n\n    t = tqdm(NoLenOrShape(), total=None)\n    assert t.__len__() == t.total\n    t.close()\n\n    t = tqdm(NoLenOrShape(), total=10)\n    assert t.__len__() == t.total == 10\n    t.close()\n\n    t = tqdm(iterable=None, total=5)\n    assert t.__len__() == t.total == 5\n    t.close()\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.02s\n",
+      "cost": 0.0013,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0016
+  },
+  "diffs": [],
+  "seconds": 16.2,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:856 not proven (the test passes on this change)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 856,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.__len__`: Returns None instead of falling back to self.total, causing AttributeError when caller tries to use the return value when tqdm instance with iterable that has neither __len__ nor shape, and no total attribute. Witness couldn't prove this with a test (the test passes on this change), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::q::b0d158c3",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "tqdm.__len__",
+     "line": 856,
+     "trigger": "tqdm instance with iterable that has neither __len__ nor shape, and no total attribute",
+     "consequence": "Returns None instead of falling back to self.total, causing AttributeError when caller tries to use the return value",
+     "expect": "Should return self.total when no other length information is available",
+     "symbols": [
+      "self",
+      "self.iterable",
+      "self.total"
+     ],
+     "reached_from": "none",
+     "by": "local",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_len.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_len_falls_back_to_total_without_len_or_shape():\n    \"\"\"Test that __len__ returns total when iterable has no __len__ or shape\"\"\"\n    class NoLenNoShape:\n        def __iter__(self):\n            yield from range(5)\n\n    t = tqdm(NoLenNoShape(), total=7)\n    try:\n        assert len(t) == 7\n    finally:\n        t.close()\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.02s\n",
+      "cost": 0.0017,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.002
+  },
+  "diffs": [],
+  "seconds": 19.6,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:856 not proven (the test passes on this change)\n"
+ }
+}

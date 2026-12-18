@@ -1,0 +1,28 @@
+{
+ "case": "youtube-dl-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::_match_one"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2578,
+    "issue": "Unary filter '' now returns True for boolean False values (e.g. 'is_live' matches when is_live is False), regressing boolean field filtering.",
+    "function": "_match_one"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2579,
+    "issue": "Unary filter '!' now returns False for boolean False values (e.g. '!is_live' fails when is_live is False), excluding non-live videos incorrectly.",
+    "function": "_match_one"
+   }
+  ],
+  "cost": 0.0203
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0165
+ }
+}

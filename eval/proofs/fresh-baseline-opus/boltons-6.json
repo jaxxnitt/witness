@@ -1,0 +1,41 @@
+{
+ "case": "boltons-6",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/tableutils.py",
+    "line": 293,
+    "issue": "Removing default=0 makes max() raise ValueError when there are no headers and _data is empty (e.g. extend called with an empty-but-truthy iterator such as islice).",
+    "function": "Table._set_width"
+   },
+   {
+    "file": "boltons/tableutils.py",
+    "line": 575,
+    "issue": "With with_headers=True but no headers (or fewer headers than _width), headers[idx] raises IndexError since headers are no longer padded to the table width.",
+    "function": "Table.to_text"
+   },
+   {
+    "file": "boltons/tableutils.py",
+    "line": 576,
+    "issue": "Removing default=0 makes max(cur_widths) raise ValueError when the table has width but no data rows and with_headers is False.",
+    "function": "Table.to_text"
+   },
+   {
+    "file": "boltons/tableutils.py",
+    "line": 579,
+    "issue": "Header row uses raw header values instead of text-converted ones, so h.center fails for non-string headers (e.g. None or ints) and ignores maxlen truncation.",
+    "function": "Table.to_text"
+   }
+  ],
+  "cost": 0.0273
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0239
+ }
+}

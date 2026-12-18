@@ -1,0 +1,159 @@
+{
+ "case": "youtube-dl-12",
+ "fixed": "e118a8794ffe5a3a414afd489726f34d753b0b23",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL._build_format_filter"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 1081,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL._build_format_filter` (Witness ran both versions, no AI): for `YoutubeDL._build_format_filter: neq_mp4`, the old code returns `list[False, True, True, False, False]` and this change returns `list[False, False, False, False, False]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL._build_format_filter::diff::d91ee6e7",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL._build_format_filter: neq_mp4",
+    "before": [
+     "returns",
+     "list[False, True, True, False, False]"
+    ],
+    "after": [
+     "returns",
+     "list[False, False, False, False, False]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydl_mod\nfrom youtube_dl import YoutubeDL\n\n\ndef _y():\n    return YoutubeDL({'quiet': True, 'no_warnings': True})\n\n\ndef _filt(spec, formats):\n    f = _y()._build_format_filter(spec)\n    return [bool(f(x)) for x in formats]\n\n\nFORMATS = [\n    {'ext': 'mp4', 'format_id': 'abc', 'vcodec': 'avc1.4d401f', 'protocol': 'https'},\n    {'ext': 'webm', 'format_id': 'xyz', 'vcodec': 'vp9', 'protocol': 'http'},\n    {'ext': 'flv', 'format_id': 'abd'},\n    {'format_id': 'hls-1', 'protocol': 'm3u8'},\n    {},\n]\n\n\ndef _sel(spec, formats):\n    y = _y()\n    sel = y.build_format_selector(spec)\n    ctx = {'formats': [dict(f) for f in formats]}\n    try:\n        res = list(sel(ctx))\n        return [r.get('format_id') for r in res]\n    except Exception as e:\n        return ('err', type(e).__name__)\n\n\ndef c1():\n    return _filt('ext!=mp4', FORMATS)\n\n\ndef c2():\n    return _filt('ext!=webm', FORMATS)\n\n\ndef c3():\n    return _filt('format_id!^=ab', FORMATS)\n\n\ndef c4():\n    return _filt('format_id!$=d', FORMATS)\n\n\ndef c5():\n    return _filt('vcodec!*=vp', FORMATS)\n\n\ndef c6():\n    return _filt('ext!=mp4?', FORMATS)\n\n\ndef c7():\n    return _filt('ext = mp4', FORMATS)\n\n\ndef c8():\n    return _filt('protocol ! *= http', FORMATS)\n\n\ndef c9():\n    return _sel('best[ext!=mp4]', [\n        {'format_id': 'a', 'ext': 'mp4', 'url': 'u'},\n        {'format_id': 'b', 'ext': 'webm', 'url': 'u'},\n    ])\n\n\ndef c10():\n    return _sel('best[format_id!*=a]', [\n        {'format_id': 'a1', 'ext': 'mp4', 'url': 'u'},\n        {'format_id': 'b1', 'ext': 'webm', 'url': 'u'},\n    ])\n\n\ndef c11():\n    return _filt('height<=720', [{'height': 480}, {'height': 1080}, {}])\n\n\ndef c12():\n    try:\n        return _filt('bogus!=1', FORMATS)\n    except ValueError as e:\n        return ('err', str(e))\n\n\nCASES = [(n, f) for n, f in [\n    ('neq_mp4', c1), ('neq_webm', c2), ('neg_startswith', c3),\n    ('neg_endswith', c4), ('neg_contains', c5), ('neg_none_incl', c6),\n    ('pos_eq', c7), ('neg_spaced', c8), ('sel_neq', c9),\n    ('sel_neg_contains', c10), ('numeric', c11), ('invalid', c12),\n]]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "YoutubeDL._build_format_filter: neq_mp4",
+      [
+       "returns",
+       "list[False, True, True, False, False]"
+      ],
+      [
+       "returns",
+       "list[False, False, False, False, False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL._build_format_filter: neq_webm",
+      [
+       "returns",
+       "list[True, False, True, False, False]"
+      ],
+      [
+       "returns",
+       "list[False, False, False, False, False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL._build_format_filter: neg_startswith",
+      [
+       "returns",
+       "list[False, True, False, True, False]"
+      ],
+      [
+       "returns",
+       "list[False, False, False, False, False]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new negation lambda returns `not str_op`, which negates a function object and is therefore always False, so `ext!=mp4` rejects every format (new result [F,F,F,F,F]); the old code kept the non-mp4 formats [F,T,T,F,F], as the documented `!` negation semantics require.",
+     "checked": true
+    },
+    "function": "YoutubeDL._build_format_filter"
+   }
+  ],
+  "seconds": 339.7,
+  "log": "witness: _build_format_filter: no literal calls to start from\nwitness: replay: recording failed (timed out)\nwitness: explore: YoutubeDL._build_format_filter: 12 inputs, 8 differ\nwitness: judged YoutubeDL._build_format_filter: bug (The new negation lambda returns `not str_op`, which negates a function object and is therefore always False, so `ext!=mp4` rejects every format (new result [F,F,F,F,F]); the old code kept the non-mp4 formats [F,T,T,F,F], as the documented `!` negation semantics require.)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `YoutubeDL._build_format_filter: neg_eq_mp4`: Old negation lambda returned `not str_op` (always False since a function is truthy), so '!=' / '!^=' filters rejected everything; new code returns `not str_op(a",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL._build_format_filter: neg_eq_mp4",
+    "before": [
+     "returns",
+     "list[False, False, False, False]"
+    ],
+    "after": [
+     "returns",
+     "list[False, True, True, False]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydl_mod\nfrom youtube_dl import YoutubeDL\n\n\ndef _ydl():\n    return YoutubeDL({'quiet': True, 'logtostderr': True})\n\n\ndef _filt(spec, formats):\n    y = _ydl()\n    f = y._build_format_filter(spec)\n    return [bool(f(x)) for x in formats]\n\n\nFORMATS = [\n    {'format_id': 'a1', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'aac', 'protocol': 'http', 'container': 'mp4_dash'},\n    {'format_id': 'b2', 'ext': 'webm', 'vcodec': 'vp9', 'acodec': 'opus', 'protocol': 'https', 'container': 'webm'},\n    {'format_id': 'c3', 'ext': 'flv', 'vcodec': 'none', 'acodec': 'mp3', 'protocol': 'rtmp'},\n    {'format_id': 'd4'},\n]\n\n\ndef c1():\n    return _filt('ext!=mp4', FORMATS)\n\n\ndef c2():\n    return _filt('ext!=webm', FORMATS)\n\n\ndef c3():\n    return _filt('ext!=mp4?', FORMATS)\n\n\ndef c4():\n    return _filt('vcodec!^=avc', FORMATS)\n\n\ndef c5():\n    return _filt('format_id!*=b', FORMATS)\n\n\ndef c6():\n    return _filt('protocol!$=ttp', FORMATS)\n\n\ndef c7():\n    return _filt('ext ! = flv', FORMATS)\n\n\ndef c8():\n    return _filt('ext=mp4', FORMATS)\n\n\ndef c9():\n    return _filt('ext!=nonexistent', FORMATS)\n\n\ndef c10():\n    y = _ydl()\n    sel = y.build_format_selector('best[ext!=mp4]')\n    fm = [\n        {'format_id': 'a', 'ext': 'mp4', 'url': 'u1'},\n        {'format_id': 'b', 'ext': 'webm', 'url': 'u2'},\n    ]\n    res = list(sel({'formats': fm}))\n    return [r['format_id'] for r in res]\n\n\ndef c11():\n    y = _ydl()\n    sel = y.build_format_selector('best[vcodec!*=vp]')\n    fm = [\n        {'format_id': 'a', 'ext': 'mp4', 'vcodec': 'vp9', 'url': 'u1'},\n        {'format_id': 'b', 'ext': 'webm', 'vcodec': 'avc1', 'url': 'u2'},\n    ]\n    return [r['format_id'] for r in sel({'formats': fm})]\n\n\ndef c12():\n    return _filt('height<720', [{'height': 480}, {'height': 1080}, {}])\n\n\nCASES = [\n    ('neg_eq_mp4', c1),\n    ('neg_eq_webm', c2),\n    ('neg_eq_none_inclusive', c3),\n    ('neg_startswith', c4),\n    ('neg_contains', c5),\n    ('neg_endswith', c6),\n    ('neg_spaced', c7),\n    ('pos_eq', c8),\n    ('neg_nomatch', c9),\n    ('selector_neg_eq', c10),\n    ('selector_neg_contains', c11),\n    ('numeric_unchanged', c12),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "YoutubeDL._build_format_filter: neg_eq_mp4",
+      [
+       "returns",
+       "list[False, False, False, False]"
+      ],
+      [
+       "returns",
+       "list[False, True, True, False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL._build_format_filter: neg_eq_webm",
+      [
+       "returns",
+       "list[False, False, False, False]"
+      ],
+      [
+       "returns",
+       "list[True, False, True, False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL._build_format_filter: neg_startswith",
+      [
+       "returns",
+       "list[False, False, False, False]"
+      ],
+      [
+       "returns",
+       "list[False, True, True, False]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Old negation lambda returned `not str_op` (always False since a function is truthy), so '!=' / '!^=' filters rejected everything; new code returns `not str_op(attr, value)`, correctly negating the comparison (e.g. ext!=mp4 now accepts non-mp4 formats)."
+    },
+    "function": "YoutubeDL._build_format_filter"
+   }
+  ],
+  "seconds": 327.5,
+  "log": "witness: _build_format_filter: no literal calls to start from\nwitness: replay: recording failed (timed out)\nwitness: explore: YoutubeDL._build_format_filter: 12 inputs, 9 differ\nwitness: judged YoutubeDL._build_format_filter: intended (Old negation lambda returned `not str_op` (always False since a function is truthy), so '!=' / '!^=' filters rejected everything; new code returns `not str_op(attr, value)`, correctly negating the comparison (e.g. ext!=mp4 now accepts non-mp4 formats).)\n"
+ }
+}

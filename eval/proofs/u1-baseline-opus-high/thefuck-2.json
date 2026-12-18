@@ -1,0 +1,22 @@
+{
+ "case": "thefuck-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/utils.py::get_all_executables"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/utils.py",
+    "line": 122,
+    "issue": "Replacing os.pathsep with a hardcoded ':' breaks PATH parsing on Windows: there the separator is ';' and paths contain drive letters like 'C:\\', so the drive-letter colon would split every entry into invalid fragments.",
+    "function": "get_all_executables"
+   }
+  ],
+  "cost": 0.0171
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0161
+ }
+}

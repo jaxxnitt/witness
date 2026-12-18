@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::_match_one"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2577,
+    "issue": "The unary operators no longer handle boolean fields, so a field set to False now passes the '' filter (e.g. 'is_live') and fails the '!' filter (e.g. '!is_live'), which breaks filters on boolean fields.",
+    "function": "_match_one"
+   }
+  ],
+  "cost": 0.0269
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0197
+ }
+}

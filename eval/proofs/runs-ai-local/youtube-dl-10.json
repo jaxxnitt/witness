@@ -1,0 +1,126 @@
+{
+ "case": "youtube-dl-10",
+ "fixed": "d305dd73a3d6927f0a2c63d08662a183fa173833",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 7 functions. Do they still get what they expect?\n- `youtube_dl/extractor/krasview.py:35` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/patreon.py:86` in `PatreonIE._real_extract` \u00b7 `playlist_json = js_to_json(playlist_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/sbs.py:40` in `SBSIE._real_extract` \u00b7 `release_urls_json = js_to_json(self._search_regex(`\n- \u2026 and 3 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::2bc86ecc",
+    "risk": 57
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `js_to_json`: The new string regex has no alternative for a backslash followed by anything other than \\\\ or \\\", so the quoted string fails to match at the opening quote. The fragment 'x' is then matched as a bare identifier and wrapped in quotes, and 'u0026y' is wrapped as well. The output is {\"a\": \"\"x\"\\\"u0026y\"}, which json.loads rejects. The old pattern matched \\u and \\n through its \\\\['\"nu] alternative, so this is a regression. when js_to_json('{\"a\": \"x\\\\u0026y\"}') (the page source contains a JS string with a \\u0026 escape, a common pattern in embedded JSON). Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "youtube_dl/utils.py::js_to_json::q::e34fb59f",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "js_to_json",
+     "line": 1563,
+     "trigger": "js_to_json('{\"a\": \"x\\\\u0026y\"}') (the page source contains a JS string with a \\u0026 escape, a common pattern in embedded JSON)",
+     "consequence": "The new string regex has no alternative for a backslash followed by anything other than \\\\ or \\\", so the quoted string fails to match at the opening quote. The fragment 'x' is then matched as a bare identifier and wrapped in quotes, and 'u0026y' is wrapped as well. The output is {\"a\": \"\"x\"\\\"u0026y\"}, which json.loads rejects. The old pattern matched \\u and \\n through its \\\\['\"nu] alternative, so this is a regression.",
+     "expect": "The string is matched as a whole and passed through unchanged, giving {\"a\": \"x\\u0026y\"}, which json.loads parses to {'a': 'x&y'}.",
+     "symbols": [
+      "js_to_json",
+      "fix_kv"
+     ],
+     "reached_from": "youtube_dl/extractor/pornhd.py:48",
+     "reach": "call youtube_dl/extractor/pornhd.py:48",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0017
+  },
+  "diffs": [],
+  "seconds": 21.9,
+  "log": "witness: youtube_dl/utils.py:1563 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 7 functions. Do they still get what they expect?\n- `youtube_dl/extractor/krasview.py:35` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/patreon.py:86` in `PatreonIE._real_extract` \u00b7 `playlist_json = js_to_json(playlist_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/sbs.py:40` in `SBSIE._real_extract` \u00b7 `release_urls_json = js_to_json(self._search_regex(`\n- \u2026 and 3 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::2bc86ecc",
+    "risk": 57
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1555,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `js_to_json`: The new single-quote regex (line 1564) now matches the \\\" escape, but fix_kv's replacement only rewrites \\\\, \\' and bare \". The bare \" inside the content gets re-escaped to \\\", so the output contains \\\\\" and the JSON string closes early. json.loads then fails with an extra-data error on the remaining text. when js_to_json(\"{'a': '\\\\\\\"'}\") i.e. JS source {'a': '\\\"'} (single-quoted string whose content is backslash-quote). Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "youtube_dl/utils.py::js_to_json::q::b43d06f2",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "js_to_json",
+     "line": 1555,
+     "trigger": "js_to_json(\"{'a': '\\\\\\\"'}\") i.e. JS source {'a': '\\\"'} (single-quoted string whose content is backslash-quote)",
+     "consequence": "The new single-quote regex (line 1564) now matches the \\\" escape, but fix_kv's replacement only rewrites \\\\, \\' and bare \". The bare \" inside the content gets re-escaped to \\\", so the output contains \\\\\" and the JSON string closes early. json.loads then fails with an extra-data error on the remaining text.",
+     "expect": "The content \\\" should stay as the JSON escape \\\" so the value decodes to a single double quote: {\"a\": \"\\\"\"}.",
+     "symbols": [
+      "js_to_json",
+      "fix_kv"
+     ],
+     "reached_from": "youtube_dl/extractor/sbs.py:40",
+     "reach": "call youtube_dl/extractor/sbs.py:40",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    },
+    {
+     "function": "js_to_json",
+     "line": 1563,
+     "trigger": "js_to_json('{abc_def: \"1'\\\\2\\\\'3\\\"4\"}')",
+     "consequence": "The regex pattern fails to match the quoted string properly due to incorrect escaping in the character class, causing the function to not convert the JavaScript object into valid JSON.",
+     "expect": "Should correctly convert the JavaScript object to valid JSON with escaped quotes and backslashes.",
+     "symbols": [
+      "js_to_json",
+      "re.sub"
+     ],
+     "reached_from": "test/test_utils.py:378",
+     "by": "local",
+     "reach": "call test/test_utils.py:378",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0033
+  },
+  "diffs": [],
+  "seconds": 30.2,
+  "log": "witness: youtube_dl/utils.py:1555 not proven (no test written)\nwitness: youtube_dl/utils.py:1563 not proven (no test written)\n"
+ }
+}

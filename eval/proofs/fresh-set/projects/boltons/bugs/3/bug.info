@@ -1,0 +1,4 @@
+buggy_commit_id="73e22c90de25aaae3e6aed57f7438ffe57349339^"
+fixed_commit_id="73e22c90de25aaae3e6aed57f7438ffe57349339"
+test_file="tests/test_statsutils.py"
+subject="statsutils: finish Pearson zero-denominator review and regression coverage"

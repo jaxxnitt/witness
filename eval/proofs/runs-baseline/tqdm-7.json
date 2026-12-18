@@ -1,0 +1,20 @@
+{
+ "case": "tqdm-7",
+ "model": "claude-sonnet-5-5",
+ "truth": [],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_main.py",
+    "line": 92,
+    "issue": "Removing the `(?<!\\S)` lookbehind lets RE_SHLEX match a `-` or `--` in the middle of a token (e.g. a value like `foo-bar`, or `--desc=a-b`), so values containing hyphens are wrongly split into spurious options.",
+    "function": null
+   }
+  ],
+  "cost": 0.0134
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0107
+ }
+}

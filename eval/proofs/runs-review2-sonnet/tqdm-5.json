@@ -1,0 +1,91 @@
+{
+ "case": "tqdm-5",
+ "fixed": "4f340697af69b71850aad496387c9c5aa1904136",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 753,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `tqdm.__init__`: The disabled early-return branch no longer sets self.total, and the total/len(iterable) computation was moved below that branch. A disabled bar therefore has no `total` attribute. Any later access such as `bar.total`, or `__len__`/`__bool__`, which fall back to self.total when the iterable is None or has no len, raises AttributeError.\n\n**When:** bar = tqdm(total=100, disable=True); len(bar), or tqdm(generator, disable=True) followed by len(bar) or bar.total\n**Expected:** A disabled bar should still store self.total (the given total, or len(iterable) when available), as before, so attribute access and len() work the same as for an enabled bar.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tqdm/tests/tests_disabled_total.py</code></summary>\n\n```python\nfrom tqdm import tqdm\n\n\ndef test_disabled_bar_stores_total():\n    \"\"\"Test that a disabled bar still exposes total and len()\"\"\"\n    bar = tqdm(total=100, disable=True)\n    assert bar.total == 100\n    assert len(bar) == 100\n    bar.close()\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n________________________ test_disabled_bar_stores_total ________________________\n\n    def test_disabled_bar_stores_total():\n        \"\"\"Test that a disabled bar still exposes total and len()\"\"\"\n        bar = tqdm(total=100, disable=True)\n>       assert bar.total == 100\nE       AttributeError: 'tqdm' object has no attribute 'total'\n\ntqdm/tests/tests_disabled_total.py:7: AttributeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_disabled_total.py::test_disabled_bar_stores_total - A...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n```\n\n</details>",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::proof::9d828ff3",
+    "risk": 10000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 769,
+    "side": "RIGHT",
+    "body": "**`tqdm.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::29327eb2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__init__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "tqdm/_tqdm.py",
+     "line": 753,
+     "trigger": "bar = tqdm(total=100, disable=True); len(bar), or tqdm(generator, disable=True) followed by len(bar) or bar.total",
+     "consequence": "The disabled early-return branch no longer sets self.total, and the total/len(iterable) computation was moved below that branch. A disabled bar therefore has no `total` attribute. Any later access such as `bar.total`, or `__len__`/`__bool__`, which fall back to self.total when the iterable is None or has no len, raises AttributeError.",
+     "expect": "A disabled bar should still store self.total (the given total, or len(iterable) when available), as before, so attribute access and len() work the same as for an enabled bar.",
+     "symbols": [
+      "tqdm.__init__",
+      "self.total",
+      "__len__",
+      "disable"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_disabled_total.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_disabled_bar_stores_total():\n    \"\"\"Test that a disabled bar still exposes total and len()\"\"\"\n    bar = tqdm(total=100, disable=True)\n    assert bar.total == 100\n    assert len(bar) == 100\n    bar.close()\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n________________________ test_disabled_bar_stores_total ________________________\n\n    def test_disabled_bar_stores_total():\n        \"\"\"Test that a disabled bar still exposes total and len()\"\"\"\n        bar = tqdm(total=100, disable=True)\n>       assert bar.total == 100\nE       AttributeError: 'tqdm' object has no attribute 'total'\n\ntqdm/tests/tests_disabled_total.py:7: AttributeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_disabled_total.py::test_disabled_bar_stores_total - A...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0024,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "tqdm.__init__"
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0304
+  },
+  "diffs": [],
+  "seconds": 4.0,
+  "log": "witness: __init__: no literal calls to start from\nwitness: tqdm/_tqdm.py:753 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 751,
+    "side": "RIGHT",
+    "body": "**`tqdm.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::29327eb2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__init__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0237
+  },
+  "diffs": [],
+  "seconds": 4.4,
+  "log": "witness: __init__: no literal calls to start from\n"
+ }
+}

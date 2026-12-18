@@ -1,0 +1,4 @@
+buggy_commit_id="fe18f139c5b3d73cd9fdd9b25f1eda1b6fd7ba15^"
+fixed_commit_id="fe18f139c5b3d73cd9fdd9b25f1eda1b6fd7ba15"
+test_file="tests/test_requirements.py"
+subject="fix(requirements): normalize invalid specifier errors (#1332)"

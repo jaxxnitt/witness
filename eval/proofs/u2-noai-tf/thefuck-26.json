@@ -1,0 +1,51 @@
+{
+ "case": "thefuck-26",
+ "fixed": "feb3eee2a08f0cba4552373d728509bc90b561ab",
+ "code": "1a864f6016",
+ "models": {},
+ "truth": [
+  "thefuck/rules/vagrant_up.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- No longer returns `[ shells.and_(\"vagrant up \" +  machine, command.script), startAllInstances]`\n- No longer returns `startAllInstances` when `machine is None`\n- Now returns `shells.and_(\"vagrant up \" +  machine, command.script)`\n\n\u2705 Probably reached by tests: `test_apt_get.py`, `test_brew_install.py`, `test_brew_unknown_command.py`, `test_brew_upgrade.py` (they call `get_new_command(`)",
+    "key": "thefuck/rules/vagrant_up.py::get_new_command::c93ad3ba",
+    "risk": 30,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 22.4,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 8 passed in 1.22 seconds)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- No longer returns `shells.and_(\"vagrant up \" +  machine, command.script)`\n- Now returns `[ shells.and_(\"vagrant up \" +  machine, command.script), startAllInstances]`\n- Now returns `startAllInstances` when `machine is None`\n\n\u2705 Probably reached by tests: `test_apt_get.py`, `test_brew_install.py`, `test_brew_unknown_command.py`, `test_brew_upgrade.py` (they call `get_new_command(`)",
+    "key": "thefuck/rules/vagrant_up.py::get_new_command::2dbe6703",
+    "risk": 30,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 25.0,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 8 passed in 1.16 seconds)\n"
+ }
+}

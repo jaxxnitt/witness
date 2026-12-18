@@ -1,0 +1,333 @@
+{
+ "case": "boltons-1",
+ "fixed": "d885f05e98bc327230cbc95f4ac676ee73668b89",
+ "truth": [
+  "boltons/ioutils.py::MultiFileReader.read",
+  "boltons/ioutils.py::MultiFileReader.seek",
+  "boltons/ioutils.py::SpooledBytesIO.readline",
+  "boltons/ioutils.py::SpooledIOBase.truncate",
+  "boltons/ioutils.py::SpooledStringIO.len",
+  "boltons/ioutils.py::SpooledStringIO.rollover",
+  "boltons/ioutils.py::SpooledStringIO.seek"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 176,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledIOBase.truncate` (Witness ran both versions, no AI): for `SpooledIOBase.truncate(size=-1, with size=0)`, the old code leaves `self` as iter[b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b''] and this change leaves iter[].\n\nThe input is a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_io_error_negative_truncate` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 44 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledIOBase.truncate::diff::fc87a855",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 570,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `MultiFileReader.read` (Witness ran both versions, no AI): for `MultiFileReader.read(amt=None)`, the old code leaves `self` as MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @4), BytesIO(b'troz' @4)], _index=2, _joiner=b'') and this change leaves MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @4), BytesIO(b'troz' @4)], _index=0, _joiner=b'').\n\nThe input is recorded while running `tests/test_ioutils.py::TestMultiFileReader::test_read_seek_bytes`. If this change isn't intended, it's a bug. Witness tried 165 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::MultiFileReader.read::diff::0d9b1232",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 590,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `MultiFileReader.seek` (Witness ran both versions, no AI): for `MultiFileReader.seek(offset=0, whence=0)`, the old code leaves `self` as MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @0), BytesIO(b'troz' @0)], _index=0, _joiner=b'') and this change leaves MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @0), BytesIO(b'troz' @0)], _index=2, _joiner=b'').\n\nThe input is recorded while running `tests/test_ioutils.py::TestMultiFileReader::test_read_seek_bytes`. If this change isn't intended, it's a bug. Witness tried 37 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::MultiFileReader.seek::diff::d7c49ff3",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `boltons/ioutils.py:313` \ud83d\udfe0 **Behaviour changed** in `SpooledBytesIO.readline` (Witness ran both versions, no AI): for `SpooledBytesIO.readline: zero`, the old code returns `tuple[b'', 0\n- `boltons/ioutils.py:452` \ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.seek` (Witness ran both versions, no AI): for `SpooledStringIO.seek: end_negative`, the old code returns `tuple[6, 6\n- `boltons/ioutils.py:508` \ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.len` (Witness ran both versions, no AI): for `SpooledStringIO.len: simple`, the old code returns `tuple[5, 0]` and t\n- `boltons/ioutils.py:452` **`SpooledStringIO.seek`**\n- `boltons/ioutils.py:313` **`SpooledBytesIO.readline`**\n- `boltons/ioutils.py:570` **`MultiFileReader.read`**\n- `boltons/ioutils.py:176` **`SpooledIOBase.truncate`**\n- `boltons/ioutils.py:490` **`SpooledStringIO.rollover`**\n- `boltons/ioutils.py:508` **`SpooledStringIO.len`** \u00b7 Runs whenever the attribute is read.\n- `boltons/ioutils.py:590` **`MultiFileReader.seek`**\n\n**Not verified by any test:** `SpooledIOBase.truncate`, `SpooledBytesIO.readline`, `SpooledStringIO.seek`, `SpooledStringIO.rollover`, `SpooledStringIO.len`, `MultiFileReader.read`, `MultiFileReader.seek`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SpooledIOBase.truncate(size=-1, with size=0)",
+    "before": [
+     "leaves",
+     "`self` as iter[b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'']"
+    ],
+    "after": [
+     "leaves",
+     "iter[]"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_io_error_negative_truncate` (one argument changed to an edge case)",
+    "tried": 44,
+    "by": "replay",
+    "variant": true,
+    "differing": 5,
+    "judge": {
+     "verdict": "bug",
+     "why": "With size=0 and pos>0, the new code only restores position if pos < size, so the position stays at the truncation point instead of staying unchanged as io.IOBase.truncate requires; the old code restored it correctly (the docstring line about position was also removed)."
+    },
+    "function": "SpooledIOBase.truncate"
+   },
+   {
+    "call": "MultiFileReader.read(amt=None)",
+    "before": [
+     "leaves",
+     "`self` as MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @4), BytesIO(b'troz' @4)], _index=2, _joiner=b'')"
+    ],
+    "after": [
+     "leaves",
+     "MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @4), BytesIO(b'troz' @4)], _index=0, _joiner=b'')"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestMultiFileReader::test_read_seek_bytes`",
+    "tried": 165,
+    "by": "replay",
+    "variant": false,
+    "differing": 35,
+    "judge": {
+     "verdict": "bug",
+     "why": "read(amt=None) now reads every file regardless of _index and never advances _index, so after a partial read it returns data already consumed and the reader never reaches exhaustion; also amt=0 now reads everything instead of returning empty."
+    },
+    "function": "MultiFileReader.read"
+   },
+   {
+    "call": "MultiFileReader.seek(offset=0, whence=0)",
+    "before": [
+     "leaves",
+     "`self` as MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @0), BytesIO(b'troz' @0)], _index=0, _joiner=b'')"
+    ],
+    "after": [
+     "leaves",
+     "MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @0), BytesIO(b'troz' @0)], _index=2, _joiner=b'')"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestMultiFileReader::test_read_seek_bytes`",
+    "tried": 37,
+    "by": "replay",
+    "variant": false,
+    "differing": 27,
+    "judge": {
+     "verdict": "bug",
+     "why": "seek(0) no longer resets _index to 0, so after reading to the end a rewind leaves _index=2 and subsequent bounded reads return empty even though the files were rewound."
+    },
+    "function": "MultiFileReader.seek"
+   },
+   {
+    "call": "SpooledBytesIO.readline: zero",
+    "before": [
+     "returns",
+     "tuple[b'', 0]"
+    ],
+    "after": [
+     "returns",
+     "tuple[b'line1\\n', 6]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from boltons.ioutils import SpooledBytesIO\n\n\ndef make(data=b\"line1\\nline2\\nline3\", **kw):\n    f = SpooledBytesIO(**kw)\n    f.write(data)\n    f.seek(0)\n    return f\n\n\ndef t_default():\n    f = make()\n    return [f.readline(), f.readline(), f.readline(), f.readline()]\n\n\ndef t_none():\n    f = make()\n    return [f.readline(None), f.readline(None)]\n\n\ndef t_zero():\n    f = make()\n    return (f.readline(0), f.tell())\n\n\ndef t_negative_one():\n    f = make()\n    return (f.readline(-1), f.tell())\n\n\ndef t_negative_other():\n    f = make()\n    return (f.readline(-5), f.tell())\n\n\ndef t_positive_short():\n    f = make()\n    return (f.readline(3), f.tell(), f.readline(3), f.tell())\n\n\ndef t_positive_long():\n    f = make()\n    return (f.readline(100), f.tell())\n\n\ndef t_exact_line():\n    f = make()\n    return (f.readline(6), f.readline(5), f.tell())\n\n\ndef t_zero_then_more():\n    f = make()\n    return [f.readline(0), f.readline(0), f.readline()]\n\n\ndef t_empty():\n    f = make(b\"\")\n    return [f.readline(), f.readline(0), f.readline(5)]\n\n\ndef t_closed_zero():\n    f = make()\n    f.close()\n    try:\n        f.readline(0)\n    except Exception as e:\n        return type(e).__name__\n\n\ndef t_closed_none():\n    f = make()\n    f.close()\n    try:\n        f.readline()\n    except Exception as e:\n        return type(e).__name__\n\n\ndef t_rolled_zero():\n    f = make(b\"abc\\ndef\\n\", max_size=4)\n    return (f._rolled if hasattr(f, \"_rolled\") else None, f.readline(0), f.readline(2), f.readline())\n\n\nCASES = [\n    (\"default\", t_default),\n    (\"none\", t_none),\n    (\"zero\", t_zero),\n    (\"negative_one\", t_negative_one),\n    (\"negative_other\", t_negative_other),\n    (\"positive_short\", t_positive_short),\n    (\"positive_long\", t_positive_long),\n    (\"exact_line\", t_exact_line),\n    (\"zero_then_more\", t_zero_then_more),\n    (\"empty\", t_empty),\n    (\"closed_zero\", t_closed_zero),\n    (\"closed_none\", t_closed_none),\n    (\"rolled_zero\", t_rolled_zero),\n]\n",
+    "differing": 2,
+    "judge": {
+     "verdict": "bug",
+     "why": "readline(0) now reads a whole line instead of returning b'' as io semantics require for size 0, though it is an edge case."
+    },
+    "function": "SpooledBytesIO.readline"
+   },
+   {
+    "call": "SpooledStringIO.seek: end_negative",
+    "before": [
+     "returns",
+     "tuple[6, 6, 'world']"
+    ],
+    "after": [
+     "returns",
+     "tuple[16, 16, '']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import os\nfrom boltons.ioutils import SpooledStringIO\n\n\ndef _mk(text=\"hello world\"):\n    s = SpooledStringIO()\n    s.write(text)\n    s.seek(0)\n    return s\n\n\ndef _run(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e))\n\n\ndef c_end_zero():\n    s = _mk()\n    r = s.seek(0, os.SEEK_END)\n    return (r, s.tell(), s.read())\n\n\ndef c_end_negative():\n    s = _mk()\n    r = s.seek(-5, os.SEEK_END)\n    return (r, s.tell(), s.read())\n\n\ndef c_end_positive():\n    s = _mk()\n    return _run(lambda: (s.seek(3, os.SEEK_END), s.tell()))\n\n\ndef c_end_minus_full():\n    s = _mk()\n    r = s.seek(-11, os.SEEK_END)\n    return (r, s.read())\n\n\ndef c_end_too_far_back():\n    s = _mk()\n    return _run(lambda: (s.seek(-100, os.SEEK_END), s.tell()))\n\n\ndef c_end_unicode():\n    s = _mk(\"h\u00e9llo w\u00f6rld \u2603 ok\")\n    r = s.seek(-4, os.SEEK_END)\n    return (r, s.read())\n\n\ndef c_end_empty():\n    s = SpooledStringIO()\n    return _run(lambda: (s.seek(0, os.SEEK_END), s.tell(), s.read()))\n\n\ndef c_end_then_write():\n    s = _mk(\"abc\")\n    s.seek(0, os.SEEK_END)\n    s.write(\"def\")\n    s.seek(0)\n    return s.read()\n\n\ndef c_end_after_partial_read():\n    s = _mk()\n    s.read(4)\n    r = s.seek(-3, os.SEEK_END)\n    return (r, s.read())\n\n\ndef c_end_positive_unicode():\n    s = _mk(\"\u2603\u2603\u2603\")\n    return _run(lambda: (s.seek(2, os.SEEK_END), s.tell()))\n\n\ndef c_cur_and_set():\n    s = _mk()\n    a = s.seek(3)\n    b = s.seek(2, os.SEEK_CUR)\n    c = s.seek(-4, os.SEEK_CUR)\n    return (a, b, c, s.read())\n\n\ndef c_bad_whence():\n    s = _mk()\n    return _run(lambda: s.seek(0, 5))\n\n\ndef c_closed():\n    s = _mk()\n    s.close()\n    return _run(lambda: s.seek(0, os.SEEK_END))\n\n\nCASES = [\n    (\"end_zero\", c_end_zero),\n    (\"end_negative\", c_end_negative),\n    (\"end_positive\", c_end_positive),\n    (\"end_minus_full\", c_end_minus_full),\n    (\"end_too_far_back\", c_end_too_far_back),\n    (\"end_unicode\", c_end_unicode),\n    (\"end_empty\", c_end_empty),\n    (\"end_then_write\", c_end_then_write),\n    (\"end_after_partial_read\", c_end_after_partial_read),\n    (\"end_positive_unicode\", c_end_positive_unicode),\n    (\"cur_and_set\", c_cur_and_set),\n    (\"bad_whence\", c_bad_whence),\n    (\"closed\", c_closed),\n]\n",
+    "differing": 7,
+    "judge": {
+     "verdict": "bug",
+     "why": "SEEK_END now computes len - pos, so a negative offset (seek to 6 from end) goes beyond the end (16) instead of before it, reversing the standard semantics, and it skips the negative-position check."
+    },
+    "function": "SpooledStringIO.seek"
+   },
+   {
+    "call": "SpooledStringIO.len: simple",
+    "before": [
+     "returns",
+     "tuple[5, 0]"
+    ],
+    "after": [
+     "returns",
+     "tuple[5, 5]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from boltons import ioutils\nfrom boltons.ioutils import SpooledStringIO\n\nCHUNK = ioutils.READ_CHUNK_SIZE\n\n\ndef _mk(text, pos=None):\n    f = SpooledStringIO()\n    f.write(text)\n    if pos is None:\n        f.seek(0)\n    else:\n        f.seek(pos)\n    return f\n\n\ndef c_empty():\n    f = SpooledStringIO()\n    return f.len\n\n\ndef c_simple():\n    f = _mk(u\"hello\")\n    return (f.len, f.tell())\n\n\ndef c_pos_preserved():\n    f = _mk(u\"hello world\", 4)\n    n = f.len\n    return (n, f.tell(), f.read())\n\n\ndef c_pos_end():\n    f = _mk(u\"abcdef\", 6)\n    return (f.len, f.tell(), f.read())\n\n\ndef c_unicode():\n    f = _mk(u\"h\\u00e9llo \\u4e16\\u754c \\U0001F600\")\n    return (f.len, f.tell())\n\n\ndef c_chunk_exact():\n    f = _mk(u\"a\" * CHUNK)\n    return f.len\n\n\ndef c_chunk_plus_one():\n    f = _mk(u\"b\" * (CHUNK + 1))\n    return f.len\n\n\ndef c_multi_chunk():\n    f = _mk(u\"xyz\" * (CHUNK // 2 + 7))\n    return f.len\n\n\ndef c_newlines():\n    f = _mk(u\"a\\nb\\r\\nc\\n\", 2)\n    return (f.len, f.tell(), f.read())\n\n\ndef c_rolled_over():\n    f = SpooledStringIO(max_size=10)\n    f.write(u\"0123456789abcdef\")\n    f.seek(3)\n    return (f.len, f.tell(), f.read(), f._rolled)\n\n\ndef c_rolled_unicode():\n    f = SpooledStringIO(max_size=4)\n    f.write(u\"\\u00e9\\u4e16\\u754c\\U0001F600xyz\")\n    f.seek(2)\n    return (f.len, f.tell(), f.read())\n\n\ndef c_twice():\n    f = _mk(u\"repeat me\", 3)\n    return (f.len, f.len, f.tell())\n\n\ndef c_initial_value():\n    f = SpooledStringIO(u\"initial\")\n    return (f.len, f.tell())\n\n\nCASES = [\n    (\"empty\", c_empty),\n    (\"simple\", c_simple),\n    (\"pos_preserved\", c_pos_preserved),\n    (\"pos_end\", c_pos_end),\n    (\"unicode\", c_unicode),\n    (\"chunk_exact\", c_chunk_exact),\n    (\"chunk_plus_one\", c_chunk_plus_one),\n    (\"multi_chunk\", c_multi_chunk),\n    (\"newlines\", c_newlines),\n    (\"rolled_over\", c_rolled_over),\n    (\"rolled_unicode\", c_rolled_unicode),\n    (\"twice\", c_twice),\n    (\"initial_value\", c_initial_value),\n]\n",
+    "differing": 6,
+    "judge": {
+     "verdict": "unsure",
+     "why": "len now goes through self.read, which updates the _tell position, so the second returned value changed from 0 to 5; the length is the same, but the side effect on the tell position suggests the position is no longer preserved, since only the buffer position is restored."
+    },
+    "function": "SpooledStringIO.len"
+   }
+  ],
+  "seconds": 50.2,
+  "log": "pooledStringIO.rollover: 7 recorded calls\nwitness: replay: SpooledStringIO.len: 3 recorded calls\nwitness: replay: MultiFileReader.read: 10 recorded calls\nwitness: replay: MultiFileReader.seek: 2 recorded calls\nwitness: explore: SpooledBytesIO.readline: 13 inputs, 2 differ\nwitness: explore: SpooledStringIO.seek: 13 inputs, 7 differ\nwitness: explore: SpooledStringIO.rollover: 12 inputs, 0 differ\nwitness: explore: SpooledStringIO.len: 13 inputs, 6 differ\nwitness: judged SpooledIOBase.truncate: bug (With size=0 and pos>0, the new code only restores position if pos < size, so the position stays at the truncation point instead of staying unchanged as io.IOBase.truncate requires; the old code restored it correctly (the docstring line about position was also removed).)\nwitness: judged MultiFileReader.read: bug (read(amt=None) now reads every file regardless of _index and never advances _index, so after a partial read it returns data already consumed and the reader never reaches exhaustion; also amt=0 now reads everything instead of returning empty.)\nwitness: judged MultiFileReader.seek: bug (seek(0) no longer resets _index to 0, so after reading to the end a rewind leaves _index=2 and subsequent bounded reads return empty even though the files were rewound.)\nwitness: judged SpooledBytesIO.readline: bug (readline(0) now reads a whole line instead of returning b'' as io semantics require for size 0, though it is an edge case.)\nwitness: judged SpooledStringIO.seek: bug (SEEK_END now computes len - pos, so a negative offset (seek to 6 from end) goes beyond the end (16) instead of before it, reversing the standard semantics, and it skips the negative-position check.)\nwitness: judged SpooledStringIO.len: unsure (len now goes through self.read, which updates the _tell position, so the second returned value changed from 0 to 5; the length is the same, but the side effect on the tell position suggests the position is no longer preserved, since only the buffer position is restored.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 176,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledIOBase.truncate` (Witness ran both versions, no AI): for `SpooledIOBase.truncate(size=-1, with size=0)`, the old code leaves `self` as iter[] and this change leaves iter[b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b''].\n\nThe input is a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_io_error_negative_truncate` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 44 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledIOBase.truncate::diff::3fc566a4",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 570,
+    "side": "RIGHT",
+    "body": "**`MultiFileReader.read`**\n\n**Behaviour changed:**\n- No longer returns `self._joiner.join(f.read() for f in self._fileobjs)` when `not amt`\n- Now returns `ret` when `amt is None or amt < 0`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `read(amt)`: `if not amt \u2192 return self._joiner.join(f.read() fo\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/ioutils.py::MultiFileReader.read::a630c3cb",
+    "risk": 150
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 313,
+    "side": "RIGHT",
+    "body": "**`SpooledBytesIO.readline`**\n\n**Behaviour changed:**\n- No longer returns `self.buffer.readline(length)` when `length`\n- Now returns `self.buffer.readline(length)` when `length is not None`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/ioutils.py::SpooledBytesIO.readline::04f9de5d",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `MultiFileReader.read(amt=None)`: The old read() with no amt re-read all files without tracking _index, and the new code reads from the current index and marks exhaustion, so a second read after\n- `MultiFileReader.seek(offset=0, whence=0)`: seek(0) now resets _index to 0, fixing the old bug where after seeking, reads with an amt would skip all files because _index stayed at the end.\n- `SpooledBytesIO.readline: zero`: readline(0) now passes 0 to the buffer and returns b'' as io.BytesIO does, instead of treating 0 as no limit.\n- `SpooledStringIO.seek: end_neg`: SEEK_END now uses len + pos, so a negative offset seeks backwards from the end as in standard file semantics, whereas the old len - pos moved past the end for n\n- `SpooledStringIO.len: ascii`: The old len called self.read, which moved the position and double-counted (22 for an 11-char string), while the new code reads the underlying buffer and returns\n\n**Also worth a look:**\n- `boltons/ioutils.py:452` **`SpooledStringIO.seek`**\n- `boltons/ioutils.py:176` **`SpooledIOBase.truncate`**\n- `boltons/ioutils.py:490` **`SpooledStringIO.rollover`**\n- `boltons/ioutils.py:508` **`SpooledStringIO.len`** \u00b7 Runs whenever the attribute is read.\n- `boltons/ioutils.py:596` **`MultiFileReader.seek`**\n\n**Not verified by any test:** `SpooledIOBase.truncate`, `SpooledBytesIO.readline`, `SpooledStringIO.seek`, `SpooledStringIO.rollover`, `SpooledStringIO.len`, `MultiFileReader.read`, `MultiFileReader.seek`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SpooledIOBase.truncate(size=-1, with size=0)",
+    "before": [
+     "leaves",
+     "`self` as iter[]"
+    ],
+    "after": [
+     "leaves",
+     "iter[b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'', b'']"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_io_error_negative_truncate` (one argument changed to an edge case)",
+    "tried": 44,
+    "by": "replay",
+    "variant": true,
+    "differing": 5,
+    "judge": {
+     "verdict": "unsure",
+     "why": "The call with size=-1 raises OSError in both versions, so the recorded state difference is odd; the new code restoring the position matches io.IOBase.truncate semantics, so it looks intended."
+    },
+    "function": "SpooledIOBase.truncate"
+   },
+   {
+    "call": "MultiFileReader.read(amt=None)",
+    "before": [
+     "returns",
+     "b'narftroz'"
+    ],
+    "after": [
+     "returns",
+     "b''"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestMultiFileReader::test_read_seek_bytes`",
+    "tried": 169,
+    "by": "replay",
+    "variant": false,
+    "differing": 41,
+    "judge": {
+     "verdict": "intended",
+     "why": "The old read() with no amt re-read all files without tracking _index, and the new code reads from the current index and marks exhaustion, so a second read after the first returns b'' as a normal file would."
+    },
+    "function": "MultiFileReader.read"
+   },
+   {
+    "call": "MultiFileReader.seek(offset=0, whence=0)",
+    "before": [
+     "leaves",
+     "`self` as MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @0), BytesIO(b'troz' @0)], _index=2, _joiner=b'')"
+    ],
+    "after": [
+     "leaves",
+     "MultiFileReader(_fileobjs=tuple[BytesIO(b'narf' @0), BytesIO(b'troz' @0)], _index=0, _joiner=b'')"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestMultiFileReader::test_read_seek_bytes`",
+    "tried": 37,
+    "by": "replay",
+    "variant": false,
+    "differing": 27,
+    "judge": {
+     "verdict": "intended",
+     "why": "seek(0) now resets _index to 0, fixing the old bug where after seeking, reads with an amt would skip all files because _index stayed at the end."
+    },
+    "function": "MultiFileReader.seek"
+   },
+   {
+    "call": "SpooledBytesIO.readline: zero",
+    "before": [
+     "returns",
+     "tuple[b'line1\\n', 6, b'line2\\n']"
+    ],
+    "after": [
+     "returns",
+     "tuple[b'', 0, b'line1\\n']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from boltons.ioutils import SpooledBytesIO, SpooledStringIO\n\n\ndef _b(data=b\"line1\\nline2\\nline3\", **kw):\n    f = SpooledBytesIO(**kw)\n    f.write(data)\n    f.seek(0)\n    return f\n\n\ndef c_none():\n    f = _b()\n    return [f.readline(), f.readline(), f.readline(), f.readline()]\n\n\ndef c_zero():\n    f = _b()\n    r = f.readline(0)\n    return (r, f.tell(), f.readline())\n\n\ndef c_one():\n    f = _b()\n    return (f.readline(1), f.tell())\n\n\ndef c_partial():\n    f = _b()\n    return (f.readline(3), f.readline(3), f.readline(100))\n\n\ndef c_neg():\n    f = _b()\n    return (f.readline(-1), f.tell())\n\n\ndef c_exact_line():\n    f = _b()\n    return (f.readline(6), f.readline(5))\n\n\ndef c_empty():\n    f = SpooledBytesIO()\n    return (f.readline(), f.readline(0), f.readline(5))\n\n\ndef c_zero_at_eof():\n    f = _b(b\"abc\")\n    f.read()\n    return (f.readline(0), f.readline())\n\n\ndef c_rolled():\n    f = _b(b\"aaaa\\nbbbb\\ncccc\\n\", max_size=5)\n    return (f.readline(0), f.readline(2), f.readline(), f.readline(0), f.tell())\n\n\ndef c_closed_zero():\n    f = _b()\n    f.close()\n    try:\n        f.readline(0)\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_closed_none():\n    f = _b()\n    f.close()\n    try:\n        f.readline()\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_crlf():\n    f = _b(b\"a\\r\\nb\\r\\n\")\n    return (f.readline(0), f.readline(), f.readline(1), f.readline())\n\n\nCASES = [\n    (\"none\", c_none),\n    (\"zero\", c_zero),\n    (\"one\", c_one),\n    (\"partial\", c_partial),\n    (\"neg\", c_neg),\n    (\"exact_line\", c_exact_line),\n    (\"empty\", c_empty),\n    (\"zero_at_eof\", c_zero_at_eof),\n    (\"rolled\", c_rolled),\n    (\"closed_zero\", c_closed_zero),\n    (\"closed_none\", c_closed_none),\n    (\"crlf\", c_crlf),\n]\n",
+    "differing": 2,
+    "judge": {
+     "verdict": "intended",
+     "why": "readline(0) now passes 0 to the buffer and returns b'' as io.BytesIO does, instead of treating 0 as no limit."
+    },
+    "function": "SpooledBytesIO.readline"
+   },
+   {
+    "call": "SpooledStringIO.seek: end_neg",
+    "before": [
+     "returns",
+     "tuple[14, 14, '']"
+    ],
+    "after": [
+     "returns",
+     "tuple[8, 8, 'rld']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from boltons.ioutils import SpooledStringIO\n\n\ndef make(text=\"hello world\"):\n    s = SpooledStringIO()\n    s.write(text)\n    s.seek(0)\n    return s\n\n\ndef safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef end_neg():\n    s = make()\n    r = s.seek(-3, 2)\n    return (r, s.tell(), s.read())\n\n\ndef end_zero():\n    s = make()\n    r = s.seek(0, 2)\n    return (r, s.tell(), s.read())\n\n\ndef end_positive():\n    s = make()\n    return safe(lambda: (s.seek(3, 2), s.tell(), s.read()))\n\n\ndef end_too_negative():\n    s = make()\n    return safe(lambda: (s.seek(-100, 2), s.tell()))\n\n\ndef end_unicode():\n    s = make(\"h\u00e9llo w\u00f6rld \u2603 end\")\n    r = s.seek(-5, 2)\n    return (r, s.tell(), s.read())\n\n\ndef end_empty():\n    s = make(\"\")\n    return safe(lambda: (s.seek(0, 2), s.tell(), s.read()))\n\n\ndef end_then_write():\n    s = make(\"abc\")\n    s.seek(0, 2)\n    s.write(\"def\")\n    s.seek(0)\n    return s.read()\n\n\ndef end_minus_len():\n    s = make(\"abcdef\")\n    return safe(lambda: (s.seek(-6, 2), s.read()))\n\n\ndef end_minus_one_read():\n    s = make(\"abcdef\")\n    s.seek(-1, 2)\n    return s.read()\n\n\ndef end_after_cur():\n    s = make(\"abcdef\")\n    s.seek(2)\n    s.seek(-2, 2)\n    return (s.tell(), s.read(1), s.tell())\n\n\ndef end_rolled_over():\n    s = SpooledStringIO(max_size_spool=8)\n    s.write(\"abcdefghijklmnop\u2603\")\n    return safe(lambda: (s.seek(-4, 2), s.tell(), s.read()))\n\n\ndef end_invalid_whence():\n    s = make()\n    return safe(lambda: s.seek(0, 5))\n\n\nCASES = [\n    (\"end_neg\", end_neg),\n    (\"end_zero\", end_zero),\n    (\"end_positive\", end_positive),\n    (\"end_too_negative\", end_too_negative),\n    (\"end_unicode\", end_unicode),\n    (\"end_empty\", end_empty),\n    (\"end_then_write\", end_then_write),\n    (\"end_minus_len\", end_minus_len),\n    (\"end_minus_one_read\", end_minus_one_read),\n    (\"end_after_cur\", end_after_cur),\n    (\"end_rolled_over\", end_rolled_over),\n    (\"end_invalid_whence\", end_invalid_whence),\n]\n",
+    "differing": 7,
+    "judge": {
+     "verdict": "intended",
+     "why": "SEEK_END now uses len + pos, so a negative offset seeks backwards from the end as in standard file semantics, whereas the old len - pos moved past the end for negative offsets."
+    },
+    "function": "SpooledStringIO.seek"
+   },
+   {
+    "call": "SpooledStringIO.len: ascii",
+    "before": [
+     "returns",
+     "tuple[11, 22]"
+    ],
+    "after": [
+     "returns",
+     "tuple[11, 11]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from boltons.ioutils import SpooledStringIO, READ_CHUNK_SIZE\n\n\ndef _mk(text, **kw):\n    f = SpooledStringIO(**kw)\n    f.write(text)\n    return f\n\n\ndef c_empty():\n    f = SpooledStringIO()\n    return (f.len, f.tell())\n\n\ndef c_ascii():\n    f = _mk(u\"hello world\")\n    return (f.len, f.tell())\n\n\ndef c_unicode():\n    f = _mk(u\"h\\u00e9llo \\u4e16\\u754c \\U0001F600\")\n    return (f.len, f.tell())\n\n\ndef c_pos_preserved_mid():\n    f = _mk(u\"abcdefghij\")\n    f.seek(4)\n    n = f.len\n    return (n, f.tell(), f.read())\n\n\ndef c_pos_end():\n    f = _mk(u\"abcdefghij\")\n    n = f.len\n    return (n, f.tell())\n\n\ndef c_pos_zero():\n    f = _mk(u\"abcdefghij\")\n    f.seek(0)\n    return (f.len, f.tell(), f.read(3))\n\n\ndef c_exact_chunk():\n    f = _mk(u\"a\" * READ_CHUNK_SIZE)\n    return f.len\n\n\ndef c_chunk_plus_one():\n    f = _mk(u\"b\" * (READ_CHUNK_SIZE + 1))\n    return f.len\n\n\ndef c_multi_chunk_unicode():\n    f = _mk(u\"\\u00e9\" * (READ_CHUNK_SIZE * 2 + 7))\n    return (f.len, f.tell())\n\n\ndef c_rolled_over_to_disk():\n    f = SpooledStringIO(max_size=16)\n    f.write(u\"x\" * 50 + u\"\\u4e16\")\n    f.seek(5)\n    n = f.len\n    return (n, f.tell(), f.read(3))\n\n\ndef c_newlines():\n    f = _mk(u\"a\\nb\\r\\nc\\n\")\n    return (f.len, f.getvalue())\n\n\ndef c_repeat_calls():\n    f = _mk(u\"abc\")\n    f.seek(1)\n    return (f.len, f.len, f.tell())\n\n\ndef c_after_truncate():\n    f = _mk(u\"abcdefgh\")\n    f.truncate(3)\n    return (f.len, f.getvalue())\n\n\ndef c_init_value():\n    f = SpooledStringIO(u\"preset text\")\n    return (f.len, f.tell())\n\n\nCASES = [\n    (\"empty\", c_empty),\n    (\"ascii\", c_ascii),\n    (\"unicode\", c_unicode),\n    (\"pos_mid\", c_pos_preserved_mid),\n    (\"pos_end\", c_pos_end),\n    (\"pos_zero\", c_pos_zero),\n    (\"exact_chunk\", c_exact_chunk),\n    (\"chunk_plus_one\", c_chunk_plus_one),\n    (\"multi_chunk_unicode\", c_multi_chunk_unicode),\n    (\"rolled_over\", c_rolled_over_to_disk),\n    (\"newlines\", c_newlines),\n    (\"repeat_calls\", c_repeat_calls),\n    (\"after_truncate\", c_after_truncate),\n    (\"init_value\", c_init_value),\n]\n",
+    "differing": 7,
+    "judge": {
+     "verdict": "intended",
+     "why": "The old len called self.read, which moved the position and double-counted (22 for an 11-char string), while the new code reads the underlying buffer and returns the correct count of 11."
+    },
+    "function": "SpooledStringIO.len"
+   }
+  ],
+  "seconds": 51.2,
+  "log": " seek: no literal calls to start from\nwitness: replay: SpooledIOBase.truncate: 8 recorded calls\nwitness: replay: SpooledBytesIO.readline: 10 recorded calls\nwitness: replay: SpooledStringIO.seek: 40 recorded calls\nwitness: replay: SpooledStringIO.rollover: 7 recorded calls\nwitness: replay: SpooledStringIO.len: 4 recorded calls\nwitness: replay: MultiFileReader.read: 10 recorded calls\nwitness: replay: MultiFileReader.seek: 2 recorded calls\nwitness: explore: SpooledBytesIO.readline: 12 inputs, 2 differ\nwitness: explore: SpooledStringIO.seek: 12 inputs, 7 differ\nwitness: explore: SpooledStringIO.rollover: 12 inputs, 0 differ\nwitness: explore: SpooledStringIO.len: 14 inputs, 7 differ\nwitness: judged SpooledIOBase.truncate: unsure (The call with size=-1 raises OSError in both versions, so the recorded state difference is odd; the new code restoring the position matches io.IOBase.truncate semantics, so it looks intended.)\nwitness: judged MultiFileReader.read: intended (The old read() with no amt re-read all files without tracking _index, and the new code reads from the current index and marks exhaustion, so a second read after the first returns b'' as a normal file would.)\nwitness: judged MultiFileReader.seek: intended (seek(0) now resets _index to 0, fixing the old bug where after seeking, reads with an amt would skip all files because _index stayed at the end.)\nwitness: judged SpooledBytesIO.readline: intended (readline(0) now passes 0 to the buffer and returns b'' as io.BytesIO does, instead of treating 0 as no limit.)\nwitness: judged SpooledStringIO.seek: intended (SEEK_END now uses len + pos, so a negative offset seeks backwards from the end as in standard file semantics, whereas the old len - pos moved past the end for negative offsets.)\nwitness: judged SpooledStringIO.len: intended (The old len called self.read, which moved the position and double-counted (22 for an 11-char string), while the new code reads the underlying buffer and returns the correct count of 11.)\n"
+ }
+}

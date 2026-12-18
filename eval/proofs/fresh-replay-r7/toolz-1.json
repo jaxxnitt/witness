@@ -1,0 +1,90 @@
+{
+ "case": "toolz-1",
+ "fixed": "d2eba0374a452c2b18fe188b04527e22bda3548c",
+ "truth": [
+  "toolz/itertoolz.py::interpose"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "toolz/itertoolz.py",
+    "line": 527,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `interpose` (Witness ran both versions, no AI): for `interpose('a', [])`, the old code returns `<list_iterator object>` and this change raises `StopIteration`.\n\nThe input is called like this at toolz/tests/test_itertoolz.py:260. If this change isn't intended, it's a bug. Witness tried 3 inputs taken from the code; this is the first that differs.",
+    "key": "toolz/itertoolz.py::interpose::diff::2db02ff5",
+    "risk": 8000
+   },
+   {
+    "path": "toolz/itertoolz.py",
+    "line": 527,
+    "side": "RIGHT",
+    "body": "**`interpose`**\n\n**Behaviour changed:**\n- No longer returns `iter([])`\n\n\u2705 Reached by tests: `test_itertoolz.py`",
+    "key": "toolz/itertoolz.py::interpose::b2d67443",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "interpose('a', [])",
+    "before": [
+     "ok",
+     "<list_iterator object>"
+    ],
+    "after": [
+     "raises",
+     "StopIteration"
+    ],
+    "how": "called like this at toolz/tests/test_itertoolz.py:260",
+    "tried": 3,
+    "via": null,
+    "judge": {
+     "verdict": "bug",
+     "why": "The project's own test `test_interpose_empty` asserts `list(interpose(\"a\", [])) == []`. The old code passes it: the probe shows `[]`. The new code raises `StopIteration()` because it removed the explicit try/except guard for empty input.",
+     "checked": true
+    },
+    "function": "interpose"
+   }
+  ],
+  "seconds": 23.7,
+  "log": "witness: replay: interpose: 4 recorded calls\nwitness: judged interpose: bug (The project's own test `test_interpose_empty` asserts `list(interpose(\"a\", [])) == []`. The old code passes it: the probe shows `[]`. The new code raises `StopIteration()` because it removed the explicit try/except guard for empty input.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "toolz/itertoolz.py",
+    "line": 525,
+    "side": "RIGHT",
+    "body": "**`interpose`**\n\n**Behaviour changed:**\n- Now returns `iter([])`\n\n\u2705 Reached by tests: `test_itertoolz.py`",
+    "key": "toolz/itertoolz.py::interpose::f33a4c55",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `interpose('a', [])`: The new docstring explicitly adds `>>> list(interpose(\"a\", []))` \u2192 `[]`, and the change catches the StopIteration that the old code leaked on empty input, so re",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "interpose('a', [])",
+    "before": [
+     "raises",
+     "StopIteration"
+    ],
+    "after": [
+     "ok",
+     "<list_iterator object>"
+    ],
+    "how": "called like this at toolz/tests/test_itertoolz.py:260",
+    "tried": 3,
+    "via": null,
+    "judge": {
+     "verdict": "intended",
+     "why": "The new docstring explicitly adds `>>> list(interpose(\"a\", []))` \u2192 `[]`, and the change catches the StopIteration that the old code leaked on empty input, so returning an empty iterator is a deliberate fix."
+    },
+    "function": "interpose"
+   }
+  ],
+  "seconds": 16.2,
+  "log": "witness: replay: interpose: 4 recorded calls\nwitness: judged interpose: intended (The new docstring explicitly adds `>>> list(interpose(\"a\", []))` \u2192 `[]`, and the change catches the StopIteration that the old code leaked on empty input, so returning an empty iterator is a deliberate fix.)\n"
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "case": "packaging-4",
+ "fixed": "189a76d54d64899adbca907c2a3efa5b6befdb28",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 1.7,
+  "log": ""
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 1.3,
+  "log": ""
+ }
+}

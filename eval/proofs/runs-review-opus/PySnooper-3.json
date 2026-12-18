@@ -1,0 +1,90 @@
+{
+ "case": "PySnooper-3",
+ "fixed": "15555ed760000b049aff8fecc79d29339c1224c3",
+ "truth": [
+  "pysnooper/pysnooper.py::get_write_function"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pysnooper/pysnooper.py",
+    "line": 26,
+    "side": "RIGHT",
+    "body": "**`get_write_function`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/pysnooper.py::get_write_function::4836b369",
+    "risk": 20
+   },
+   {
+    "path": "pysnooper/pysnooper.py",
+    "line": 26,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `get_write_function`: NameError: name 'output_path' is not defined is raised when writing any trace line to a file output when snoop(output='/tmp/log.txt') then calling the decorated function so write(s) runs. Witness couldn't prove this with a test (the test did not run), so treat it as a question.",
+    "key": "pysnooper/pysnooper.py::get_write_function::q::60cbfa12",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `get_write_function`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "pysnooper/pysnooper.py",
+     "line": 26,
+     "trigger": "snoop(output='/tmp/log.txt') then calling the decorated function so write(s) runs",
+     "consequence": "NameError: name 'output_path' is not defined is raised when writing any trace line to a file output",
+     "expect": "Append the trace text to the file given by `output`",
+     "symbols": [
+      "get_write_function",
+      "write",
+      "output_path",
+      "output"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_file_output.py",
+       "content": "import os\nimport tempfile\n\nfrom pysnooper import pysnooper as pysnooper_module\n\n\ndef test_write_function_appends_to_file_output():\n    fd, path = tempfile.mkstemp()\n    os.close(fd)\n    try:\n        write = pysnooper_module.get_write_function(path)\n        write('hello trace\\n')\n        write('second line\\n')\n        with open(path) as f:\n            assert f.read() == 'hello trace\\nsecond line\\n'\n    finally:\n        os.remove(path)\n"
+      },
+      "output": "\n==================================== ERRORS ====================================\n__________________ ERROR collecting tests/test_file_output.py __________________\nImportError while importing test module '<work>/PySnooper/tests/test_file_output.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/importlib/__init__.py:127: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntests/test_file_output.py:4: in <module>\n    from pysnooper import pysnooper as pysnooper_module\npysnooper/__init__.py:4: in <module>\n    import future.standard_library\nE   ModuleNotFoundError: No module named 'future'\n=========================== short test summary info ============================\nERROR tests/test_file_output.py\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 0.05s\n",
+      "cost": 0.014599999999999998,
+      "verdict": "not proven",
+      "why": "the test did not run"
+     },
+     "function": "get_write_function"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0327
+  },
+  "diffs": [],
+  "seconds": 0.7,
+  "log": "witness: get_write_function: does I/O, not run\nwitness: pysnooper/pysnooper.py:26 not proven (the test did not run)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pysnooper/pysnooper.py",
+    "line": 26,
+    "side": "RIGHT",
+    "body": "**`get_write_function`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/pysnooper.py::get_write_function::4836b369",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `get_write_function`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.015
+  },
+  "diffs": [],
+  "seconds": 0.3,
+  "log": "witness: get_write_function: does I/O, not run\n"
+ }
+}

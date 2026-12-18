@@ -1,0 +1,101 @@
+{
+ "case": "youtube-dl-5",
+ "fixed": "7dc2a74e0ac9cfa74cc9de6f586ffd5cc8bac0d9",
+ "truth": [
+  "youtube_dl/utils.py::unified_timestamp"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unified_timestamp` (Witness ran both versions, no AI): for `unified_timestamp('May 16, 2016 11:15 PM')`, the old code returns `1463440500` and this change raises `AttributeError`.\n\nThe input is called like this at test/test_utils.py:311. If this change isn't intended, it's a bug. Witness tried 26 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unified_timestamp::diff::65bcc25a",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "**`unified_timestamp`**\n\n**Used outside this pull request** by 4 functions. Do they still get what they expect?\n- `youtube_dl/extractor/common.py:860` in `InfoExtractor._json_ld` \u00b7 `'timestamp': unified_timestamp(json_ld.get('uploadDate')),`\n- `youtube_dl/extractor/flipagram.py:96` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(comment.get('created')),`\n- `youtube_dl/extractor/flipagram.py:105` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(flipagram.get('iso8601Created')),`\n- `youtube_dl/extractor/polskieradio.py:68` in `PolskieRadioIE._real_extract` \u00b7 `timestamp = unified_timestamp(self._html_search_regex(`\n- `youtube_dl/extractor/theplatform.py:221` in `ThePlatformIE._extract_mvpd_auth` \u00b7 `token_expires = unified_timestamp(xml_text(authn_token, 'simpleTokenExpires').replace('_GMT', ''))`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unified_timestamp::7c89baa0",
+    "risk": 54
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [
+   {
+    "call": "unified_timestamp('May 16, 2016 11:15 PM')",
+    "before": [
+     "ok",
+     "1463440500"
+    ],
+    "after": [
+     "raises",
+     "AttributeError"
+    ],
+    "how": "called like this at test/test_utils.py:311",
+    "tried": 26,
+    "via": null,
+    "function": "unified_timestamp"
+   }
+  ],
+  "seconds": 8.8,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unified_timestamp` (Witness ran both versions, no AI): for `unified_timestamp('May 16, 2016 11:15 PM')`, the old code raises `AttributeError` and this change returns `1463440500`.\n\nThe input is called like this at test/test_utils.py:311. If this change isn't intended, it's a bug. Witness tried 26 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unified_timestamp::diff::b5f91cb6",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "**`unified_timestamp`**\n\n**Used outside this pull request** by 4 functions. Do they still get what they expect?\n- `youtube_dl/extractor/common.py:860` in `InfoExtractor._json_ld` \u00b7 `'timestamp': unified_timestamp(json_ld.get('uploadDate')),`\n- `youtube_dl/extractor/flipagram.py:96` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(comment.get('created')),`\n- `youtube_dl/extractor/flipagram.py:105` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(flipagram.get('iso8601Created')),`\n- `youtube_dl/extractor/polskieradio.py:68` in `PolskieRadioIE._real_extract` \u00b7 `timestamp = unified_timestamp(self._html_search_regex(`\n- `youtube_dl/extractor/theplatform.py:221` in `ThePlatformIE._extract_mvpd_auth` \u00b7 `token_expires = unified_timestamp(xml_text(authn_token, 'simpleTokenExpires').replace('_GMT', ''))`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unified_timestamp::7c89baa0",
+    "risk": 54
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [
+   {
+    "call": "unified_timestamp('May 16, 2016 11:15 PM')",
+    "before": [
+     "raises",
+     "AttributeError"
+    ],
+    "after": [
+     "ok",
+     "1463440500"
+    ],
+    "how": "called like this at test/test_utils.py:311",
+    "tried": 26,
+    "via": null,
+    "function": "unified_timestamp"
+   }
+  ],
+  "seconds": 8.9,
+  "log": ""
+ }
+}

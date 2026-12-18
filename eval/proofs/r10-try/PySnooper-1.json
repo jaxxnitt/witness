@@ -1,0 +1,320 @@
+{
+ "case": "PySnooper-1",
+ "fixed": "56f22f8ffe1c6b2be4d2cf3ad1987fdb66113da2",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::get_source_from_frame",
+  "tests/utils.py::assert_output",
+  "tests/utils.py::assert_sample_output"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 87,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_source_from_frame` (Witness ran both versions, no AI): for `get_source_from_frame: utf8_nocoding`, the old code returns `list[\"x = 'h\u00e9llo'\", \"y = '\u65e5\u672c'\"]` and this change returns `list[\"x = 'h\ufffd\ufffdllo'\", \"y = '\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd'\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "pysnooper/tracer.py::get_source_from_frame::diff::a962aa19",
+    "risk": 8000
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 132,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `FileWriter.write` (Witness ran both versions, no AI): for `FileWriter.write: ascii`, the old code returns `tuple[b'hello\\n', False, list[tuple['a', 'utf-8']], list['ok']]` and this change returns `tuple[b'hello\\n', False, list[tuple['a', None]], list['ok']]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "pysnooper/tracer.py::FileWriter.write::diff::e7eea93f",
+    "risk": 8000
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 87,
+    "side": "RIGHT",
+    "body": "**`get_source_from_frame`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::get_source_from_frame::510caa22",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `pysnooper/tracer.py:132` **`FileWriter.write`**\n\n**Not verified by any test:** `get_source_from_frame`, `FileWriter.write`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_source_from_frame: utf8_nocoding",
+    "before": [
+     "returns",
+     "list[\"x = 'h\u00e9llo'\", \"y = '\u65e5\u672c'\"]"
+    ],
+    "after": [
+     "returns",
+     "list[\"x = 'h\ufffd\ufffdllo'\", \"y = '\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import types\nimport pysnooper.tracer as T\n\n\nclass FakeLoader:\n    def __init__(self, src):\n        self.src = src\n\n    def get_source(self, name):\n        return self.src\n\n\ndef make_frame(name, src, fname=None):\n    code = types.SimpleNamespace(co_filename=fname or (\"<fake_%s>\" % name))\n    return types.SimpleNamespace(\n        f_globals={'__name__': name, '__loader__': FakeLoader(src)},\n        f_code=code,\n    )\n\n\ndef run(name, src):\n    try:\n        T.source_cache.clear()\n    except Exception:\n        pass\n    try:\n        res = T.get_source_from_frame(make_frame(name, src))\n        return list(res)\n    except Exception as e:\n        return ('EXC', type(e).__name__)\n\n\ndef c_ascii():\n    return run('m_ascii', b\"x = 1\\ny = 2\\n\")\n\n\ndef c_utf8_nocoding():\n    return run('m_utf8', \"x = 'h\u00e9llo'\\ny = '\u65e5\u672c'\\n\".encode('utf-8'))\n\n\ndef c_latin1_declared():\n    return run('m_latin', b\"# -*- coding: latin-1 -*-\\nx = '\\xe9'\\n\")\n\n\ndef c_utf8_declared():\n    return run('m_utf8d', \"# coding: utf-8\\nx = '\u00e9'\\n\".encode('utf-8'))\n\n\ndef c_coding_second_line():\n    return run('m_second', b\"#!/usr/bin/python\\n# coding=latin-1\\nx = '\\xe9'\\n\")\n\n\ndef c_coding_third_line_ignored():\n    return run('m_third', b\"a = 1\\nb = 2\\n# coding: latin-1\\nx = '\\xe9'\\n\")\n\n\ndef c_invalid_bytes_replace():\n    return run('m_invalid', b\"x = '\\xff\\xfe'\\n\")\n\n\ndef c_str_source():\n    return run('m_str', \"x = '\u00e9'\\ny = 2\\n\")\n\n\ndef c_single_nonascii_line():\n    return run('m_single', \"\u00e9\".encode('utf-8'))\n\n\ndef c_cp1252():\n    return run('m_cp1252', b\"# coding: cp1252\\nx = '\\x93hi\\x94'\\n\")\n\n\ndef c_cached_second_call():\n    T.source_cache.clear()\n    f = make_frame('m_cache', \"# a\\nz = '\u00e9'\\n\".encode('utf-8'))\n    a = list(T.get_source_from_frame(f))\n    b = list(T.get_source_from_frame(f))\n    return (a, a == b)\n\n\ndef c_empty_line_first_then_nonascii():\n    return run('m_blank', b\"\\n# \\xc3\\xa9\\nx = 1\\n\")\n\n\nCASES = [\n    ('ascii', c_ascii),\n    ('utf8_nocoding', c_utf8_nocoding),\n    ('latin1_declared', c_latin1_declared),\n    ('utf8_declared', c_utf8_declared),\n    ('coding_second_line', c_coding_second_line),\n    ('coding_third_line_ignored', c_coding_third_line_ignored),\n    ('invalid_bytes_replace', c_invalid_bytes_replace),\n    ('str_source', c_str_source),\n    ('single_nonascii_line', c_single_nonascii_line),\n    ('cp1252', c_cp1252),\n    ('cached_second_call', c_cached_second_call),\n    ('blank_first_then_nonascii', c_empty_line_first_then_nonascii),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "get_source_from_frame: utf8_nocoding",
+      [
+       "returns",
+       "list[\"x = 'h\u00e9llo'\", \"y = '\u65e5\u672c'\"]"
+      ],
+      [
+       "returns",
+       "list[\"x = 'h\ufffd\ufffdllo'\", \"y = '\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_source_from_frame: single_nonascii_line",
+      [
+       "returns",
+       "list['\u00e9']"
+      ],
+      [
+       "returns",
+       "list['\ufffd\ufffd']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_source_from_frame: cached_second_call",
+      [
+       "returns",
+       "tuple[list['# a', \"z = '\u00e9'\"], True]"
+      ],
+      [
+       "returns",
+       "tuple[list['# a', \"z = '\ufffd\ufffd'\"], True]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The standard library's tokenize.detect_encoding returns 'utf-8' for source with no coding line and decodes \"x = 'h\u00e9llo'\" correctly on both versions. The old default of 'utf-8' therefore matches the reference, and the new 'ascii' default turns valid UTF-8 source into replacement characters ('h\ufffd\ufffdllo')",
+     "checked": true
+    },
+    "function": "get_source_from_frame"
+   },
+   {
+    "call": "FileWriter.write: ascii",
+    "before": [
+     "returns",
+     "tuple[b'hello\\n', False, list[tuple['a', 'utf-8']], list['ok']]"
+    ],
+    "after": [
+     "returns",
+     "tuple[b'hello\\n', False, list[tuple['a', None]], list['ok']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import io\nimport pysnooper.tracer as t\nfrom pysnooper.tracer import FileWriter\n\n\nclass _FakeFile(object):\n    def __init__(self, store, path, mode, encoding):\n        self.store = store\n        self.path = path\n        self.mode = mode\n        self.encoding = encoding if encoding is not None else 'ascii'\n\n    def __enter__(self):\n        if self.mode == 'w':\n            self.store[self.path] = b''\n        else:\n            self.store.setdefault(self.path, b'')\n        return self\n\n    def __exit__(self, *a):\n        return False\n\n    def write(self, s):\n        self.store[self.path] += s.encode(self.encoding)\n\n\ndef _run(writes, overwrite=False, pre=None):\n    store = {}\n    calls = []\n    if pre is not None:\n        store['out.txt'] = pre\n\n    def fake_open(path, mode='r', encoding=None, **kw):\n        calls.append((mode, encoding))\n        return _FakeFile(store, path, mode, encoding)\n\n    had = 'open' in t.__dict__\n    old = t.__dict__.get('open')\n    t.open = fake_open\n    try:\n        w = FileWriter('out.txt', overwrite)\n        results = []\n        for s in writes:\n            try:\n                w.write(s)\n                results.append('ok')\n            except Exception as e:\n                results.append(type(e).__name__)\n        return (store.get('out.txt'), w.overwrite, calls, results)\n    finally:\n        if had:\n            t.open = old\n        else:\n            del t.open\n\n\ndef c_ascii():\n    return _run([\"hello\\n\"])\n\ndef c_empty():\n    return _run([\"\"])\n\ndef c_unicode():\n    return _run([\"h\u00e9llo w\u00f6rld \u2713\\n\"])\n\ndef c_cjk():\n    return _run([\"\u65e5\u672c\u8a9e\u30c6\u30ad\u30b9\u30c8\\n\"])\n\ndef c_emoji():\n    return _run([\"smile \ud83d\ude00\\n\"])\n\ndef c_multi_append():\n    return _run([\"a\\n\", \"b\\n\", \"\u00fc\\n\"])\n\ndef c_overwrite_existing():\n    return _run([\"new \u00fc\\n\"], overwrite=True, pre=b\"old content\\n\")\n\ndef c_append_existing():\n    return _run([\"new\\n\"], overwrite=False, pre=b\"old content\\n\")\n\ndef c_overwrite_multi():\n    return _run([\"first\\n\", \"second \u2713\\n\"], overwrite=True, pre=b\"zzz\\n\")\n\ndef c_latin1_char():\n    return _run([\"\\xa9 copyright \\xe9\\n\"])\n\n\nCASES = [\n    (\"ascii\", c_ascii),\n    (\"empty\", c_empty),\n    (\"unicode\", c_unicode),\n    (\"cjk\", c_cjk),\n    (\"emoji\", c_emoji),\n    (\"multi_append\", c_multi_append),\n    (\"overwrite_existing\", c_overwrite_existing),\n    (\"append_existing\", c_append_existing),\n    (\"overwrite_multi\", c_overwrite_multi),\n    (\"latin1_char\", c_latin1_char),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "FileWriter.write: ascii",
+      [
+       "returns",
+       "tuple[b'hello\\n', False, list[tuple['a', 'utf-8']], list['ok']]"
+      ],
+      [
+       "returns",
+       "tuple[b'hello\\n', False, list[tuple['a', None]], list['ok']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FileWriter.write: empty",
+      [
+       "returns",
+       "tuple[b'', False, list[tuple['a', 'utf-8']], list['ok']]"
+      ],
+      [
+       "returns",
+       "tuple[b'', False, list[tuple['a', None]], list['ok']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FileWriter.write: unicode",
+      [
+       "returns",
+       "tuple[b'h\\xc3\\xa9llo w\\xc3\\xb6rld \\xe2\\x9c\\x93\\n', False, list[tuple['a', 'utf-8']], list['ok']]"
+      ],
+      [
+       "returns",
+       "tuple[b'', False, list[tuple['a', None]], list['UnicodeEncodeError']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old tracer.py deliberately pinned UTF-8: a probe found `encoding = 'utf-8'` at line 88 and `encoding='utf-8'` in FileWriter.write, and both are gone in the new version; without them, open() uses the locale encoding, so 'h\u00e9llo w\u00f6rld \u2713' raises UnicodeEncodeError and the output is lost, where the o",
+     "checked": true
+    },
+    "function": "FileWriter.write"
+   }
+  ],
+  "seconds": 41.4,
+  "log": "witness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: replay: no tests touch the changed functions\nwitness: explore: get_source_from_frame: 12 inputs, 4 differ\nwitness: explore: FileWriter.write: 12 inputs, 0 differ\nwitness: explore: FileWriter.write: probe\nwitness: explore: FileWriter.write: 10 inputs, 10 differ\nwitness: judged get_source_from_frame: bug (The standard library's tokenize.detect_encoding returns 'utf-8' for source with no coding line and decodes \"x = 'h\u00e9llo'\" correctly on both versions. The old default of 'utf-8' therefore matches the reference, and the new 'ascii' default turns valid UTF-8 source into replacement characters ('h\ufffd\ufffdllo'))\nwitness: judged FileWriter.write: bug (The old tracer.py deliberately pinned UTF-8: a probe found `encoding = 'utf-8'` at line 88 and `encoding='utf-8'` in FileWriter.write, and both are gone in the new version; without them, open() uses the locale encoding, so 'h\u00e9llo w\u00f6rld \u2713' raises UnicodeEncodeError and the output is lost, where the o)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 89,
+    "side": "RIGHT",
+    "body": "**`get_source_from_frame`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::get_source_from_frame::510caa22",
+    "risk": 20
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 134,
+    "side": "RIGHT",
+    "body": "**`FileWriter.write`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::FileWriter.write::30342d65",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_source_from_frame: c2`: PEP 263 (cited in the comment) and Python 3 default source encoding to UTF-8. With the new default, UTF-8 source lines like 'h\u00e9llo w\u00f6rld' decode correctly inste\n- `FileWriter.write: ascii_overwrite`: Explicitly passing encoding='utf-8' lets non-ASCII trace output such as 'caf\u00e9' be written instead of raising UnicodeEncodeError under an ASCII locale. ASCII out\n\n**Not verified by any test:** `get_source_from_frame`, `FileWriter.write`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_source_from_frame: c2",
+    "before": [
+     "returns",
+     "list[\"s = 'h\ufffd\ufffdllo w\ufffd\ufffdrld'\"]"
+    ],
+    "after": [
+     "returns",
+     "list[\"s = 'h\u00e9llo w\u00f6rld'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import types\nimport pysnooper.tracer as t\n\n\nclass L:\n    def __init__(self, src):\n        self.src = src\n\n    def get_source(self, name):\n        return self.src\n\n\ndef run(src, name=\"m_x\", fname=\"/nonexistent/fake_file.py\"):\n    t.source_cache.clear()\n    frame = types.SimpleNamespace(\n        f_globals={'__name__': name, '__loader__': L(src)},\n        f_code=types.SimpleNamespace(co_filename=fname),\n    )\n    try:\n        r = t.get_source_from_frame(frame)\n        return list(r)\n    except Exception as e:\n        return ('err', type(e).__name__)\n\n\ndef c1():\n    return run(\"x = 1\\ny = 2\\n\".encode())\n\ndef c2():\n    return run(\"s = 'h\u00e9llo w\u00f6rld'\\n\".encode('utf-8'))\n\ndef c3():\n    return run(b\"# coding: latin-1\\ns = '\\xe9'\\n\")\n\ndef c4():\n    return run(b\"#!/usr/bin/python\\n# coding=utf-8\\ns = '\\xc3\\xa9'\\n\")\n\ndef c5():\n    return run(b\"s = '\\xff\\xfe bad'\\n\")\n\ndef c6():\n    return run(\"s = '\u00e9'\\n\")\n\ndef c7():\n    return run(\"# \u65e5\u672c\u8a9e\\nx = '\u6f22\u5b57'\\n\".encode('utf-8'))\n\ndef c8():\n    return run(b\"\")\n\ndef c9():\n    return run(b\"\\xef\\xbb\\xbfx = 1\\n\")\n\ndef c10():\n    return run(\"emoji = '\ud83d\ude00'\\n\".encode('utf-8'))\n\ndef c11():\n    return run(b\"x = 1\\ny = 2\\n# coding: latin-1\\nz = '\\xe9'\\n\")\n\ndef c12():\n    return run(b\"# coding: ascii\\ns = '\\xc3\\xa9'\\n\")\n\nCASES = [(\"c%d\" % i, f) for i, f in enumerate(\n    [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12], 1)]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "get_source_from_frame: c2",
+      [
+       "returns",
+       "list[\"s = 'h\ufffd\ufffdllo w\ufffd\ufffdrld'\"]"
+      ],
+      [
+       "returns",
+       "list[\"s = 'h\u00e9llo w\u00f6rld'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_source_from_frame: c7",
+      [
+       "returns",
+       "list['# \ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd', \"x = '\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd'\"]"
+      ],
+      [
+       "returns",
+       "list['# \u65e5\u672c\u8a9e', \"x = '\u6f22\u5b57'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_source_from_frame: c9",
+      [
+       "returns",
+       "list['\ufffd\ufffd\ufffdx = 1']"
+      ],
+      [
+       "returns",
+       "list['\\ufeffx = 1']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "PEP 263 (cited in the comment) and Python 3 default source encoding to UTF-8. With the new default, UTF-8 source lines like 'h\u00e9llo w\u00f6rld' decode correctly instead of turning into replacement characters, which matches how Python itself reads the file."
+    },
+    "function": "get_source_from_frame"
+   },
+   {
+    "call": "FileWriter.write: ascii_overwrite",
+    "before": [
+     "returns",
+     "tuple[list['ok'], list[tuple['w', list[]]], b'hello\\n', False]"
+    ],
+    "after": [
+     "returns",
+     "tuple[list['ok'], list[tuple['w', list[tuple[\u2026, \u2026]]]], b'hello\\n', False]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import io\n\nimport pysnooper.tracer as tracer_mod\nfrom pysnooper.tracer import FileWriter\n\n\nclass _FakeFile(object):\n    def __init__(self, store, path, mode, encoding):\n        self.store = store\n        self.path = path\n        self.mode = mode\n        self.encoding = encoding\n\n    def __enter__(self):\n        return self\n\n    def __exit__(self, *a):\n        return False\n\n    def write(self, s):\n        enc = self.encoding or 'ascii'\n        data = s.encode(enc)\n        if self.mode == 'w':\n            self.store[self.path] = data\n        else:\n            self.store[self.path] = self.store.get(self.path, b'') + data\n        return len(s)\n\n\ndef _run(writes, overwrite=False, path='out.txt', initial=None):\n    store = {}\n    calls = []\n    if initial is not None:\n        store[path] = initial\n\n    def fake_open(*args, **kwargs):\n        mode = args[1] if len(args) > 1 else kwargs.get('mode', 'r')\n        calls.append((mode, sorted(kwargs.items())))\n        return _FakeFile(store, args[0], mode, kwargs.get('encoding'))\n\n    tracer_mod.open = fake_open\n    try:\n        w = FileWriter(path, overwrite)\n        results = []\n        for s in writes:\n            try:\n                w.write(s)\n                results.append('ok')\n            except Exception as e:\n                results.append(type(e).__name__)\n        return (results, calls, store.get(w.path), w.overwrite)\n    finally:\n        try:\n            del tracer_mod.open\n        except AttributeError:\n            pass\n\n\nCASES = [\n    ('ascii_overwrite', lambda: _run(['hello\\n'], True)),\n    ('ascii_append', lambda: _run(['hello\\n'], False)),\n    ('non_ascii', lambda: _run(['caf\\u00e9\\n'], True)),\n    ('cjk', lambda: _run(['\\u4f60\\u597d\\n'], True)),\n    ('emoji_append', lambda: _run(['smile \\U0001F600\\n'], False)),\n    ('empty', lambda: _run([''], True)),\n    ('multi_writes', lambda: _run(['a\\n', 'b\\u00e9\\n', 'c\\u2603\\n'], True)),\n    ('append_existing', lambda: _run(['n\\u00e9'], False, initial=b'old\\n')),\n    ('overwrite_existing', lambda: _run(['fresh\\u2603'], True, initial=b'old\\n')),\n    ('unicode_path', lambda: _run(['x'], True, path='d\\u00e9.txt')),\n    ('symbols', lambda: _run(['\\u2192 \\u2713 \\u00a9 \\u20ac'], False)),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "FileWriter.write: ascii_overwrite",
+      [
+       "returns",
+       "tuple[list['ok'], list[tuple['w', list[]]], b'hello\\n', False]"
+      ],
+      [
+       "returns",
+       "tuple[list['ok'], list[tuple['w', list[tuple[\u2026, \u2026]]]], b'hello\\n', False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FileWriter.write: ascii_append",
+      [
+       "returns",
+       "tuple[list['ok'], list[tuple['a', list[]]], b'hello\\n', False]"
+      ],
+      [
+       "returns",
+       "tuple[list['ok'], list[tuple['a', list[tuple[\u2026, \u2026]]]], b'hello\\n', False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "FileWriter.write: non_ascii",
+      [
+       "returns",
+       "tuple[list['UnicodeEncodeError'], list[tuple['w', list[]]], None, True]"
+      ],
+      [
+       "returns",
+       "tuple[list['ok'], list[tuple['w', list[tuple[\u2026, \u2026]]]], b'caf\\xc3\\xa9\\n', False]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Explicitly passing encoding='utf-8' lets non-ASCII trace output such as 'caf\u00e9' be written instead of raising UnicodeEncodeError under an ASCII locale. ASCII output stays byte-identical (b'hello\\n'); the only other difference is the recorded open() kwargs."
+    },
+    "function": "FileWriter.write"
+   }
+  ],
+  "seconds": 42.7,
+  "log": "witness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: replay: no tests touch the changed functions\nwitness: explore: get_source_from_frame: 12 inputs, 4 differ\nwitness: explore: FileWriter.write: 13 inputs, 0 differ\nwitness: explore: FileWriter.write: probe\nwitness: explore: FileWriter.write: 12 inputs, 0 differ\nwitness: explore: FileWriter.write: probe\nwitness: explore: FileWriter.write: 11 inputs, 11 differ\nwitness: judged get_source_from_frame: intended (PEP 263 (cited in the comment) and Python 3 default source encoding to UTF-8. With the new default, UTF-8 source lines like 'h\u00e9llo w\u00f6rld' decode correctly instead of turning into replacement characters, which matches how Python itself reads the file.)\nwitness: judged FileWriter.write: intended (Explicitly passing encoding='utf-8' lets non-ASCII trace output such as 'caf\u00e9' be written instead of raising UnicodeEncodeError under an ASCII locale. ASCII output stays byte-identical (b'hello\\n'); the only other difference is the recorded open() kwargs.)\n"
+ }
+}

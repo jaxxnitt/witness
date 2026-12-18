@@ -1,0 +1,147 @@
+{
+ "case": "tomlkit-6",
+ "fixed": "55d07680cabf023885d511d2bf2000963e4e3dc7",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy.__setitem__` (Witness ran both versions, no AI): for `OutOfOrderTableProxy.__setitem__: tool_x_table`, the old code returns `list['None', '[tool.x]\\nv = 10\\n[other]\\no = 1\\n[tool.y]\\nv = 3\\n', \"{'tool': {'x': {'v': 10}, 'y': {'v': 3}}, 'other': {'o': 1}}\", \"{'tool': {'x': {'v': 10}, 'y': {'v': 3}}, 'other': {'o': 1}}\"]` and this change returns `list['None', '[tool.x]\\nv = 10\\n[other]\\no = 1\\n', \"{'tool': {'x': {'v': 10}}, 'other': {'o': 1}}\", \"{'tool': {'x': {'v': 10}}, 'other': {'o': 1}}\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::diff::695b7941",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::e377a414",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.1047,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__setitem__: tool_x_table",
+    "before": [
+     "returns",
+     "list['None', '[tool.x]\\nv = 10\\n[other]\\no = 1\\n[tool.y]\\nv = 3\\n', \"{'tool': {'x': {'v': 10}, 'y': {'v': 3}}, 'other': {'o': 1}}\", \"{'tool': {'x': {'v': 10}, 'y': {'v': 3}}, 'other': {'o': 1}}\"]"
+    ],
+    "after": [
+     "returns",
+     "list['None', '[tool.x]\\nv = 10\\n[other]\\no = 1\\n', \"{'tool': {'x': {'v': 10}}, 'other': {'o': 1}}\", \"{'tool': {'x': {'v': 10}}, 'other': {'o': 1}}\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit import parse, dumps\n\n\ndef _run(doc_text, action):\n    def f():\n        d = parse(doc_text)\n        out = []\n        try:\n            r = action(d)\n            out.append(repr(r))\n        except Exception as e:\n            out.append(\"EXC \" + type(e).__name__ + str(e))\n        try:\n            s = dumps(d)\n            out.append(s)\n        except Exception as e:\n            out.append(\"DUMPEXC \" + type(e).__name__)\n        try:\n            out.append(repr(d.unwrap()))\n        except Exception as e:\n            out.append(\"UNWRAPEXC \" + type(e).__name__)\n        try:\n            out.append(repr(parse(dumps(d)).unwrap()))\n        except Exception as e:\n            out.append(\"REPARSEEXC \" + type(e).__name__)\n        return out\n    return f\n\n\nBASE = \"\"\"[a.b]\nx = 1\n[c]\ny = 2\n[a.d]\nx = 5\nz = 3\n[e]\nq = 1\n[a.f]\nx = 7\n\"\"\"\n\nBASE2 = \"\"\"[a.b]\nx = 1\n[c]\ny = 2\n[a.d]\nx = 5\n\"\"\"\n\nBASE3 = \"\"\"[a.b]\nx = 1\n[c]\ny = 2\n[a.b.k]\nm = 1\n[a.d]\nk = 9\n\"\"\"\n\nBASE4 = \"\"\"[tool.x]\nv = 1\n[other]\no = 1\n[tool.x.sub]\nw = 2\n[tool.y]\nv = 3\n\"\"\"\n\n\ndef set_a_b_x(d):\n    d[\"a\"][\"x\"] = 99\n\n\ndef set_a_b(d):\n    d[\"a\"][\"b\"] = {\"n\": 1}\n\n\ndef set_a_b_plain(d):\n    d[\"a\"][\"b\"] = 5\n\n\ndef set_new(d):\n    d[\"a\"][\"new\"] = 1\n\n\ndef set_new_table(d):\n    d[\"a\"][\"new\"] = {\"p\": 1}\n\n\ndef set_d(d):\n    d[\"a\"][\"d\"] = {\"only\": 1}\n\n\ndef set_k(d):\n    d[\"a\"][\"k\"] = 1\n\n\ndef set_k_tbl(d):\n    d[\"a\"][\"k\"] = {\"t\": 1}\n\n\ndef set_x_tool(d):\n    d[\"tool\"][\"x\"] = {\"v\": 10}\n\n\ndef set_x_tool_plain(d):\n    d[\"tool\"][\"x\"] = \"s\"\n\n\ndef set_v(d):\n    d[\"tool\"][\"v\"] = 1\n\n\nCASES = [\n    (\"a_x_dup\", _run(BASE, set_a_b_x)),\n    (\"a_b_table\", _run(BASE, set_a_b)),\n    (\"a_b_plain\", _run(BASE, set_a_b_plain)),\n    (\"new_plain\", _run(BASE, set_new)),\n    (\"new_table\", _run(BASE, set_new_table)),\n    (\"d_replace\", _run(BASE2, set_d)),\n    (\"k_dup_plain\", _run(BASE3, set_k)),\n    (\"k_dup_table\", _run(BASE3, set_k_tbl)),\n    (\"tool_x_table\", _run(BASE4, set_x_tool)),\n    (\"tool_x_plain\", _run(BASE4, set_x_tool_plain)),\n    (\"tool_v\", _run(BASE4, set_v)),\n    (\"a_x_str\", _run(BASE, lambda d: d[\"a\"].__setitem__(\"x\", \"hello\"))),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__setitem__: tool_x_table",
+      [
+       "returns",
+       "list['None', '[tool.x]\\nv = 10\\n[other]\\no = 1\\n[tool.y]\\nv = 3\\n', \"{'tool': {'x': {'v': 10}, 'y': {'v': 3}}, 'other': {'o': 1}}\", \"{'tool': {'x': {'v': 10}, 'y': {'v': 3}}, 'other': {'o': 1}}\"]"
+      ],
+      [
+       "returns",
+       "list['None', '[tool.x]\\nv = 10\\n[other]\\no = 1\\n', \"{'tool': {'x': {'v': 10}}, 'other': {'o': 1}}\", \"{'tool': {'x': {'v': 10}}, 'other': {'o': 1}}\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__setitem__: tool_x_plain",
+      [
+       "returns",
+       "list['None', '[tool]\\nx = \"s\"\\n[other]\\no = 1\\n[tool.y]\\nv = 3\\n', \"{'tool': {'x': 's', 'y': {'v': 3}}, 'other': {'o': 1}}\", \"{'tool': {'x': 's', 'y': {'v': 3}}, 'other': {'o': 1}}\"]"
+      ],
+      [
+       "returns",
+       "list['None', '[tool]\\nx = \"s\"\\n[other]\\no = 1\\n', \"{'tool': {'x': 's'}, 'other': {'o': 1}}\", \"{'tool': {'x': 's'}, 'other': {'o': 1}}\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With BASE4, setting d['tool']['x'] used to keep the unrelated table [tool.y] v = 3 (old output still contains it after dump and reparse), but the new code removes it: the new loop calls _remove_table on every later part that holds 'x' instead of deleting only that key, so unrelated data is silently ",
+     "checked": true
+    },
+    "function": "OutOfOrderTableProxy.__setitem__",
+    "path": "tomlkit/container.py",
+    "line": 1226
+   }
+  ],
+  "seconds": 56.3,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 143 passed in 19.29s)\nwitness: explore: OutOfOrderTableProxy.__setitem__: 12 inputs, 2 differ\nwitness: lead on OutOfOrderTableProxy.__setitem__: When an existing key appears in several out-of-order table parts, `__setitem__` now removes each later part entirely instead of deleting only that key, so every other key in those parts is silently lo\nwitness: lead on OutOfOrderTableProxy.__setitem__: When a key appears in several out-of-order parts, `__setitem__` now removes every later part entirely instead of deleting only that key from it, so unrelated keys in those parts are silently lost (e.g\nwitness: judged OutOfOrderTableProxy.__setitem__: bug (With BASE4, setting d['tool']['x'] used to keep the unrelated table [tool.y] v = 3 (old output still contains it after dump and reparse), but the new code removes it: the new loop calls _remove_table on every later part that holds 'x' instead of deleting only that key, so unrelated data is silently )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::e377a414",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `OutOfOrderTableProxy.__setitem__: c8`: Setting key 'b' on the out-of-order table 'a' should replace only 'b'; the old code dropped every later part that held 'b', silently losing the unrelated siblin\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2006,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__setitem__: c8",
+    "before": [
+     "returns",
+     "list['[a.b]\\nreplaced = true\\n\\n[c]\\nz = 1\\n\\n', {'a': {'b': {'replaced': True}}, 'c': {'z': 1}}]"
+    ],
+    "after": [
+     "returns",
+     "list['[a.b]\\nreplaced = true\\n\\n[c]\\nz = 1\\n\\n[a.f]\\nm = 1\\n', {'a': {'b': {'replaced': True}, 'f': {'m': 1}}, 'c': {'z': 1}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit import parse, dumps\n\n\ndef _proxy(doc, key):\n    return doc[key]\n\n\ndef run(text, key, setkey, value, extra=None):\n    doc = parse(text)\n    p = doc[key]\n    p[setkey] = value\n    out = [type(p).__name__, dumps(doc)]\n    try:\n        out.append(doc.unwrap())\n    except Exception as e:\n        out.append(repr(e))\n    return out\n\n\nBASE = \"\"\"[a.b]\nx = 1\n\n[c]\ny = 1\n\n[a.d]\nx = 2\n\"\"\"\n\nDUP = \"\"\"[a.b]\nk = 1\n\n[c]\nz = 1\n\n[a.b.e]\nq = 1\n\n[a.f]\nm = 1\n\"\"\"\n\n\ndef c1():\n    return run(BASE, \"a\", \"b\", {\"x\": 9})\n\n\ndef c2():\n    doc = parse(BASE)\n    p = doc[\"a\"]\n    p[\"b\"] = 5\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c3():\n    doc = parse(BASE)\n    p = doc[\"a\"]\n    p[\"d\"] = {\"new\": 1}\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c4():\n    doc = parse(BASE)\n    p = doc[\"a\"]\n    p[\"zz\"] = 3\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c5():\n    doc = parse(\"[a]\\nx = 1\\n[b]\\nq = 1\\n[a.c]\\nx = 2\\n[a.c.d]\\ny = 1\\n\")\n    p = doc[\"a\"]\n    p[\"c\"] = 7\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c6():\n    doc = parse(\"[a.b]\\nx = 1\\n[c]\\nq = 1\\n[a.b.e]\\nz = 1\\n\")\n    p = doc[\"a\"]\n    p[\"b\"] = {\"n\": 1}\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c7():\n    doc = parse(\"[a]\\nx = 1\\n[b]\\nq = 1\\n[a]\\n\") if False else parse(\"[a.x]\\nv = 1\\n[b]\\nq = 1\\n[a.y]\\nv = 2\\n\")\n    p = doc[\"a\"]\n    p[\"x\"] = \"str\"\n    p[\"y\"] = \"str2\"\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c8():\n    doc = parse(DUP)\n    p = doc[\"a\"]\n    p[\"b\"] = {\"replaced\": True}\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c9():\n    doc = parse(DUP)\n    p = doc[\"a\"]\n    p[\"f\"] = 10\n    return [dumps(doc), doc.unwrap(), list(p.keys())]\n\n\ndef c10():\n    doc = parse(\"[a.b]\\nx = 1\\n[c]\\ny = 1\\n[a.b.c]\\nz = 1\\n[a.b.d]\\nw = 1\\n\")\n    p = doc[\"a\"]\n    p[\"b\"] = {\"only\": 1}\n    return [dumps(doc), doc.unwrap()]\n\n\ndef c11():\n    doc = parse(BASE)\n    p = doc[\"a\"]\n    p[\"b\"] = {\"x\": 1}\n    p[\"b\"] = 3\n    p[\"b\"] = {\"y\": 2}\n    return [dumps(doc), doc.unwrap(), list(p.keys())]\n\n\ndef c12():\n    doc = parse(BASE)\n    p = doc[\"a\"]\n    p[\"d\"] = {\"x\": 3}\n    p[\"b\"] = {\"x\": 4}\n    return [dumps(doc), doc.unwrap(), len(p)]\n\n\nCASES = [\n    (\"c1\", c1), (\"c2\", c2), (\"c3\", c3), (\"c4\", c4), (\"c5\", c5), (\"c6\", c6),\n    (\"c7\", c7), (\"c8\", c8), (\"c9\", c9), (\"c10\", c10), (\"c11\", c11), (\"c12\", c12),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__setitem__: c8",
+      [
+       "returns",
+       "list['[a.b]\\nreplaced = true\\n\\n[c]\\nz = 1\\n\\n', {'a': {'b': {'replaced': True}}, 'c': {'z': 1}}]"
+      ],
+      [
+       "returns",
+       "list['[a.b]\\nreplaced = true\\n\\n[c]\\nz = 1\\n\\n[a.f]\\nm = 1\\n', {'a': {'b': {'replaced': True}, 'f': {'m': 1}}, 'c': {'z': 1}}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Setting key 'b' on the out-of-order table 'a' should replace only 'b'; the old code dropped every later part that held 'b', silently losing the unrelated sibling 'a.f' ({'m': 1}), while the new code deletes just that key from later parts and keeps 'a.f'."
+    },
+    "function": "OutOfOrderTableProxy.__setitem__",
+    "path": "tomlkit/container.py",
+    "line": 1226
+   }
+  ],
+  "seconds": 98.7,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 143 passed in 19.19s)\nwitness: explore: OutOfOrderTableProxy.__setitem__: 12 inputs, 1 differ\nwitness: prosecuted OutOfOrderTableProxy.__setitem__: intended, probe same or none (Witness's c8 run shows the old code dropped the unrelated sibling table [a.f] (m = 1) when only key 'b' was reassigned, losing user data; the new code replaces just 'b' and keeps a.f, which is correct)\nwitness: judged OutOfOrderTableProxy.__setitem__: intended (Setting key 'b' on the out-of-order table 'a' should replace only 'b'; the old code dropped every later part that held 'b', silently losing the unrelated sibling 'a.f' ({'m': 1}), while the new code deletes just that key from later parts and keeps 'a.f'.)\n"
+ }
+}

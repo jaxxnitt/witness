@@ -1,0 +1,20 @@
+{
+ "case": "packaging-4",
+ "model": "claude-sonnet-5-5",
+ "truth": [],
+ "bug": {
+  "bugs": [
+   {
+    "file": "src/packaging/_tokenizer.py",
+    "line": 89,
+    "issue": "Changing END from `\\Z` to `$` makes it also match just before a trailing newline, so input ending in '\\n' (e.g. 'name\\n') can be treated as fully consumed and the trailing newline is silently accepted instead of raising a syntax error.",
+    "function": null
+   }
+  ],
+  "cost": 0.0088
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0076
+ }
+}

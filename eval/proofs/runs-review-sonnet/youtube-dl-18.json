@@ -1,0 +1,68 @@
+{
+ "case": "youtube-dl-18",
+ "fixed": "0396806f671e5828c2abdeb8048acf8b654507b6",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 863,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `YoutubeDL.process_ie_result`: 'id', 'extractor' and 'extractor_key' are no longer removed from force_properties, so new_result.update(force_properties) overwrites the inner extractor's values with the outer page's. The video is reported with the wrong extractor name and key and the embedding page's id. This breaks extractor-based logic (archive ids, per-extractor handling, output templates using %(id)s or %(extractor)s) and can cause false download-archive matches. when A url_transparent result from an embedding extractor, such as the generic extractor finding an embedded YouTube video. The outer ie_result has its own non-None 'id', 'extractor' and 'extractor_key'.. Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result::q::47043b28",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "youtube_dl/YoutubeDL.py",
+     "line": 863,
+     "trigger": "A url_transparent result from an embedding extractor, such as the generic extractor finding an embedded YouTube video. The outer ie_result has its own non-None 'id', 'extractor' and 'extractor_key'.",
+     "consequence": "'id', 'extractor' and 'extractor_key' are no longer removed from force_properties, so new_result.update(force_properties) overwrites the inner extractor's values with the outer page's. The video is reported with the wrong extractor name and key and the embedding page's id. This breaks extractor-based logic (archive ids, per-extractor handling, output templates using %(id)s or %(extractor)s) and can cause false download-archive matches.",
+     "expect": "The inner extractor's id, extractor and extractor_key are kept, and only metadata such as title and description is overridden. The exclusion list should stay ('_type','url','id','extractor','extractor_key','ie_key').",
+     "symbols": [
+      "process_ie_result",
+      "force_properties",
+      "new_result",
+      "url_transparent"
+     ],
+     "reached_from": "entry",
+     "reach": "named 'id'",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0028
+     },
+     "function": "YoutubeDL.process_ie_result"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0235
+  },
+  "diffs": [],
+  "seconds": 7.8,
+  "log": "witness: process_ie_result: does I/O, not run\nwitness: youtube_dl/YoutubeDL.py:863 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0118
+  },
+  "diffs": [],
+  "seconds": 7.8,
+  "log": "witness: process_ie_result: does I/O, not run\n"
+ }
+}

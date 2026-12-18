@@ -1,0 +1,29 @@
+{
+ "case": "thefuck-8",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/rules/dnf_no_such_command.py::_get_operations",
+  "thefuck/rules/dnf_no_such_command.py::_parse_operations"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/dnf_no_such_command.py",
+    "line": 29,
+    "issue": "Dropping `.decode(\"utf-8\")` makes `_get_operations` return a list of bytes; `replace_command` then mixes these with the str `misspelled_command` and `command.script`, so fuzzy matching fails and the str/bytes substitution raises a `TypeError` on Python 3.",
+    "function": "_get_operations"
+   },
+   {
+    "file": "thefuck/rules/dnf_no_such_command.py",
+    "line": 21,
+    "issue": "A bytes regex now makes `_parse_operations` raise a `TypeError` for any str input, such as the help text passed in by existing callers and tests, because a bytes pattern cannot be used on a string.",
+    "function": "_parse_operations"
+   }
+  ],
+  "cost": 0.0238
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0161
+ }
+}

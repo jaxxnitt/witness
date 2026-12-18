@@ -1,0 +1,23 @@
+{
+ "case": "thefuck-15",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/rules/git_add.py::get_new_command",
+  "thefuck/rules/git_add.py::match"
+ ],
+ "bug": {
+  "bugs": [],
+  "cost": 0.0153
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/git_add.py",
+    "line": 8,
+    "issue": "Dropping the \"Did you forget to 'git add'?\" check makes the rule also match errors like `git checkout nonexistent-branch` (\"error: pathspec 'x' did not match any file(s) known to git.\"), so it wrongly suggests `git add -- x && git checkout x` instead of only firing when the file actually needs adding.",
+    "function": "match"
+   }
+  ],
+  "cost": 0.0186
+ }
+}

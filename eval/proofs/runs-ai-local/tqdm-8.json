@@ -1,0 +1,101 @@
+{
+ "case": "tqdm-8",
+ "fixed": "cae9d139c6df5614be3bf6e25ccbd600ee3286dc",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.format_meter"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 225,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `tqdm.format_meter` (Witness ran both versions, no AI): for `format_meter(20, 100, 12, ncols=13, rate=8.1, bar_format='{l_bar}{bar}|{n_fmt}/{total_fmt}')`, the old code returns `' 20%|\u258f|20/100'` and this change returns `' 20%|\u258f| 20/100 [00:12<00:09,  8.10it/s]'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:218. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::diff::a6bc56b2",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 225,
+    "side": "RIGHT",
+    "body": "**`tqdm.format_meter`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::f46348b2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [
+   {
+    "call": "format_meter(20, 100, 12, ncols=13, rate=8.1, bar_format='{l_bar}{bar}|{n_fmt}/{total_fmt}')",
+    "before": [
+     "ok",
+     "' 20%|\u258f|20/100'"
+    ],
+    "after": [
+     "ok",
+     "' 20%|\u258f| 20/100 [00:12<00:09,  8.10it/s]'"
+    ],
+    "how": "called like this at tqdm/tests/tests_tqdm.py:218",
+    "tried": 60,
+    "via": null,
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "seconds": 0.8,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 225,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `tqdm.format_meter` (Witness ran both versions, no AI): for `format_meter(20, 100, 12, ncols=13, rate=8.1, bar_format='{l_bar}{bar}|{n_fmt}/{total_fmt}')`, the old code returns `' 20%|\u258f| 20/100 [00:12<00:09,  8.10it/s]'` and this change returns `' 20%|\u258f|20/100'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:218. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::diff::6ed0f440",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 225,
+    "side": "RIGHT",
+    "body": "**`tqdm.format_meter`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::f46348b2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [
+   {
+    "call": "format_meter(20, 100, 12, ncols=13, rate=8.1, bar_format='{l_bar}{bar}|{n_fmt}/{total_fmt}')",
+    "before": [
+     "ok",
+     "' 20%|\u258f| 20/100 [00:12<00:09,  8.10it/s]'"
+    ],
+    "after": [
+     "ok",
+     "' 20%|\u258f|20/100'"
+    ],
+    "how": "called like this at tqdm/tests/tests_tqdm.py:218",
+    "tried": 60,
+    "via": null,
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "seconds": 0.8,
+  "log": ""
+ }
+}

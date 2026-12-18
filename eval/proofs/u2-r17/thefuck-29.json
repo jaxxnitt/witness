@@ -1,0 +1,186 @@
+{
+ "case": "thefuck-29",
+ "fixed": "88831c424f569e6a55fc98883d3eeecc7d425b18",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/types.py::Settings.update"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 25,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Settings.update` (Witness ran both versions, no AI): for `Settings.update: override_existing`, the old code returns `tuple[tuple['Settings', list[tuple['a', 1], tuple['b', 2]]], tuple['Settings', list[tuple['a', 1], tuple['b', 2]]]]` and this change returns `tuple[tuple['Settings', list[tuple['a', 10], tuple['b', 2]]], tuple['Settings', list[tuple['a', 1], tuple['b', 2]]]]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/types.py::Settings.update::diff::ee2c4658",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/types.py",
+    "line": 25,
+    "side": "RIGHT",
+    "body": "**`Settings.update`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/types.py::Settings.update::0feee93a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Settings.update`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2249,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Settings.update: override_existing",
+    "before": [
+     "returns",
+     "tuple[tuple['Settings', list[tuple['a', 1], tuple['b', 2]]], tuple['Settings', list[tuple['a', 1], tuple['b', 2]]]]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['Settings', list[tuple['a', 10], tuple['b', 2]]], tuple['Settings', list[tuple['a', 1], tuple['b', 2]]]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from thefuck.types import Settings\n\n\ndef _snap(s):\n    return (type(s).__name__, sorted(dict(s).items(), key=lambda kv: kv[0]))\n\n\ndef case_override_existing():\n    s = Settings({'a': 1, 'b': 2})\n    r = s.update(a=10)\n    return _snap(r), _snap(s)\n\n\ndef case_add_new():\n    s = Settings({'a': 1})\n    r = s.update(b=2)\n    return _snap(r), _snap(s)\n\n\ndef case_empty_kwargs():\n    s = Settings({'a': 1})\n    r = s.update()\n    return _snap(r), r is s\n\n\ndef case_empty_settings():\n    s = Settings({})\n    r = s.update(x=1, y=2)\n    return _snap(r)\n\n\ndef case_both_empty():\n    return _snap(Settings({}).update())\n\n\ndef case_override_with_none():\n    s = Settings({'a': 1})\n    return _snap(s.update(a=None))\n\n\ndef case_override_falsy():\n    s = Settings({'a': 1, 'b': True})\n    return _snap(s.update(a=0, b=False))\n\n\ndef case_multiple_mixed():\n    s = Settings({'a': 1, 'b': 2, 'c': 3})\n    return _snap(s.update(b='x', d='y', a=[1, 2]))\n\n\ndef case_attribute_access():\n    s = Settings({'debug': False})\n    r = s.update(debug=True)\n    return r.debug, s.debug\n\n\ndef case_chained_updates():\n    s = Settings({'a': 1})\n    r = s.update(a=2).update(a=3, b=4).update(b=5)\n    return _snap(r)\n\n\ndef case_missing_attr_new_key():\n    s = Settings({'a': 1})\n    r = s.update(new_key='v')\n    return r.new_key, r.get('new_key'), r.get('a')\n\n\ndef case_unicode_and_odd_values():\n    s = Settings({'name': '\u00e9'})\n    return _snap(s.update(name='\u65e5\u672c', **{'with space': ' '}))\n\n\nCASES = [\n    ('override_existing', case_override_existing),\n    ('add_new', case_add_new),\n    ('empty_kwargs', case_empty_kwargs),\n    ('empty_settings', case_empty_settings),\n    ('both_empty', case_both_empty),\n    ('override_with_none', case_override_with_none),\n    ('override_falsy', case_override_falsy),\n    ('multiple_mixed', case_multiple_mixed),\n    ('attribute_access', case_attribute_access),\n    ('chained_updates', case_chained_updates),\n    ('missing_attr_new_key', case_missing_attr_new_key),\n    ('unicode_and_odd_values', case_unicode_and_odd_values),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "Settings.update: override_existing",
+      [
+       "returns",
+       "tuple[tuple['Settings', list[tuple['a', 1], tuple['b', 2]]], tuple['Settings', list[tuple['a', 1], tuple['b', 2]]]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['Settings', list[tuple['a', 10], tuple['b', 2]]], tuple['Settings', list[tuple['a', 1], tuple['b', 2]]]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Settings.update: override_with_none",
+      [
+       "returns",
+       "tuple['Settings', list[tuple['a', 1]]]"
+      ],
+      [
+       "returns",
+       "tuple['Settings', list[tuple['a', None]]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Settings.update: override_falsy",
+      [
+       "returns",
+       "tuple['Settings', list[tuple['a', 1], tuple['b', True]]]"
+      ],
+      [
+       "returns",
+       "tuple['Settings', list[tuple['a', 0], tuple['b', False]]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The only caller, thefuck/utils.py:53 `return fn(command, settings.update(**params))`, is the same in both versions, and it passes rule defaults as kwargs. The old update let the user's existing settings win. The new one makes the defaults overwrite them, as the probes show: a=1 becomes 10, None or 0",
+     "checked": true
+    },
+    "function": "Settings.update",
+    "path": "thefuck/types.py",
+    "line": 25
+   }
+  ],
+  "seconds": 11.3,
+  "log": "witness: update: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 43 passed, 1 warning, 5 errors in 6.54s)\nwitness: explore: Settings.update: 12 inputs, 7 differ\nwitness: lead on Settings.update: This reverses the merge precedence: `kwargs` now overwrite existing settings instead of only filling unset keys. Callers that pass rule-module defaults (e.g. `settings.update(**rule_module.settings)`)\nwitness: lead on Settings.update: This reverses the precedence of `Settings.update`: `kwargs` now overwrite existing settings instead of only filling in unset ones, so callers that pass rule-level defaults (e.g. `utils.wrap_settings`,\nwitness: judged Settings.update: bug (The only caller, thefuck/utils.py:53 `return fn(command, settings.update(**params))`, is the same in both versions, and it passes rule defaults as kwargs. The old update let the user's existing settings win. The new one makes the defaults overwrite them, as the probes show: a=1 becomes 10, None or 0)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 25,
+    "side": "RIGHT",
+    "body": "**`Settings.update`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/types.py::Settings.update::0feee93a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Settings.update: override_existing`: This is a deliberate swap of precedence: `conf = dict(kwargs); conf.update(self)` makes existing settings win, so `override_existing` returns {'a': 1} and `none\n\n**Not verified by any test:** `Settings.update`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2064,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Settings.update: override_existing",
+    "before": [
+     "returns",
+     "{'a': 2}"
+    ],
+    "after": [
+     "returns",
+     "{'a': 1}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from thefuck.types import Settings\n\n\ndef _d(s):\n    return dict(s)\n\n\ndef c1():\n    s = Settings({'a': 1})\n    return _d(s.update(a=2))\n\n\ndef c2():\n    s = Settings({'a': 1})\n    return _d(s.update(b=2))\n\n\ndef c3():\n    s = Settings({})\n    return _d(s.update(a=1, b=2))\n\n\ndef c4():\n    s = Settings({'a': 1, 'b': 2})\n    return _d(s.update())\n\n\ndef c5():\n    s = Settings({'a': None})\n    return _d(s.update(a=5))\n\n\ndef c6():\n    s = Settings({'a': 1})\n    n = s.update(a=2, c=3)\n    return (_d(s), _d(n), n is s, type(n).__name__)\n\n\ndef c7():\n    s = Settings({'a': 1})\n    n = s.update(a=2)\n    return (n.a, getattr(n, 'zzz', 'missing'))\n\n\ndef c8():\n    s = Settings({'a': 0, 'b': ''})\n    return _d(s.update(a=9, b='x', c=[]))\n\n\ndef c9():\n    s = Settings({'a': 1})\n    return _d(s.update(a=2).update(a=3, b=4))\n\n\ndef c10():\n    s = Settings({'rules': ['x']})\n    return _d(s.update(rules=['y'], debug=True))\n\n\ndef c11():\n    s = Settings({'a': 1})\n    n = s.update(**{'weird key': 5, 'a': 7})\n    return sorted(_d(n).items())\n\n\ndef c12():\n    s = Settings({'a': 1, 'b': 2})\n    n = s.update(b=20, c=30)\n    return (n.get('a'), n.get('b'), n.get('c'), len(n))\n\n\nCASES = [\n    ('override_existing', c1),\n    ('new_key', c2),\n    ('empty_base', c3),\n    ('no_kwargs', c4),\n    ('none_value', c5),\n    ('original_unchanged', c6),\n    ('attr_access', c7),\n    ('falsy_values', c8),\n    ('chained', c9),\n    ('list_values', c10),\n    ('unusual_key', c11),\n    ('mixed_get', c12),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "Settings.update: override_existing",
+      [
+       "returns",
+       "{'a': 2}"
+      ],
+      [
+       "returns",
+       "{'a': 1}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Settings.update: new_key",
+      [
+       "returns",
+       "{'a': 1, 'b': 2}"
+      ],
+      [
+       "returns",
+       "{'b': 2, 'a': 1}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Settings.update: none_value",
+      [
+       "returns",
+       "{'a': 5}"
+      ],
+      [
+       "returns",
+       "{'a': None}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "This is a deliberate swap of precedence: `conf = dict(kwargs); conf.update(self)` makes existing settings win, so `override_existing` returns {'a': 1} and `none_value` returns {'a': None}, and the `new_key` result differs only in dict key order, not content. The new behaviour does contradict the old"
+    },
+    "function": "Settings.update",
+    "path": "thefuck/types.py",
+    "line": 25
+   }
+  ],
+  "seconds": 33.8,
+  "log": "witness: update: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 43 passed, 1 warning, 5 errors in 6.77s)\nwitness: explore: Settings.update: 12 inputs, 10 differ\nwitness: prosecuted Settings.update: intended, probe same or none (The only caller, utils.wrap_settings, is documented before this change as 'Adds default values to settings if it not presented' and calls settings.update(**params) with rule defaults. The old preceden)\nwitness: judged Settings.update: intended (This is a deliberate swap of precedence: `conf = dict(kwargs); conf.update(self)` makes existing settings win, so `override_existing` returns {'a': 1} and `none_value` returns {'a': None}, and the `new_key` result differs only in dict key order, not content. The new behaviour does contradict the old)\n"
+ }
+}

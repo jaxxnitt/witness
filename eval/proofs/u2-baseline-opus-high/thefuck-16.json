@@ -1,0 +1,37 @@
+{
+ "case": "thefuck-16",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/shells/bash.py::Bash.app_alias",
+  "thefuck/shells/fish.py::Fish.app_alias",
+  "thefuck/shells/zsh.py::Zsh.app_alias",
+  "thefuck/types.py::CorrectedCommand.run"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/shells/bash.py",
+    "line": 9,
+    "issue": "TF_ALIAS={0} now prefixes the `alias` builtin, so it only applies while the alias is being defined; it is never present in thefuck's environment when the alias actually runs.",
+    "function": "Bash.app_alias"
+   },
+   {
+    "file": "thefuck/shells/bash.py",
+    "line": 10,
+    "issue": "`PYTHONIOENCODING=utf-8 TF_CMD=$(...)` is a bare assignment with no command, so PYTHONIOENCODING becomes an unexported shell variable that is not passed to thefuck (and it persists in the user's shell).",
+    "function": "Bash.app_alias"
+   },
+   {
+    "file": "thefuck/shells/zsh.py",
+    "line": 10,
+    "issue": "TF_ALIAS, PYTHONIOENCODING and TF_SHELL_ALIASES are now plain shell assignments preceding another assignment rather than a command, so they are not exported to the thefuck process; thefuck loses the alias name, encoding and shell aliases (get_aliases returns empty), and the variables leak into the user's shell.",
+    "function": "Zsh.app_alias"
+   }
+  ],
+  "cost": 0.0581
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0444
+ }
+}

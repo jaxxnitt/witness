@@ -1,0 +1,22 @@
+{
+ "case": "tomlkit-3",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tomlkit/container.py::Container._validate_table_candidate"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 500,
+    "issue": "When a key maps to a tuple of indices (an out-of-order table split across several fragments), `current.value.item(k)` returns an `OutOfOrderTableProxy` rather than a `Table`, so the `isinstance(existing, (Table, AoT))` check fails and raises a spurious `KeyAlreadyPresent`; the `is_super_table` and recursive subtree checks are skipped too, whereas the old code checked each fragment individually.",
+    "function": "Container._validate_table_candidate"
+   }
+  ],
+  "cost": 0.0355
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0303
+ }
+}

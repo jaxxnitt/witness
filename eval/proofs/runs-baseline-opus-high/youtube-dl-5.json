@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-5",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::unified_timestamp"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1118,
+    "issue": "`email.utils.parsedate_tz` returns a plain tuple, so `timetuple.timetuple()` raises AttributeError whenever the fallback path is reached; this rewrite also drops the 12-hour PM adjustment the old code applied here.",
+    "function": "unified_timestamp"
+   }
+  ],
+  "cost": 0.0315
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0296
+ }
+}

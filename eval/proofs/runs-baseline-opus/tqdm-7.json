@@ -1,0 +1,20 @@
+{
+ "case": "tqdm-7",
+ "model": "claude-opus-5-5",
+ "truth": [],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_main.py",
+    "line": 92,
+    "issue": "Removing the `(?<!\\S)` lookbehind lets RE_SHLEX match `-` or `--` in the middle of a token, so an argument value containing a hyphen (e.g. `--desc foo-bar` or `--unit=k-B`) is wrongly split into extra bogus options.",
+    "function": null
+   }
+  ],
+  "cost": 0.0242
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0184
+ }
+}

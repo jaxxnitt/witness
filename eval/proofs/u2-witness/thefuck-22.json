@@ -1,0 +1,176 @@
+{
+ "case": "thefuck-22",
+ "fixed": "e2e8b6fc865452b4cfc1bed70e5b9b49807258ae",
+ "truth": [
+  "thefuck/types.py::SortedCorrectedCommandsSequence._realise"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 82,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SortedCorrectedCommandsSequence._realise` (Witness ran both versions, no AI): for `SortedCorrectedCommandsSequence._realise: empty_len`, the old code returns `tuple['ok', 0]` and this change returns `tuple['err', 'IndexError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._realise::diff::fa2fab30",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/types.py",
+    "line": 82,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._realise`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._realise::d6209e9c",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `SortedCorrectedCommandsSequence._realise`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SortedCorrectedCommandsSequence._realise: empty_len",
+    "before": [
+     "returns",
+     "tuple['ok', 0]"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'IndexError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from thefuck.types import Settings, SortedCorrectedCommandsSequence\nfrom tests.utils import CorrectedCommand\n\n\ndef _settings():\n    return Settings({'debug': False})\n\n\ndef _seq(items):\n    return SortedCorrectedCommandsSequence(iter(items), _settings())\n\n\ndef _safe(f):\n    try:\n        return ('ok', f())\n    except Exception as e:\n        return ('err', type(e).__name__)\n\n\ndef _desc(seq):\n    return [(c.script, c.priority) for c in seq]\n\n\ndef c_empty_len():\n    return _safe(lambda: len(_seq([])))\n\n\ndef c_empty_getitem():\n    return _safe(lambda: _seq([])[0])\n\n\ndef c_empty_iter():\n    return _safe(lambda: _desc(_seq([])))\n\n\ndef c_single_len():\n    return _safe(lambda: len(_seq([CorrectedCommand('ls')])))\n\n\ndef c_single_iter():\n    return _safe(lambda: _desc(_seq([CorrectedCommand('ls')])))\n\n\ndef c_two_sorted():\n    return _safe(lambda: _desc(_seq([CorrectedCommand('a'),\n                                     CorrectedCommand('b', priority=300),\n                                     CorrectedCommand('c', priority=50)])))\n\n\ndef c_duplicates():\n    return _safe(lambda: _desc(_seq([CorrectedCommand('ls', priority=100),\n                                     CorrectedCommand('ls', priority=200),\n                                     CorrectedCommand('ls', priority=300)])))\n\n\ndef c_first_dup_of_rest():\n    return _safe(lambda: _desc(_seq([CorrectedCommand('x', priority=500),\n                                     CorrectedCommand('x', priority=10),\n                                     CorrectedCommand('y', priority=20)])))\n\n\ndef c_getitem_after_realise():\n    def f():\n        s = _seq([CorrectedCommand('a'), CorrectedCommand('b', priority=200),\n                  CorrectedCommand('c', priority=100)])\n        return [s[2].script, s[1].script, s[0].script, len(s)]\n    return _safe(f)\n\n\ndef c_len_multi():\n    return _safe(lambda: len(_seq([CorrectedCommand('a'),\n                                   CorrectedCommand('b', priority=5),\n                                   CorrectedCommand('b', priority=6)])))\n\n\ndef c_empty_then_second_len():\n    def f():\n        s = _seq([])\n        r1 = _safe(lambda: len(s))\n        r2 = _safe(lambda: len(s))\n        return [r1, r2]\n    return _safe(f)\n\n\ndef c_equal_priority_stable():\n    return _safe(lambda: _desc(_seq([CorrectedCommand('first'),\n                                     CorrectedCommand('b', priority=100),\n                                     CorrectedCommand('a', priority=100),\n                                     CorrectedCommand('c', priority=100)])))\n\n\nCASES = [\n    ('empty_len', c_empty_len),\n    ('empty_getitem', c_empty_getitem),\n    ('empty_iter', c_empty_iter),\n    ('single_len', c_single_len),\n    ('single_iter', c_single_iter),\n    ('two_sorted', c_two_sorted),\n    ('duplicates', c_duplicates),\n    ('first_dup_of_rest', c_first_dup_of_rest),\n    ('getitem_after_realise', c_getitem_after_realise),\n    ('len_multi', c_len_multi),\n    ('empty_then_second_len', c_empty_then_second_len),\n    ('equal_priority_stable', c_equal_priority_stable),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "SortedCorrectedCommandsSequence._realise: empty_len",
+      [
+       "returns",
+       "tuple['ok', 0]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'IndexError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._realise: empty_iter",
+      [
+       "returns",
+       "tuple['ok', list[]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'IndexError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._realise: empty_then_second_len",
+      [
+       "returns",
+       "tuple['ok', list[tuple['ok', 0], tuple['ok', 0]]]"
+      ],
+      [
+       "returns",
+       "tuple['ok', list[tuple['err', 'IndexError'], tuple['err', 'IndexError']]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The listed callers __len__ and __iter__ are public sequence operations, and on an empty sequence they now raise IndexError where the old code returned 0 and []; the probe showed only bool() and ui.select_command are unaffected, which does not cover len() or iteration.",
+     "checked": true
+    },
+    "function": "SortedCorrectedCommandsSequence._realise"
+   }
+  ],
+  "seconds": 60.8,
+  "log": "witness: _realise: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: SortedCorrectedCommandsSequence._realise: 12 inputs, 3 differ\nwitness: lead on SortedCorrectedCommandsSequence._realise: With the `if self._cached` guard removed, calling `len()`, `iter()` or a non-zero index on an empty sequence (no corrected commands) now reaches `self._cached[0]` and raises IndexError instead of retu\nwitness: lead on SortedCorrectedCommandsSequence._realise: With the `if self._cached:` guard removed, an empty command generator leaves `_cached == []`, so `len()`, iteration or `[1]` on an empty sequence now raises IndexError at `self._cached[0]` instead of \nwitness: judged SortedCorrectedCommandsSequence._realise: bug (The listed callers __len__ and __iter__ are public sequence operations, and on an empty sequence they now raise IndexError where the old code returned 0 and []; the probe showed only bool() and ui.select_command are unaffected, which does not cover len() or iteration.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 82,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._realise`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._realise::d6209e9c",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `SortedCorrectedCommandsSequence._realise: empty_len`: The new `if self._cached:` guard stops `self._cached[0]` from raising IndexError on an empty sequence, so realising it now leaves an empty list of length 0, whi\n\n**Not verified by any test:** `SortedCorrectedCommandsSequence._realise`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SortedCorrectedCommandsSequence._realise: empty_len",
+    "before": [
+     "returns",
+     "tuple['EXC', 'IndexError']"
+    ],
+    "after": [
+     "returns",
+     "0"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from thefuck.types import Settings, SortedCorrectedCommandsSequence\nfrom tests.utils import CorrectedCommand\n\n\ndef _settings():\n    return Settings({'debug': False})\n\n\ndef _desc(cmds):\n    return [(c.script, c.priority, c.side_effect is not None) for c in cmds]\n\n\ndef _safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return ('EXC', type(e).__name__)\n\n\ndef _seq(items):\n    return SortedCorrectedCommandsSequence(iter(items), _settings())\n\n\ndef c_empty_len():\n    return _safe(lambda: len(_seq([])))\n\n\ndef c_empty_getitem():\n    return _safe(lambda: _seq([])[0])\n\n\ndef c_empty_list():\n    return _safe(lambda: list(_seq([])))\n\n\ndef c_single_len():\n    return _safe(lambda: len(_seq([CorrectedCommand('ls')])))\n\n\ndef c_single_list():\n    return _safe(lambda: _desc(list(_seq([CorrectedCommand('ls')]))))\n\n\ndef c_sorted():\n    def f():\n        s = _seq([CorrectedCommand('a'),\n                  CorrectedCommand('b', priority=300),\n                  CorrectedCommand('c', priority=100),\n                  CorrectedCommand('d', priority=200)])\n        return _desc([s[i] for i in range(len(s))])\n    return _safe(f)\n\n\ndef c_first_stays_first():\n    def f():\n        s = _seq([CorrectedCommand('first', priority=900),\n                  CorrectedCommand('x', priority=1),\n                  CorrectedCommand('y', priority=2)])\n        return _desc(list(s))\n    return _safe(f)\n\n\ndef c_duplicates():\n    def f():\n        se = lambda *_: None\n        s = _seq([CorrectedCommand('ls', priority=100),\n                  CorrectedCommand('ls', priority=200),\n                  CorrectedCommand('ls', se, 300),\n                  CorrectedCommand('ls', priority=50)])\n        return (len(s), _desc(list(s)))\n    return _safe(f)\n\n\ndef c_dup_of_first_only():\n    def f():\n        s = _seq([CorrectedCommand('ls'), CorrectedCommand('ls', priority=5)])\n        return (len(s), _desc(list(s)))\n    return _safe(f)\n\n\ndef c_getitem_negative_and_slice():\n    def f():\n        s = _seq([CorrectedCommand('a'),\n                  CorrectedCommand('b', priority=20),\n                  CorrectedCommand('c', priority=10)])\n        return (s[-1].script, _desc(s[1:]))\n    return _safe(f)\n\n\ndef c_index_out_of_range():\n    return _safe(lambda: _seq([CorrectedCommand('a')])[5])\n\n\ndef c_equal_priorities():\n    def f():\n        s = _seq([CorrectedCommand('a'),\n                  CorrectedCommand('b', priority=10),\n                  CorrectedCommand('c', priority=10),\n                  CorrectedCommand('d', priority=10)])\n        return _desc(list(s))\n    return _safe(f)\n\n\ndef c_len_then_iter_twice():\n    def f():\n        s = _seq([CorrectedCommand('a'), CorrectedCommand('b', priority=2)])\n        return (len(s), _desc(list(s)), _desc(list(s)), len(s))\n    return _safe(f)\n\n\nCASES = [\n    ('empty_len', c_empty_len),\n    ('empty_getitem', c_empty_getitem),\n    ('empty_list', c_empty_list),\n    ('single_len', c_single_len),\n    ('single_list', c_single_list),\n    ('sorted', c_sorted),\n    ('first_stays_first', c_first_stays_first),\n    ('duplicates', c_duplicates),\n    ('dup_of_first_only', c_dup_of_first_only),\n    ('negative_and_slice', c_getitem_negative_and_slice),\n    ('index_out_of_range', c_index_out_of_range),\n    ('equal_priorities', c_equal_priorities),\n    ('len_then_iter_twice', c_len_then_iter_twice),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "SortedCorrectedCommandsSequence._realise: empty_len",
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      [
+       "returns",
+       "0"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._realise: empty_list",
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._realise: equal_priorities",
+      [
+       "returns",
+       "list[tuple['a', 1000, False], tuple['b', 10, False], tuple['d', 10, False], tuple['c', 10, False]]"
+      ],
+      [
+       "returns",
+       "list[tuple['a', 1000, False], tuple['b', 10, False], tuple['c', 10, False], tuple['d', 10, False]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new `if self._cached:` guard stops `self._cached[0]` from raising IndexError on an empty sequence, so realising it now leaves an empty list of length 0, which matches the docstring 'Realises generator, removes duplicates and sorts commands'. The non-empty sort path is unchanged, so the b/c/d reo"
+    },
+    "function": "SortedCorrectedCommandsSequence._realise"
+   }
+  ],
+  "seconds": 44.7,
+  "log": "witness: _realise: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: SortedCorrectedCommandsSequence._realise: 13 inputs, 3 differ\nwitness: judged SortedCorrectedCommandsSequence._realise: intended (The new `if self._cached:` guard stops `self._cached[0]` from raising IndexError on an empty sequence, so realising it now leaves an empty list of length 0, which matches the docstring 'Realises generator, removes duplicates and sorts commands'. The non-empty sort path is unchanged, so the b/c/d reo)\n"
+ }
+}

@@ -1,0 +1,180 @@
+{
+ "case": "tqdm-4",
+ "fixed": "964dee631d0ed30e2f799b42fc58ba5e73795a08",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.format_meter"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `tqdm.format_meter`: The `if total:` guard was removed, so `total *= unit_scale` runs with total=None and raises TypeError (None * int). The progress bar crashes instead of rendering. The old code skipped this multiplication when total was unknown.\n\n**When:** format_meter(5, None, 10, unit_scale=1000) (an iterable with no known total, and a numeric custom unit_scale)\n**Expected:** The call returns the no-total stats string, e.g. '5k it [...]', with total left as None and no exception.\n\n**A real input:** the code names `None` itself, so it is meant to handle it.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tqdm/tests/tests_format_meter_none_total.py</code></summary>\n\n```python\nfrom tqdm import tqdm\n\n\ndef test_format_meter_unit_scale_none_total():\n    \"\"\"Test format_meter with no total and a numeric unit_scale does not raise\"\"\"\n    result = tqdm.format_meter(5, None, 10, unit_scale=1000)\n    assert isinstance(result, str)\n    assert '5' in result\n    assert '[00:10' in result\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\ned after {desc}\n            if the latter is empty.\n        postfix  : *, optional\n            Similar to `prefix`, but placed at the end\n            (e.g. for additional stats).\n            Note: postfix is usually a string (not a dict) for this method,\n            and will if possible be set to postfix = ', ' + postfix.\n            However other types are supported (#382).\n        unit_divisor  : float, optional\n            [default: 1000], ignored unless `unit_scale` is True.\n    \n        Returns\n        -------\n        out  : Formatted meter and stats, ready to display.\n        \"\"\"\n    \n        # sanity check: total\n        if total and n > total:\n            total = None\n    \n        # apply custom scale if necessary\n        if unit_scale and unit_scale not in (True, 1):\n>           total *= unit_scale\nE           TypeError: unsupported operand type(s) for *=: 'NoneType' and 'int'\n\ntqdm/_tqdm.py:323: TypeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_format_meter_none_total.py::test_format_meter_unit_scale_none_total\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n```\n\n</details>",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::proof::6e5eb9e1",
+    "risk": 10000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`tqdm.format_meter`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::f46348b2",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 336,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.format_meter`: When elapsed is 0, rate becomes 0/0 = NaN. This causes issues in subsequent calculations like inv_rate = 1/rate which would be 1/0 = inf, and then rate_fmt selection logic fails because it compares inf > 1. when format_meter(0, 1000, 0). Witness couldn't prove this with a test (the test passes on this change), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::q::3b4ee18c",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "function": "tqdm.format_meter",
+     "line": 323,
+     "trigger": "format_meter(5, None, 10, unit_scale=1000) (an iterable with no known total, and a numeric custom unit_scale)",
+     "consequence": "The `if total:` guard was removed, so `total *= unit_scale` runs with total=None and raises TypeError (None * int). The progress bar crashes instead of rendering. The old code skipped this multiplication when total was unknown.",
+     "expect": "The call returns the no-total stats string, e.g. '5k it [...]', with total left as None and no exception.",
+     "symbols": [
+      "format_meter",
+      "total",
+      "unit_scale"
+     ],
+     "reached_from": "entry",
+     "reach": "named None",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_format_meter_none_total.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_format_meter_unit_scale_none_total():\n    \"\"\"Test format_meter with no total and a numeric unit_scale does not raise\"\"\"\n    result = tqdm.format_meter(5, None, 10, unit_scale=1000)\n    assert isinstance(result, str)\n    assert '5' in result\n    assert '[00:10' in result\n"
+      },
+      "output": "ars: l_bar, bar, r_bar, n, n_fmt, total, total_fmt,\n              percentage, rate, rate_fmt, rate_noinv, rate_noinv_fmt,\n              rate_inv, rate_inv_fmt, elapsed, elapsed_s,\n              remaining, remaining_s, desc, postfix, unit.\n            Note that a trailing \": \" is automatically removed after {desc}\n            if the latter is empty.\n        postfix  : *, optional\n            Similar to `prefix`, but placed at the end\n            (e.g. for additional stats).\n            Note: postfix is usually a string (not a dict) for this method,\n            and will if possible be set to postfix = ', ' + postfix.\n            However other types are supported (#382).\n        unit_divisor  : float, optional\n            [default: 1000], ignored unless `unit_scale` is True.\n    \n        Returns\n        -------\n        out  : Formatted meter and stats, ready to display.\n        \"\"\"\n    \n        # sanity check: total\n        if total and n > total:\n            total = None\n    \n        # apply custom scale if necessary\n        if unit_scale and unit_scale not in (True, 1):\n>           total *= unit_scale\nE           TypeError: unsupported operand type(s) for *=: 'NoneType' and 'int'\n\ntqdm/_tqdm.py:323: TypeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_format_meter_none_total.py::test_format_meter_unit_scale_none_total\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0027,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     }
+    }
+   ],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "tqdm.format_meter",
+     "line": 336,
+     "trigger": "format_meter(0, 1000, 0)",
+     "consequence": "When elapsed is 0, rate becomes 0/0 = NaN. This causes issues in subsequent calculations like inv_rate = 1/rate which would be 1/0 = inf, and then rate_fmt selection logic fails because it compares inf > 1.",
+     "expect": "The function should handle the case where elapsed is 0 by setting rate to None or a default value instead of allowing division by zero",
+     "symbols": [
+      "elapsed",
+      "rate",
+      "inv_rate"
+     ],
+     "reached_from": "test:249",
+     "by": "local",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_format_meter_zero_elapsed.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_format_meter_zero_elapsed():\n    \"\"\"format_meter must not divide by zero when elapsed is 0\"\"\"\n    out = tqdm.format_meter(0, 1000, 0)\n    assert out.startswith('  0%|')\n    assert '?it/s' in out\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0024,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0071
+  },
+  "diffs": [],
+  "seconds": 67.1,
+  "log": "witness: tqdm/_tqdm.py:323 regression ()\nwitness: tqdm/_tqdm.py:336 not proven (the test passes on this change)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`tqdm.format_meter`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::f46348b2",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 322,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.format_meter`: The code attempts to multiply total and n by unit_scale (0), resulting in total=0 and n=0, which then causes division by zero when calculating rate in line 335 when format_meter(0, 1000, 13, unit_scale=0). Witness couldn't prove this with a test (the test passes on this change), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.format_meter::q::3b6450cc",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.format_meter`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "tqdm.format_meter",
+     "line": 322,
+     "trigger": "format_meter(0, 1000, 13, unit_scale=0)",
+     "consequence": "The code attempts to multiply total and n by unit_scale (0), resulting in total=0 and n=0, which then causes division by zero when calculating rate in line 335",
+     "expect": "Should treat unit_scale=0 as False and not apply scaling",
+     "symbols": [
+      "unit_scale",
+      "total",
+      "n",
+      "rate"
+     ],
+     "reached_from": "test:249",
+     "by": "local",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_format_meter.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_format_meter_unit_scale_zero_equals_false():\n    assert tqdm.format_meter(0, 1000, 13, unit_scale=0) == tqdm.format_meter(0, 1000, 13, unit_scale=False)\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0025,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    },
+    {
+     "function": "tqdm.format_meter",
+     "line": 335,
+     "trigger": "format_meter(0, 1000, 0, unit_scale=True)",
+     "consequence": "Division by zero error when calculating rate = n / elapsed where elapsed=0",
+     "expect": "Should handle elapsed=0 case gracefully, possibly setting rate to None or defaulting to a safe value",
+     "symbols": [
+      "n",
+      "elapsed",
+      "rate"
+     ],
+     "reached_from": "test:249",
+     "by": "local",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_format_meter_zero_elapsed.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_format_meter_zero_elapsed():\n    result = tqdm.format_meter(0, 1000, 0, unit_scale=True)\n    assert isinstance(result, str)\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0024,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0068
+  },
+  "diffs": [],
+  "seconds": 62.1,
+  "log": "witness: tqdm/_tqdm.py:322 not proven (the test passes on this change)\nwitness: tqdm/_tqdm.py:335 not proven (the test passes on this change)\n"
+ }
+}

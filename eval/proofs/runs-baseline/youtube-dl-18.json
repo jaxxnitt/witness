@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-18",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/YoutubeDL.py",
+    "line": 863,
+    "issue": "'id', 'extractor' and 'extractor_key' are no longer removed from force_properties, so for url_transparent results the outer extractor's values overwrite the inner (real) extractor's id, extractor and extractor_key, giving wrong metadata and wrong extractor attribution.",
+    "function": "YoutubeDL.process_ie_result"
+   }
+  ],
+  "cost": 0.0145
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0118
+ }
+}

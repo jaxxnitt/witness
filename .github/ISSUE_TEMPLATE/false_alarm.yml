@@ -1,0 +1,33 @@
+name: False alarm
+description: Witness flagged code that is correct
+labels: ["false alarm"]
+body:
+  - type: input
+    id: finding
+    attributes:
+      label: The finding
+      description: The line Witness printed, including the check ID (for example D-R4).
+      placeholder: "[high] D-R4 app/pay.py:12 Check removed from charge(...)"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why the code is correct
+      description: For example, the check moved into a helper, or the test was parametrized.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: A public repository and commit range, or a small before/after pair of files.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Witness version or commit
+      placeholder: "0.4.0, or the commit you installed from"
+    validations:
+      required: true

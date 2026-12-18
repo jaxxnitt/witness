@@ -1,0 +1,163 @@
+{
+ "case": "tomlkit-6",
+ "fixed": "55d07680cabf023885d511d2bf2000963e4e3dc7",
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy.__setitem__` (Witness ran both versions, no AI): for `OutOfOrderTableProxy.__setitem__: c1`, the old code returns `tuple['[a]\\nb = 5\\n[c]\\ny = 2\\n\\n[a.d]\\nz = 3\\n\\n', {'a': {'b': 5, 'd': {'z': 3}}, 'c': {'y': 2}}]` and this change returns `tuple['[a]\\nb = 5\\n[c]\\ny = 2\\n\\n', {'a': {'b': 5}, 'c': {'y': 2}}]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::diff::983d78c1",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::b2690685",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__setitem__: c1",
+    "before": [
+     "returns",
+     "tuple['[a]\\nb = 5\\n[c]\\ny = 2\\n\\n[a.d]\\nz = 3\\n\\n', {'a': {'b': 5, 'd': {'z': 3}}, 'c': {'y': 2}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[a]\\nb = 5\\n[c]\\ny = 2\\n\\n', {'a': {'b': 5}, 'c': {'y': 2}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from tomlkit import parse, dumps\n\nOOO = \"\"\"[a.b]\nx = 1\n\n[c]\ny = 2\n\n[a.d]\nz = 3\n\n[a.b.e]\nw = 4\n\"\"\"\n\nOOO2 = \"\"\"[tool.a]\nk = 1\n\n[other]\no = 1\n\n[tool.b]\nk = 2\n\n[tool.a.sub]\ns = 1\n\"\"\"\n\nOOO3 = \"\"\"[a]\nx = 1\n\n[b]\ny = 1\n\n[a.c]\nz = 1\n\n[d]\nq = 1\n\n[a.e]\nw = 1\n\"\"\"\n\n\ndef _doc(s):\n    return parse(s)\n\n\ndef _res(d):\n    return dumps(d)\n\n\ndef c1():\n    d = _doc(OOO)\n    d[\"a\"][\"b\"] = 5\n    return _res(d), d.unwrap()\n\n\ndef c2():\n    d = _doc(OOO)\n    a = d[\"a\"]\n    a[\"d\"] = {\"new\": 1}\n    return _res(d), d.unwrap()\n\n\ndef c3():\n    d = _doc(OOO2)\n    t = d[\"tool\"]\n    t[\"a\"] = \"plain\"\n    return _res(d), d.unwrap()\n\n\ndef c4():\n    d = _doc(OOO3)\n    a = d[\"a\"]\n    a[\"x\"] = 99\n    return _res(d), d.unwrap()\n\n\ndef c5():\n    d = _doc(OOO3)\n    a = d[\"a\"]\n    a[\"c\"] = 1\n    a[\"e\"] = 2\n    return _res(d), d.unwrap()\n\n\ndef c6():\n    d = _doc(OOO3)\n    a = d[\"a\"]\n    a[\"c\"] = {\"n\": 1}\n    return _res(d), d.unwrap()\n\n\ndef c7():\n    d = _doc(OOO2)\n    t = d[\"tool\"]\n    t[\"a\"] = {\"k\": 10}\n    return _res(d), d.unwrap()\n\n\ndef c8():\n    d = _doc(OOO2)\n    t = d[\"tool\"]\n    t[\"b\"] = {\"z\": 1}\n    t[\"new\"] = 3\n    return _res(d), d.unwrap(), list(t.keys())\n\n\ndef c9():\n    d = _doc(OOO3)\n    a = d[\"a\"]\n    a[\"x\"] = 1\n    a[\"x\"] = 2\n    return _res(d), d.unwrap()\n\n\ndef c10():\n    d = _doc(OOO)\n    a = d[\"a\"]\n    a[\"b\"] = {\"x\": 7}\n    return _res(d), d.unwrap(), list(a.keys())\n\n\ndef c11():\n    d = _doc(OOO2)\n    t = d[\"tool\"]\n    t[\"a\"] = [1, 2]\n    return _res(d), d.unwrap()\n\n\ndef c12():\n    d = _doc(OOO3)\n    a = d[\"a\"]\n    a[\"c\"] = \"s\"\n    return _res(d), d.unwrap(), a[\"c\"]\n\n\nCASES = [\n    (\"c1\", c1), (\"c2\", c2), (\"c3\", c3), (\"c4\", c4), (\"c5\", c5),\n    (\"c6\", c6), (\"c7\", c7), (\"c8\", c8), (\"c9\", c9), (\"c10\", c10),\n    (\"c11\", c11), (\"c12\", c12),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__setitem__: c1",
+      [
+       "returns",
+       "tuple['[a]\\nb = 5\\n[c]\\ny = 2\\n\\n[a.d]\\nz = 3\\n\\n', {'a': {'b': 5, 'd': {'z': 3}}, 'c': {'y': 2}}]"
+      ],
+      [
+       "returns",
+       "tuple['[a]\\nb = 5\\n[c]\\ny = 2\\n\\n', {'a': {'b': 5}, 'c': {'y': 2}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__setitem__: c3",
+      [
+       "returns",
+       "tuple['[tool]\\na = \"plain\"\\n[other]\\no = 1\\n\\n[tool.b]\\nk = 2\\n\\n', {'tool': {'a': 'plain', 'b': {'k': 2}}, 'other': {'o': 1}}]"
+      ],
+      [
+       "returns",
+       "tuple['[tool]\\na = \"plain\"\\n[other]\\no = 1\\n\\n', {'tool': {'a': 'plain'}, 'other': {'o': 1}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__setitem__: c7",
+      [
+       "returns",
+       "tuple['[tool.a]\\nk = 10\\n\\n[other]\\no = 1\\n\\n[tool.b]\\nk = 2\\n\\n', {'tool': {'a': {'k': 10}, 'b': {'k': 2}}, 'other': {'o': 1}}]"
+      ],
+      [
+       "returns",
+       "tuple['[tool.a]\\nk = 10\\n\\n[other]\\no = 1\\n\\n', {'tool': {'a': {'k': 10}}, 'other': {'o': 1}}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Setting d['a']['b'] = 5 on in-order input keeps sibling data ({'a': {'b': 5, 'd': {'z': 3}}}) in both versions, but on the out-of-order input of c1 and c3 the new code drops unrelated keys like a.d.z and tool.b.k, which the old code preserved. The old behaviour is the consistent one, and the new one",
+     "checked": true
+    },
+    "function": "OutOfOrderTableProxy.__setitem__"
+   }
+  ],
+  "seconds": 36.3,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: OutOfOrderTableProxy.__setitem__: 12 inputs, 5 differ\nwitness: judged OutOfOrderTableProxy.__setitem__: bug (Setting d['a']['b'] = 5 on in-order input keeps sibling data ({'a': {'b': 5, 'd': {'z': 3}}}) in both versions, but on the out-of-order input of c1 and c3 the new code drops unrelated keys like a.d.z and tool.b.k, which the old code preserved. The old behaviour is the consistent one, and the new one)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::b2690685",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `OutOfOrderTableProxy.__setitem__: mixed_parts_plain`: When a key appears in several parts, the old code removed every later part outright, so unrelated content such as `[a.c] m=1` was silently lost (old dict lacks \n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__setitem__: mixed_parts_plain",
+    "before": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', '[a]\\nb = 1\\n[z]\\ny=1\\n', {'a': {'b': 1}, 'z': {'y': 1}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', '[a]\\nb = 1\\n[z]\\ny=1\\n[a.c]\\nm=1\\n', {'a': {'b': 1, 'c': {'m': 1}}, 'z': {'y': 1}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit import parse, dumps\n\ndef _doc(s):\n    return parse(s)\n\ndef _run(s, key, value, path=\"a\"):\n    d = _doc(s)\n    p = d[path]\n    p[key] = value\n    return (type(p).__name__, dumps(d), d.unwrap() if hasattr(d, \"unwrap\") else None)\n\ndef _safe(f):\n    def g():\n        try:\n            return f()\n        except Exception as e:\n            return (\"EXC\", type(e).__name__, str(e))\n    return g\n\nDUP = \"[a.b.c]\\nx=1\\n[z]\\ny=1\\n[a.b.d]\\nw=2\\n\"\nDUP_E = \"[a.b]\\nx=1\\n[z]\\ny=1\\n[a.b.d]\\nw=2\\n\"\nTRI = \"[a.b.c]\\nx=1\\n[z]\\ny=1\\n[a.b.d]\\nw=2\\n[q]\\n[a.b.e]\\nv=3\\n\"\nMIX = \"[a.b]\\nk=1\\n[z]\\ny=1\\n[a.c]\\nm=1\\n[a.b.d]\\nw=2\\n\"\n\nCASES = [\n    (\"dup_replace_plain\", _safe(lambda: _run(DUP, \"b\", 5))),\n    (\"dup_replace_table\", _safe(lambda: _run(DUP, \"b\", {\"n\": 1}))),\n    (\"dup_empty_table_value\", _safe(lambda: _run(DUP, \"b\", {}))),\n    (\"dup_explicit_first\", _safe(lambda: _run(DUP_E, \"b\", \"s\"))),\n    (\"triple_parts\", _safe(lambda: _run(TRI, \"b\", 9))),\n    (\"mixed_parts_plain\", _safe(lambda: _run(MIX, \"b\", 1))),\n    (\"mixed_parts_table\", _safe(lambda: _run(MIX, \"b\", {\"q\": 2}))),\n    (\"other_key_in_part\", _safe(lambda: _run(MIX, \"c\", 7))),\n    (\"new_key\", _safe(lambda: _run(DUP, \"new\", 3))),\n    (\"lookup_after\", _safe(lambda: (lambda d: (d[\"a\"].__setitem__(\"b\", 4), d[\"a\"][\"b\"], dict(d[\"a\"]), dumps(d))[1:])(_doc(DUP)))),\n    (\"reparse_roundtrip\", _safe(lambda: (lambda d: (d[\"a\"].__setitem__(\"b\", 4), parse(dumps(d)).unwrap())[1])(_doc(TRI)))),\n    (\"set_twice\", _safe(lambda: (lambda d: (d[\"a\"].__setitem__(\"b\", 1), d[\"a\"].__setitem__(\"b\", {\"r\": 1}), dumps(d))[2])(_doc(TRI)))),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__setitem__: mixed_parts_plain",
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', '[a]\\nb = 1\\n[z]\\ny=1\\n', {'a': {'b': 1}, 'z': {'y': 1}}]"
+      ],
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', '[a]\\nb = 1\\n[z]\\ny=1\\n[a.c]\\nm=1\\n', {'a': {'b': 1, 'c': {'m': 1}}, 'z': {'y': 1}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__setitem__: mixed_parts_table",
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', '[a.b]\\nq = 2\\n[z]\\ny=1\\n', {'a': {'b': {'q': 2}}, 'z': {'y': 1}}]"
+      ],
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', '[a.b]\\nq = 2\\n[z]\\ny=1\\n[a.c]\\nm=1\\n', {'a': {'b': {'q': 2}, 'c': {'m': 1}}, 'z': {'y': 1}}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "When a key appears in several parts, the old code removed every later part outright, so unrelated content such as `[a.c] m=1` was silently lost (old dict lacks `a.c`). The new code deletes only the overwritten key from later parts and drops a part only when it is empty, matching the new comment \"rem"
+    },
+    "function": "OutOfOrderTableProxy.__setitem__"
+   }
+  ],
+  "seconds": 25.4,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: OutOfOrderTableProxy.__setitem__: 12 inputs, 2 differ\nwitness: judged OutOfOrderTableProxy.__setitem__: intended (When a key appears in several parts, the old code removed every later part outright, so unrelated content such as `[a.c] m=1` was silently lost (old dict lacks `a.c`). The new code deletes only the overwritten key from later parts and drops a part only when it is empty, matching the new comment \"rem)\n"
+ }
+}

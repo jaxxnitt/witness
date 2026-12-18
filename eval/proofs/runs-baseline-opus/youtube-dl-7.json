@@ -1,0 +1,30 @@
+{
+ "case": "youtube-dl-7",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json",
+  "youtube_dl/utils.py::js_to_json.fix_kv"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1704,
+    "issue": "Double-quoted JS strings are now returned unchanged, so `\\'` escapes inside them are no longer converted to `'`; `\\'` is not a valid JSON escape, so the output fails to parse (a regression from the previous behaviour).",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0234
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1704,
+    "issue": "The `\\\\'` regex does not account for escaped backslashes, so in a double-quoted string like `\"a\\\\'\"` it consumes the second backslash of the `\\\\` pair. This yields `\"a\\'\"`, which is invalid JSON and changes the string's meaning.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0267
+ }
+}

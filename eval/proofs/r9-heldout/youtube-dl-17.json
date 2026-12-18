@@ -1,0 +1,90 @@
+{
+ "case": "youtube-dl-17",
+ "fixed": "5b232f46dcbdc805507c02edd4fd598f31d544d5",
+ "truth": [
+  "youtube_dl/utils.py::cli_bool_option"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2734,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `cli_bool_option` (Witness ran both versions, no AI): for `cli_bool_option({'nocheckcertificate': True}, '--no-check-certificate', None)`, the old code returns `[]` and this change raises `AssertionError`.\n\nThe input is the call at test/test_utils.py:1162, with None, a value the code names. If this change isn't intended, it's a bug. Witness tried 33 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::cli_bool_option::diff::f6f19647",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2734,
+    "side": "RIGHT",
+    "body": "**`cli_bool_option`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `youtube_dl/downloader/external.py:84` in `ExternalFD._bool_option` \u00b7 `return cli_bool_option(self.params, command_option, param, true_value, false_value, separator)`\n\n**Behaviour changed:**\n- No longer returns `[]` when `param is None`\n\n\u2705 Reached by tests: `test_utils.py`\n\n\ud83d\udd34 Check removed from `cli_bool_option(params, command_option,\u2026`: `if param is None \u2192 return []`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::cli_bool_option::aebc0915",
+    "risk": 181
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "cli_bool_option({'nocheckcertificate': True}, '--no-check-certificate', None)",
+    "before": [
+     "ok",
+     "[]"
+    ],
+    "after": [
+     "raises",
+     "AssertionError"
+    ],
+    "how": "the call at test/test_utils.py:1162, with None, a value the code names",
+    "tried": 33,
+    "via": null,
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately guarded `if param is None: return []`, so a missing key returned `[]`. The probe shows the new code instead raises AssertionError both for the CALL (param name None) and for `cli_bool_option({}, '--opt', 'missing')`. No docs or tests endorse the new behaviour, so a defined ",
+     "checked": true
+    },
+    "function": "cli_bool_option"
+   }
+  ],
+  "seconds": 302.8,
+  "log": "witness: replay: cli_bool_option: 6 recorded calls\nwitness: judged cli_bool_option: bug (The old code deliberately guarded `if param is None: return []`, so a missing key returned `[]`. The probe shows the new code instead raises AssertionError both for the CALL (param name None) and for `cli_bool_option({}, '--opt', 'missing')`. No docs or tests endorse the new behaviour, so a defined )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2734,
+    "side": "RIGHT",
+    "body": "**`cli_bool_option`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `youtube_dl/downloader/external.py:84` in `ExternalFD._bool_option` \u00b7 `return cli_bool_option(self.params, command_option, param, true_value, false_value, separator)`\n\n**Behaviour changed:**\n- Now returns `[]` when `param is None`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::cli_bool_option::fecf4596",
+    "risk": 81
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `cli_bool_option({'nocheckcertificate': True}, '--no-check-certificate', None)`: The new code adds an explicit `if param is None: return []` guard, so a missing/None param now deliberately yields no CLI arguments instead of tripping the bool",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "cli_bool_option({'nocheckcertificate': True}, '--no-check-certificate', None)",
+    "before": [
+     "raises",
+     "AssertionError"
+    ],
+    "after": [
+     "ok",
+     "[]"
+    ],
+    "how": "the call at test/test_utils.py:1162, with None, a value the code names",
+    "tried": 33,
+    "via": null,
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code adds an explicit `if param is None: return []` guard, so a missing/None param now deliberately yields no CLI arguments instead of tripping the bool assertion, consistent with other cli_* helpers that return [] for absent options."
+    },
+    "function": "cli_bool_option"
+   }
+  ],
+  "seconds": 298.6,
+  "log": "witness: replay: cli_bool_option: 6 recorded calls\nwitness: judged cli_bool_option: intended (The new code adds an explicit `if param is None: return []` guard, so a missing/None param now deliberately yields no CLI arguments instead of tripping the bool assertion, consistent with other cli_* helpers that return [] for absent options.)\n"
+ }
+}

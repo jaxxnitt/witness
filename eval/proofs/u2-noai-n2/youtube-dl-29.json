@@ -1,0 +1,49 @@
+{
+ "case": "youtube-dl-29",
+ "fixed": "6a750402787dfc1f39a9ad347f2d78ae1c94c52c",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "youtube_dl/utils.py::unified_strdate"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 914,
+    "side": "RIGHT",
+    "body": "**`unified_strdate`**\n\n**Used outside this pull request** by 75 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobetv.py:44` in `AdobeTVIE._real_extract` \u00b7 `upload_date = unified_strdate(`\n- `youtube_dl/extractor/archiveorg.py:45` in `ArchiveOrgIE._real_extract` \u00b7 `upload_date = unified_strdate(get_optional(data, 'date'))`\n- `youtube_dl/extractor/ard.py:243` in `ARDIE._real_extract` \u00b7 `upload_date = unified_strdate(xpath_text(`\n- `youtube_dl/extractor/arte.py:110` in `ArteTVPlus7IE._extract_from_json_url` \u00b7 `'upload_date': unified_strdate(upload_date_str),`\n- `youtube_dl/extractor/atttechchannel.py:42` in `ATTTechChannelIE._real_extract` \u00b7 `upload_date = unified_strdate(self._search_regex(`\n- \u2026 and 73 more\n\n**Behaviour changed:**\n- No longer returns `compat_str(upload_date)` when `upload_date is not None`\n- Now returns `compat_str(upload_date)`\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.\n\n\ud83d\udfe0 Check removed from `unified_strdate(date_str, day_first)`: `if upload_date is not None \u2192 return compat_str(upload_date)`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::unified_strdate::e232002b",
+    "risk": 275,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `unified_strdate`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 306.9,
+  "log": "witness: unified_strdate: no literal calls to start from\nwitness: replay: recording failed (timed out)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 914,
+    "side": "RIGHT",
+    "body": "**`unified_strdate`**\n\n**Used outside this pull request** by 75 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobetv.py:44` in `AdobeTVIE._real_extract` \u00b7 `upload_date = unified_strdate(`\n- `youtube_dl/extractor/archiveorg.py:45` in `ArchiveOrgIE._real_extract` \u00b7 `upload_date = unified_strdate(get_optional(data, 'date'))`\n- `youtube_dl/extractor/ard.py:243` in `ARDIE._real_extract` \u00b7 `upload_date = unified_strdate(xpath_text(`\n- `youtube_dl/extractor/arte.py:110` in `ArteTVPlus7IE._extract_from_json_url` \u00b7 `'upload_date': unified_strdate(upload_date_str),`\n- `youtube_dl/extractor/atttechchannel.py:42` in `ATTTechChannelIE._real_extract` \u00b7 `upload_date = unified_strdate(self._search_regex(`\n- \u2026 and 73 more\n\n**Behaviour changed:**\n- No longer returns `compat_str(upload_date)`\n- Now returns `compat_str(upload_date)` when `upload_date is not None`\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "youtube_dl/utils.py::unified_strdate::d7f8b7c3",
+    "risk": 175,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `unified_strdate`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 305.8,
+  "log": "witness: unified_strdate: no literal calls to start from\nwitness: replay: recording failed (timed out)\n"
+ }
+}

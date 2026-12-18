@@ -1,0 +1,88 @@
+{
+ "case": "youtube-dl-16",
+ "fixed": "3869028ffb6be6ab719e5cf1004276dfdfd1216d",
+ "truth": [
+  "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run",
+  "youtube_dl/utils.py::dfxp2srt"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/postprocessor/ffmpeg.py",
+    "line": 589,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `FFmpegSubtitlesConvertorPP.run`: The new code decodes the file as UTF-8 before parsing (io.open(..., 'rt', encoding='utf-8')), so a non-UTF-8 file raises UnicodeDecodeError and the postprocessor aborts. The old code read raw bytes and let dfxp2srt's XML parser honour the file's declared encoding, so this conversion used to succeed.\n\n**When:** A TTML subtitle file whose bytes are UTF-16 (with BOM) or Latin-1, e.g. a dfxp file declaring encoding=\"ISO-8859-1\", reaching the 'dfxp'/'ttml'/'tt' branch with a non-'srt' target format\n**Expected:** The file's own XML encoding should be respected, as in the old code, so the conversion to SRT succeeds for UTF-16 or Latin-1 TTML input.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>test/test_ffmpeg_subtitles_encoding.py</code></summary>\n\n```python\nimport io\nimport os\nimport shutil\nimport tempfile\nimport unittest\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.postprocessor.ffmpeg import FFmpegSubtitlesConvertorPP\nfrom youtube_dl.utils import subtitles_filename\n\n\nclass TestFFmpegSubtitlesConvertorEncoding(unittest.TestCase):\n    def test_latin1_ttml_converts_to_srt(self):\n        tmpdir = tempfile.mkdtemp()\n        self.addCleanup(shutil.rmtree, tmpdir, True)\n        filepath = os.path.join(tmpdir, 'video.mp4')\n        dfxp_file = subtitles_filename(filepath, 'en', 'dfxp')\n        content = (\n            '<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>'\n            '<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>'\n            '<p begin=\"00:00:01.000\" end=\"00:00:02.000\">Caf\\u00e9</p>'\n            '</div></body></tt>'\n        )\n        with io.open(dfxp_file, 'wb') as f:\n            f.write(content.encode('iso-8859-1'))\n\n        ydl = FakeYDL()\n        pp = FFmpegSubtitlesConvertorPP(ydl, format='srt')\n        info = {\n            'filepath': filepath,\n            'requested_subtitles': {\n                'en': {'ext': 'dfxp'},\n            },\n        }\n        _, info = pp.run(info)\n\n        self.assertEqual(info['requested_subtitles']['en']['ext'], 'srt')\n        self.assertIn(u'Caf\\u00e9', info['requested_subtitles']['en']['data'])\n\n\nif __name__ == '__main__':\n    unittest.main()\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n call -----------------------------\n[ffmpeg] Converting subtitles\n----------------------------- Captured stderr call -----------------------------\nWARNING: You have requested to convert dfxp (TTML) subtitles into another format, which results in style information loss\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  <work>/youtube-dl/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_ffmpeg_subtitles_encoding.py::TestFFmpegSubtitlesConvertorEncoding::test_latin1_ttml_converts_to_srt\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.38s\n```\n\n</details>",
+    "key": "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run::proof::60f3479b",
+    "risk": 10000
+   },
+   {
+    "path": "youtube_dl/postprocessor/ffmpeg.py",
+    "line": 588,
+    "side": "RIGHT",
+    "body": "**`FFmpegSubtitlesConvertorPP.run`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run::d05d6935",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `FFmpegSubtitlesConvertorPP.run`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "function": "FFmpegSubtitlesConvertorPP.run",
+     "line": 589,
+     "trigger": "A TTML subtitle file whose bytes are UTF-16 (with BOM) or Latin-1, e.g. a dfxp file declaring encoding=\"ISO-8859-1\", reaching the 'dfxp'/'ttml'/'tt' branch with a non-'srt' target format",
+     "consequence": "The new code decodes the file as UTF-8 before parsing (io.open(..., 'rt', encoding='utf-8')), so a non-UTF-8 file raises UnicodeDecodeError and the postprocessor aborts. The old code read raw bytes and let dfxp2srt's XML parser honour the file's declared encoding, so this conversion used to succeed.",
+     "expect": "The file's own XML encoding should be respected, as in the old code, so the conversion to SRT succeeds for UTF-16 or Latin-1 TTML input.",
+     "symbols": [
+      "run",
+      "dfxp2srt",
+      "io.open",
+      "subtitles_filename"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "test/test_ffmpeg_subtitles_encoding.py",
+       "content": "import io\nimport os\nimport shutil\nimport tempfile\nimport unittest\n\nfrom test.helper import FakeYDL\nfrom youtube_dl.postprocessor.ffmpeg import FFmpegSubtitlesConvertorPP\nfrom youtube_dl.utils import subtitles_filename\n\n\nclass TestFFmpegSubtitlesConvertorEncoding(unittest.TestCase):\n    def test_latin1_ttml_converts_to_srt(self):\n        tmpdir = tempfile.mkdtemp()\n        self.addCleanup(shutil.rmtree, tmpdir, True)\n        filepath = os.path.join(tmpdir, 'video.mp4')\n        dfxp_file = subtitles_filename(filepath, 'en', 'dfxp')\n        content = (\n            '<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>'\n            '<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>'\n            '<p begin=\"00:00:01.000\" end=\"00:00:02.000\">Caf\\u00e9</p>'\n            '</div></body></tt>'\n        )\n        with io.open(dfxp_file, 'wb') as f:\n            f.write(content.encode('iso-8859-1'))\n\n        ydl = FakeYDL()\n        pp = FFmpegSubtitlesConvertorPP(ydl, format='srt')\n        info = {\n            'filepath': filepath,\n            'requested_subtitles': {\n                'en': {'ext': 'dfxp'},\n            },\n        }\n        _, info = pp.run(info)\n\n        self.assertEqual(info['requested_subtitles']['en']['ext'], 'srt')\n        self.assertIn(u'Caf\\u00e9', info['requested_subtitles']['en']['data'])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "rs, final)\nE       UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 138: invalid continuation byte\n\n/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/codecs.py:322: UnicodeDecodeError\n----------------------------- Captured stdout call -----------------------------\n[ffmpeg] Converting subtitles\n----------------------------- Captured stderr call -----------------------------\nWARNING: You have requested to convert dfxp (TTML) subtitles into another format, which results in style information loss\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  <work>/youtube-dl/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_ffmpeg_subtitles_encoding.py::TestFFmpegSubtitlesConvertorEncoding::test_latin1_ttml_converts_to_srt\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.38s\n",
+      "cost": 0.0018,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/megaphone.py:21\n  <tmp>/witness-base-aqo_2sg2/youtube_dl/extractor/megaphone.py:21: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https://.*\\.png.*$',\n\nyoutube_dl/extractor/pandatv.py:39\n  <tmp>/witness-base-aqo_2sg2/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.34s\n"
+     }
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.003
+  },
+  "diffs": [],
+  "seconds": 28.1,
+  "log": "witness: run: no literal calls to start from\nwitness: dfxp2srt: no literal calls to start from\nwitness: youtube_dl/postprocessor/ffmpeg.py:589 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/postprocessor/ffmpeg.py",
+    "line": 588,
+    "side": "RIGHT",
+    "body": "**`FFmpegSubtitlesConvertorPP.run`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/postprocessor/ffmpeg.py::FFmpegSubtitlesConvertorPP.run::d05d6935",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `FFmpegSubtitlesConvertorPP.run`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0008
+  },
+  "diffs": [],
+  "seconds": 13.6,
+  "log": "witness: run: does I/O, not run\nwitness: dfxp2srt: no literal calls to start from\n"
+ }
+}

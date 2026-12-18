@@ -1,0 +1,89 @@
+{
+ "case": "youtube-dl-2",
+ "fixed": "9d6ac71c27b1dfb662c795ef598dbfd0286682da",
+ "truth": [
+  "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2010,
+    "side": "RIGHT",
+    "body": "**`InfoExtractor._parse_mpd_formats`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::6322afbd",
+    "risk": 20
+   },
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2019,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `InfoExtractor._parse_mpd_formats`: The second Representation does not get its own format. The `next(...)` lookup finds the first format by `format_id` and `existing_format.update(f)` overwrites its url, tbr, width, height, codecs and fragments with the second's values. The first representation is silently dropped and only one format is returned. The old code appended both. The comment that was removed says such duplicate ids are common in real manifests (youtube-dl issues 15111 and 13919), so this reintroduces the bug those changes fixed. when An MPD where two Representation elements in the same Period share an id, e.g. two video Representations both with id=\"video\" and different bandwidth, each with its own BaseURL or SegmentTemplate.. Witness couldn't prove this with a test (the test fails on the base branch too), so treat it as a question.",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::q::467d4650",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `InfoExtractor._parse_mpd_formats`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "InfoExtractor._parse_mpd_formats",
+     "line": 2019,
+     "trigger": "An MPD where two Representation elements in the same Period share an id, e.g. two video Representations both with id=\"video\" and different bandwidth, each with its own BaseURL or SegmentTemplate.",
+     "consequence": "The second Representation does not get its own format. The `next(...)` lookup finds the first format by `format_id` and `existing_format.update(f)` overwrites its url, tbr, width, height, codecs and fragments with the second's values. The first representation is silently dropped and only one format is returned. The old code appended both. The comment that was removed says such duplicate ids are common in real manifests (youtube-dl issues 15111 and 13919), so this reintroduces the bug those changes fixed.",
+     "expect": "Both representations are returned as separate formats, as the old code did, with the duplicate `format_id` kept rather than merged.",
+     "symbols": [
+      "formats",
+      "existing_format",
+      "representation_id",
+      "format_id",
+      "_parse_mpd_formats"
+     ],
+     "reached_from": "entry",
+     "reach": "named \"video\"",
+     "proof": {
+      "test": {
+       "path": "test/test_mpd_duplicate_representation_ids.py",
+       "content": "from __future__ import unicode_literals\n\nimport unittest\nfrom xml.etree import ElementTree\n\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass TestMpdDuplicateRepresentationIds(unittest.TestCase):\n    def test_duplicate_representation_ids_both_kept(self):\n        mpd = ElementTree.fromstring('''<MPD>\n  <Period>\n    <AdaptationSet mimeType=\"video/mp4\">\n      <Representation id=\"video\" bandwidth=\"1000000\" width=\"640\" height=\"360\" codecs=\"avc1.4d401e\">\n        <BaseURL>low.mp4</BaseURL>\n      </Representation>\n      <Representation id=\"video\" bandwidth=\"2000000\" width=\"1280\" height=\"720\" codecs=\"avc1.4d401f\">\n        <BaseURL>high.mp4</BaseURL>\n      </Representation>\n    </AdaptationSet>\n  </Period>\n</MPD>''')\n        formats = InfoExtractor()._parse_mpd_formats(mpd)\n        self.assertEqual(len(formats), 2)\n        self.assertEqual(sorted(f['tbr'] for f in formats), [1000.0, 2000.0])\n"
+      },
+      "output": "   Perform a regex search on the given string, using a single or a list of\n        patterns returning the first matching group.\n        In case of failure return a default value or raise a WARNING or a\n        RegexNotFoundError, depending on fatal, specifying the field name.\n        \"\"\"\n        if isinstance(pattern, (str, compat_str, compiled_regex_type)):\n            mobj = re.search(pattern, string, flags)\n        else:\n            for p in pattern:\n                mobj = re.search(p, string, flags)\n                if mobj:\n                    break\n    \n>       if not self._downloader.params.get('no_color') and compat_os_name != 'nt' and sys.stderr.isatty():\nE       AttributeError: 'NoneType' object has no attribute 'params'\n\nyoutube_dl/extractor/common.py:780: AttributeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_mpd_duplicate_representation_ids.py::TestMpdDuplicateRepresentationIds::test_duplicate_representation_ids_both_kept\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 warning in 0.38s\n",
+      "cost": 0.0037,
+      "verdict": "not proven",
+      "why": "the test fails on the base branch too",
+      "baseOutput": "m a regex search on the given string, using a single or a list of\n        patterns returning the first matching group.\n        In case of failure return a default value or raise a WARNING or a\n        RegexNotFoundError, depending on fatal, specifying the field name.\n        \"\"\"\n        if isinstance(pattern, (str, compat_str, compiled_regex_type)):\n            mobj = re.search(pattern, string, flags)\n        else:\n            for p in pattern:\n                mobj = re.search(p, string, flags)\n                if mobj:\n                    break\n    \n>       if not self._downloader.params.get('no_color') and compat_os_name != 'nt' and sys.stderr.isatty():\nE       AttributeError: 'NoneType' object has no attribute 'params'\n\nyoutube_dl/extractor/common.py:780: AttributeError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <tmp>/witness-base-eu2wils6/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_mpd_duplicate_representation_ids.py::TestMpdDuplicateRepresentationIds::test_duplicate_representation_ids_both_kept\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 warning in 0.38s\n"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0068
+  },
+  "diffs": [],
+  "seconds": 26.0,
+  "log": "witness: _parse_mpd_formats: no literal calls to start from\nwitness: youtube_dl/extractor/common.py:2019 not proven (the test fails on the base branch too)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2010,
+    "side": "RIGHT",
+    "body": "**`InfoExtractor._parse_mpd_formats`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::6322afbd",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `InfoExtractor._parse_mpd_formats`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.003
+  },
+  "diffs": [],
+  "seconds": 14.4,
+  "log": "witness: _parse_mpd_formats: no literal calls to start from\n"
+ }
+}

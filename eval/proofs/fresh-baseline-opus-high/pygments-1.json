@@ -1,0 +1,28 @@
+{
+ "case": "pygments-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "pygments/cmdline.py::main_inner"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pygments/cmdline.py",
+    "line": 216,
+    "issue": "An invalid `-L` argument now returns exit code 0 instead of 2, so callers can no longer detect the error even though help is printed to stderr.",
+    "function": "main_inner"
+   },
+   {
+    "file": "pygments/cmdline.py",
+    "line": 210,
+    "issue": "The version banner is now printed before the `-L` arguments are validated, so invalid input writes the version to stdout before the usage error.",
+    "function": "main_inner"
+   }
+  ],
+  "cost": 0.0264
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0169
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "case": "thefuck-30",
+ "fixed": "43fead02d3a24fef71534116c5550def0f56830c",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "thefuck/rules/fix_file.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 52,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `m and os.path.isfile(m.group('file'))`\n- No longer returns `False` when `'EDITOR' not in os.environ`\n- Now returns `'EDITOR' in os.environ and _search(command.stderr)`\n\n\u2705 Probably reached by tests: `test_apt_get.py`, `test_brew_install.py`, `test_brew_unknown_command.py`, `test_brew_upgrade.py` (they call `match(`)\n\n\ud83d\udfe0 Check removed from `match(command, settings)`: `if 'EDITOR' not in os.environ \u2192 return False`. Is it no longer needed, or handled elsewhere?",
+    "key": "thefuck/rules/fix_file.py::match::df56a6b8",
+    "risk": 130,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `match`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 9.2,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 20 passed, 2 warnings in 2.49s)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 52,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `'EDITOR' in os.environ and _search(command.stderr)`\n- Now returns `m and os.path.isfile(m.group('file'))`\n- Now returns `False` when `'EDITOR' not in os.environ`\n\n\u2705 Probably reached by tests: `test_apt_get.py`, `test_brew_install.py`, `test_brew_unknown_command.py`, `test_brew_upgrade.py` (they call `match(`)\n\n\ud83d\udd34 Code now checks for `EDITOR`, a value that also appears in test tests/rules/test_fix_file.py. Is this special-casing a test input?",
+    "key": "thefuck/rules/fix_file.py::match::fa10263a",
+    "risk": 130,
+    "blocking": true
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `match`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 8.7,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 20 passed, 2 warnings in 2.45s)\n"
+ }
+}

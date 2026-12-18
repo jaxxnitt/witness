@@ -1,0 +1,159 @@
+{
+ "case": "pygments-1",
+ "fixed": "8549c5a79686ebc733ed5970d27b9e9659bafe6f",
+ "truth": [
+  "pygments/cmdline.py::main_inner"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pygments/cmdline.py",
+    "line": 209,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `main_inner` (Witness ran both versions, no AI): for `main_inner: invalid_type`, the old code returns `tuple[2, list[], False, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']` and this change returns `tuple[0, list['Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.'], True, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "pygments/cmdline.py::main_inner::diff::aeb0392f",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "main_inner: invalid_type",
+    "before": [
+     "returns",
+     "tuple[2, list[], False, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+    ],
+    "after": [
+     "returns",
+     "tuple[0, list['Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.'], True, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import io\nimport sys\nimport contextlib\nfrom pygments import cmdline\n\n\ndef run(args):\n    out = io.StringIO()\n    err = io.StringIO()\n    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):\n        try:\n            rc = cmdline.main(['pygmentize'] + args)\n        except SystemExit as e:\n            rc = ('exit', e.code)\n    o = out.getvalue()\n    e = err.getvalue()\n    return (rc, o, e[:300] if e else e)\n\n\ndef run_summary(args):\n    rc, o, e = run(args)\n    return (rc, o.splitlines()[:6], len(o) > 0, e[:80])\n\n\ndef c1():\n    return run_summary(['-L', 'foo'])\n\n\ndef c2():\n    return run_summary(['-L', 'foo', '--json'])\n\n\ndef c3():\n    return run_summary(['-L', 'lexer', 'bogus'])\n\n\ndef c4():\n    return run_summary(['-L', 'filters'])\n\n\ndef c5():\n    return run_summary(['-L', 'styles'])\n\n\ndef c6():\n    return run_summary(['-L', 'formatter', '--json'])\n\n\ndef c7():\n    rc, o, e = run(['-L', 'filter', 'style'])\n    return (rc, o.splitlines()[:3], len(e) > 0)\n\n\ndef c8():\n    return run_summary(['-L', 'lexer', '-l', 'python'])\n\n\ndef c9():\n    rc, o, e = run(['-L', 'nonsense'])\n    return (rc, o.splitlines()[:3], 'usage' in e.lower())\n\n\ndef c10():\n    rc, o, e = run(['-L', 'formatter', 'bogus'])\n    return (rc, o.startswith('Pygments version'), 'usage' in e.lower())\n\n\nCASES = [\n    ('invalid_type', c1),\n    ('invalid_type_json', c2),\n    ('valid_then_invalid', c3),\n    ('filters', c4),\n    ('styles', c5),\n    ('formatter_json', c6),\n    ('two_types', c7),\n    ('with_extra_option', c8),\n    ('nonsense', c9),\n    ('formatter_bogus', c10),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "main_inner: invalid_type",
+      [
+       "returns",
+       "tuple[2, list[], False, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+      ],
+      [
+       "returns",
+       "tuple[0, list['Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.'], True, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "main_inner: invalid_type_json",
+      [
+       "returns",
+       "tuple[2, list[], False, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+      ],
+      [
+       "returns",
+       "tuple[0, list[], False, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "main_inner: valid_then_invalid",
+      [
+       "returns",
+       "tuple[2, list[], False, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+      ],
+      [
+       "returns",
+       "tuple[0, list['Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.'], True, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n         ']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately validated `-L` types before printing anything and returned 2, the same `print_help(sys.stderr); return 2` pattern used by every other usage error in main_inner (including the invalid-type check under `-H`); the new code prints the version banner to stdout and returns 0 for ",
+     "checked": true
+    },
+    "function": "main_inner"
+   }
+  ],
+  "seconds": 57.5,
+  "log": "witness: main_inner: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: main_inner: 10 inputs, 5 differ\nwitness: judged main_inner: bug (The old code deliberately validated `-L` types before printing anything and returned 2, the same `print_help(sys.stderr); return 2` pattern used by every other usage error in main_inner (including the invalid-type check under `-H`); the new code prints the version banner to stdout and returns 0 for )\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `main_inner: L_invalid_type`: For invalid -L types the old code printed the version banner and then the usage help while returning 0. The new code validates first and returns 2, matching eve",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "main_inner: L_invalid_type",
+    "before": [
+     "returns",
+     "tuple[0, 'Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.\\n', 94, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+    ],
+    "after": [
+     "returns",
+     "tuple[2, '', 0, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import io\nimport sys\nimport contextlib\n\nfrom pygments import cmdline\n\n\ndef run(args):\n    out = io.StringIO()\n    err = io.StringIO()\n    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):\n        try:\n            rc = cmdline.main(['pygmentize'] + list(args))\n        except SystemExit as e:\n            rc = ('exit', e.code)\n    o = out.getvalue()\n    e = err.getvalue()\n    # keep output size manageable but deterministic\n    return (rc, o[:3000], len(o), e[:300], len(e))\n\n\ndef case(args):\n    return lambda: run(args)\n\n\nCASES = [\n    (\"L_invalid_type\", case(['-L', 'bogus'])),\n    (\"L_invalid_among_valid\", case(['-L', 'lexer', 'bogus'])),\n    (\"L_filter\", case(['-L', 'filter'])),\n    (\"L_filters_plural\", case(['-L', 'filters'])),\n    (\"L_style\", case(['-L', 'style'])),\n    (\"L_formatter\", case(['-L', 'formatter'])),\n    (\"L_json_formatter\", case(['-L', 'formatter', '--json'])),\n    (\"L_json_invalid\", case(['-L', 'bogus', '--json'])),\n    (\"L_no_args_json\", case(['-L', '--json'])),\n    (\"L_with_other_option\", case(['-L', 'lexer', '-f', 'html'])),\n    (\"L_invalid_with_other_option\", case(['-L', 'bogus', '-f', 'html'])),\n    (\"V\", case(['-V'])),\n    (\"L_lexers_uppercase_invalid\", case(['-L', 'Lexer'])),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "main_inner: L_invalid_type",
+      [
+       "returns",
+       "tuple[0, 'Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.\\n', 94, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+      ],
+      [
+       "returns",
+       "tuple[2, '', 0, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "main_inner: L_invalid_among_valid",
+      [
+       "returns",
+       "tuple[0, 'Pygments version 2.20.0, (c) 2006-present by Georg Brandl, Matth\u00e4us Chajdas and contributors.\\n', 94, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+      ],
+      [
+       "returns",
+       "tuple[2, '', 0, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "main_inner: L_json_invalid",
+      [
+       "returns",
+       "tuple[0, '', 0, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+      ],
+      [
+       "returns",
+       "tuple[2, '', 0, 'usage: harness.py [-l LEXER | -g] [-F FILTER[:options]] [-f FORMATTER]\\n                  [-O OPTION=value[,OPTION=value,...]] [-P OPTION=value]\\n                  [-o OUTPUTFILE] [-v] [-s] [-x] [--json]\\n                  [-S STYLE -f formatter | -L [WHAT ...] | -N FILENAME | -C |\\n                  -H', 4049]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "For invalid -L types the old code printed the version banner and then the usage help while returning 0. The new code validates first and returns 2, matching every other usage-error path in main_inner (e.g. `parser.print_help(sys.stderr); return 2` for bad -H types). Returning 0 after printing help t"
+    },
+    "function": "main_inner"
+   }
+  ],
+  "seconds": 43.7,
+  "log": "witness: main_inner: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: main_inner: 13 inputs, 4 differ\nwitness: judged main_inner: intended (For invalid -L types the old code printed the version banner and then the usage help while returning 0. The new code validates first and returns 2, matching every other usage-error path in main_inner (e.g. `parser.print_help(sys.stderr); return 2` for bad -H types). Returning 0 after printing help t)\n"
+ }
+}

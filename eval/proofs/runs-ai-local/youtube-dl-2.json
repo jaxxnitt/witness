@@ -1,0 +1,83 @@
+{
+ "case": "youtube-dl-2",
+ "fixed": "9d6ac71c27b1dfb662c795ef598dbfd0286682da",
+ "truth": [
+  "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2010,
+    "side": "RIGHT",
+    "body": "**`InfoExtractor._parse_mpd_formats`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::6322afbd",
+    "risk": 20
+   },
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2019,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `InfoExtractor._parse_mpd_formats`: The second Representation does not get its own format. The `next(...)` lookup finds the first format by `format_id` and `existing_format.update(f)` overwrites its url, tbr, width, height, codecs and fragments with the second's values. The first representation is silently dropped and only one format is returned. The old code appended both. The comment that was removed says such duplicate ids are common in real manifests (youtube-dl issues 15111 and 13919), so this reintroduces the bug those changes fixed. when An MPD where two Representation elements in the same Period share an id, e.g. two video Representations both with id=\"video\" and different bandwidth, each with its own BaseURL or SegmentTemplate.. Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::q::467d4650",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `InfoExtractor._parse_mpd_formats`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "InfoExtractor._parse_mpd_formats",
+     "line": 2019,
+     "trigger": "An MPD where two Representation elements in the same Period share an id, e.g. two video Representations both with id=\"video\" and different bandwidth, each with its own BaseURL or SegmentTemplate.",
+     "consequence": "The second Representation does not get its own format. The `next(...)` lookup finds the first format by `format_id` and `existing_format.update(f)` overwrites its url, tbr, width, height, codecs and fragments with the second's values. The first representation is silently dropped and only one format is returned. The old code appended both. The comment that was removed says such duplicate ids are common in real manifests (youtube-dl issues 15111 and 13919), so this reintroduces the bug those changes fixed.",
+     "expect": "Both representations are returned as separate formats, as the old code did, with the duplicate `format_id` kept rather than merged.",
+     "symbols": [
+      "formats",
+      "existing_format",
+      "representation_id",
+      "format_id",
+      "_parse_mpd_formats"
+     ],
+     "reached_from": "entry",
+     "reach": "named \"video\"",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0031
+  },
+  "diffs": [],
+  "seconds": 54.1,
+  "log": "witness: _parse_mpd_formats: no literal calls to start from\nwitness: youtube_dl/extractor/common.py:2019 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/common.py",
+    "line": 2010,
+    "side": "RIGHT",
+    "body": "**`InfoExtractor._parse_mpd_formats`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats::6322afbd",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.06). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `InfoExtractor._parse_mpd_formats`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0563
+  },
+  "diffs": [],
+  "seconds": 28.4,
+  "log": "witness: _parse_mpd_formats: no literal calls to start from\n"
+ }
+}

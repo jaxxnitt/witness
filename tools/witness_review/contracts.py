@@ -21,7 +21,6 @@ import re
 import sys
 
 from . import codemap as C
-from . import langs as L
 
 MANIFEST_VERSION = 1
 U = "\x00"  # a part of a string that is only known at run time

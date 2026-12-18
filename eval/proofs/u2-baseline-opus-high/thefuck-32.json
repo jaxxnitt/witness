@@ -1,0 +1,22 @@
+{
+ "case": "thefuck-32",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/rules/ls_lah.py::match"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/ls_lah.py",
+    "line": 2,
+    "issue": "The `'ls' in command.script` substring check matches any command that merely contains 'ls' (e.g. 'false', 'pls', 'tools', 'cat x.ls'), so get_new_command then wrongly replaces the first word with 'ls -lah'; the old code only matched 'ls' or 'ls ...'.",
+    "function": "match"
+   }
+  ],
+  "cost": 0.0157
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0147
+ }
+}

@@ -1,0 +1,173 @@
+{
+ "case": "packaging-6",
+ "fixed": "8af75907bf1140071a6a706874fcf1d73cc39c71",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "src/packaging/utils.py::parse_wheel_filename"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/utils.py",
+    "line": 177,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `parse_wheel_filename` (Witness ran both versions, no AI): for `parse_wheel_filename: trailing_newline_name`, the old code returns `tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-py3-none-any'\"]` and this change returns `tuple['ok', 'foo\\n', '1.0', tuple[], list['py3-none-any']]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "src/packaging/utils.py::parse_wheel_filename::diff::73d942d2",
+    "risk": 8000
+   },
+   {
+    "path": "src/packaging/utils.py",
+    "line": 177,
+    "side": "RIGHT",
+    "body": "**`parse_wheel_filename`**\n\n**Used outside this pull request** by 2 functions. Do they still get what they expect?\n- `src/packaging/pylock.py:612` in `Package._from_dict` \u00b7 `(name, version, _, _) = parse_wheel_filename(wheel.filename)`\n- `src/packaging/pylock.py:896` in `Pylock.select` \u00b7 `(wheel, parse_wheel_filename(wheel.filename)[-1])`\n\n\u2705 Reached by tests: `test_pylock.py`, `test_pylock_select.py`, `test_utils.py`",
+    "key": "src/packaging/utils.py::parse_wheel_filename::f2cc92e8",
+    "risk": 52
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.2145,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "parse_wheel_filename: trailing_newline_name",
+    "before": [
+     "returns",
+     "tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-py3-none-any'\"]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', 'foo\\n', '1.0', tuple[], list['py3-none-any']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from packaging.utils import parse_wheel_filename\n\n\ndef _run(filename, **kw):\n    try:\n        n, v, b, t = parse_wheel_filename(filename, **kw)\n        return (\"ok\", str(n), str(v), b, sorted(str(x) for x in t))\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef _basic():\n    return _run(\"foo-1.0-py3-none-any.whl\")\n\n\ndef _trailing_newline_name():\n    return _run(\"foo\\n-1.0-py3-none-any.whl\")\n\n\ndef _trailing_newline_name_build():\n    return _run(\"foo\\n-1.0-1abc-py3-none-any.whl\")\n\n\ndef _leading_newline_name():\n    return _run(\"\\nfoo-1.0-py3-none-any.whl\")\n\n\ndef _embedded_newline_name():\n    return _run(\"fo\\no-1.0-py3-none-any.whl\")\n\n\ndef _double_newline_name():\n    return _run(\"foo\\n\\n-1.0-py3-none-any.whl\")\n\n\ndef _empty_name():\n    return _run(\"-1.0-py3-none-any.whl\")\n\n\ndef _only_newline_name():\n    return _run(\"\\n-1.0-py3-none-any.whl\")\n\n\ndef _underscore_dot_unicode_name():\n    return _run(\"F\u00f6\u00f6_bar.baz-2.0-py3-none-any.whl\")\n\n\ndef _double_underscore():\n    return _run(\"foo__bar-1.0-py3-none-any.whl\")\n\n\ndef _space_in_name():\n    return _run(\"foo bar-1.0-py3-none-any.whl\")\n\n\ndef _build_and_compressed_tags():\n    return _run(\"foo-1.0-2b-py3.py2-none-any.whl\")\n\n\ndef _validate_order_unsorted():\n    return _run(\"foo-1.0-py3.py2-none-any.whl\", validate_order=True)\n\n\ndef _bad_extension():\n    return _run(\"foo-1.0-py3-none-any.zip\")\n\n\nCASES = [\n    (\"basic\", _basic),\n    (\"trailing_newline_name\", _trailing_newline_name),\n    (\"trailing_newline_name_build\", _trailing_newline_name_build),\n    (\"leading_newline_name\", _leading_newline_name),\n    (\"embedded_newline_name\", _embedded_newline_name),\n    (\"double_newline_name\", _double_newline_name),\n    (\"empty_name\", _empty_name),\n    (\"only_newline_name\", _only_newline_name),\n    (\"unicode_name\", _underscore_dot_unicode_name),\n    (\"double_underscore\", _double_underscore),\n    (\"space_in_name\", _space_in_name),\n    (\"build_and_compressed_tags\", _build_and_compressed_tags),\n    (\"validate_order_unsorted\", _validate_order_unsorted),\n    (\"bad_extension\", _bad_extension),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "parse_wheel_filename: trailing_newline_name",
+      [
+       "returns",
+       "tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-py3-none-any'\"]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'foo\\n', '1.0', tuple[], list['py3-none-any']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "parse_wheel_filename: trailing_newline_name_build",
+      [
+       "returns",
+       "tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-1abc-py3-none-any'\"]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'foo\\n', '1.0', tuple[1, 'abc'], list['py3-none-any']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "parse_wheel_filename is public API, and the old regex deliberately used `\\Z` so that 'foo\\n-1.0-py3-none-any.whl' raised InvalidWheelFilename; with `$`, the probe shows it now returns the non-normalized name 'foo\\n', which a newline-containing name cannot be under the wheel spec the docstring cites ",
+     "checked": true
+    },
+    "function": "parse_wheel_filename",
+    "path": "src/packaging/utils.py",
+    "line": 177
+   }
+  ],
+  "seconds": 60.3,
+  "log": "witness: replay: the tests could not run here (1 error in 17.13s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: parse_wheel_filename: 14 inputs, 2 differ\nwitness: judged parse_wheel_filename: bug (parse_wheel_filename is public API, and the old regex deliberately used `\\Z` so that 'foo\\n-1.0-py3-none-any.whl' raised InvalidWheelFilename; with `$`, the probe shows it now returns the non-normalized name 'foo\\n', which a newline-containing name cannot be under the wheel spec the docstring cites )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/utils.py",
+    "line": 177,
+    "side": "RIGHT",
+    "body": "**`parse_wheel_filename`**\n\n**Used outside this pull request** by 2 functions. Do they still get what they expect?\n- `src/packaging/pylock.py:612` in `Package._from_dict` \u00b7 `(name, version, _, _) = parse_wheel_filename(wheel.filename)`\n- `src/packaging/pylock.py:896` in `Pylock.select` \u00b7 `(wheel, parse_wheel_filename(wheel.filename)[-1])`\n\n\u2705 Reached by tests: `test_pylock.py`, `test_pylock_select.py`, `test_utils.py`",
+    "key": "src/packaging/utils.py::parse_wheel_filename::f2cc92e8",
+    "risk": 52
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `parse_wheel_filename: trailing_newline_name`: The old regex `^[\\w._]+$` let a trailing newline through because `$` matches before a final \\n, so 'foo\\n' was accepted as a project name; the new `\\Z` rejects ",
+  "ai": null,
+  "cost": 0.1609,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "parse_wheel_filename: trailing_newline_name",
+    "before": [
+     "returns",
+     "tuple['ok', 'foo\\n', '1.0', tuple[], list[tuple['py3', 'none', 'any']]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-py3-none-any'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from packaging.utils import parse_wheel_filename, InvalidWheelFilename\n\n\ndef _run(fn, *a, **k):\n    try:\n        r = fn(*a, **k)\n        name, ver, build, tags = r\n        return (\"ok\", str(name), str(ver), build,\n                sorted((t.interpreter, t.abi, t.platform) for t in tags))\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef _pylock_pkg(filename):\n    from packaging.pylock import Package\n    data = {\n        \"name\": \"foo\",\n        \"version\": \"1.0\",\n        \"wheels\": [{\n            \"name\": filename,\n            \"url\": \"https://example.com/x.whl\",\n            \"hashes\": {\"sha256\": \"abc\"},\n        }],\n    }\n    try:\n        p = Package._from_dict(data)\n        return (\"ok\", str(p.name), str(p.version), [w.name for w in p.wheels or []])\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\ndef _pylock_select(filename):\n    from packaging.pylock import Pylock\n    data = {\n        \"lock-version\": \"1.0\",\n        \"created-by\": \"test\",\n        \"packages\": [{\n            \"name\": \"foo\",\n            \"version\": \"1.0\",\n            \"wheels\": [{\n                \"name\": filename,\n                \"url\": \"https://example.com/x.whl\",\n                \"hashes\": {\"sha256\": \"abc\"},\n            }],\n        }],\n    }\n    try:\n        lock = Pylock.from_dict(data)\n        return (\"ok\", [(p.name, [w.name for w in (p.wheels or [])]) for p in lock.packages])\n    except Exception as e:\n        return (\"err\", type(e).__name__, str(e))\n\n\nCASES = [\n    (\"simple\", lambda: _run(parse_wheel_filename, \"foo-1.0-py3-none-any.whl\")),\n    (\"trailing_newline_name\", lambda: _run(parse_wheel_filename, \"foo\\n-1.0-py3-none-any.whl\")),\n    (\"trailing_newline_name_build\", lambda: _run(parse_wheel_filename, \"foo\\n-1.0-1abc-py3-none-any.whl\")),\n    (\"only_newline_name\", lambda: _run(parse_wheel_filename, \"\\n-1.0-py3-none-any.whl\")),\n    (\"embedded_newline_name\", lambda: _run(parse_wheel_filename, \"fo\\no-1.0-py3-none-any.whl\")),\n    (\"empty_name\", lambda: _run(parse_wheel_filename, \"-1.0-py3-none-any.whl\")),\n    (\"dots_underscores\", lambda: _run(parse_wheel_filename, \"Foo_Bar.baz-1.0-py3-none-any.whl\")),\n    (\"double_underscore\", lambda: _run(parse_wheel_filename, \"foo__bar-1.0-py3-none-any.whl\")),\n    (\"unicode_name\", lambda: _run(parse_wheel_filename, \"f\u00f3o-1.0-py3-none-any.whl\")),\n    (\"space_in_name\", lambda: _run(parse_wheel_filename, \"foo bar-1.0-py3-none-any.whl\")),\n    (\"pylock_package_newline\", lambda: _pylock_pkg(\"foo\\n-1.0-py3-none-any.whl\")),\n    (\"pylock_package_ok\", lambda: _pylock_pkg(\"foo-1.0-py3-none-any.whl\")),\n    (\"pylock_trailing_newline_name_select\", lambda: _pylock_select(\"foo\\n-1.0-py3-none-any.whl\")),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "parse_wheel_filename: trailing_newline_name",
+      [
+       "returns",
+       "tuple['ok', 'foo\\n', '1.0', tuple[], list[tuple['py3', 'none', 'any']]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-py3-none-any'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "parse_wheel_filename: trailing_newline_name_build",
+      [
+       "returns",
+       "tuple['ok', 'foo\\n', '1.0', tuple[1, 'abc'], list[tuple['py3', 'none', 'any']]]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'InvalidWheelFilename', \"Invalid project name: 'foo\\\\n-1.0-1abc-py3-none-any'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "parse_wheel_filename: pylock_package_newline",
+      [
+       "returns",
+       "tuple['err', 'PylockValidationError', \"Name in 'foo\\\\n-1.0-py3-none-any.whl' is not consistent with package name 'foo' in 'wheels[0]'\"]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'PylockValidationError', \"Invalid wheel filename 'foo\\\\n-1.0-py3-none-any.whl' in 'wheels[0]'\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old regex `^[\\w._]+$` let a trailing newline through because `$` matches before a final \\n, so 'foo\\n' was accepted as a project name; the new `\\Z` rejects it, in line with the docstring's promise to raise InvalidWheelFilename when the filename \"does not follow the wheel specification\" and the P"
+    },
+    "function": "parse_wheel_filename",
+    "path": "src/packaging/utils.py",
+    "line": 177
+   }
+  ],
+  "seconds": 50.2,
+  "log": "witness: replay: the tests could not run here (1 error in 16.89s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: parse_wheel_filename: 13 inputs, 4 differ\nwitness: prosecuted parse_wheel_filename: intended, probe same or none (Witness showed the old version accepts 'foo\\n-1.0-py3-none-any.whl' and returns the project name 'foo\\n'. A name containing a newline is not a valid wheel or PEP 427 project name, and an embedded newl)\nwitness: judged parse_wheel_filename: intended (The old regex `^[\\w._]+$` let a trailing newline through because `$` matches before a final \\n, so 'foo\\n' was accepted as a project name; the new `\\Z` rejects it, in line with the docstring's promise to raise InvalidWheelFilename when the filename \"does not follow the wheel specification\" and the P)\n"
+ }
+}

@@ -1,0 +1,214 @@
+{
+ "case": "boltons-6",
+ "fixed": "eb659013fbe4f355561fbead2116868366ba6e26",
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 573,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `Table.to_text`: The header row is built from raw headers, not the to_text-converted ones, so h.center(...) raises AttributeError for non-string headers. maxlen truncation is also not applied to the header row, so the header can exceed the computed width.\n\n**When:** Table with headers=['a','b'] where a header is not a string (e.g. an int 1) or padded None, then to_text()\n**Expected:** Convert headers with to_text(h, maxlen=maxlen) before centering.\n\n**A real input:** the code names `None` itself, so it is meant to handle it.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_tableutils_header_repro.py</code></summary>\n\n```python\nfrom boltons.tableutils import Table\n\n\ndef test_to_text_non_string_headers():\n    t = Table([[1, 'b'], [3, 4]])\n    lines = t.to_text().splitlines()\n    header_cells = [c.strip() for c in lines[0].split(' | ')]\n    assert header_cells[0] == '1'\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n_______________________ test_to_text_non_string_headers ________________________\n\n    def test_to_text_non_string_headers():\n        t = Table([[1, 'b'], [3, 4]])\n>       lines = t.to_text().splitlines()\n\ntests/test_tableutils_header_repro.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nboltons/tableutils.py:577: in to_text\n    lines.append(' | '.join([h.center(widths[i])\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <enumerate object at 0x106817040>\n\n>   lines.append(' | '.join([h.center(widths[i])\n                             for i, h in enumerate(headers)]))\nE   AttributeError: 'int' object has no attribute 'center'\n\nboltons/tableutils.py:577: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_tableutils_header_repro.py::test_to_text_non_string_headers\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n```\n\n</details>",
+    "key": "boltons/tableutils.py::Table.to_text::proof::bf62b746",
+    "risk": 10000
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/tableutils.py::Table._set_width::f2b33bb7",
+    "risk": 20
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 573,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Table.to_text`: headers[idx] raises IndexError because headers are no longer padded; with no headers, the header row is built from an empty list and widths mismatch, producing a blank header line and separator. Also a None header cell would have .center called on a non-string, and headers are not converted via to_text (non-string headers crash on .center) when Table with headers shorter than width, or with no headers, to_text() with default with_headers=True, e.g. Table([[1,2],[3,4]], headers=[]) or headers=['a'] with 2 columns. Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "boltons/tableutils.py::Table.to_text::q::73a81cb3",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `Table._set_width` \u00b7 Table() or Table([]) with no data and no headers, e.g. Table(headers=[]) -> extend returns early, but Table.from_data([]) / _set_width(reset=True) with empty _data: max() of an empty list raises ValueError: max() arg is an empty sequence\n- `Table.to_text` \u00b7 Table with zero columns/rows, to_text() (empty table): max(cur_widths) on an empty list raises ValueError when no data rows and with_headers=False\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `boltons/tableutils.py:573` \u00b7 Headers are no longer padded to self._width, so headers[idx] raises IndexError when headers are shorter than the width. With empty headers the same IndexError o\n- `boltons/tableutils.py:293` \u00b7 max() on an empty list raises ValueError because the default=0 was removed.\n\n**Not verified by any test:** `Table._set_width`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "boltons/tableutils.py",
+     "line": 573,
+     "trigger": "Table with headers=['a','b'] where a header is not a string (e.g. an int 1) or padded None, then to_text()",
+     "consequence": "The header row is built from raw headers, not the to_text-converted ones, so h.center(...) raises AttributeError for non-string headers. maxlen truncation is also not applied to the header row, so the header can exceed the computed width.",
+     "expect": "Convert headers with to_text(h, maxlen=maxlen) before centering.",
+     "symbols": [
+      "Table.to_text",
+      "to_text",
+      "headers",
+      "maxlen"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "named None",
+     "proof": {
+      "test": {
+       "path": "tests/test_tableutils_header_repro.py",
+       "content": "from boltons.tableutils import Table\n\n\ndef test_to_text_non_string_headers():\n    t = Table([[1, 'b'], [3, 4]])\n    lines = t.to_text().splitlines()\n    header_cells = [c.strip() for c in lines[0].split(' | ')]\n    assert header_cells[0] == '1'\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n_______________________ test_to_text_non_string_headers ________________________\n\n    def test_to_text_non_string_headers():\n        t = Table([[1, 'b'], [3, 4]])\n>       lines = t.to_text().splitlines()\n\ntests/test_tableutils_header_repro.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nboltons/tableutils.py:577: in to_text\n    lines.append(' | '.join([h.center(widths[i])\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n.0 = <enumerate object at 0x106817040>\n\n>   lines.append(' | '.join([h.center(widths[i])\n                             for i, h in enumerate(headers)]))\nE   AttributeError: 'int' object has no attribute 'center'\n\nboltons/tableutils.py:577: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_tableutils_header_repro.py::test_to_text_non_string_headers\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.001,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "Table.to_text"
+    }
+   ],
+   "edges": [
+    {
+     "file": "boltons/tableutils.py",
+     "line": 293,
+     "trigger": "Table() or Table([]) with no data and no headers, e.g. Table(headers=[]) -> extend returns early, but Table.from_data([]) / _set_width(reset=True) with empty _data",
+     "consequence": "max() of an empty list raises ValueError: max() arg is an empty sequence",
+     "expect": "width 0 for an empty table (default=0)",
+     "symbols": [
+      "Table._set_width",
+      "max"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_tableutils_set_width_empty.py",
+       "content": "from boltons.tableutils import Table\n\n\ndef test_set_width_empty_table():\n    table = Table()\n    table._set_width(reset=True)\n    assert table._width == 0\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n__________________________ test_set_width_empty_table __________________________\n\n    def test_set_width_empty_table():\n        table = Table()\n>       table._set_width(reset=True)\n\ntests/test_tableutils_set_width_empty.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = Table([]), reset = True\n\n    def _set_width(self, reset=False):\n        if reset:\n            self._width = 0\n        if self._width:\n            return\n        if self.headers:\n            self._width = len(self.headers)\n            return\n>       self._width = max([len(d) for d in self._data])\nE       ValueError: max() arg is an empty sequence\n\nboltons/tableutils.py:293: ValueError\n=========================== short test summary info ============================\nFAILED tests/test_tableutils_set_width_empty.py::test_set_width_empty_table\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.0006,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "Table._set_width"
+    },
+    {
+     "file": "boltons/tableutils.py",
+     "line": 578,
+     "trigger": "Table with zero columns/rows, to_text() (empty table)",
+     "consequence": "max(cur_widths) on an empty list raises ValueError when no data rows and with_headers=False",
+     "expect": "width 0 via default=0",
+     "symbols": [
+      "Table.to_text",
+      "widths"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_tableutils_to_text_no_rows_no_headers.py",
+       "content": "from boltons.tableutils import Table\n\n\ndef test_to_text_no_rows_without_headers():\n    t = Table([['a', 'b']])\n    assert t.to_text(with_headers=False) == ''\n"
+      },
+      "output": "______\n\n    def test_to_text_no_rows_without_headers():\n        t = Table([['a', 'b']])\n>       assert t.to_text(with_headers=False) == ''\n\ntests/test_tableutils_to_text_no_rows_no_headers.py:6: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = Table(headers=['a', 'b'], data=[]), with_headers = False, maxlen = None\n\n    def to_text(self, with_headers=True, maxlen=None):\n        \"\"\"Get the Table's textual representation. Only works well\n        for Tables with non-recursive data.\n    \n        Args:\n            with_headers (bool): Whether to include a header row at the top.\n            maxlen (int): Max length of data in each cell.\n        \"\"\"\n        lines = []\n        widths = []\n        headers = list(self.headers)\n        text_data = [[to_text(cell, maxlen=maxlen) for cell in row]\n                     for row in self._data]\n        for idx in range(self._width):\n            cur_widths = [len(row[idx]) for row in text_data]\n            if with_headers:\n                cur_widths.append(len(to_text(headers[idx], maxlen=maxlen)))\n>           widths.append(max(cur_widths))\nE           ValueError: max() arg is an empty sequence\n\nboltons/tableutils.py:575: ValueError\n=========================== short test summary info ============================\nFAILED tests/test_tableutils_to_text_no_rows_no_headers.py::test_to_text_no_rows_without_headers\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.001,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "Table.to_text"
+    }
+   ],
+   "unproven": [
+    {
+     "file": "boltons/tableutils.py",
+     "line": 573,
+     "trigger": "Table with headers shorter than width, or with no headers, to_text() with default with_headers=True, e.g. Table([[1,2],[3,4]], headers=[]) or headers=['a'] with 2 columns",
+     "consequence": "headers[idx] raises IndexError because headers are no longer padded; with no headers, the header row is built from an empty list and widths mismatch, producing a blank header line and separator. Also a None header cell would have .center called on a non-string, and headers are not converted via to_text (non-string headers crash on .center)",
+     "expect": "pad headers to width, skip header row when there are no headers, convert headers to text",
+     "symbols": [
+      "Table.to_text",
+      "headers",
+      "with_headers",
+      "_width"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0008
+     },
+     "function": "Table.to_text"
+    },
+    {
+     "file": "boltons/tableutils.py",
+     "line": 573,
+     "trigger": "Table([[1,2],[3,4]], headers=['a']).to_text() or a table with data but empty headers (e.g. Table(data, headers=[]).to_text())",
+     "consequence": "Headers are no longer padded to self._width, so headers[idx] raises IndexError when headers are shorter than the width. With empty headers the same IndexError occurs on the default with_headers=True.",
+     "expect": "Pad headers with None up to width, and skip the header row when there are no headers, as before.",
+     "symbols": [
+      "Table.to_text",
+      "headers",
+      "with_headers",
+      "_width"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0012
+     },
+     "function": "Table.to_text"
+    },
+    {
+     "file": "boltons/tableutils.py",
+     "line": 293,
+     "trigger": "Table() or Table([]) with no headers and no data, then _set_width via extend/from_data with empty rows",
+     "consequence": "max() on an empty list raises ValueError because the default=0 was removed.",
+     "expect": "Width 0 for an empty table.",
+     "symbols": [
+      "Table._set_width",
+      "max"
+     ],
+     "reached_from": "boltons/tableutils.py:276",
+     "pass": 2,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not tried"
+     },
+     "function": "Table._set_width"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0404
+  },
+  "diffs": [],
+  "seconds": 36.4,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: boltons/tableutils.py:573 regression ()\nwitness: boltons/tableutils.py:293 regression ()\nwitness: boltons/tableutils.py:573 not proven (no test written)\nwitness: boltons/tableutils.py:578 regression ()\nwitness: boltons/tableutils.py:573 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/tableutils.py::Table._set_width::f2b33bb7",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Table._set_width`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.029
+  },
+  "diffs": [],
+  "seconds": 10.2,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\n"
+ }
+}

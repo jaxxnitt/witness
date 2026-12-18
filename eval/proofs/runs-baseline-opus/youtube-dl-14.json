@@ -1,0 +1,26 @@
+{
+ "case": "youtube-dl-14",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_description",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/extractor/youtube.py",
+    "line": 2328,
+    "issue": "Removing `_extract_chapters_from_json` drops chapter extraction from the `RELATED_PLAYER_ARGS` `watch_next_response` data, so videos whose chapters exist only in the player JSON (not as seekTo links in the description) now return no chapters.",
+    "function": "YoutubeIE._real_extract"
+   }
+  ],
+  "cost": 0.0462
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0447
+ }
+}

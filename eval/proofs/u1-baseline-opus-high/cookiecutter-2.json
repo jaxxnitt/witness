@@ -1,0 +1,23 @@
+{
+ "case": "cookiecutter-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "cookiecutter/hooks.py::find_hook",
+  "cookiecutter/hooks.py::run_hook"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "cookiecutter/hooks.py",
+    "line": 57,
+    "issue": "find_hook now returns only the first matching script (in arbitrary os.listdir order), so when a template has several hook scripts for the same hook (e.g. pre_gen_project.py and pre_gen_project.sh), only one runs and the others are silently skipped; previously all of them ran.",
+    "function": "find_hook"
+   }
+  ],
+  "cost": 0.0347
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0303
+ }
+}

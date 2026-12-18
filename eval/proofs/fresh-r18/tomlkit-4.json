@@ -1,0 +1,173 @@
+{
+ "case": "tomlkit-4",
+ "fixed": "d41d237103c368c28a760bf57ed5b3d5e6b0c504",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "tomlkit/items.py::AoT.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `AoT.__setitem__` (Witness ran both versions, no AI): for `AoT.__setitem__: slice`, the old code returns `{'dump': '[[a]]\\nx = 5\\n[[a]]\\nx = 6\\n[[a]]\\nx = 2\\n', 'len': 3, 'list': list[{'x': 5}, {'x': 6}, {'x': 2}], 'body_len': 3}` and this change returns `{'dump': '[[a]]\\nx = 5[[a]]\\nx = 6[[a]]\\nx = 2\\n', 'len': 3, 'list': list[{'x': 5}, {'x': 6}, {'x': 2}], 'body_len': 3}`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/items.py::AoT.__setitem__::diff::2006842c",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "**`AoT.__setitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/items.py::AoT.__setitem__::a0a31d9f",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `AoT.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0871,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "AoT.__setitem__: slice",
+    "before": [
+     "returns",
+     "{'dump': '[[a]]\\nx = 5\\n[[a]]\\nx = 6\\n[[a]]\\nx = 2\\n', 'len': 3, 'list': list[{'x': 5}, {'x': 6}, {'x': 2}], 'body_len': 3}"
+    ],
+    "after": [
+     "returns",
+     "{'dump': '[[a]]\\nx = 5[[a]]\\nx = 6[[a]]\\nx = 2\\n', 'len': 3, 'list': list[{'x': 5}, {'x': 6}, {'x': 2}], 'body_len': 3}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit.items import AoT, Table\n\n\ndef make():\n    doc = tomlkit.parse(\"[[a]]\\nx = 1\\n\\n[[a]]\\nx = 2\\n\")\n    return doc\n\n\ndef state(doc):\n    aot = doc[\"a\"]\n    return {\n        \"dump\": tomlkit.dumps(doc),\n        \"len\": len(aot),\n        \"list\": [dict(t) for t in aot],\n        \"body_len\": len(aot.body),\n    }\n\n\ndef c_set_idx0():\n    d = make()\n    d[\"a\"][0] = {\"x\": 10}\n    return state(d)\n\n\ndef c_set_idx1():\n    d = make()\n    d[\"a\"][1] = {\"y\": \"z\"}\n    return state(d)\n\n\ndef c_set_neg():\n    d = make()\n    d[\"a\"][-1] = {\"x\": 99}\n    return state(d)\n\n\ndef c_set_table():\n    d = make()\n    t = tomlkit.table()\n    t.add(\"k\", \"v\")\n    d[\"a\"][0] = t\n    return state(d)\n\n\ndef c_set_empty():\n    d = make()\n    d[\"a\"][0] = {}\n    return state(d)\n\n\ndef c_out_of_range():\n    d = make()\n    try:\n        d[\"a\"][5] = {\"x\": 1}\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_slice():\n    d = make()\n    try:\n        d[\"a\"][0:1] = [{\"x\": 5}, {\"x\": 6}]\n        return state(d)\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_slice_full():\n    d = make()\n    try:\n        d[\"a\"][:] = [{\"x\": 7}]\n        return state(d)\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_get_after_set():\n    d = make()\n    d[\"a\"][0] = {\"x\": 3, \"n\": [1, 2]}\n    return [d[\"a\"][0][\"x\"], tomlkit.dumps(d), type(d[\"a\"][0]).__name__]\n\n\ndef c_aot_standalone():\n    aot = tomlkit.aot()\n    t = tomlkit.table()\n    t.add(\"q\", 1)\n    aot.append(t)\n    aot[0] = {\"q\": 2}\n    return [len(aot), [dict(x) for x in aot], tomlkit.dumps({\"a\": aot})]\n\n\ndef c_set_bad_type():\n    d = make()\n    try:\n        d[\"a\"][0] = object()\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_iter_after():\n    d = make()\n    d[\"a\"][1] = {\"x\": 20}\n    return [t[\"x\"] for t in d[\"a\"]], d[\"a\"].unwrap()\n\n\nCASES = [\n    (\"set_idx0\", c_set_idx0),\n    (\"set_idx1\", c_set_idx1),\n    (\"set_neg\", c_set_neg),\n    (\"set_table\", c_set_table),\n    (\"set_empty\", c_set_empty),\n    (\"out_of_range\", c_out_of_range),\n    (\"slice\", c_slice),\n    (\"slice_full\", c_slice_full),\n    (\"get_after_set\", c_get_after_set),\n    (\"aot_standalone\", c_aot_standalone),\n    (\"bad_type\", c_set_bad_type),\n    (\"iter_after\", c_iter_after),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "AoT.__setitem__: slice",
+      [
+       "returns",
+       "{'dump': '[[a]]\\nx = 5\\n[[a]]\\nx = 6\\n[[a]]\\nx = 2\\n', 'len': 3, 'list': list[{'x': 5}, {'x': 6}, {'x': 2}], 'body_len': 3}"
+      ],
+      [
+       "returns",
+       "{'dump': '[[a]]\\nx = 5[[a]]\\nx = 6[[a]]\\nx = 2\\n', 'len': 3, 'list': list[{'x': 5}, {'x': 6}, {'x': 2}], 'body_len': 3}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "AoT.__setitem__: slice_full",
+      [
+       "returns",
+       "{'dump': '[[a]]\\nx = 7\\n', 'len': 1, 'list': list[{'x': 7}], 'body_len': 1}"
+      ],
+      [
+       "returns",
+       "{'dump': '[[a]]\\nx = 7', 'len': 1, 'list': list[{'x': 7}], 'body_len': 1}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Slice-assigning into a parsed AoT (`d['a'][0:1] = [{'x':5},{'x':6}]`) dumps as '[[a]]\\nx = 5[[a]]\\nx = 6...' in the new version, which is invalid TOML because there is no newline before the next table header, while the old version produced valid output; the new code passes the whole list to a single",
+     "checked": true
+    },
+    "function": "AoT.__setitem__",
+    "path": "tomlkit/items.py",
+    "line": 2441
+   }
+  ],
+  "seconds": 93.5,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 568 passed, 1 skipped in 56.91s)\nwitness: explore: AoT.__setitem__: 12 inputs, 2 differ\nwitness: lead on AoT.__setitem__: Slice assignment now calls item() on the whole iterable, which yields a single Array instead of a list of per-element Tables, so `aot[a:b] = [...]` breaks or corrupts _body.\nwitness: lead on AoT.__setitem__: Removing `list.__setitem__(self, key, value)` desyncs the underlying list storage from `_body`, so iteration, equality and other list-based operations return stale values after assignment.\nwitness: lead on AoT.__setitem__: Slice assignment is no longer handled: `item(value)` turns the whole list into a single Array, so `aot[0:2] = [{...}, {...}]` stores a non-Table Array in `_body` (or raises) instead of converting each\nwitness: lead on AoT.__setitem__: The `list.__setitem__(self, key, value)` call was removed, so the underlying list storage no longer matches `_body` after assignment, and list-based operations (iteration, equality, unwrap, copy) retu\nwitness: judged AoT.__setitem__: bug (Slice-assigning into a parsed AoT (`d['a'][0:1] = [{'x':5},{'x':6}]`) dumps as '[[a]]\\nx = 5[[a]]\\nx = 6...' in the new version, which is invalid TOML because there is no newline before the next table header, while the old version produced valid output; the new code passes the whole list to a single)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "**`AoT.__setitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/items.py::AoT.__setitem__::a0a31d9f",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `AoT.__setitem__: slice_set`: Old output rendered slice-assigned tables without trailing newlines (e.g. 'x = 10[[a]]'), producing invalid TOML. The new code converts each element with item()\n\n**Not verified by any test:** `AoT.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.1331,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "AoT.__setitem__: slice_set",
+    "before": [
+     "returns",
+     "tuple['[[a]]\\nx = 10[[a]]\\nx = 11[[a]]\\nx = 3\\n', 3, list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[[a]]\\nx = 10\\n[[a]]\\nx = 11\\n[[a]]\\nx = 3\\n', 3, list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "import tomlkit\nfrom tomlkit import dumps\n\n\ndef make():\n    doc = tomlkit.parse('[[a]]\\nx = 1\\n\\n[[a]]\\nx = 2\\n\\n[[a]]\\nx = 3\\n')\n    return doc\n\n\ndef state(doc):\n    aot = doc[\"a\"]\n    return (dumps(doc), len(aot), [dict(t) for t in aot], [dict(t) for t in list(aot)], aot.unwrap() if hasattr(aot, \"unwrap\") else None)\n\n\ndef c_int_set():\n    d = make()\n    d[\"a\"][1] = {\"x\": 20}\n    return state(d)\n\n\ndef c_int_neg():\n    d = make()\n    d[\"a\"][-1] = {\"x\": 30, \"y\": \"z\"}\n    return state(d)\n\n\ndef c_first():\n    d = make()\n    d[\"a\"][0] = {}\n    return state(d)\n\n\ndef c_slice_set():\n    d = make()\n    d[\"a\"][0:2] = [{\"x\": 10}, {\"x\": 11}]\n    return state(d)\n\n\ndef c_slice_shorter():\n    d = make()\n    d[\"a\"][0:2] = [{\"x\": 99}]\n    return state(d)\n\n\ndef c_slice_longer():\n    d = make()\n    d[\"a\"][1:2] = [{\"x\": 5}, {\"x\": 6}, {\"x\": 7}]\n    return state(d)\n\n\ndef c_slice_empty():\n    d = make()\n    d[\"a\"][0:1] = []\n    return state(d)\n\n\ndef c_slice_step():\n    d = make()\n    d[\"a\"][::2] = [{\"x\": 7}, {\"x\": 8}]\n    return state(d)\n\n\ndef c_iter_after():\n    d = make()\n    d[\"a\"][2] = {\"x\": \"new\"}\n    return [t[\"x\"] for t in d[\"a\"]], d[\"a\"][2][\"x\"]\n\n\ndef c_index_error():\n    d = make()\n    try:\n        d[\"a\"][5] = {\"x\": 1}\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_slice_step_mismatch():\n    d = make()\n    try:\n        d[\"a\"][::2] = [{\"x\": 1}]\n    except Exception as e:\n        return type(e).__name__\n\n\ndef c_then_append():\n    d = make()\n    d[\"a\"][0] = {\"x\": 0}\n    d[\"a\"].append({\"x\": 4})\n    return state(d)\n\n\ndef c_slice_generator():\n    d = make()\n    d[\"a\"][0:1] = ({\"x\": i} for i in range(2))\n    return state(d)\n\n\nCASES = [\n    (\"int_set\", c_int_set),\n    (\"int_neg\", c_int_neg),\n    (\"first_empty\", c_first),\n    (\"slice_set\", c_slice_set),\n    (\"slice_shorter\", c_slice_shorter),\n    (\"slice_longer\", c_slice_longer),\n    (\"slice_empty\", c_slice_empty),\n    (\"slice_step\", c_slice_step),\n    (\"iter_after\", c_iter_after),\n    (\"index_error\", c_index_error),\n    (\"slice_step_mismatch\", c_slice_step_mismatch),\n    (\"then_append\", c_then_append),\n    (\"slice_generator\", c_slice_generator),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "AoT.__setitem__: slice_set",
+      [
+       "returns",
+       "tuple['[[a]]\\nx = 10[[a]]\\nx = 11[[a]]\\nx = 3\\n', 3, list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}]]"
+      ],
+      [
+       "returns",
+       "tuple['[[a]]\\nx = 10\\n[[a]]\\nx = 11\\n[[a]]\\nx = 3\\n', 3, list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}], list[{'x': 10}, {'x': 11}, {'x': 3}]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "AoT.__setitem__: slice_shorter",
+      [
+       "returns",
+       "tuple['[[a]]\\nx = 99[[a]]\\nx = 3\\n', 2, list[{'x': 99}, {'x': 3}], list[{'x': 99}, {'x': 3}], list[{'x': 99}, {'x': 3}]]"
+      ],
+      [
+       "returns",
+       "tuple['[[a]]\\nx = 99\\n[[a]]\\nx = 3\\n', 2, list[{'x': 99}, {'x': 3}], list[{'x': 99}, {'x': 3}], list[{'x': 99}, {'x': 3}]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "AoT.__setitem__: slice_longer",
+      [
+       "returns",
+       "tuple['[[a]]\\nx = 1\\n\\n[[a]]\\nx = 5[[a]]\\nx = 6[[a]]\\nx = 7[[a]]\\nx = 3\\n', 5, list[{'x': 1}, {'x': 5}, {'x': 6}, {'x': 7}, {'x': 3}], list[{'x': 1}, {'x': 5}, {'x': 6}, {'x': 7}, {'x': 3}], list[{'x': 1}, {'x': 5}, {'x': 6}, {'x': 7}, {'x': 3}]]"
+      ],
+      [
+       "returns",
+       "tuple['[[a]]\\nx = 1\\n\\n[[a]]\\nx = 5\\n[[a]]\\nx = 6\\n[[a]]\\nx = 7\\n[[a]]\\nx = 3\\n', 5, list[{'x': 1}, {'x': 5}, {'x': 6}, {'x': 7}, {'x': 3}], list[{'x': 1}, {'x': 5}, {'x': 6}, {'x': 7}, {'x': 3}], list[{'x': 1}, {'x': 5}, {'x': 6}, {'x': 7}, {'x': 3}]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Old output rendered slice-assigned tables without trailing newlines (e.g. 'x = 10[[a]]'), producing invalid TOML. The new code converts each element with item() individually, so the rendered output is the valid '[[a]]\\nx = 10\\n[[a]]...'; it also keeps the list view in sync via list.__setitem__."
+    },
+    "function": "AoT.__setitem__",
+    "path": "tomlkit/items.py",
+    "line": 2441
+   }
+  ],
+  "seconds": 99.0,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 568 passed, 1 skipped in 53.89s)\nwitness: explore: AoT.__setitem__: 13 inputs, 5 differ\nwitness: prosecuted AoT.__setitem__: intended, probe differs (After slice assignment the old version dumps '[[a]]\\nx = 10[[a]]...', which tomlkit itself fails to re-parse (InvalidNumberError at line 2 col 9), while the new version dumps valid TOML that round-tri)\nwitness: judged AoT.__setitem__: intended (Old output rendered slice-assigned tables without trailing newlines (e.g. 'x = 10[[a]]'), producing invalid TOML. The new code converts each element with item() individually, so the rendered output is the valid '[[a]]\\nx = 10\\n[[a]]...'; it also keeps the list view in sync via list.__setitem__.)\n"
+ }
+}

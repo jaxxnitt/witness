@@ -1,0 +1,113 @@
+{
+ "case": "PySnooper-3",
+ "fixed": "15555ed760000b049aff8fecc79d29339c1224c3",
+ "truth": [
+  "pysnooper/pysnooper.py::get_write_function"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pysnooper/pysnooper.py",
+    "line": 26,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_write_function` (Witness ran both versions, no AI): for `get_write_function: missing_dir`, the old code returns `'call: RuntimeError'` and this change returns `'call: NameError'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 8 inputs taken from the code; this is the first that differs.",
+    "key": "pysnooper/pysnooper.py::get_write_function::diff::dfbf891f",
+    "risk": 8000
+   },
+   {
+    "path": "pysnooper/pysnooper.py",
+    "line": 26,
+    "side": "RIGHT",
+    "body": "**`get_write_function`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/pysnooper.py::get_write_function::4836b369",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_write_function`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_write_function: missing_dir",
+    "before": [
+     "returns",
+     "'call: RuntimeError'"
+    ],
+    "after": [
+     "returns",
+     "'call: NameError'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 8,
+    "by": "explore",
+    "code": "import sys, types, io, functools\n\nclass _D(object):\n    def __call__(self, *a, **k):\n        return None\n    def __getattr__(self, n):\n        return _D()\n\ndef _add_metaclass(meta):\n    def deco(cls):\n        d = dict(cls.__dict__)\n        d.pop('__dict__', None)\n        d.pop('__weakref__', None)\n        return meta(cls.__name__, cls.__bases__, d)\n    return deco\n\ndef _with_metaclass(meta, *bases):\n    return meta('_tmp', bases or (object,), {})\n\ndef _make_six():\n    m = types.ModuleType('six')\n    m.PY2 = False\n    m.PY3 = True\n    m.text_type = str\n    m.string_types = (str,)\n    m.binary_type = bytes\n    m.integer_types = (int,)\n    m.add_metaclass = _add_metaclass\n    m.with_metaclass = _with_metaclass\n    m.iteritems = lambda d, **k: iter(d.items())\n    m.itervalues = lambda d, **k: iter(d.values())\n    m.iterkeys = lambda d, **k: iter(d.keys())\n    m.moves = _D()\n    m.__getattr__ = lambda n: _D()\n    return m\n\ndef _make_decorator():\n    d = types.ModuleType('decorator')\n    def decorator(caller, func=None):\n        if func is None:\n            return lambda f: decorator(caller, f)\n        @functools.wraps(func)\n        def wrapper(*a, **k):\n            return caller(func, *a, **k)\n        return wrapper\n    d.decorator = decorator\n    return d\n\ndef _generic(name):\n    m = types.ModuleType(name)\n    m.install_aliases = lambda *a, **k: None\n    m.__getattr__ = lambda n: _D()\n    m.__path__ = []\n    return m\n\ndef _setup():\n    for _ in range(25):\n        try:\n            import pysnooper\n            return pysnooper\n        except ModuleNotFoundError as e:\n            name = e.name\n            if not name or name.startswith('pysnooper'):\n                raise\n            for k in list(sys.modules):\n                if k.startswith('pysnooper'):\n                    del sys.modules[k]\n            if name == 'six':\n                sys.modules[name] = _make_six()\n            elif name == 'decorator':\n                sys.modules[name] = _make_decorator()\n            else:\n                sys.modules[name] = _generic(name)\n                parts = name.split('.')\n                for i in range(1, len(parts)):\n                    p = '.'.join(parts[:i])\n                    if p not in sys.modules:\n                        sys.modules[p] = _generic(p)\n                    setattr(sys.modules[p], parts[i], sys.modules['.'.join(parts[:i + 1])])\n    import pysnooper\n    return pysnooper\n\ndef _call_path(path, s='hello'):\n    try:\n        _setup()\n        from pysnooper.pysnooper import get_write_function\n        w = get_write_function(path)\n    except Exception as e:\n        return 'construct: ' + type(e).__name__\n    try:\n        w(s)\n        return 'ok'\n    except Exception as e:\n        return 'call: ' + type(e).__name__\n\ndef case_missing_dir():\n    return _call_path('/nonexistent_dir_xyz_123/out.log')\n\ndef case_missing_dir_empty_str():\n    return _call_path('/nonexistent_dir_xyz_123/a.txt', '')\n\ndef case_missing_dir_unicode():\n    return _call_path('/nonexistent_dir_\\u00e9\\u4e2d/\\u00fc.log', '\\u00e9')\n\ndef case_pathlike_missing():\n    import pathlib\n    return _call_path(pathlib.Path('/nonexistent_dir_xyz_456/x.log'))\n\ndef case_empty_path():\n    return _call_path('')\n\ndef case_dir_path():\n    return _call_path('/')\n\ndef case_stringio():\n    try:\n        _setup()\n        from pysnooper.pysnooper import get_write_function\n        s = io.StringIO()\n        get_write_function(s)('abc')\n        return s.getvalue()\n    except Exception as e:\n        return type(e).__name__\n\ndef case_snoop_missing_path():\n    try:\n        pysnooper = _setup()\n        @pysnooper.snoop('/nonexistent_dir_xyz_789/log.txt')\n        def f(x):\n            y = x + 1\n            return y\n        return ('ok', f(1))\n    except Exception as e:\n        return type(e).__name__\n\nCASES = [\n    ('missing_dir', case_missing_dir),\n    ('missing_dir_empty_str', case_missing_dir_empty_str),\n    ('missing_dir_unicode', case_missing_dir_unicode),\n    ('pathlike_missing', case_pa",
+    "differing": 7,
+    "examples": [
+     [
+      "get_write_function: missing_dir",
+      [
+       "returns",
+       "'call: RuntimeError'"
+      ],
+      [
+       "returns",
+       "'call: NameError'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_write_function: missing_dir_empty_str",
+      [
+       "returns",
+       "'call: RuntimeError'"
+      ],
+      [
+       "returns",
+       "'call: NameError'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_write_function: missing_dir_unicode",
+      [
+       "returns",
+       "'call: RuntimeError'"
+      ],
+      [
+       "returns",
+       "'call: NameError'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new write() for str/PathLike outputs opens `output_path`, which is never defined in get_write_function or its closure. The old code opened `output`. As a result, every file-path write now raises NameError instead of appending to the file, as the missing_dir cases show: RuntimeError on the old ve",
+     "checked": true
+    },
+    "function": "get_write_function"
+   }
+  ],
+  "seconds": 85.9,
+  "log": "witness: get_write_function: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_write_function: probe\nwitness: explore: get_write_function: 9 inputs, 0 differ\nwitness: explore: get_write_function: probe\nwitness: explore: get_write_function: probe\nwitness: explore: get_write_function: 8 inputs, 7 differ\nwitness: judged get_write_function: bug (The new write() for str/PathLike outputs opens `output_path`, which is never defined in get_write_function or its closure. The old code opened `output`. As a result, every file-path write now raises NameError instead of appending to the file, as the missing_dir cases show: RuntimeError on the old ve)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pysnooper/pysnooper.py",
+    "line": 26,
+    "side": "RIGHT",
+    "body": "**`get_write_function`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/pysnooper.py::get_write_function::4836b369",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_write_function`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 58.2,
+  "log": "witness: get_write_function: does I/O, not run\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_write_function: probe\nwitness: explore: get_write_function: 10 inputs, 0 differ\nwitness: explore: get_write_function: probe\nwitness: explore: get_write_function: 9 inputs, 0 differ\n"
+ }
+}

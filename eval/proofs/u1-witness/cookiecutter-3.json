@@ -1,0 +1,150 @@
+{
+ "case": "cookiecutter-3",
+ "fixed": "7129d474206761a6156925db78eee4b62a0e3944",
+ "truth": [
+  "cookiecutter/prompt.py::read_user_choice"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `read_user_choice: default_enter`: The project's own tests/test_read_user_choice.py asserts `click.prompt` is called with exactly `(EXPECTED_PROMPT, type=click.Choice(OPTIONS), default='1')` and ",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "read_user_choice: default_enter",
+    "before": [
+     "returns",
+     "tuple[\"'a'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: \\n']"
+    ],
+    "after": [
+     "returns",
+     "tuple[\"'a'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: \\n']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import sys, types\n\nclass _Stub(types.ModuleType):\n    def __getattr__(self, name):\n        if name.startswith('__'):\n            raise AttributeError(name)\n        return str\n\ndef _install():\n    for n in ['past', 'past.builtins', 'future', 'future.utils',\n              'future.builtins', 'future.standard_library', 'future.moves']:\n        if n not in sys.modules:\n            try:\n                __import__(n)\n            except Exception:\n                sys.modules[n] = _Stub(n)\n    sys.modules['past'].builtins = sys.modules['past.builtins']\n    sys.modules['future'].utils = sys.modules['future.utils']\n\n_install()\n\ndef _run(var, options, inp):\n    import click\n    from click.testing import CliRunner\n    from cookiecutter import prompt as P\n    r = CliRunner()\n    try:\n        with r.isolation(input=inp) as outs:\n            o = outs[0] if isinstance(outs, tuple) else outs\n            try:\n                v = P.read_user_choice(var, options)\n            except BaseException as e:\n                v = 'EXC:' + type(e).__name__\n            out = o.getvalue()\n        if isinstance(out, bytes):\n            out = out.decode('utf-8', 'replace')\n        return (repr(v), out)\n    except Exception as e:\n        return 'ERR:' + repr(e)\n\ndef _kwargs(options):\n    import click\n    from cookiecutter import prompt as P\n    orig = click.prompt\n    calls = []\n    def fake(*a, **k):\n        calls.append(sorted(k.keys()))\n        return '1'\n    click.prompt = fake\n    try:\n        try:\n            v = P.read_user_choice('x', options)\n        except BaseException as e:\n            v = 'EXC:' + type(e).__name__\n    finally:\n        click.prompt = orig\n    return (repr(v), calls)\n\nCASES = [\n    ('default_enter', lambda: _run('pick', ['a', 'b'], '\\n')),\n    ('choose_2', lambda: _run('pick', ['a', 'b'], '2\\n')),\n    ('invalid_then_valid', lambda: _run('pick', ['a', 'b'], '9\\n2\\n')),\n    ('single_option', lambda: _run('only', ['solo'], '\\n')),\n    ('many_options', lambda: _run('n', [str(i) for i in range(12)], '11\\n')),\n    ('unicode', lambda: _run('\u540d\u524d', ['\u00e4', '\u00df', '\u20ac'], '3\\n')),\n    ('duplicates', lambda: _run('d', ['x', 'x'], '2\\n')),\n    ('empty_list', lambda: _run('e', [], '\\n')),\n    ('not_list', lambda: _run('e', ('a',), '\\n')),\n    ('kwargs_passed', lambda: _kwargs(['a', 'b'])),\n    ('prompt_choice_for_config', lambda: (lambda P: _run_cfg(P))(None)),\n]\n\ndef _run_cfg(_):\n    from click.testing import CliRunner\n    from cookiecutter import prompt as P\n    from cookiecutter.environment import StrictEnvironment\n    env = StrictEnvironment(context={})\n    r = CliRunner()\n    try:\n        with r.isolation(input='2\\n') as outs:\n            o = outs[0] if isinstance(outs, tuple) else outs\n            v = P.prompt_choice_for_config({'cookiecutter': {}}, env, 'k', ['p', 'q'], False)\n            out = o.getvalue()\n        if isinstance(out, bytes):\n            out = out.decode('utf-8', 'replace')\n        return (repr(v), out)\n    except Exception as e:\n        return 'ERR:' + repr(e)\n",
+    "differing": 9,
+    "examples": [
+     [
+      "read_user_choice: default_enter",
+      [
+       "returns",
+       "tuple[\"'a'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: \\n']"
+      ],
+      [
+       "returns",
+       "tuple[\"'a'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: \\n']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "read_user_choice: choose_2",
+      [
+       "returns",
+       "tuple[\"'b'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: 2\\n']"
+      ],
+      [
+       "returns",
+       "tuple[\"'b'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: 2\\n']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "read_user_choice: invalid_then_valid",
+      [
+       "returns",
+       "tuple[\"'b'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: 9\\nError: invalid choice: 9. (choose from 1, 2)\\nSelect pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: 2\\n']"
+      ],
+      [
+       "returns",
+       "tuple[\"'b'\", 'Select pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: 9\\nError: invalid choice: 9. (choose from 1, 2)\\nSelect pick:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: 2\\n']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The project's own tests/test_read_user_choice.py asserts `click.prompt` is called with exactly `(EXPECTED_PROMPT, type=click.Choice(OPTIONS), default='1')` and no `show_choices`, so the new call matches the test and the old one fails it; the extra '(1, 2)' is click's default rendering and the return",
+     "refuted": "Removing `show_choices=False` makes click append its own \"(1, 2)\" to a prompt that already reads \"Choose from 1, 2\", so the choices are now shown twice (\"Choose from 1, 2 (1, 2) [1]:\"); the return values are unchanged, so this is only a cosmetic duplication with no fix to justify it."
+    },
+    "function": "read_user_choice"
+   }
+  ],
+  "seconds": 60.2,
+  "log": "witness: read_user_choice: could not run (ModuleNotFoundError: No module named 'past')\nwitness: replay: the tests never called the changed functions\nwitness: explore: read_user_choice: probe\nwitness: explore: read_user_choice: 11 inputs, 9 differ\nwitness: judged read_user_choice: intended (The project's own tests/test_read_user_choice.py asserts `click.prompt` is called with exactly `(EXPECTED_PROMPT, type=click.Choice(OPTIONS), default='1')` and no `show_choices`, so the new call matches the test and the old one fails it; the extra '(1, 2)' is click's default rendering and the return)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `read_user_choice: default_enter`: The prompt already contains 'Choose from 1, 2', so the old output 'Choose from 1, 2 (1, 2) [1]' showed the choices twice; adding show_choices=False removes only",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "read_user_choice: default_enter",
+    "before": [
+     "returns",
+     "{'ret': 'a', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: \\n'}"
+    ],
+    "after": [
+     "returns",
+     "{'ret': 'a', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: \\n'}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import sys, types, importlib.abc, importlib.machinery\n\nclass _StubLoader(importlib.abc.Loader):\n    def create_module(self, spec):\n        m = types.ModuleType(spec.name)\n        m.__path__ = []\n        m.__getattr__ = lambda name: str\n        return m\n    def exec_module(self, module):\n        pass\n\nclass _StubFinder(importlib.abc.MetaPathFinder):\n    def find_spec(self, fullname, path, target=None):\n        root = fullname.split('.')[0]\n        if root in ('past', 'future'):\n            return importlib.machinery.ModuleSpec(fullname, _StubLoader(), is_package=True)\n        return None\n\nif not any(isinstance(f, _StubFinder) for f in sys.meta_path):\n    sys.meta_path.insert(0, _StubFinder())\n\n\ndef _run(name, opts, inp):\n    from click.testing import CliRunner\n    from cookiecutter.prompt import read_user_choice\n    runner = CliRunner()\n    res = {}\n    with runner.isolation(input=inp) as streams:\n        try:\n            res['ret'] = read_user_choice(name, opts)\n        except BaseException as e:\n            res['exc'] = repr(e)\n        o = streams[0] if isinstance(streams, tuple) else streams\n        try:\n            res['out'] = o.getvalue().decode('utf-8', 'replace')\n        except Exception as e:\n            res['out'] = repr(e)\n    return res\n\n\ndef _cfg(key, raw, inp):\n    from click.testing import CliRunner\n    from cookiecutter.prompt import prompt_choice_for_config\n    from cookiecutter.environment import StrictEnvironment\n    runner = CliRunner()\n    res = {}\n    with runner.isolation(input=inp) as streams:\n        try:\n            env = StrictEnvironment(context={'cookiecutter': {}})\n            res['ret'] = prompt_choice_for_config({'project': 'p'}, env, key, raw, False)\n        except BaseException as e:\n            res['exc'] = repr(e)\n        o = streams[0] if isinstance(streams, tuple) else streams\n        try:\n            res['out'] = o.getvalue().decode('utf-8', 'replace')\n        except Exception as e:\n            res['out'] = repr(e)\n    return res\n\n\nCASES = [\n    ('default_enter', lambda: _run('x', ['a', 'b'], '\\n')),\n    ('pick_two', lambda: _run('x', ['a', 'b'], '2\\n')),\n    ('invalid_then_valid', lambda: _run('x', ['a', 'b'], '9\\n1\\n')),\n    ('single_option', lambda: _run('license', ['MIT'], '\\n')),\n    ('many_options', lambda: _run('n', [str(i) for i in range(12)], '11\\n')),\n    ('duplicates_unicode', lambda: _run('\u00fcn\u00ef', ['\u00e9', '\u00e9', '\u65e5\u672c'], '3\\n')),\n    ('empty_list', lambda: _run('x', [], '\\n')),\n    ('not_list', lambda: _run('x', ('a',), '\\n')),\n    ('via_config', lambda: _cfg('lic', ['MIT', 'BSD'], '2\\n')),\n    ('via_config_default', lambda: _cfg('lic', ['{{cookiecutter.project}}', 'BSD'], '\\n')),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "read_user_choice: default_enter",
+      [
+       "returns",
+       "{'ret': 'a', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: \\n'}"
+      ],
+      [
+       "returns",
+       "{'ret': 'a', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: \\n'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "read_user_choice: pick_two",
+      [
+       "returns",
+       "{'ret': 'b', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: 2\\n'}"
+      ],
+      [
+       "returns",
+       "{'ret': 'b', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: 2\\n'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "read_user_choice: invalid_then_valid",
+      [
+       "returns",
+       "{'ret': 'a', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: 9\\nError: invalid choice: 9. (choose from 1, 2)\\nSelect x:\\n1 - a\\n2 - b\\nChoose from 1, 2 (1, 2) [1]: 1\\n'}"
+      ],
+      [
+       "returns",
+       "{'ret': 'a', 'out': 'Select x:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: 9\\nError: invalid choice: 9. (choose from 1, 2)\\nSelect x:\\n1 - a\\n2 - b\\nChoose from 1, 2 [1]: 1\\n'}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The prompt already contains 'Choose from 1, 2', so the old output 'Choose from 1, 2 (1, 2) [1]' showed the choices twice; adding show_choices=False removes only that duplicate while the return values ('a', 'b') and the error and re-prompt on invalid input stay the same."
+    },
+    "function": "read_user_choice"
+   }
+  ],
+  "seconds": 42.4,
+  "log": "witness: read_user_choice: could not run (ModuleNotFoundError: No module named 'past')\nwitness: replay: the tests never called the changed functions\nwitness: explore: read_user_choice: probe\nwitness: explore: read_user_choice: 10 inputs, 8 differ\nwitness: judged read_user_choice: intended (The prompt already contains 'Choose from 1, 2', so the old output 'Choose from 1, 2 (1, 2) [1]' showed the choices twice; adding show_choices=False removes only that duplicate while the return values ('a', 'b') and the error and re-prompt on invalid input stay the same.)\n"
+ }
+}

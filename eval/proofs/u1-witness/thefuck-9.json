@@ -1,0 +1,168 @@
+{
+ "case": "thefuck-9",
+ "fixed": "feb36ede5c518fdc3b6eddf945b2d8b1e2294d15",
+ "truth": [
+  "thefuck/rules/git_push.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push.py",
+    "line": 27,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_new_command` (Witness ran both versions, no AI): for `get_new_command: u_alone`, the old code returns `'git push --set-upstream origin master'` and this change returns `'ERR IndexError: pop index out of range'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/git_push.py::get_new_command::diff::f99f29b0",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command: u_alone",
+    "before": [
+     "returns",
+     "'git push --set-upstream origin master'"
+    ],
+    "after": [
+     "returns",
+     "'ERR IndexError: pop index out of range'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        from tests.utils import Command\n        from thefuck.rules.git_push import get_new_command\n    finally:\n        builtins.open = real_open\n    return Command, get_new_command\n\nSTDERR = '''fatal: The current branch master has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin master\n\n'''\n\ndef _run(script, stderr=STDERR):\n    Command, gnc = _load()\n    try:\n        return gnc(Command(script, stderr=stderr))\n    except Exception as e:\n        return 'ERR ' + type(e).__name__ + ': ' + str(e)\n\nCASES = [\n    ('plain', lambda: _run('git push')),\n    ('u_alone', lambda: _run('git push -u')),\n    ('set_upstream_alone', lambda: _run('git push --set-upstream')),\n    ('u_origin', lambda: _run('git push -u origin')),\n    ('origin_u_trailing', lambda: _run('git push origin -u')),\n    ('set_upstream_origin', lambda: _run('git push --set-upstream origin')),\n    ('origin_set_upstream_trailing', lambda: _run('git push origin --set-upstream')),\n    ('quiet', lambda: _run('git push --quiet')),\n    ('u_origin_branch', lambda: _run('git push -u origin master')),\n    ('quiet_u_trailing', lambda: _run('git push --quiet -u')),\n    ('both_flags', lambda: _run('git push --set-upstream origin -u')),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "get_new_command: u_alone",
+      [
+       "returns",
+       "'git push --set-upstream origin master'"
+      ],
+      [
+       "returns",
+       "'ERR IndexError: pop index out of range'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: set_upstream_alone",
+      [
+       "returns",
+       "'git push --set-upstream origin master'"
+      ],
+      [
+       "returns",
+       "'ERR IndexError: pop index out of range'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: origin_u_trailing",
+      [
+       "returns",
+       "'git push --set-upstream origin master origin'"
+      ],
+      [
+       "returns",
+       "'ERR IndexError: pop index out of range'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately caught IndexError with the comment 'This happens for `git push -u`', and the tests do not ask for a crash; the new code raises 'IndexError: pop index out of range' for `git push -u` and `git push --set-upstream`, where the old code returned 'git push --set-upstream origin m",
+     "checked": true
+    },
+    "function": "get_new_command"
+   }
+  ],
+  "seconds": 68.2,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 6 differ\nwitness: judged get_new_command: bug (The old code deliberately caught IndexError with the comment 'This happens for `git push -u`', and the tests do not ask for a crash; the new code raises 'IndexError: pop index out of range' for `git push -u` and `git push --set-upstream`, where the old code returned 'git push --set-upstream origin m)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push.py",
+    "line": 27,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n\u2705 Reached by tests: `test_git_push.py`\n\n\ud83d\udd34 New error handler in `get_new_command(command)` ignores IndexError | This completely. Should the caller find out this failed?",
+    "key": "thefuck/rules/git_push.py::get_new_command::bc706aef",
+    "risk": 100
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_new_command: u_trailing`: The new comment \"This happens for `git push -u`\" shows the author deliberately handles a trailing -u/--set-upstream with no argument; the old code crashed with ",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command: u_trailing",
+    "before": [
+     "returns",
+     "tuple['err', 'IndexError', 'pop index out of range']"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', 'git push --set-upstream origin master']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins as _b, io as _io, os as _os\n\n_real_open = _b.open\ndef _fake_open(f, *a, **k):\n    if f == _os.devnull:\n        return _io.StringIO()\n    return _real_open(f, *a, **k)\n_b.open = _fake_open\ntry:\n    from tests.utils import Command\n    from thefuck.rules.git_push import get_new_command\nfinally:\n    _b.open = _real_open\n\nSTDERR = '''fatal: The current branch master has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin master\n\n'''\n\ndef _run(s, stderr=STDERR):\n    try:\n        return ('ok', get_new_command(Command(s, stderr=stderr)))\n    except Exception as e:\n        return ('err', type(e).__name__, str(e))\n\nCASES = [\n    ('plain', lambda: _run('git push')),\n    ('u_trailing', lambda: _run('git push -u')),\n    ('set_upstream_trailing', lambda: _run('git push --set-upstream')),\n    ('u_origin', lambda: _run('git push -u origin')),\n    ('set_upstream_origin', lambda: _run('git push --set-upstream origin')),\n    ('quiet_u_trailing', lambda: _run('git push --quiet -u')),\n    ('u_middle', lambda: _run('git push -u origin --quiet')),\n    ('both_opts', lambda: _run('git push --set-upstream origin -u')),\n    ('both_opts_rev', lambda: _run('git push -u origin --set-upstream')),\n    ('quiet', lambda: _run('git push --quiet')),\n    ('force_u', lambda: _run('git push --force -u')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "get_new_command: u_trailing",
+      [
+       "returns",
+       "tuple['err', 'IndexError', 'pop index out of range']"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'git push --set-upstream origin master']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: set_upstream_trailing",
+      [
+       "returns",
+       "tuple['err', 'IndexError', 'pop index out of range']"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'git push --set-upstream origin master']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: quiet_u_trailing",
+      [
+       "returns",
+       "tuple['err', 'IndexError', 'pop index out of range']"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'git push --set-upstream origin master --quiet']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new comment \"This happens for `git push -u`\" shows the author deliberately handles a trailing -u/--set-upstream with no argument; the old code crashed with IndexError, and the new code returns the valid suggestion 'git push --set-upstream origin master'."
+    },
+    "function": "get_new_command"
+   }
+  ],
+  "seconds": 46.1,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 5 differ\nwitness: judged get_new_command: intended (The new comment \"This happens for `git push -u`\" shows the author deliberately handles a trailing -u/--set-upstream with no argument; the old code crashed with IndexError, and the new code returns the valid suggestion 'git push --set-upstream origin master'.)\n"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "case": "youtube-dl-10",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1564,
+    "issue": "The new double-quoted string pattern no longer accepts escapes such as \\n or \\u, so strings containing them don't match and their contents get mangled by the identifier branch.",
+    "function": "js_to_json"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1564,
+    "issue": "Nesting `[^\"\\\\]*` and an optional group inside `(...)*` lets the group match empty, so a non-matching input causes catastrophic (exponential) backtracking.",
+    "function": "js_to_json"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1565,
+    "issue": "The single-quoted string pattern no longer accepts \\\", \\n or \\u escapes (previously `\\\\['\"nu]`), so such JS strings are no longer converted correctly.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0249
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1564,
+    "issue": "The single-quoted string pattern now accepts the `\\\"` escape, but `fix_kv` replaces the bare `\"` with `\\\"`, so the input `\\\"` becomes `\\\\\"`. That is an escaped backslash followed by an unescaped quote, which ends the JSON string early and produces invalid output.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0323
+ }
+}

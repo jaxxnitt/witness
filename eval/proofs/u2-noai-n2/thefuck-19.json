@@ -1,0 +1,29 @@
+{
+ "case": "thefuck-19",
+ "fixed": "dc23d67a42dad54308a753639edd1ea0d15cb2e7",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "thefuck/rules/git_push_force.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 21.5,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 9 errors in 14.83s); set WITNESS_PYTHON to the project's environment, or run with --no-run\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 23.3,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 9 errors in 16.36s); set WITNESS_PYTHON to the project's environment, or run with --no-run\n"
+ }
+}

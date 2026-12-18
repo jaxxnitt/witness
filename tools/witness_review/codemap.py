@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -45,6 +46,33 @@ BUILTINS = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else
 def git(root, *args):
     r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else ""
+
+
+# git exports these to hooks (GIT_INDEX_FILE always, during a commit); inherited by `git worktree add` or commands run
+# inside a worktree, they point at the main repository's index and break the checkout
+_GIT_LOCAL = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX",
+              "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+class GitError(RuntimeError):
+    pass
+
+
+def git_env():
+    return {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL}
+
+
+def worktree_add(root, wt, rev):
+    """A detached worktree of rev at wt. Raises GitError instead of leaving an empty folder behind silently."""
+    r = subprocess.run(["git", "-C", root, "worktree", "add", "--detach", "-f", wt, rev], capture_output=True,
+                       text=True, env=git_env())
+    if r.returncode or not os.path.exists(os.path.join(wt, ".git")):
+        raise GitError("could not check out %s in a temporary worktree: %s" % (rev, (r.stderr or "").strip()[-200:]))
+
+
+def worktree_remove(root, wt):
+    subprocess.run(["git", "-C", root, "worktree", "remove", "--force", wt], capture_output=True, env=git_env())
+    shutil.rmtree(wt, ignore_errors=True)
 
 
 def read_text(path):
@@ -145,22 +173,57 @@ def _import_tokens(text):
 _SCAN_CACHE = {}
 
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
+
+
+def _cache_dir():
+    """The parse cache lives in the user's own cache folder, never in the repository under review: a pull request
+    (or an agent) can commit any file to the repository, and a cache read from there would let it run code."""
+    base = os.environ.get("WITNESS_CACHE_DIR") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "witness")
+    return os.path.join(base, "scans")
 
 
 def _cache_path(root):
-    return os.path.join(root, ".witness", "cache", "scans-v%d.pickle" % CACHE_VERSION)
+    import hashlib
+    key = hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:16]
+    return os.path.join(_cache_dir(), "%s-v%d.pickle" % (key, CACHE_VERSION))
+
+
+def _cache_key():
+    """A per-user secret: each cache file is signed with it, and a file whose signature doesn't match is ignored."""
+    path = os.path.join(_cache_dir(), "key")
+    try:
+        with open(path, "rb") as fh:
+            k = fh.read()
+        if len(k) == 32:
+            return k
+    except OSError:
+        pass
+    k = os.urandom(32)
+    os.makedirs(_cache_dir(), mode=0o700, exist_ok=True)
+    fd = os.open(path + ".%d.tmp" % os.getpid(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(k)
+    os.replace(path + ".%d.tmp" % os.getpid(), path)
+    return k
 
 
 def load_scan_cache(root):
     """Parse results saved by an earlier run, so a new process (a hook, the CLI) re-parses only changed files."""
+    import hashlib
+    import hmac
     import pickle
     try:
         with open(_cache_path(root), "rb") as fh:
-            got = pickle.load(fh)
+            blob = fh.read()
+        sig, data = blob[:32], blob[32:]
+        if not hmac.compare_digest(sig, hmac.new(_cache_key(), data, hashlib.sha256).digest()):
+            return  # not written by this user's Witness: never unpickle it
+        got = pickle.loads(data)
         if isinstance(got, dict):
             _SCAN_CACHE.update(got)
-    except Exception:  # missing, from another version, or damaged: rebuild it
+    except Exception:  # noqa: BLE001 - a cache that won't load is rebuilt
         pass
 
 
@@ -171,16 +234,15 @@ def save_scan_cache(root, g):
     for k, v in _SCAN_CACHE.items():
         if k[0] in g.files and g.files[k[0]] is v:
             keep[k] = v
+    import hashlib
+    import hmac
     path = _cache_path(root)
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        ign = os.path.join(os.path.dirname(path), ".gitignore")
-        if not os.path.exists(ign):
-            with open(ign, "w") as fh:
-                fh.write("*\n")
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        data = pickle.dumps(keep, protocol=pickle.HIGHEST_PROTOCOL)
         tmp = path + ".%d.tmp" % os.getpid()
         with open(tmp, "wb") as fh:
-            pickle.dump(keep, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            fh.write(hmac.new(_cache_key(), data, hashlib.sha256).digest() + data)
         os.replace(tmp, path)
     except OSError:
         pass
@@ -334,8 +396,12 @@ class _PathIndex:
 
     def _keys(self, noext):
         """Index keys equal to noext or ending in '/' + noext, looked up by their last segment (no full scan)."""
-        last = noext.rsplit("/", 1)[-1]
-        return [k for k in self.by_last.get(last, ()) if k == noext or k.endswith("/" + noext)]
+        cache = self.__dict__.setdefault("_kcache", {})  # the same module is imported from many files
+        got = cache.get(noext)
+        if got is None:
+            last = noext.rsplit("/", 1)[-1]
+            got = cache[noext] = [k for k in self.by_last.get(last, ()) if k == noext or k.endswith("/" + noext)]
+        return got
 
     def suffix(self, noext, near):
         """Files whose path without extension ends with noext (on a folder boundary); the nearest if several."""
@@ -711,6 +777,29 @@ def _fn_diff(base_text, head_text, label):
     return d
 
 
+def _module_consts(text, funcs):
+    """{name: statement text} for module-level `NAME = ...` assignments in Python source, outside every function."""
+    rows = (text or "").splitlines()
+    inside = set()
+    for f in funcs:
+        inside.update(range(f["start"], f["end"] + 1))
+    out, i = {}, 0
+    while i < len(rows):
+        m = re.match(r"([A-Za-z_]\w*)\s*(?::[^=]+)?=(?!=)", rows[i])
+        if m and (i + 1) not in inside:
+            j = i + 1
+            while j < len(rows) and (not rows[j].strip() or rows[j][:1] in " \t)]}") and (j + 1) not in inside:
+                j += 1
+            out[m.group(1)] = "\n".join(rows[i:j]).rstrip()
+            i = j
+        else:
+            i += 1
+    return out
+
+
+TEST_REACH_DEPTH = 8
+
+
 def review(g, base):
     root = g.root
     names = git(root, "diff", "--name-status", "-M", base, "--").splitlines()
@@ -789,6 +878,34 @@ def review(g, base):
             g.nodes[nid]["status"] = "D"
             g.nodes[nid]["diff"] = _fn_diff("\n".join(base_lines[bf["start"] - 1:bf["end"]]), "", qual)
             changed_fns.append(nid)
+        # A changed module-level constant (a regex, a table) changes every function in the file that reads it.
+        if st == "M" and path.endswith(".py"):
+            bc = _module_consts(base_txt, base_info["funcs"])
+            hc = _module_consts(head, list(head_funcs.values()))
+            moved = sorted(k for k in set(bc) | set(hc)
+                           if re.sub(r"\s+", "", bc.get(k, "")) != re.sub(r"\s+", "", hc.get(k, "")))
+            readers = {}
+            for qual, f in head_funcs.items():
+                nid = g.fn_ids.get((path, qual))
+                if nid is None or nid in changed_fns or g.nodes[nid].get("test"):
+                    continue
+                htext = "\n".join(head_lines[f["start"] - 1:f["end"]])
+                for k in moved:
+                    if re.search(r"\b%s\b" % re.escape(k), htext):
+                        readers.setdefault(k, []).append(qual)
+            moved = [k for k in moved if len(readers.get(k, [])) <= 5]  # a constant read everywhere: too broad to run
+            for qual, f in head_funcs.items():
+                nid = g.fn_ids.get((path, qual))
+                if nid is None or nid in changed_fns or g.nodes[nid].get("test"):
+                    continue
+                used = [k for k in moved if qual in readers.get(k, [])]
+                if used:
+                    g.nodes[nid]["status"] = "M"
+                    g.nodes[nid]["via"] = used
+                    g.nodes[nid]["diff"] = ["# `%s` reads module-level %s, which this change edits:" % (
+                        qual, ", ".join("`%s`" % k for k in used))] + sum(
+                        (_fn_diff(bc.get(k, ""), hc.get(k, ""), k) for k in used), [])
+                    changed_fns.append(nid)
 
     # impact: who calls the changed functions (2 hops), and which tests reach them
     callers = {}
@@ -797,7 +914,7 @@ def review(g, base):
     impact = {}
     for nid in changed_fns:
         frontier, seen_c, hops = {nid}, {nid}, {}
-        for depth in (1, 2, 3, 4):
+        for depth in range(1, TEST_REACH_DEPTH + 1):  # library tests reach internals through many layers
             nxt = set()
             for x in frontier:
                 for c in callers.get(x, ()):
@@ -981,7 +1098,7 @@ def attach_findings(g, base):
     """Witness review findings on the changed code, placed on the function (or file) they are in."""
     try:
         from . import __main__ as M
-    except Exception:
+    except ImportError:
         return 0
     import contextlib
     import io
@@ -990,8 +1107,9 @@ def attach_findings(g, base):
     buf = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-            r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", out, "--fail-on", "none"])
-    except (SystemExit, Exception):
+            r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", out, "--fail-on", "none",
+                        "--no-run"])  # the static findings only: the behaviour check is the caller's job
+    except (SystemExit, Exception):  # noqa: BLE001 - findings are an extra on the map; the map is still drawn without them
         return 0
     if not r:
         return 0
@@ -1011,7 +1129,7 @@ def attach_findings(g, base):
             target = best["id"]
         g.nodes[target].setdefault("findings", []).append(
             {"severity": f.get("severity"), "text": B.short(f.get("text") or "", 400), "line": line,
-             "detector": f.get("detector")})
+             "detector": f.get("detector"), "allowed": f.get("allowed")})
         n += 1
     return n
 
@@ -1065,7 +1183,7 @@ def make(root, base=None, review_mode=True, findings=True, embed=True, design=Tr
         from . import design as DZ
         try:
             des = DZ.analyze(g)
-        except Exception as ex:  # the map still works without the design view
+        except Exception as ex:  # noqa: BLE001 - the design view is optional and the error is printed
             print("design view skipped: %s" % ex, file=sys.stderr)
     if review_mode:
         b = base or pick_base(root)
@@ -1223,6 +1341,8 @@ def main(argv=None):
         sys.stdout.write(render_impact(g, r, a.impact))
         return
     if a.context:
+        if a.base and not git(root, "rev-parse", "--verify", "-q", a.base + "^{commit}").strip():
+            sys.exit("witness: --base %s is not a commit in %s" % (a.base, root))
         g = build(root)
         b = a.base or pick_base(root)
         rv = review(g, b) if b else None

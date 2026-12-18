@@ -1,0 +1,4 @@
+buggy_commit_id="d23ff760f8448b51579016d96f39590018445724^"
+fixed_commit_id="d23ff760f8448b51579016d96f39590018445724"
+test_file="tests/test_relativedelta.py"
+subject="Fix yearday=366 resolving to Dec 30 in leap years"

@@ -1,0 +1,29 @@
+{
+ "case": "tomlkit-5",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "tomlkit/container.py::Container._raw_append"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 543,
+    "issue": "`item.is_table()` is true only for `Table` instances, not `AoT`, so the replaced `isinstance(item, (Table, AoT))` check no longer adds arrays of tables to `_table_keys`.",
+    "function": "Container._raw_append"
+   }
+  ],
+  "cost": 0.0113
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 544,
+    "issue": "Changing `item.is_table()` to `isinstance(item, (Table, AoT))` also records arrays of tables in `_table_keys`, which previously held only real tables, so the out-of-order table validation that reads `_table_keys` can now treat AoT keys as tables and raise false redefinition errors or mishandle them.",
+    "function": "Container._raw_append"
+   }
+  ],
+  "cost": 0.017
+ }
+}

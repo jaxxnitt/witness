@@ -1,0 +1,51 @@
+{
+ "case": "thefuck-28",
+ "fixed": "9b30ae0424607a4e268bd26eaee8ccb91a5588f9",
+ "code": "1a864f6016",
+ "models": {},
+ "truth": [
+  "thefuck/rules/fix_file.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 59,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- New parameter `command`\n- New parameter `settings`\n\n\u2705 Probably reached by tests: `test_apt_get.py`, `test_brew_install.py`, `test_brew_unknown_command.py`, `test_brew_upgrade.py` (they call `get_new_command(`)",
+    "key": "thefuck/rules/fix_file.py::get_new_command::e93679fc",
+    "risk": 30,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 27.5,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 66 passed in 4.70 seconds)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 60,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- Parameter `command` removed\n- Parameter `settings` removed\n\n\u2705 Probably reached by tests: `test_apt_get.py`, `test_brew_install.py`, `test_brew_unknown_command.py`, `test_brew_upgrade.py` (they call `get_new_command(`)",
+    "key": "thefuck/rules/fix_file.py::get_new_command::c47510fd",
+    "risk": 30,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 20.9,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 66 passed, 1 warnings in 3.63 seconds)\n"
+ }
+}

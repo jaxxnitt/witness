@@ -1,0 +1,67 @@
+{
+ "case": "youtube-dl-18",
+ "fixed": "0396806f671e5828c2abdeb8048acf8b654507b6",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 863,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `YoutubeDL.process_ie_result`: force_properties now keeps the outer 'id', 'extractor' and 'extractor_key', and these overwrite the inner video's values. The resulting video gets id 'page123' and extractor 'generic' instead of the real video id and extractor (e.g. Youtube). This breaks output filenames, the download archive and extractor-specific handling. when A url_transparent result from an embedding page, e.g. {'_type':'url_transparent','url':'https://youtube.com/watch?v=X','id':'page123','extractor':'generic','extractor_key':'Generic'}, is processed with process_ie_result. Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result::q::3f0c8ec4",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "youtube_dl/YoutubeDL.py",
+     "line": 863,
+     "trigger": "A url_transparent result from an embedding page, e.g. {'_type':'url_transparent','url':'https://youtube.com/watch?v=X','id':'page123','extractor':'generic','extractor_key':'Generic'}, is processed with process_ie_result",
+     "consequence": "force_properties now keeps the outer 'id', 'extractor' and 'extractor_key', and these overwrite the inner video's values. The resulting video gets id 'page123' and extractor 'generic' instead of the real video id and extractor (e.g. Youtube). This breaks output filenames, the download archive and extractor-specific handling.",
+     "expect": "The keys '_type', 'url', 'id', 'extractor', 'extractor_key' and 'ie_key' should be removed from force_properties, so the inner info keeps its own id and extractor.",
+     "symbols": [
+      "YoutubeDL.process_ie_result",
+      "force_properties"
+     ],
+     "reached_from": "youtube_dl/YoutubeDL.py:863",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0028
+     },
+     "function": "YoutubeDL.process_ie_result"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0511
+  },
+  "diffs": [],
+  "seconds": 9.9,
+  "log": "witness: process_ie_result: does I/O, not run\nwitness: youtube_dl/YoutubeDL.py:863 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0493
+  },
+  "diffs": [],
+  "seconds": 12.7,
+  "log": "witness: process_ie_result: does I/O, not run\n"
+ }
+}

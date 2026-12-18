@@ -1,0 +1,101 @@
+{
+ "case": "youtube-dl-15",
+ "fixed": "c384d537f882efab10a78a56ce6dcb0a30f54b47",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2270,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `js_to_json('{42:4.2e1}')`, the old code returns `'{\"42\":4.2e1}'` and this change returns `'{\"42\":4.2\"e1\"}'`.\n\nThe input is called like this at test/test_utils.py:891. If this change isn't intended, it's a bug. Witness tried 38 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::d54a5843",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2270,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 15 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:683` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/ntvde.py:46` in `NTVDeIE._real_extract` \u00b7 `transform_source=lambda s: js_to_json(re.sub(r'advertising:\\s*{[^}]+},', '', s)))`\n- `youtube_dl/extractor/onet.py:163` in `OnetChannelIE._real_extract` \u00b7 `transform_source=lambda s: js_to_json(re.sub(r'\\'\\s*\\+\\s*\\'', '', s)))`\n- \u2026 and 10 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::24707c88",
+    "risk": 65
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [
+   {
+    "call": "js_to_json('{42:4.2e1}')",
+    "before": [
+     "ok",
+     "'{\"42\":4.2e1}'"
+    ],
+    "after": [
+     "ok",
+     "'{\"42\":4.2\"e1\"}'"
+    ],
+    "how": "called like this at test/test_utils.py:891",
+    "tried": 38,
+    "via": null,
+    "function": "js_to_json"
+   }
+  ],
+  "seconds": 10.9,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2270,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `js_to_json('{42:4.2e1}')`, the old code returns `'{\"42\":4.2\"e1\"}'` and this change returns `'{\"42\":4.2e1}'`.\n\nThe input is called like this at test/test_utils.py:891. If this change isn't intended, it's a bug. Witness tried 38 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::3b524d45",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 2270,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 15 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:683` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/ntvde.py:46` in `NTVDeIE._real_extract` \u00b7 `transform_source=lambda s: js_to_json(re.sub(r'advertising:\\s*{[^}]+},', '', s)))`\n- `youtube_dl/extractor/onet.py:163` in `OnetChannelIE._real_extract` \u00b7 `transform_source=lambda s: js_to_json(re.sub(r'\\'\\s*\\+\\s*\\'', '', s)))`\n- \u2026 and 10 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::24707c88",
+    "risk": 65
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test. Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0
+  },
+  "diffs": [
+   {
+    "call": "js_to_json('{42:4.2e1}')",
+    "before": [
+     "ok",
+     "'{\"42\":4.2\"e1\"}'"
+    ],
+    "after": [
+     "ok",
+     "'{\"42\":4.2e1}'"
+    ],
+    "how": "called like this at test/test_utils.py:891",
+    "tried": 38,
+    "via": null,
+    "function": "js_to_json"
+   }
+  ],
+  "seconds": 11.0,
+  "log": ""
+ }
+}

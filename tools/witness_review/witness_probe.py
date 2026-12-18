@@ -21,7 +21,7 @@ def pytest_configure(config):
         from hypothesis import settings
         settings.register_profile("witness", derandomize=True, deadline=None, database=None)
         settings.load_profile("witness")
-    except Exception:
+    except Exception:  # noqa: BLE001 - hypothesis settings are optional; probes run with its defaults
         pass
 
 

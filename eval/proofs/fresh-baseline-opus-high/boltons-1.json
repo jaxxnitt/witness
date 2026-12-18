@@ -1,0 +1,64 @@
+{
+ "case": "boltons-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "boltons/ioutils.py::MultiFileReader.read",
+  "boltons/ioutils.py::MultiFileReader.seek",
+  "boltons/ioutils.py::SpooledBytesIO.readline",
+  "boltons/ioutils.py::SpooledIOBase.truncate",
+  "boltons/ioutils.py::SpooledStringIO.len",
+  "boltons/ioutils.py::SpooledStringIO.rollover",
+  "boltons/ioutils.py::SpooledStringIO.seek"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/ioutils.py",
+    "line": 189,
+    "issue": "truncate() now skips restoring the position when the original position was at or beyond the truncation size, so the cursor moves to `size` instead of staying unchanged as io.IOBase.truncate requires.",
+    "function": "SpooledIOBase.truncate"
+   },
+   {
+    "file": "boltons/ioutils.py",
+    "line": 315,
+    "issue": "Changing `if length is not None` to `if length:` makes readline(0) read the entire line instead of returning an empty bytes object.",
+    "function": "SpooledBytesIO.readline"
+   },
+   {
+    "file": "boltons/ioutils.py",
+    "line": 453,
+    "issue": "SEEK_END computes `self.len - pos` instead of `self.len + pos`, so seek(-n, 2) lands past the end and seek(0, 2)-style negative offsets go the wrong direction, and the negative-position check was removed.",
+    "function": "SpooledStringIO.seek"
+   },
+   {
+    "file": "boltons/ioutils.py",
+    "line": 490,
+    "issue": "rollover restores the raw byte offset from the codecs StreamReaderWriter, which can be ahead of the logical position due to read-ahead buffering, so the new file position can disagree with `_tell` instead of seeking to the tracked codepoint position.",
+    "function": "SpooledStringIO.rollover"
+   },
+   {
+    "file": "boltons/ioutils.py",
+    "line": 508,
+    "issue": "len now calls self.read(), which advances and corrupts the tracked `_tell` codepoint position, so tell() returns a wrong value after accessing len even though the byte position is restored.",
+    "function": "SpooledStringIO.len"
+   },
+   {
+    "file": "boltons/ioutils.py",
+    "line": 571,
+    "issue": "read() with amt=None/0 now re-reads from every file instead of starting at self._index and no longer marks files exhausted, and negative amt now returns an empty string instead of reading everything.",
+    "function": "MultiFileReader.read"
+   },
+   {
+    "file": "boltons/ioutils.py",
+    "line": 594,
+    "issue": "seek() no longer resets self._index to 0, so reads after seeking to start skip the files that had already been exhausted.",
+    "function": null
+   }
+  ],
+  "cost": 0.1015
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0888
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "case": "cookiecutter-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "cookiecutter/generate.py::generate_context"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "cookiecutter/generate.py",
+    "line": 85,
+    "issue": "Dropping encoding='utf-8' makes open() use the platform's default locale encoding (e.g. cp1252 on Windows), so a UTF-8 cookiecutter.json with non-ASCII characters will be decoded wrongly or raise UnicodeDecodeError, which is a regression.",
+    "function": "generate_context"
+   }
+  ],
+  "cost": 0.024
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0208
+ }
+}

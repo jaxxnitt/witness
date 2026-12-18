@@ -1,2 +1,9 @@
-tree-sitter==0.23.2
-tree-sitter-language-pack==0.9.1
+# Python 3.9: the versions Witness was built on.
+tree-sitter==0.23.2; python_version < "3.10"
+tree-sitter-language-pack==0.9.1; python_version < "3.10"
+# Python 3.10+: newer tree-sitter, which can load the C# grammar built for Linux.
+tree-sitter==0.25.2; python_version >= "3.10"
+tree-sitter-language-pack==0.13.0; python_version >= "3.10"
+
+# The proof step and the unit tests run pytest.
+pytest>=7

@@ -1,0 +1,150 @@
+{
+ "case": "youtube-dl-26",
+ "fixed": "47212f7bcbd59af40f91796562a6b72ba0439ac4",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1973,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `js_to_json: digits_then_octal`, the old code returns `'[1007]'` and this change returns `'[17]'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::a6c0dcd7",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1973,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 13 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:505` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/pornhd.py:49` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/r7.py:50` in `R7IE._real_extract` \u00b7 `item = self._parse_json(js_to_json(self._search_regex(`\n- \u2026 and 8 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::83355985",
+    "risk": 63
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "js_to_json: digits_then_octal",
+    "before": [
+     "returns",
+     "'[1007]'"
+    ],
+    "after": [
+     "returns",
+     "'[17]'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\nCASES = [\n    (\"hex_after_alpha\", lambda: js_to_json('{a:1x0F}')),\n    (\"hex_value\", lambda: js_to_json('{\"a\": 0x1F}')),\n    (\"hex_key\", lambda: js_to_json('{0x1F: 1}')),\n    (\"octal_value\", lambda: js_to_json('[017, 0755]')),\n    (\"octal_key\", lambda: js_to_json('{017: 1}')),\n    (\"digits_then_octal\", lambda: js_to_json('[1007]')),\n    (\"number_with_zeros\", lambda: js_to_json('[100, 2005, 3007]')),\n    (\"decimal_with_leading_zero\", lambda: js_to_json('[10.07, 1.05]')),\n    (\"hex_in_ident\", lambda: js_to_json('{a:b0x1F}')),\n    (\"hex_key_space\", lambda: js_to_json('{0xff : 2, 010 : 3}')),\n    (\"zero_alone\", lambda: js_to_json('[0, 00, 0.5]')),\n    (\"string_with_hex\", lambda: js_to_json('{\"k\": \"0x10\", \\'a\\': 0x10}')),\n    (\"version_like\", lambda: js_to_json('[1.0x1, 2e007]')),\n    (\"empty\", lambda: js_to_json('')),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "js_to_json: digits_then_octal",
+      [
+       "returns",
+       "'[1007]'"
+      ],
+      [
+       "returns",
+       "'[17]'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: number_with_zeros",
+      [
+       "returns",
+       "'[100, 2005, 3007]'"
+      ],
+      [
+       "returns",
+       "'[10, 25, 37]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new version turns ordinary decimal integers into different numbers: `js_to_json('[1007]')` goes from `'[1007]'` to `'[17]'`, and `'[100, 2005, 3007]'` becomes `'[10, 25, 37]'`. Both inputs are already valid JSON, so the old output is plainly the correct one. The cause is that removing `\\b` lets ",
+     "checked": true
+    },
+    "function": "js_to_json"
+   }
+  ],
+  "seconds": 254.4,
+  "log": "witness: replay: js_to_json: 12 recorded calls\nwitness: explore: js_to_json: 14 inputs, 2 differ\nwitness: lead on js_to_json: Removing the `\\b` word boundary lets the hex/octal alternative match in the middle of other numbers, so `1010` becomes `18` and `1.05` becomes `1.5`, which corrupts numeric values.\nwitness: lead on js_to_json: Removing the `\\b` word boundary lets the octal/hex alternative match zeros inside larger decimal numbers. For example, in `100` the trailing `00` is converted to `0`, giving `10`, and in `1.05` the `0\nwitness: judged js_to_json: bug (The new version turns ordinary decimal integers into different numbers: `js_to_json('[1007]')` goes from `'[1007]'` to `'[17]'`, and `'[100, 2005, 3007]'` becomes `'[10, 25, 37]'`. Both inputs are already valid JSON, so the old output is plainly the correct one. The cause is that removing `\\b` lets )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1973,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 13 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:505` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/pornhd.py:49` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/r7.py:50` in `R7IE._real_extract` \u00b7 `item = self._parse_json(js_to_json(self._search_regex(`\n- \u2026 and 8 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::83355985",
+    "risk": 63
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `js_to_json: octal_after_digit`: The added `\\b` keeps the octal/hex rule from matching inside a longer number: old code turned decimal `1017` into `1` + octal `017` = `115`, while new code leav",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "js_to_json: octal_after_digit",
+    "before": [
+     "returns",
+     "tuple['{\"a\": 115}', {'a': 115}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['{\"a\": 1017}', {'a': 1017}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 16,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\nimport json\n\n\ndef _r(s):\n    out = js_to_json(s)\n    try:\n        return (out, json.loads(out))\n    except Exception as e:\n        return (out, 'ERR', type(e).__name__)\n\n\nCASES = [\n    (\"hex_value_key\", lambda: _r('{0x1F: 1}')),\n    (\"octal_key\", lambda: _r('{017: 1}')),\n    (\"hex_in_identifier\", lambda: _r('{\"a\": abc0x1F}')),\n    (\"octal_after_letter\", lambda: _r('{\"a\": x017}')),\n    (\"octal_after_digit\", lambda: _r('{\"a\": 1017}')),\n    (\"hex_after_digit\", lambda: _r('[10x1F]')),\n    (\"plain_hex_value\", lambda: _r('[0x1F, 0Xff]')),\n    (\"plain_octal_value\", lambda: _r('[017, 007]')),\n    (\"hex_key_with_space_colon\", lambda: _r('{0x10 : 5}')),\n    (\"underscore_prefix_octal\", lambda: _r('{\"a\": _017}')),\n    (\"numeric_key\", lambda: _r('{42: \"x\", 0: 1}')),\n    (\"zero_only\", lambda: _r('[0, 00]')),\n    (\"string_with_hex\", lambda: _r(\"{'a': '0x1F 017'}\")),\n    (\"comment_and_trailing_comma\", lambda: _r('{/* c */ \"a\": 0x10,}')),\n    (\"dotted_ident_digits\", lambda: _r('{\"a\": a.0777}')),\n    (\"octal_adjacent_letter\", lambda: _r('[017abc]')),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "js_to_json: octal_after_digit",
+      [
+       "returns",
+       "tuple['{\"a\": 115}', {'a': 115}]"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": 1017}', {'a': 1017}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: hex_after_digit",
+      [
+       "returns",
+       "tuple['[131]', list[131]]"
+      ],
+      [
+       "returns",
+       "tuple['[10\"x1F\"]', 'ERR', 'JSONDecodeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The added `\\b` keeps the octal/hex rule from matching inside a longer number: old code turned decimal `1017` into `1` + octal `017` = `115`, while new code leaves it as `1017`; the hex case `10x1F` is not valid JS, and old code's `131` was equally wrong output, so failing there is acceptable."
+    },
+    "function": "js_to_json"
+   }
+  ],
+  "seconds": 255.4,
+  "log": "witness: replay: js_to_json: 12 recorded calls\nwitness: explore: js_to_json: 16 inputs, 2 differ\nwitness: judged js_to_json: intended (The added `\\b` keeps the octal/hex rule from matching inside a longer number: old code turned decimal `1017` into `1` + octal `017` = `115`, while new code leaves it as `1017`; the hex case `10x1F` is not valid JS, and old code's `131` was equally wrong output, so failing there is acceptable.)\n"
+ }
+}

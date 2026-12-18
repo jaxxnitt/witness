@@ -1,0 +1,133 @@
+{
+ "case": "packaging-1",
+ "fixed": "b80e6eb0a6c0f61dcaa9b1587f3aab370263dc65",
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/pylock.py",
+    "line": 839,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Pylock.select` (Witness ran both versions, no AI): for `Pylock.select: empty_dict`, the old code returns `tuple['PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']` and this change returns `list[tuple['foo', 'PackageSdist', 'foo-1.0.tar.gz'], tuple['bar', 'PackageWheel', 'bar-2.0-py3-none-any.whl']]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "src/packaging/pylock.py::Pylock.select::diff::720ab9e1",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Pylock.select: empty_dict",
+    "before": [
+     "returns",
+     "tuple['PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']"
+    ],
+    "after": [
+     "returns",
+     "list[tuple['foo', 'PackageSdist', 'foo-1.0.tar.gz'], tuple['bar', 'PackageWheel', 'bar-2.0-py3-none-any.whl']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "from packaging.pylock import Pylock\nfrom packaging.markers import Marker\nfrom packaging.tags import parse_tag\n\nENV = {\"python_full_version\": \"3.12.0\", \"python_version\": \"3.12\",\n       \"sys_platform\": \"linux\", \"os_name\": \"posix\"}\nTAGS = list(parse_tag(\"py3-none-any\"))\n\n\ndef mk(environments=None, set_attr=False, extra=None):\n    d = {\n        \"lock-version\": \"1.0\",\n        \"created-by\": \"test\",\n        \"packages\": [\n            {\n                \"name\": \"foo\",\n                \"version\": \"1.0\",\n                \"sdist\": {\"name\": \"foo-1.0.tar.gz\", \"url\": \"https://x/foo-1.0.tar.gz\",\n                          \"hashes\": {\"sha256\": \"abc\"}},\n            },\n            {\n                \"name\": \"bar\",\n                \"version\": \"2.0\",\n                \"wheels\": [{\"name\": \"bar-2.0-py3-none-any.whl\",\n                            \"url\": \"https://x/bar.whl\",\n                            \"hashes\": {\"sha256\": \"def\"}}],\n            },\n        ],\n    }\n    if extra:\n        d.update(extra)\n    if environments is not None and not set_attr:\n        d[\"environments\"] = environments\n    lock = Pylock.from_dict(d)\n    if set_attr:\n        lock.environments = environments\n    return lock\n\n\ndef run(lock, **kw):\n    kw.setdefault(\"environment\", ENV)\n    kw.setdefault(\"tags\", TAGS)\n    try:\n        out = []\n        for pkg, src in lock.select(**kw):\n            out.append((pkg.name, type(src).__name__, getattr(src, \"name\", None)))\n        return out\n    except Exception as e:\n        return (type(e).__name__, str(e))\n\n\ndef c_empty_attr():\n    return run(mk([], set_attr=True))\n\n\ndef c_empty_dict():\n    try:\n        return run(mk([]))\n    except Exception as e:\n        return (\"construct\", type(e).__name__, str(e))\n\n\ndef c_none():\n    return run(mk(None))\n\n\ndef c_match():\n    return run(mk([\"sys_platform == 'linux'\"]))\n\n\ndef c_nomatch():\n    return run(mk([\"sys_platform == 'win32'\"]))\n\n\ndef c_multi_second_match():\n    return run(mk([\"sys_platform == 'win32'\", \"os_name == 'posix'\"]))\n\n\ndef c_empty_attr_nomatch_env():\n    return run(mk([], set_attr=True), environment={**ENV, \"sys_platform\": \"win32\"})\n\n\ndef c_empty_attr_prefer_sdist():\n    return run(mk([], set_attr=True), prefer_sdist_predicate=lambda n: True)\n\n\ndef c_empty_tuple_attr():\n    return run(mk((), set_attr=True))\n\n\ndef c_empty_requires_python_fail():\n    return run(mk([], set_attr=True, extra={\"requires-python\": \">=3.13\"}))\n\n\ndef c_marker_obj_attr():\n    return run(mk([Marker(\"sys_platform == 'darwin'\")], set_attr=True))\n\n\nCASES = [\n    (\"empty_attr\", c_empty_attr),\n    (\"empty_dict\", c_empty_dict),\n    (\"none\", c_none),\n    (\"match\", c_match),\n    (\"nomatch\", c_nomatch),\n    (\"multi_second_match\", c_multi_second_match),\n    (\"empty_attr_nomatch_env\", c_empty_attr_nomatch_env),\n    (\"empty_attr_prefer_sdist\", c_empty_attr_prefer_sdist),\n    (\"empty_tuple_attr\", c_empty_tuple_attr),\n    (\"empty_requires_python_fail\", c_empty_requires_python_fail),\n    (\"marker_obj_attr\", c_marker_obj_attr),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "Pylock.select: empty_dict",
+      [
+       "returns",
+       "tuple['PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']"
+      ],
+      [
+       "returns",
+       "list[tuple['foo', 'PackageSdist', 'foo-1.0.tar.gz'], tuple['bar', 'PackageWheel', 'bar-2.0-py3-none-any.whl']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "In both versions an empty `environments` list is kept distinct from None: `from_dict` accepts `[]`, `to_dict` writes it back, and it survives a round trip. Since the docstring rule says that when environments is specified at least one marker must be satisfied, the old error was the consistent result",
+     "checked": true
+    },
+    "function": "Pylock.select"
+   }
+  ],
+  "seconds": 37.0,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: Pylock.select: 11 inputs, 1 differ\nwitness: judged Pylock.select: bug (In both versions an empty `environments` list is kept distinct from None: `from_dict` accepts `[]`, `to_dict` writes it back, and it survives a round trip. Since the docstring rule says that when environments is specified at least one marker must be satisfied, the old error was the consistent result)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Pylock.select: empty_environments`: The adjacent spec comment says \"If :ref:`pylock-environments` is specified, check that at least one of the environment marker expressions is satisfied; an error",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Pylock.select: empty_environments",
+    "before": [
+     "returns",
+     "tuple['ok', list[tuple['foo', 'PackageSdist', 'foo-1.0.tar.gz']], list[]]"
+    ],
+    "after": [
+     "returns",
+     "tuple['error', 'PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from packaging.pylock import Pylock\nfrom packaging.tags import Tag\n\nENV = {\n    \"implementation_name\": \"cpython\",\n    \"implementation_version\": \"3.12.0\",\n    \"os_name\": \"posix\",\n    \"platform_machine\": \"x86_64\",\n    \"platform_release\": \"5.0\",\n    \"platform_system\": \"Linux\",\n    \"platform_version\": \"1\",\n    \"python_full_version\": \"3.12.0\",\n    \"platform_python_implementation\": \"CPython\",\n    \"python_version\": \"3.12\",\n    \"sys_platform\": \"linux\",\n}\nTAGS = [Tag(\"py3\", \"none\", \"any\")]\n\n\ndef pkg(name=\"foo\"):\n    return {\n        \"name\": name,\n        \"version\": \"1.0\",\n        \"sdist\": {\n            \"name\": f\"{name}-1.0.tar.gz\",\n            \"url\": f\"https://example.com/{name}-1.0.tar.gz\",\n            \"hashes\": {\"sha256\": \"00\"},\n        },\n    }\n\n\ndef make(environments=\"absent\", packages=None):\n    d = {\n        \"lock-version\": \"1.0\",\n        \"created-by\": \"test\",\n        \"packages\": packages if packages is not None else [pkg()],\n    }\n    if environments != \"absent\":\n        d[\"environments\"] = environments\n    return Pylock.from_dict(d)\n\n\ndef run(environments, env=ENV, packages=None):\n    try:\n        lock = make(environments, packages)\n    except Exception as e:\n        return (\"build-error\", type(e).__name__, str(e))\n    try:\n        res = [\n            (p.name, type(s).__name__, getattr(s, \"name\", None))\n            for p, s in lock.select(environment=env, tags=TAGS)\n        ]\n        return (\"ok\", res, lock.environments)\n    except Exception as e:\n        return (\"error\", type(e).__name__, str(e))\n\n\ndef c_empty():\n    return run([])\n\n\ndef c_absent():\n    return run(\"absent\")\n\n\ndef c_match():\n    return run(['sys_platform == \"linux\"'])\n\n\ndef c_nomatch():\n    return run(['sys_platform == \"win32\"'])\n\n\ndef c_multi_second_match():\n    return run(['sys_platform == \"win32\"', 'os_name == \"posix\"'])\n\n\ndef c_multi_none():\n    return run(['sys_platform == \"win32\"', 'os_name == \"nt\"'])\n\n\ndef c_empty_no_packages():\n    return run([], packages=[])\n\n\ndef c_empty_two_packages():\n    return run([], packages=[pkg(\"foo\"), pkg(\"bar\")])\n\n\ndef c_match_two_packages():\n    return run(['sys_platform == \"linux\"'], packages=[pkg(\"foo\"), pkg(\"bar\")])\n\n\ndef c_empty_attr():\n    try:\n        lock = make([])\n        return repr(lock.environments)\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n\n\nCASES = [\n    (\"empty_environments\", c_empty),\n    (\"absent_environments\", c_absent),\n    (\"matching_environment\", c_match),\n    (\"non_matching_environment\", c_nomatch),\n    (\"multi_second_matches\", c_multi_second_match),\n    (\"multi_none_match\", c_multi_none),\n    (\"empty_environments_no_packages\", c_empty_no_packages),\n    (\"empty_environments_two_packages\", c_empty_two_packages),\n    (\"matching_two_packages\", c_match_two_packages),\n    (\"empty_environments_attr\", c_empty_attr),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "Pylock.select: empty_environments",
+      [
+       "returns",
+       "tuple['ok', list[tuple['foo', 'PackageSdist', 'foo-1.0.tar.gz']], list[]]"
+      ],
+      [
+       "returns",
+       "tuple['error', 'PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Pylock.select: empty_environments_no_packages",
+      [
+       "returns",
+       "tuple['ok', list[], list[]]"
+      ],
+      [
+       "returns",
+       "tuple['error', 'PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Pylock.select: empty_environments_two_packages",
+      [
+       "returns",
+       "tuple['ok', list[tuple['foo', 'PackageSdist', 'foo-1.0.tar.gz'], tuple['bar', 'PackageSdist', 'bar-1.0.tar.gz']], list[]]"
+      ],
+      [
+       "returns",
+       "tuple['error', 'PylockSelectError', 'Provided environment does not satisfy any of the environments specified in the lock file']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The adjacent spec comment says \"If :ref:`pylock-environments` is specified, check that at least one of the environment marker expressions is satisfied; an error MUST be raised if no expression is satisfied\". An explicitly given empty list is still specified and has no satisfiable expression, so swit"
+    },
+    "function": "Pylock.select"
+   }
+  ],
+  "seconds": 15.3,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: Pylock.select: 10 inputs, 3 differ\nwitness: judged Pylock.select: intended (The adjacent spec comment says \"If :ref:`pylock-environments` is specified, check that at least one of the environment marker expressions is satisfied; an error MUST be raised if no expression is satisfied\". An explicitly given empty list is still specified and has no satisfiable expression, so swit)\n"
+ }
+}

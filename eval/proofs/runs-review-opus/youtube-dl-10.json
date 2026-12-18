@@ -1,0 +1,101 @@
+{
+ "case": "youtube-dl-10",
+ "fixed": "d305dd73a3d6927f0a2c63d08662a183fa173833",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `js_to_json`: The new string patterns only accept the escapes \\\\ and \\\" (or \\' for single-quoted strings). The old patterns also accepted \\n, \\u and the other quote. A string containing \\n or \\u therefore no longer matches as a string literal. The identifier pattern then matches the bare words inside it, such as x and ny, and wraps each in quotes. This corrupts the output, so json.loads fails or returns wrong data in extractors such as krasview and patreon.\n\n**When:** js_to_json('{\"a\": \"x\\\\ny\"}') or js_to_json(\"{'a': 'it\\\\u0027s'}\"). In both, the JS string contains a \\n or \\u escape.\n**Expected:** Treat the whole quoted string, escapes included, as one literal and keep it as valid JSON, for example {\"a\": \"x\\ny\"}.\n\n**Reached from:** `youtube_dl/extractor/patreon.py:86`, which can pass this input.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>test/test_js_to_json_escapes.py</code></summary>\n\n```python\n#!/usr/bin/env python\n# coding: utf-8\n\nfrom __future__ import unicode_literals\n\nimport os\nimport sys\nimport unittest\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\nclass TestJsToJsonEscapes(unittest.TestCase):\n    def test_js_to_json_keeps_escaped_strings_intact(self):\n        self.assertEqual(json.loads(js_to_json('{\"a\": \"x\\\\ny\"}')), {'a': 'x\\ny'})\n        self.assertEqual(json.loads(js_to_json(\"{'a': 'it\\\\u0027s'}\")), {'a': \"it's\"})\n\n\nif __name__ == '__main__':\n    unittest.main()\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nnWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/youku.py:45\n  <work>/youtube-dl/youtube_dl/extractor/youku.py:45: DeprecationWarning: invalid escape sequence \\:\n    source = list(\"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/\\:._-1234567890\")\n\nyoutube_dl/extractor/yourupload.py:24\n  <work>/youtube-dl/youtube_dl/extractor/yourupload.py:24: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zingmp3.py:61\n  <work>/youtube-dl/youtube_dl/extractor/zingmp3.py:61: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_js_to_json_escapes.py::TestJsToJsonEscapes::test_js_to_json_keeps_escaped_strings_intact\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 254 warnings in 0.29s\n```\n\n</details>",
+    "key": "youtube_dl/utils.py::js_to_json::proof::1ff7f583",
+    "risk": 10000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 7 functions. Do they still get what they expect?\n- `youtube_dl/extractor/krasview.py:35` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/patreon.py:86` in `PatreonIE._real_extract` \u00b7 `playlist_json = js_to_json(playlist_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/sbs.py:40` in `SBSIE._real_extract` \u00b7 `release_urls_json = js_to_json(self._search_regex(`\n- \u2026 and 3 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::2bc86ecc",
+    "risk": 57
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [
+    {
+     "file": "youtube_dl/utils.py",
+     "line": 1563,
+     "trigger": "js_to_json('{\"a\": \"x\\\\ny\"}') or js_to_json(\"{'a': 'it\\\\u0027s'}\"). In both, the JS string contains a \\n or \\u escape.",
+     "consequence": "The new string patterns only accept the escapes \\\\ and \\\" (or \\' for single-quoted strings). The old patterns also accepted \\n, \\u and the other quote. A string containing \\n or \\u therefore no longer matches as a string literal. The identifier pattern then matches the bare words inside it, such as x and ny, and wraps each in quotes. This corrupts the output, so json.loads fails or returns wrong data in extractors such as krasview and patreon.",
+     "expect": "Treat the whole quoted string, escapes included, as one literal and keep it as valid JSON, for example {\"a\": \"x\\ny\"}.",
+     "symbols": [
+      "js_to_json",
+      "fix_kv"
+     ],
+     "reached_from": "youtube_dl/extractor/patreon.py:86",
+     "reach": "call youtube_dl/extractor/patreon.py:86",
+     "proof": {
+      "test": {
+       "path": "test/test_js_to_json_escapes.py",
+       "content": "#!/usr/bin/env python\n# coding: utf-8\n\nfrom __future__ import unicode_literals\n\nimport os\nimport sys\nimport unittest\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nimport json\n\nfrom youtube_dl.utils import js_to_json\n\n\nclass TestJsToJsonEscapes(unittest.TestCase):\n    def test_js_to_json_keeps_escaped_strings_intact(self):\n        self.assertEqual(json.loads(js_to_json('{\"a\": \"x\\\\ny\"}')), {'a': 'x\\ny'})\n        self.assertEqual(json.loads(js_to_json(\"{'a': 'it\\\\u0027s'}\")), {'a': \"it's\"})\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "cratchpad/bip/work/youtube-dl/youtube_dl/extractor/ynet.py:20: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/ynet.py:28\n  <work>/youtube-dl/youtube_dl/extractor/ynet.py:28: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/youku.py:45\n  <work>/youtube-dl/youtube_dl/extractor/youku.py:45: DeprecationWarning: invalid escape sequence \\:\n    source = list(\"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/\\:._-1234567890\")\n\nyoutube_dl/extractor/yourupload.py:24\n  <work>/youtube-dl/youtube_dl/extractor/yourupload.py:24: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zingmp3.py:61\n  <work>/youtube-dl/youtube_dl/extractor/zingmp3.py:61: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_js_to_json_escapes.py::TestJsToJsonEscapes::test_js_to_json_keeps_escaped_strings_intact\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 254 warnings in 0.29s\n",
+      "cost": 0.0012,
+      "verdict": "regression",
+      "baseOutput": "witness-base-8zo_b7ox/youtube_dl/extractor/yesjapan.py:24: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\nyoutube_dl/extractor/ynet.py:20\n  <tmp>/witness-base-8zo_b7ox/youtube_dl/extractor/ynet.py:20: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/ynet.py:28\n  <tmp>/witness-base-8zo_b7ox/youtube_dl/extractor/ynet.py:28: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg',\n\nyoutube_dl/extractor/youku.py:45\n  <tmp>/witness-base-8zo_b7ox/youtube_dl/extractor/youku.py:45: DeprecationWarning: invalid escape sequence \\:\n    source = list(\"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/\\:._-1234567890\")\n\nyoutube_dl/extractor/yourupload.py:24\n  <tmp>/witness-base-8zo_b7ox/youtube_dl/extractor/yourupload.py:24: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpe?g',\n\nyoutube_dl/extractor/zingmp3.py:61\n  <tmp>/witness-base-8zo_b7ox/youtube_dl/extractor/zingmp3.py:61: DeprecationWarning: invalid escape sequence \\.\n    'thumbnail': 're:^https?://.*\\.jpg$',\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 254 warnings in 0.26s\n"
+     },
+     "function": "js_to_json"
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0355
+  },
+  "diffs": [],
+  "seconds": 6.0,
+  "log": "witness: youtube_dl/utils.py:1563 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 7 functions. Do they still get what they expect?\n- `youtube_dl/extractor/krasview.py:35` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/patreon.py:86` in `PatreonIE._real_extract` \u00b7 `playlist_json = js_to_json(playlist_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/sbs.py:40` in `SBSIE._real_extract` \u00b7 `release_urls_json = js_to_json(self._search_regex(`\n- \u2026 and 3 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::2bc86ecc",
+    "risk": 57
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `youtube_dl/utils.py:1569` \u00b7 The new single-quote pattern now accepts the `\\\"` escape, so the whole string reaches fix_kv. fix_kv's substitution does not handle `\\\"` as one token: the backs",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [
+    {
+     "file": "youtube_dl/utils.py",
+     "line": 1569,
+     "trigger": "js_to_json(\"{'a': 'say \\\\\"hi\\\\\"'}\") \u2014 a single-quoted JS string containing an escaped double quote, e.g. 'say \\\"hi\\\"'",
+     "consequence": "The new single-quote pattern now accepts the `\\\"` escape, so the whole string reaches fix_kv. fix_kv's substitution does not handle `\\\"` as one token: the backslash is kept and only the `\"` is replaced by `\\\"`. The output is `\\\\\"`, an escaped backslash followed by a bare quote. That ends the JSON string early, so json.loads fails on the result.",
+     "expect": "Turn the escaped quote into a single JSON-escaped quote, e.g. \"say \\\"hi\\\"\".",
+     "symbols": [
+      "js_to_json",
+      "fix_kv"
+     ],
+     "reached_from": "youtube_dl/extractor/patreon.py:86"
+    }
+   ],
+   "cost": 0.0323
+  },
+  "diffs": [],
+  "seconds": 5.1,
+  "log": ""
+ }
+}

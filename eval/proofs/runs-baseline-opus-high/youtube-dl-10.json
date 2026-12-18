@@ -1,0 +1,47 @@
+{
+ "case": "youtube-dl-10",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1563,
+    "issue": "The new double-quoted string pattern only accepts the escapes \\\\ and \\\", so strings containing other escapes such as \\n or \\u (which the old pattern handled) no longer match. The identifier alternative then rewrites words inside those strings, producing corrupted JSON.",
+    "function": "js_to_json"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1564,
+    "issue": "The new single-quoted string pattern only accepts \\\\ and \\', so single-quoted strings containing escapes like \\\", \\n or \\u (previously supported) fail to match and their contents get mangled into broken JSON.",
+    "function": "js_to_json"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1563,
+    "issue": "The nested quantifier `(?:[^\"\\\\]*(...)?)*` lets the regex split the same run of characters in many ways, causing catastrophic exponential backtracking on long strings that fail to match (e.g. unterminated strings or ones with unsupported escapes).",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0366
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1563,
+    "issue": "The double-quoted string pattern now accepts the `\\'` escape, but `fix_kv` returns double-quoted strings unchanged, so `\\'` reaches the output and makes it invalid JSON (JSON has no `\\'` escape). Previously such strings were simply not matched.",
+    "function": "js_to_json"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1564,
+    "issue": "The single-quoted string pattern now accepts the `\\\"` escape, but `fix_kv` rewrites the bare `\"` to `\\\"` while keeping the preceding backslash, producing `\\\\\"`, which closes the JSON string early and yields invalid JSON.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0417
+ }
+}

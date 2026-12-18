@@ -1,0 +1,115 @@
+{
+ "case": "tqdm-5",
+ "fixed": "4f340697af69b71850aad496387c9c5aa1904136",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 757,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `tqdm.__init__`: The disable branch returns before `self.total` is assigned. The old code set `self.total = total` before returning, but the new code moved the total preprocessing below the disable check and dropped that assignment. Reading `.total` on a disabled bar raises AttributeError. `__len__` also reads `self.total` when there is no iterable, so it fails the same way.\n\n**When:** tqdm(total=5, disable=True).total, or tqdm(total=5, disable=True) with no iterable and then len() on it\n**Expected:** A disabled bar should still expose the `total` it was given, e.g. `tqdm(total=5, disable=True).total == 5`, as the old code did.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tqdm/tests/tests_disabled_total.py</code></summary>\n\n```python\nfrom tqdm import tqdm\n\n\ndef test_disabled_total():\n    assert tqdm(total=5, disable=True).total == 5\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n_____________________________ test_disabled_total ______________________________\n\n    def test_disabled_total():\n>       assert tqdm(total=5, disable=True).total == 5\nE       AttributeError: 'tqdm' object has no attribute 'total'\n\ntqdm/tests/tests_disabled_total.py:5: AttributeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_disabled_total.py::test_disabled_total - AttributeErr...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n```\n\n</details>",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::proof::b4b953e3",
+    "risk": 10000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 769,
+    "side": "RIGHT",
+    "body": "**`tqdm.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::29327eb2",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__init__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "function": "tqdm.__init__",
+     "line": 757,
+     "trigger": "tqdm(total=5, disable=True).total, or tqdm(total=5, disable=True) with no iterable and then len() on it",
+     "consequence": "The disable branch returns before `self.total` is assigned. The old code set `self.total = total` before returning, but the new code moved the total preprocessing below the disable check and dropped that assignment. Reading `.total` on a disabled bar raises AttributeError. `__len__` also reads `self.total` when there is no iterable, so it fails the same way.",
+     "expect": "A disabled bar should still expose the `total` it was given, e.g. `tqdm(total=5, disable=True).total == 5`, as the old code did.",
+     "symbols": [
+      "tqdm.__init__",
+      "self.total",
+      "self.disable",
+      "tqdm.__len__"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_disabled_total.py",
+       "content": "from tqdm import tqdm\n\n\ndef test_disabled_total():\n    assert tqdm(total=5, disable=True).total == 5\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n_____________________________ test_disabled_total ______________________________\n\n    def test_disabled_total():\n>       assert tqdm(total=5, disable=True).total == 5\nE       AttributeError: 'tqdm' object has no attribute 'total'\n\ntqdm/tests/tests_disabled_total.py:5: AttributeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_disabled_total.py::test_disabled_total - AttributeErr...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.046,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     }
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0482
+  },
+  "diffs": [],
+  "seconds": 8.7,
+  "log": "witness: __init__: no literal calls to start from\nwitness: tqdm/_tqdm.py:757 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 751,
+    "side": "RIGHT",
+    "body": "**`tqdm.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::29327eb2",
+    "risk": 20
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 751,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `tqdm.__init__`: The new code moves the len(iterable) computation above the `if disable:` early return, so a disabled progress bar now calls len() on the iterable. An exception from __len__ that is not TypeError or AttributeError propagates out of the constructor, so a bar the caller turned off crashes. The old code returned before touching len(), so this is a regression. when tqdm(obj, disable=True) where obj defines __len__ that raises an exception other than TypeError or AttributeError, e.g. a class whose __len__ raises RuntimeError. Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "tqdm/_tqdm.py::tqdm.__init__::q::4bc67b6f",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `tqdm.__init__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "tqdm.__init__",
+     "line": 751,
+     "trigger": "tqdm(obj, disable=True) where obj defines __len__ that raises an exception other than TypeError or AttributeError, e.g. a class whose __len__ raises RuntimeError",
+     "consequence": "The new code moves the len(iterable) computation above the `if disable:` early return, so a disabled progress bar now calls len() on the iterable. An exception from __len__ that is not TypeError or AttributeError propagates out of the constructor, so a bar the caller turned off crashes. The old code returned before touching len(), so this is a regression.",
+     "expect": "With disable=True the constructor should not call len(iterable) and should not raise, as the old code did. The total should be computed only on the enabled path, or the len() call should be guarded the same way for both paths.",
+     "symbols": [
+      "tqdm.__init__",
+      "len",
+      "disable"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0024
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0047
+  },
+  "diffs": [],
+  "seconds": 0.7,
+  "log": "witness: __init__: no literal calls to start from\nwitness: tqdm/_tqdm.py:751 not proven (no test written)\n"
+ }
+}

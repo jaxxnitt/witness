@@ -1,0 +1,49 @@
+{
+ "case": "tomlkit-4",
+ "fixed": "d41d237103c368c28a760bf57ed5b3d5e6b0c504",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "tomlkit/items.py::AoT.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "**`AoT.__setitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/items.py::AoT.__setitem__::a0a31d9f",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `AoT.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 87.9,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 568 passed, 1 skipped in 81.50s (0:01:21))\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/items.py",
+    "line": 2441,
+    "side": "RIGHT",
+    "body": "**`AoT.__setitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/items.py::AoT.__setitem__::a0a31d9f",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `AoT.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 89.3,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 568 passed, 1 skipped in 83.40s (0:01:23))\n"
+ }
+}

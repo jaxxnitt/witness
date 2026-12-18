@@ -1,0 +1,22 @@
+{
+ "case": "thefuck-5",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/rules/git_push.py::match"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/git_push.py",
+    "line": 9,
+    "issue": "Loosening the match to any output containing 'set-upstream' (for example a '--set-upstream-to' hint) makes the rule fire when the output has no 'git push --set-upstream ...' suggestion, so get_new_command's re.findall(r'git push (.*)', ...)[-1] lookup raises IndexError or builds a bogus command.",
+    "function": "match"
+   }
+  ],
+  "cost": 0.023
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0215
+ }
+}

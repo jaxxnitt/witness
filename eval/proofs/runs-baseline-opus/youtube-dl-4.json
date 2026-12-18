@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-4",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/jsinterp.py::JSInterpreter.interpret_expression"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/jsinterp.py",
+    "line": 203,
+    "issue": "Changing the args quantifier from `*` to `+` means zero-argument function calls like `f()` no longer match and now raise 'Unsupported JS expression', which is a regression of previously supported behaviour.",
+    "function": "JSInterpreter.interpret_expression"
+   }
+  ],
+  "cost": 0.0211
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0187
+ }
+}

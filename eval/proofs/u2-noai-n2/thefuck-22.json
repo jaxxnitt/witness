@@ -1,0 +1,49 @@
+{
+ "case": "thefuck-22",
+ "fixed": "e2e8b6fc865452b4cfc1bed70e5b9b49807258ae",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "thefuck/types.py::SortedCorrectedCommandsSequence._realise"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 82,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._realise`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._realise::7304c575",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `SortedCorrectedCommandsSequence._realise`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 32.4,
+  "log": "witness: _realise: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 157 passed, 1 warning in 25.24s)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 82,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._realise`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._realise::7304c575",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `SortedCorrectedCommandsSequence._realise`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 32.0,
+  "log": "witness: _realise: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 157 passed, 1 warning in 24.83s)\n"
+ }
+}

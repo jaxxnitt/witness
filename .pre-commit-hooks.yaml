@@ -1,13 +1,15 @@
 # For https://pre-commit.com users:
 #   repos:
 #     - repo: https://github.com/jaxxnitt/witness
-#       rev: v0.3.2
+#       rev: v0.5.0
 #       hooks:
 #         - id: witness
+# pre-commit installs Witness in its own environment, which lacks your project's packages: set WITNESS_PYTHON to
+# your project's Python (or keep a .venv in the repository) so the behaviour check can run your code.
 - id: witness
   name: Witness (agent-mistake check)
   description: Blocks a commit that deletes or weakens tests, removes checks, swallows errors and similar agent mistakes.
-  entry: witness-review --staged --session none --fail-on high
+  entry: witness-review --staged --session none --run-budget 20 --fail-on none
   language: python
   pass_filenames: false
   always_run: true

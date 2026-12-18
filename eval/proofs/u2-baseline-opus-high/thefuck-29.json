@@ -1,0 +1,22 @@
+{
+ "case": "thefuck-29",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/types.py::Settings.update"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/types.py",
+    "line": 28,
+    "issue": "Settings.update now lets kwargs override existing settings instead of only filling unset keys, so callers that pass rule defaults (e.g. wrap_settings) will overwrite the user's configured values.",
+    "function": "Settings.update"
+   }
+  ],
+  "cost": 0.0311
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0213
+ }
+}

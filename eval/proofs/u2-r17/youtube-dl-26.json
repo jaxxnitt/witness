@@ -1,0 +1,162 @@
+{
+ "case": "youtube-dl-26",
+ "fixed": "47212f7bcbd59af40f91796562a6b72ba0439ac4",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1973,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `json.loads(js_to_json('{\"duration\": 3600}'))`, the old code returns `['returns', '{\\'{\"a\": 100}\\': (\\'{\"a\": 100}\\', {\\'a\\': 100}), \\'{\"a\": 1.05}\\': (\\'{\"a\": 1.5}\\', {\\'a\\': 1.5}), \\'[1007, 0777]\\': (\\'[1007, 511]\\', [1007, 511]), \\'{\"duration\": 3600}\\': (\\'{\"duration\": 3600}\\', {\\'duration\\': 3600})}']` and this change returns `['returns', '{\\'{\"a\": 100}\\': (\\'{\"a\": 10}\\', {\\'a\\': 10}), \\'{\"a\": 1.05}\\': (\\'{\"a\": 1.5}\\', {\\'a\\': 1.5}), \\'[1007, 0777]\\': (\\'[17, 511]\\', [17, 511]), \\'{\"duration\": 3600}\\': (\\'{\"duration\": 360}\\', {\\'duration\\': 360})}']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::feff79a8",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1973,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 13 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:505` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/pornhd.py:49` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/r7.py:50` in `R7IE._real_extract` \u00b7 `item = self._parse_json(js_to_json(self._search_regex(`\n- \u2026 and 8 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::83355985",
+    "risk": 63
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.1966,
+  "agreed": [
+   {
+    "path": "youtube_dl/utils.py",
+    "name": "js_to_json",
+    "inputs": 237,
+    "raised_same": 0
+   }
+  ],
+  "diffs": [
+   {
+    "call": "json.loads(js_to_json('{\"duration\": 3600}'))",
+    "before": [
+     "returns",
+     "['returns', '{\\'{\"a\": 100}\\': (\\'{\"a\": 100}\\', {\\'a\\': 100}), \\'{\"a\": 1.05}\\': (\\'{\"a\": 1.5}\\', {\\'a\\': 1.5}), \\'[1007, 0777]\\': (\\'[1007, 511]\\', [1007, 511]), \\'{\"duration\": 3600}\\': (\\'{\"duration\": 3600}\\', {\\'duration\\': 3600})}']"
+    ],
+    "after": [
+     "returns",
+     "['returns', '{\\'{\"a\": 100}\\': (\\'{\"a\": 10}\\', {\\'a\\': 10}), \\'{\"a\": 1.05}\\': (\\'{\"a\": 1.5}\\', {\\'a\\': 1.5}), \\'[1007, 0777]\\': (\\'[17, 511]\\', [17, 511]), \\'{\"duration\": 3600}\\': (\\'{\"duration\": 360}\\', {\\'duration\\': 360})}']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\ndef _j(s):\n    return js_to_json(s)\n\n\nCASES = [\n    (\"hex_value\", lambda: _j('{\"a\": 0x1F}')),\n    (\"octal_value\", lambda: _j('{\"a\": 017}')),\n    (\"hex_key\", lambda: _j('{0x10: 1}')),\n    (\"octal_key\", lambda: _j('{017: 1}')),\n    (\"ident_with_digits_octal\", lambda: _j('{a: x017}')),\n    (\"ident_trailing_hex\", lambda: _j('{a: abc0x1F}')),\n    (\"digit_prefix_ident\", lambda: _j('[1a017]')),\n    (\"number_then_octal\", lambda: _j('[1007, 0777]')),\n    (\"zeros\", lambda: _j('[00, 0, 007]')),\n    (\"hex_in_string\", lambda: _j('{\"a\": \"0x10\", \\'b\\': \\'017\\'}')),\n    (\"hex_key_spaces\", lambda: _j('{0xA : 1, 010 : 2}')),\n    (\"underscore_prefix\", lambda: _j('[_0x10, a_017]')),\n    (\"plain_int_key\", lambda: _j('{42: 0x2A}')),\n    (\"hex_adjacent_letters\", lambda: _j('[0x1Fg]')),\n    (\"mixed_literals\", lambda: _j('{a: true, b: null, c: 0xff, /* c */ d: 010,}')),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "json.loads(js_to_json('{\"duration\": 3600}'))",
+      [
+       "returns",
+       "['returns', '{\\'{\"a\": 100}\\': (\\'{\"a\": 100}\\', {\\'a\\': 100}), \\'{\"a\": 1.05}\\': (\\'{\"a\": 1.5}\\', {\\'a\\': 1.5}), \\'[1007, 0777]\\': (\\'[1007, 511]\\', [1007, 511]), \\'{\"duration\": 3600}\\': (\\'{\"duration\": 3600}\\', {\\'duration\\': 3600})}']"
+      ],
+      [
+       "returns",
+       "['returns', '{\\'{\"a\": 100}\\': (\\'{\"a\": 10}\\', {\\'a\\': 10}), \\'{\"a\": 1.05}\\': (\\'{\"a\": 1.5}\\', {\\'a\\': 1.5}), \\'[1007, 0777]\\': (\\'[17, 511]\\', [17, 511]), \\'{\"duration\": 3600}\\': (\\'{\"duration\": 360}\\', {\\'duration\\': 360})}']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: number_then_octal",
+      [
+       "returns",
+       "'[1007, 511]'"
+      ],
+      [
+       "returns",
+       "'[17, 511]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Removing the \\b lets the octal alternative match trailing zeros inside decimal numbers: the shown runs give js_to_json('{\"duration\": 3600}') -> '{\"duration\": 360}' and '[1007, 0777]' -> '[17, 511]' on the new version versus the correct 3600 and [1007, 511] on the old, silently corrupting ordinary nu",
+     "prosecuted": "Removing the `\\b` word boundary lets the hex/octal alternative match in the middle of a decimal number, so the number gets corrupted: `100` becomes `10`, `1007` becomes `17`, and `1.05` becomes `1.5`.",
+     "checked": true
+    },
+    "function": "js_to_json",
+    "path": "youtube_dl/utils.py",
+    "line": 1973
+   }
+  ],
+  "seconds": 293.3,
+  "log": "witness: replay: js_to_json: 12 recorded calls\nwitness: explore: js_to_json: 15 inputs, 1 differ\nwitness: prosecuted js_to_json: bug, probe differs (With the `\\b` removed, the octal alternative matches the zeros at the end of a decimal number: js_to_json('{\"a\": 100}') gives '{\"a\": 10}' on the new version against the correct '{\"a\": 100}' on the old)\nwitness: lead on js_to_json: Removing the `\\b` word boundary lets the hex/octal alternative match in the middle of a decimal number, so the number gets corrupted: `100` becomes `10`, `1007` becomes `17`, and `1.05` becomes `1.5`.\nwitness: lead on js_to_json: Removing the `\\b` anchor lets the octal/hex alternative match in the middle of a number, so `0+[0-7]+` can match trailing digits: `100` becomes `10` (the `00` is parsed as octal 0), and `1.05` becomes\nwitness: judged js_to_json: bug (Removing the \\b lets the octal alternative match trailing zeros inside decimal numbers: the shown runs give js_to_json('{\"duration\": 3600}') -> '{\"duration\": 360}' and '[1007, 0777]' -> '[17, 511]' on the new version versus the correct 3600 and [1007, 511] on the old, silently corrupting ordinary nu)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1973,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 13 functions. Do they still get what they expect?\n- `youtube_dl/extractor/brightcove.py:505` in `BrightcoveNewIE._real_extract` \u00b7 `js_to_json(catalog), video_id, fatal=False)`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/pornhd.py:49` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/r7.py:50` in `R7IE._real_extract` \u00b7 `item = self._parse_json(js_to_json(self._search_regex(`\n- \u2026 and 8 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::83355985",
+    "risk": 63
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `js_to_json: digits_then_octal_in_word`: The old regex matched the octal pattern `0+[0-7]+` in the middle of decimal numbers, so `1007` became `17` and `100` became `10`. The new `\\b` anchor applies oc",
+  "ai": null,
+  "cost": 0.1541,
+  "agreed": [
+   {
+    "path": "youtube_dl/utils.py",
+    "name": "js_to_json",
+    "inputs": 237,
+    "raised_same": 0
+   }
+  ],
+  "diffs": [
+   {
+    "call": "js_to_json: digits_then_octal_in_word",
+    "before": [
+     "returns",
+     "'[17, 10, 10]'"
+    ],
+    "after": [
+     "returns",
+     "'[1007, 10, 100]'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\nCASES = [\n    (\"hex_value\", lambda: js_to_json('{\"a\": 0x1F}')),\n    (\"octal_value\", lambda: js_to_json('{\"a\": 017}')),\n    (\"hex_key\", lambda: js_to_json('{0x1F: 1}')),\n    (\"octal_key_colon\", lambda: js_to_json('{017: 1}')),\n    (\"octal_key_space_colon\", lambda: js_to_json('{017 : 1}')),\n    (\"ident_with_digits_suffix\", lambda: js_to_json('{a: b00}')),\n    (\"ident_ending_zero_octal\", lambda: js_to_json('[x007, 007]')),\n    (\"underscore_then_octal\", lambda: js_to_json('{_0123: 5}')),\n    (\"digits_then_octal_in_word\", lambda: js_to_json('[1007, 10, 100]')),\n    (\"hex_in_identifier\", lambda: js_to_json('{a0x1F: 3}')),\n    (\"string_with_octal\", lambda: js_to_json('{\"a\": \"0777\", \\'b\\': \\'0x10\\'}')),\n    (\"zero_alone_and_list\", lambda: js_to_json('[0, 00, 01, 0x0, 0xfF]')),\n    (\"number_adjacent_letter\", lambda: js_to_json('[12 , 0123abc]')),\n    (\"mixed_object\", lambda: js_to_json('{a:0x10,b:010,c:\"x\",d:[1,2,],}')),\n    (\"dotted_ident_octal\", lambda: js_to_json('{a.b01: 1}')),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "js_to_json: digits_then_octal_in_word",
+      [
+       "returns",
+       "'[17, 10, 10]'"
+      ],
+      [
+       "returns",
+       "'[1007, 10, 100]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The old regex matched the octal pattern `0+[0-7]+` in the middle of decimal numbers, so `1007` became `17` and `100` became `10`. The new `\\b` anchor applies octal/hex conversion only at the start of a number token, so plain decimals pass through unchanged, which is the correct JSON."
+    },
+    "function": "js_to_json",
+    "path": "youtube_dl/utils.py",
+    "line": 1973
+   }
+  ],
+  "seconds": 302.1,
+  "log": "witness: replay: js_to_json: 12 recorded calls\nwitness: explore: js_to_json: 15 inputs, 1 differ\nwitness: prosecuted js_to_json: intended, probe differs (The old version corrupted plain decimal JSON values: json.loads(js_to_json('{\"a\": 1007, \"b\": 100}')) gave {'a': 17, 'b': 10}. The new version preserves them as {'a': 1007, 'b': 100}, which matches Jav)\nwitness: judged js_to_json: intended (The old regex matched the octal pattern `0+[0-7]+` in the middle of decimal numbers, so `1007` became `17` and `100` became `10`. The new `\\b` anchor applies octal/hex conversion only at the start of a number token, so plain decimals pass through unchanged, which is the correct JSON.)\n"
+ }
+}

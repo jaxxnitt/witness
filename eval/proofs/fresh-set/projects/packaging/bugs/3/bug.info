@@ -1,0 +1,4 @@
+buggy_commit_id="826426fc88773515fab149a5f6bde85761e57fbb^"
+fixed_commit_id="826426fc88773515fab149a5f6bde85761e57fbb"
+test_file="tests/test_pylock_select.py"
+subject="fix(pylock): respect an explicitly empty tag sequence in select() (#1349)"

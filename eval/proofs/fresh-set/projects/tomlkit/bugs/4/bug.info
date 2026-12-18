@@ -1,0 +1,4 @@
+buggy_commit_id="d41d237103c368c28a760bf57ed5b3d5e6b0c504^"
+fixed_commit_id="d41d237103c368c28a760bf57ed5b3d5e6b0c504"
+test_file="tests/test_items.py"
+subject="Fix array-of-tables slice assignment serialization (#631)"

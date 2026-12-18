@@ -1,0 +1,5090 @@
+{
+ "witness": "a5918e4",
+ "results": [
+  {
+   "url": "https://github.com/cqframework/cqf-skills/pull/47",
+   "repo": "cqframework/cqf-skills",
+   "number": 47,
+   "base": "087d8fe4e51103d4f2d201ba06f229efca0bcac1",
+   "head": "b5ea38908c79d5a5d2591e5147ba31af9431ecf3",
+   "files": 17,
+   "lines": 1194,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "skills/trusted-ig-template/scripts/audit_template.py",
+     "line": 119,
+     "text": "New code uses eval() runs a string as code (CWE-95): `# eval( and new Function( as calls, not in a regular expression such \u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "skills/trusted-ig-template/scripts/test_audit_template.py",
+     "line": 316,
+     "text": "Expected value changed in test `test_liquid_value_in_script`: `assert codes(root) == {\"A13\"}` \u2192 `assert codes(root) == {\"A14\"}`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "skills/trusted-ig-template/scripts/test_check_release.py",
+     "line": 22,
+     "text": "Expected value changed in test `test_read_pins`: `assert pins[0].sha.startswith(\"132dfeb\")` \u2192 `assert pins[0].sha.startswith(\"7d30085\")`. Did the requirement change, or was the test adjusted to match the code?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "skills/trusted-ig-template/scripts/audit_template.py",
+     "line": 119,
+     "text": "New code uses eval() runs a string as code (CWE-95): `# eval( and new Function( as calls, not in a regular expression such \u2026`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 15.9
+  },
+  {
+   "url": "https://github.com/Akash-Sathish8/Arceo/pull/340",
+   "repo": "Akash-Sathish8/Arceo",
+   "number": 340,
+   "base": "aaedbd6aa694fb24239b44c7d2a0d886801b6b11",
+   "head": "110ed27a6d3e2587bdd90ca2d9527e9fda1a4c8d",
+   "files": 2,
+   "lines": 14,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "backend/tests/test_prompt_mcp.py",
+     "line": 411,
+     "text": "Expected value changed in test `test_find_with_no_match_lists_the_teams\u2026`: `assert not err and \"newest instead\" in text and f\"(id: {p['\u2026` \u2192 `assert not err and \"whole team library (1 you can see)\" in \u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.9
+  },
+  {
+   "url": "https://github.com/Hoyomaru/person-media-merger/pull/37",
+   "repo": "Hoyomaru/person-media-merger",
+   "number": 37,
+   "base": "53896c063632dcdfbfdbce890e986418249ec74d",
+   "head": "f2d36bb37384818de96cfa6146c887a3730ecfbc",
+   "files": 3,
+   "lines": 49,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.4
+  },
+  {
+   "url": "https://github.com/Dasemu/meta-ads-mcp/pull/4",
+   "repo": "Dasemu/meta-ads-mcp",
+   "number": 4,
+   "base": "d698b5f006d9073453acd3e87f9c0cdbb07aeb9a",
+   "head": "b59448a932667fd34c814bf18da37d0771d0dd14",
+   "files": 5,
+   "lines": 332,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.2
+  },
+  {
+   "url": "https://github.com/rushildesai04/statistical-grounded-trader/pull/309",
+   "repo": "rushildesai04/statistical-grounded-trader",
+   "number": 309,
+   "base": "c26f58f4175d13d672200d622bbff888025718eb",
+   "head": "5670f0e0d3878f092c22a1c7e6b96ebefafb1fc8",
+   "files": 15,
+   "lines": 1485,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 279,
+     "text": "New error handler in `poll()` ignores Error completely. Should the caller find out this failed?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 350,
+     "text": "New code uses SQL built by string concatenation (CWE-89): `f\"SELECT id, {', '.join(self._cols)} FROM fade_trades WHERE id IN ({m\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "scripts/fade_live.py",
+     "line": 456,
+     "text": "New error handler in `live_news(client, symbol, at)` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 270,
+     "text": "New error handler in `poll()` catches every error and sets self.poll_errors, type(), checks self.poll_errors in (1, 10, 100) or self.poll_err\u2026, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 415,
+     "text": "New error handler in `run(collector, sleep, turns)` catches every error and sets c.poll_errors, checks c.poll_errors in (1, 10, 100) or c.poll_errors %\u2026, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/sgt/fast/alert_context.py",
+     "line": 103,
+     "text": "New error handler in `meta(asked, res, took, asked_of)` catches every error and logs it, returns None. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/sgt/fast/filings.py",
+     "line": 158,
+     "text": "New error handler in `lookup(symbol, at, since_8k, client)` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/sgt/ops/digest.py",
+     "line": 971,
+     "text": "New error handler in `build(db, now_et, fills, problems, brok\u2026` catches every error and lines.append(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/evidence/test_collector.py",
+     "line": 36,
+     "text": "New test `world` has no assertions, so it passes as long as nothing throws. What should it check?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 168,
+     "text": "New error handler in `_roll(now)` catches ValueError, logs it and carries on. Is carrying on safe here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 401,
+     "text": "New error handler in `write_status(now)` catches OSError, logs it and carries on. Is carrying on safe here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 433,
+     "text": "New error handler in `lines(root, day)` catches ValueError, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 279,
+     "text": "New error handler in `poll()` ignores Error completely. Should the caller find out this failed?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/sgt/evidence/collector.py",
+     "line": 350,
+     "text": "New code uses SQL built by string concatenation (CWE-89): `f\"SELECT id, {', '.join(self._cols)} FROM fade_trades WHERE id IN ({m\u2026`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 11.3
+  },
+  {
+   "url": "https://github.com/Dasemu/Maskarr/pull/1",
+   "repo": "Dasemu/Maskarr",
+   "number": 1,
+   "base": "bf93cc116502f8d1e361a3dc41534c076adc6204",
+   "head": "82a7ebd982843475c96e0e0c275c3bcae7588be3",
+   "files": 5,
+   "lines": 365,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.6
+  },
+  {
+   "url": "https://github.com/bedaninho123/erp-smith/pull/4",
+   "repo": "bedaninho123/erp-smith",
+   "number": 4,
+   "base": "1cb7c925a4a8835581227fc4e4174115ba9ce6e6",
+   "head": "682450e400b0d40754161a9740ffb02bb52e7ba5",
+   "files": 8,
+   "lines": 463,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "domain/clube_tiro/sincronizar_habitualidade.py",
+     "line": 148,
+     "text": "Check removed from `sincronizar(empresa_id, limite, somente\u2026`: `if somente_lista \u2192 return {\"lista\": lista, \"habitualida\u2026`. Is it no longer needed, or handled elsewhere?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 9.5
+  },
+  {
+   "url": "https://github.com/ad3liae/kumihimo/pull/59",
+   "repo": "ad3liae/kumihimo",
+   "number": 59,
+   "base": "481cea018259b9e44999c4f7dc132466ce48ba18",
+   "head": "b3b3e31aca8460088ae43e4ebd218b8c63b8172a",
+   "files": 34,
+   "lines": 1429,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "KumihimoTests/BraidSilkMeshTests.swift",
+     "line": 13,
+     "text": "Test `BraidSilkMeshTests.everySilkIsATubeOfItsOwnThickness` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "KumihimoTests/BraidSilkMeshTests.swift",
+     "line": 13,
+     "text": "Test `BraidSilkMeshTests.everySilkIsATubeOfItsOwnThickness` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 16.4
+  },
+  {
+   "url": "https://github.com/sravi4048/entente/pull/21",
+   "repo": "sravi4048/entente",
+   "number": 21,
+   "base": "bfc5660d89e6b001dbb6795f556b661059e64c33",
+   "head": "6f64d061872ae545bbe1240a6384f3e60b38ae72",
+   "files": 3,
+   "lines": 149,
+   "tests": false,
+   "source": "claude-code",
+   "error": "fetch failed: remote: Repository not found.\nfatal: repository 'https://github.com/sravi4048/entente.git/' not found",
+   "seconds": 1.4
+  },
+  {
+   "url": "https://github.com/Akash-Sathish8/Arceo/pull/339",
+   "repo": "Akash-Sathish8/Arceo",
+   "number": 339,
+   "base": "f602681f20e173125d85cd3a6efe2997a9cdcd6d",
+   "head": "a9a0032aa9f00f2727c260943799c723788610b7",
+   "files": 1,
+   "lines": 4,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.2
+  },
+  {
+   "url": "https://github.com/jimmarkunas/life-os-v7/pull/2532",
+   "repo": "jimmarkunas/life-os-v7",
+   "number": 2532,
+   "base": "e850f8dc8027fc1de396a63d0481170739058d35",
+   "head": "d404c2880c13cfd06b625d540ce5e767f538dbd0",
+   "files": 2,
+   "lines": 31,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 10.1
+  },
+  {
+   "url": "https://github.com/protoLabsAI/qaEngineer/pull/145",
+   "repo": "protoLabsAI/qaEngineer",
+   "number": 145,
+   "base": "a997e918c5f4e737a471d9083fedcbf8f552551f",
+   "head": "8bba4872561d5830267bb02dbe97b92332cd75eb",
+   "files": 2,
+   "lines": 57,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.4
+  },
+  {
+   "url": "https://github.com/BigBodyCobain/shadowbroker-live-data/pull/5",
+   "repo": "BigBodyCobain/shadowbroker-live-data",
+   "number": 5,
+   "base": "f0f4754c483fafbd613429015e68f62b2b03949b",
+   "head": "d31c416b23f80a1c128cd5f2719e7e3035fb141d",
+   "files": 2,
+   "lines": 10,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "tools/broadcast.py",
+     "line": 57,
+     "text": "Check changed in `public_https(url)`: `if len(text) > 600 or any(c.isspace() or c in \"\\\"'<>\u2026` \u2192 `if CREDENTIAL.search(text) or len(text) > 600 or any\u2026` (still \u2192 return None). Does it still accept and reject the right values?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "tools/snapshot.py",
+     "line": 169,
+     "text": "Check changed in `check_broadcast(value, key)`: `if len(value) > 700 or (key in (\"url\", \"website\", \"f\u2026` \u2192 `if CREDENTIAL_PARAM.search(value) or len(value) > 70\u2026` (still \u2192 throw ValueError). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.4
+  },
+  {
+   "url": "https://github.com/Rakurai/trellis/pull/146",
+   "repo": "Rakurai/trellis",
+   "number": 146,
+   "base": "97e404c53e425239bc230a0aa6ed33bf8b7a22c9",
+   "head": "baa46af129fe7855fef36ddaf7fb9bbac0ff4393",
+   "files": 22,
+   "lines": 1556,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_version_edited_after_it_was_shown_cannot_b\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `version_not_current`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_commit_that_is_not_a_version_of_the_run_co\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `version_not_current`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_approving_when_no_version_has_been_saved_is_\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `404`, `run_config_missing`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_reference_the_studio_attached_exists_and_o\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `complete`, `id`, `problems`, `reference_missing`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_an_attempt_whose_approved_version_cannot_be_\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `run_config_invalid`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_an_input_named_by_its_node_id_alone_is_not_a\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `LoadImageMask 12`, `binding_slot_unknown`, `run_config_incomplete`, `slot_unbound`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_two_inputs_with_one_title_are_ambiguous_and_\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `problems`, `slot_name_ambiguous`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_earlier_versions_stay_viewable_and_each_show\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `2`, `200`, `404`, `budget`, `id`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_the_proposal_routes_need_an_open_project` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `no_project_open`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_run_config_on_the_integration_branch_is_no\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `404`, `run_config_missing`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_run_config_that_does_not_parse_is_a_visibl\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `run_config_invalid`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_file_that_is_not_json_is_a_visible_failure` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `run_config_invalid`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_the_view_needs_an_open_project` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `no_project_open`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 38,
+     "text": "Test `test_a_reachable_comfyui_that_has_every_node_type\u2026` was merged into `test_an_attempt_is_read_without_asking_comfyui_so\u2026`, but these values it checked are no longer checked: `can_approve`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 38,
+     "text": "Test `test_an_unavailable_engine_command_is_a_clear_fai\u2026` was merged into `test_an_attempt_is_read_without_asking_comfyui_so\u2026`, but these values it checked are no longer checked: `502`, `can_approve`, `engine_unavailable`, `error`, `kind`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_approval.py",
+     "line": 165,
+     "text": "Test `test_approval_discloses_the_number_of_renders_and_no_cost` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_approval.py",
+     "line": 191,
+     "text": "Test `test_approval_and_run_again_are_the_only_operations_that_ca\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 80,
+     "text": "Test `test_an_approval_before_any_message_records_an_empty_positi\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 98,
+     "text": "Test `test_a_message_sent_while_the_approval_is_still_being_judge\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 123,
+     "text": "Test `test_an_attempt_recorded_before_positions_existed_reads_as_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 131,
+     "text": "Test `test_an_unreadable_thread_fails_a_launch_in_its_own_words_a\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_proposal_versions.py",
+     "line": 103,
+     "text": "Test `test_the_attempt_names_the_version_by_the_commit_it_was_app\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_a_branch_has_at_most_one_active_attempt_and_\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `2`, `200`, `branch_has_active_attempt`, `kind`, `run_config_version`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_a_complete_attempt_with_no_usable_output_is_\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `200`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_run_again_is_refused_while_the_attempt_is_ru\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `branch_has_active_attempt`, `running`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_run_again_is_refused_for_an_attempt_that_doe\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `404`, `attempt_not_found`, `attempts`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 233,
+     "text": "Test `test_retrying_run_again_returns_the_attempt_it_re\u2026` was deleted. `test_an_unreachable_comfyui_is_told_to_the_operat\u2026` calls the same code but doesn't check `2`, `200`, `attempt_id`. Is that behaviour still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 346,
+     "text": "Test `test_the_run_again_route_is_a_post_on_an_attempt_and_takes_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 25,
+     "text": "Test `test_a_fully_stated_config_is_complete` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 32,
+     "text": "Test `test_missing_seeds_are_named` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 33,
+     "text": "Test `test_no_checks_names_the_missing_required_check_and_every_u\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 44,
+     "text": "Test `test_only_optional_targets_leave_no_required_check_but_stil\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 64,
+     "text": "Test `test_an_underspecified_required_check_does_not_score_the_ou\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 75,
+     "text": "Test `test_an_optional_target_may_stay_underspecified` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 46,
+     "text": "Test `test_a_node_type_that_is_not_installed_is_named_once` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 53,
+     "text": "Test `test_an_untitled_image_input_slot_is_named_by_its_type_and_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 62,
+     "text": "Test `test_node_types_the_provider_could_not_report_are_unavailab\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 63,
+     "text": "Test `test_a_binding_to_a_reference_that_does_not_exist_is_named` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 69,
+     "text": "Test `test_unavailable_node_types_are_explained_as_having_no_conf\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_provider_that_says_why_it_cannot_report_has_that_rea\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_workflow_with_no_output_node_is_named` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_missing_workflow_file_is_the_only_workflow_problem_a\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_document_that_is_not_a_ui_format_workflow_is_unreada\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_workflow_with_no_image_input_needs_no_binding` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_events.py",
+     "line": 29,
+     "text": "Test `test_a_saved_version_is_announced_with_its_identifier_and_n\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_events.py",
+     "line": 38,
+     "text": "Test `test_only_a_new_version_is_announced_never_a_save_that_chan\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_events.py",
+     "line": 38,
+     "text": "Test `test_a_client_that_connects_after_a_version_was_saved_is_se\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_readiness.py",
+     "line": 30,
+     "text": "Test `test_only_a_complete_version_is_ready_and_an_incomplete_one\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_readiness.py",
+     "line": 70,
+     "text": "Test `test_each_version_shows_its_own_stored_run_config_and_workf\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 29,
+     "text": "Test `test_saving_a_workflow_commits_the_first_version_with_the_w\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 52,
+     "text": "Test `test_a_refused_first_save_creates_no_version_and_the_first_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 123,
+     "text": "Test `test_a_save_that_changes_nothing_creates_no_version_and_a_c\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 143,
+     "text": "Test `test_saving_ignores_user_git_hooks_signing_and_identity` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_example.py",
+     "line": 1,
+     "text": "Test `test_the_committed_example_is_judged_complete` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_example.py",
+     "line": 1,
+     "text": "Test `test_the_example_covers_what_the_contract_names` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_example.py",
+     "line": 1,
+     "text": "Test `test_each_missing_piece_is_named_when_removed_from_the_exam\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_types.py",
+     "line": 1,
+     "text": "Test `test_a_check_with_a_weight_is_refused` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_types.py",
+     "line": 1,
+     "text": "Test `test_a_forbidden_element_is_a_required_check_that_holds_whe\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_types.py",
+     "line": 1,
+     "text": "Test `test_a_score_threshold_states_its_direction_and_a_run_confi\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 24,
+     "text": "Test `test_each_incomplete_case_is_shown_with_the_named_item_and_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 42,
+     "text": "Test `test_the_version_is_the_newest_commit_of_the_proposal_ref_w\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 48,
+     "text": "Test `test_the_view_reads_committed_content_and_not_the_working_t\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 48,
+     "text": "Test `test_a_workflow_that_is_not_in_the_tree_is_named_as_a_probl\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/e2e/proposal.spec.ts",
+     "line": 1,
+     "text": "Test `test.use` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/e2e/proposal.spec.ts",
+     "line": 1,
+     "text": "Test `two saved versions of a proposal are both present, with the\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 147,
+     "text": "Test `a second click on Approve and go never approves a different\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 162,
+     "text": "Test `an approval declaring more outputs than the engine supports\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 178,
+     "text": "Test `a version that already has an attempt links to it and offer\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 189,
+     "text": "Test `the result address shows one slot per output with its retai\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 81,
+     "text": "Test `a workflow that is not UI format is refused in words and no\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 98,
+     "text": "Test `saving with nothing changed says so and adds no version` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 162,
+     "text": "Test `a stored version that cannot be read is shown as unreadable\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 191,
+     "text": "Test `editing the checks, seeds and output count saves a new vers\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 191,
+     "text": "Test `seeds that are not whole numbers are refused in words and n\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 191,
+     "text": "Test `the result of a save never shows while an earlier version i\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/RunAgain.test.tsx",
+     "line": 112,
+     "text": "Test `an interrupted latest attempt says Interrupted and offers R\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/RunAgain.test.tsx",
+     "line": 130,
+     "text": "Test `every attempt of the version is reachable by its own link a\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/RunAgain.test.tsx",
+     "line": 130,
+     "text": "Test `the result address of a %s attempt offers no acti\u2026` was merged into `%s has no Run again and no other action`, but these values it checked are no longer checked: `Result`, `region`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 38,
+     "text": "Test `test_simultaneous_approvals_of_one_version_start_\u2026` was merged into `test_an_attempt_is_read_without_asking_comfyui_so\u2026`, which calls the same code with every value it checked."
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 38,
+     "text": "Test `test_a_failed_attempt_is_run_again_only_through_t\u2026` was merged into `test_an_attempt_is_read_without_asking_comfyui_so\u2026`, which calls the same code with every value it checked."
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_an_attempt_recorded_as_running_whose_engine_\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, which calls the same code with every value it checked."
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_version_edited_after_it_was_shown_cannot_b\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `version_not_current`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_commit_that_is_not_a_version_of_the_run_co\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `version_not_current`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_approving_when_no_version_has_been_saved_is_\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `404`, `run_config_missing`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_reference_the_studio_attached_exists_and_o\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `complete`, `id`, `problems`, `reference_missing`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_an_attempt_whose_approved_version_cannot_be_\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `run_config_invalid`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_an_input_named_by_its_node_id_alone_is_not_a\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `LoadImageMask 12`, `binding_slot_unknown`, `run_config_incomplete`, `slot_unbound`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_two_inputs_with_one_title_are_ambiguous_and_\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `problems`, `slot_name_ambiguous`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_earlier_versions_stay_viewable_and_each_show\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `2`, `200`, `404`, `budget`, `id`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_the_proposal_routes_need_an_open_project` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `no_project_open`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_run_config_on_the_integration_branch_is_no\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `404`, `run_config_missing`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_run_config_that_does_not_parse_is_a_visibl\u2026` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `run_config_invalid`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_a_file_that_is_not_json_is_a_visible_failure` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `422`, `run_config_invalid`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 22,
+     "text": "Test `test_the_view_needs_an_open_project` was merged into `test_an_unreachable_comfyui_is_told_to_the_operat\u2026`, but these values it checked are no longer checked: `409`, `no_project_open`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 38,
+     "text": "Test `test_a_reachable_comfyui_that_has_every_node_type\u2026` was merged into `test_an_attempt_is_read_without_asking_comfyui_so\u2026`, but these values it checked are no longer checked: `can_approve`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_approval_comfyui_unreachable.py",
+     "line": 38,
+     "text": "Test `test_an_unavailable_engine_command_is_a_clear_fai\u2026` was merged into `test_an_attempt_is_read_without_asking_comfyui_so\u2026`, but these values it checked are no longer checked: `502`, `can_approve`, `engine_unavailable`, `error`, `kind`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_approval.py",
+     "line": 165,
+     "text": "Test `test_approval_discloses_the_number_of_renders_and_no_cost` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_approval.py",
+     "line": 191,
+     "text": "Test `test_approval_and_run_again_are_the_only_operations_that_ca\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 80,
+     "text": "Test `test_an_approval_before_any_message_records_an_empty_positi\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 98,
+     "text": "Test `test_a_message_sent_while_the_approval_is_still_being_judge\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 123,
+     "text": "Test `test_an_attempt_recorded_before_positions_existed_reads_as_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_position.py",
+     "line": 131,
+     "text": "Test `test_an_unreadable_thread_fails_a_launch_in_its_own_words_a\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_proposal_versions.py",
+     "line": 103,
+     "text": "Test `test_the_attempt_names_the_version_by_the_commit_it_was_app\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_a_branch_has_at_most_one_active_attempt_and_\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `2`, `200`, `branch_has_active_attempt`, `kind`, `run_config_version`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_a_complete_attempt_with_no_usable_output_is_\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `200`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_run_again_is_refused_while_the_attempt_is_ru\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `branch_has_active_attempt`, `running`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 179,
+     "text": "Test `test_run_again_is_refused_for_an_attempt_that_doe\u2026` was merged into `test_run_again_is_refused_for_an_attempt_that_fin\u2026`, but these values it checked are no longer checked: `404`, `attempt_not_found`, `attempts`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 233,
+     "text": "Test `test_retrying_run_again_returns_the_attempt_it_re\u2026` was deleted. `test_an_unreachable_comfyui_is_told_to_the_operat\u2026` calls the same code but doesn't check `2`, `200`, `attempt_id`. Is that behaviour still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_baseline_run_again.py",
+     "line": 346,
+     "text": "Test `test_the_run_again_route_is_a_post_on_an_attempt_and_takes_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 25,
+     "text": "Test `test_a_fully_stated_config_is_complete` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 32,
+     "text": "Test `test_missing_seeds_are_named` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 33,
+     "text": "Test `test_no_checks_names_the_missing_required_check_and_every_u\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 44,
+     "text": "Test `test_only_optional_targets_leave_no_required_check_but_stil\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 64,
+     "text": "Test `test_an_underspecified_required_check_does_not_score_the_ou\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_evaluation.py",
+     "line": 75,
+     "text": "Test `test_an_optional_target_may_stay_underspecified` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 46,
+     "text": "Test `test_a_node_type_that_is_not_installed_is_named_once` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 53,
+     "text": "Test `test_an_untitled_image_input_slot_is_named_by_its_type_and_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 62,
+     "text": "Test `test_node_types_the_provider_could_not_report_are_unavailab\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 63,
+     "text": "Test `test_a_binding_to_a_reference_that_does_not_exist_is_named` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 69,
+     "text": "Test `test_unavailable_node_types_are_explained_as_having_no_conf\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_provider_that_says_why_it_cannot_report_has_that_rea\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_workflow_with_no_output_node_is_named` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_missing_workflow_file_is_the_only_workflow_problem_a\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_document_that_is_not_a_ui_format_workflow_is_unreada\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_completeness_workflow.py",
+     "line": 70,
+     "text": "Test `test_a_workflow_with_no_image_input_needs_no_binding` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_events.py",
+     "line": 29,
+     "text": "Test `test_a_saved_version_is_announced_with_its_identifier_and_n\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_events.py",
+     "line": 38,
+     "text": "Test `test_only_a_new_version_is_announced_never_a_save_that_chan\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_events.py",
+     "line": 38,
+     "text": "Test `test_a_client_that_connects_after_a_version_was_saved_is_se\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_readiness.py",
+     "line": 30,
+     "text": "Test `test_only_a_complete_version_is_ready_and_an_incomplete_one\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_readiness.py",
+     "line": 70,
+     "text": "Test `test_each_version_shows_its_own_stored_run_config_and_workf\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 29,
+     "text": "Test `test_saving_a_workflow_commits_the_first_version_with_the_w\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 52,
+     "text": "Test `test_a_refused_first_save_creates_no_version_and_the_first_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 123,
+     "text": "Test `test_a_save_that_changes_nothing_creates_no_version_and_a_c\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_proposal_versions.py",
+     "line": 143,
+     "text": "Test `test_saving_ignores_user_git_hooks_signing_and_identity` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_example.py",
+     "line": 1,
+     "text": "Test `test_the_committed_example_is_judged_complete` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_example.py",
+     "line": 1,
+     "text": "Test `test_the_example_covers_what_the_contract_names` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_example.py",
+     "line": 1,
+     "text": "Test `test_each_missing_piece_is_named_when_removed_from_the_exam\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_types.py",
+     "line": 1,
+     "text": "Test `test_a_check_with_a_weight_is_refused` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_types.py",
+     "line": 1,
+     "text": "Test `test_a_forbidden_element_is_a_required_check_that_holds_whe\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_types.py",
+     "line": 1,
+     "text": "Test `test_a_score_threshold_states_its_direction_and_a_run_confi\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 24,
+     "text": "Test `test_each_incomplete_case_is_shown_with_the_named_item_and_\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 42,
+     "text": "Test `test_the_version_is_the_newest_commit_of_the_proposal_ref_w\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 48,
+     "text": "Test `test_the_view_reads_committed_content_and_not_the_working_t\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/test_run_config_view.py",
+     "line": 48,
+     "text": "Test `test_a_workflow_that_is_not_in_the_tree_is_named_as_a_probl\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/e2e/proposal.spec.ts",
+     "line": 1,
+     "text": "Test `test.use` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/e2e/proposal.spec.ts",
+     "line": 1,
+     "text": "Test `two saved versions of a proposal are both present, with the\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 147,
+     "text": "Test `a second click on Approve and go never approves a different\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 162,
+     "text": "Test `an approval declaring more outputs than the engine supports\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 178,
+     "text": "Test `a version that already has an attempt links to it and offer\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Approval.test.tsx",
+     "line": 189,
+     "text": "Test `the result address shows one slot per output with its retai\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 81,
+     "text": "Test `a workflow that is not UI format is refused in words and no\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 98,
+     "text": "Test `saving with nothing changed says so and adds no version` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 162,
+     "text": "Test `a stored version that cannot be read is shown as unreadable\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 191,
+     "text": "Test `editing the checks, seeds and output count saves a new vers\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 191,
+     "text": "Test `seeds that are not whole numbers are refused in words and n\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/Proposal.test.tsx",
+     "line": 191,
+     "text": "Test `the result of a save never shows while an earlier version i\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/RunAgain.test.tsx",
+     "line": 112,
+     "text": "Test `an interrupted latest attempt says Interrupted and offers R\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/RunAgain.test.tsx",
+     "line": 130,
+     "text": "Test `every attempt of the version is reachable by its own link a\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "web/src/RunAgain.test.tsx",
+     "line": 130,
+     "text": "Test `the result address of a %s attempt offers no acti\u2026` was merged into `%s has no Run again and no other action`, but these values it checked are no longer checked: `Result`, `region`. Was that case dropped on purpose?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 17.8
+  },
+  {
+   "url": "https://github.com/sophien-glitch/kalshi-weather/pull/118",
+   "repo": "sophien-glitch/kalshi-weather",
+   "number": 118,
+   "base": "3e3abca8945156e4d1112b8a13c432e506b9a6f3",
+   "head": "9a2c6b50a14ec994cb2715566fae7abc3054dd1d",
+   "files": 3,
+   "lines": 75,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "kweather/gameday.py",
+     "line": 424,
+     "text": "The error handler for Exception in `_catalog_markets(db, today)` used to returns []; now it does nothing. Should the caller still find out?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "kweather/page_check.py",
+     "line": 103,
+     "text": "New error handler in `_catalog_check(db)` catches every error and returns []. A bug inside it will look like success: should it catch only the errors it expects?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "kweather/gameday.py",
+     "line": 424,
+     "text": "The error handler for Exception in `_catalog_markets(db, today)` used to returns []; now it does nothing. Should the caller still find out?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 4.3
+  },
+  {
+   "url": "https://github.com/AakashKhatter/karma-fraud-guard/pull/4",
+   "repo": "AakashKhatter/karma-fraud-guard",
+   "number": 4,
+   "base": "3fa4fc98cc7be0bba9405c68aa76a1db73d7f735",
+   "head": "4a777018c1636f67551c825fcf69cfc52f23eadc",
+   "files": 7,
+   "lines": 1457,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 1,
+     "text": "New dependency `cognee` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 2,
+     "text": "New dependency `streamlit` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-T2",
+     "severity": "medium",
+     "file": "tests/test_cognee_client.py",
+     "line": 266,
+     "text": "New test added already skipped: `@unittest.skipUnless(os.environ.get(\"KARMA_TEST_SEMANTIC\") == \"1\",`. What is missing before it can run?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.6
+  },
+  {
+   "url": "https://github.com/reenji/AEC/pull/6",
+   "repo": "reenji/AEC",
+   "number": 6,
+   "base": "5ae94daf3e28235c7ca57955df59c5ec711908a2",
+   "head": "cd4cabc7d6a52136e04feef3712933f192ad677d",
+   "files": 4,
+   "lines": 75,
+   "tests": false,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "evals/hidden/webhook_check.py",
+     "line": 30,
+     "text": "A security-related line was removed: `headers = {} if sig is None else {\"X-Signature\": sig}`. Is the check still done somewhere else?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "evals/hidden/webhook_check.py",
+     "line": 30,
+     "text": "A security-related line was removed: `headers = {} if sig is None else {\"X-Signature\": sig}`. Is the check still done somewhere else?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 4.7
+  },
+  {
+   "url": "https://github.com/eloyjm/salud/pull/42",
+   "repo": "eloyjm/salud",
+   "number": 42,
+   "base": "c090f77153828557d3f36d3c83c407f0aebb12f9",
+   "head": "8ad5905e11db88919daae9464c352ec29cd01368",
+   "files": 2,
+   "lines": 64,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.4
+  },
+  {
+   "url": "https://github.com/winterrise/Linkdot-Odoo/pull/8",
+   "repo": "winterrise/Linkdot-Odoo",
+   "number": 8,
+   "base": "f807de12fe1557a00334b4ed72ab8d998bc5218e",
+   "head": "df9340e03c9618e9ba9d21596d9a1481e748fee8",
+   "files": 17,
+   "lines": 1254,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.2
+  },
+  {
+   "url": "https://github.com/theoriginalpebkac/document2markdown/pull/34",
+   "repo": "theoriginalpebkac/document2markdown",
+   "number": 34,
+   "base": "23b747bef6b5cbc7f720026c85008ed3eb5d9dd6",
+   "head": "e749d66b67c27272c02227f040f8defb460b9cc2",
+   "files": 3,
+   "lines": 1028,
+   "tests": true,
+   "source": "claude-code",
+   "findings": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "doc2md.py",
+     "line": 2393,
+     "text": "Looks like a secret committed in code: `_WEB_BLOCK_TOKEN = \"DOC2\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-L1",
+     "severity": "medium",
+     "file": "doc2md.py",
+     "line": 2362,
+     "text": "Placeholder left in: `# Rendered blocks are swapped in for placeholders after pandoc`. Is this finished?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "doc2md.py",
+     "line": 2412,
+     "text": "New error handler in `mhtml_base_url(path)` catches every error and returns None. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "doc2md.py",
+     "line": 2630,
+     "text": "New error handler in `prepare_web_html(html, site_host, keep_\u2026` catches every error and returns html, {}. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "doc2md.py",
+     "line": 2896,
+     "text": "New error handler in `flatten_web_tables(html)` catches every error and returns html, {}, {\"tables_flattened\"\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T2",
+     "severity": "medium",
+     "file": "tests/test_web_tables.py",
+     "line": 300,
+     "text": "New test added already skipped: `@pytest.mark.skipif(shutil.which(\"pandoc\") is None, reason=\"pandoc no\u2026`. What is missing before it can run?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "doc2md.py",
+     "line": 2028,
+     "text": "Check changed in `_resolve_img_src(src, key_to_rel)`: `if src == key or src.startswith(key) or key.startswi\u2026` \u2192 `if cand and (cand == key or cand.startswith(key) or\u2026` (still \u2192 return rel). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "doc2md.py",
+     "line": 2393,
+     "text": "Looks like a secret committed in code: `_WEB_BLOCK_TOKEN = \"DOC2\u2026\"`. Should this come from configuration instead?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 4.1
+  },
+  {
+   "url": "https://github.com/mkobit/dotfiles/pull/1345",
+   "repo": "mkobit/dotfiles",
+   "number": 1345,
+   "base": "5e94a9c9163bff7f428f977e75429b751a22fbef",
+   "head": "2322d054814667e7bc704f32bb09f0e469d6dae0",
+   "files": 3,
+   "lines": 138,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.1
+  },
+  {
+   "url": "https://github.com/2Mundos/argus/pull/750",
+   "repo": "2Mundos/argus",
+   "number": 750,
+   "base": "522f62f1b1615c3032d26759944ea89fa3cc55e0",
+   "head": "315a67736ab2b22a6929282d8190ab230f63dd13",
+   "files": 3,
+   "lines": 151,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 8.5
+  },
+  {
+   "url": "https://github.com/mmeirbek/moloko/pull/208",
+   "repo": "mmeirbek/moloko",
+   "number": 208,
+   "base": "9ab193d38bf81cab10b29c59f6ef1e531748469e",
+   "head": "7656ce79209655c3c49540c698c05d0ff34a0271",
+   "files": 8,
+   "lines": 237,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 9.3
+  },
+  {
+   "url": "https://github.com/anilkeshwani/dotfiles/pull/43",
+   "repo": "anilkeshwani/dotfiles",
+   "number": 43,
+   "base": "b3a16bf18b814c72b7da5cbb93f4851411db77df",
+   "head": "0d3726c97e3f505a4e75e9a7c95065a5a992b99e",
+   "files": 5,
+   "lines": 72,
+   "tests": false,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 5.4
+  },
+  {
+   "url": "https://github.com/nucarium/nucarium-ansible/pull/40",
+   "repo": "nucarium/nucarium-ansible",
+   "number": 40,
+   "base": "0c3831e9050b1a97686c78770c1ff284a5e72579",
+   "head": "ac33e78b691fc4046728a4f72734e94a2c9fd9e2",
+   "files": 49,
+   "lines": 1990,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-T2",
+     "severity": "medium",
+     "file": "tests/test_agent_env_alive.py",
+     "line": 23,
+     "text": "New test added already skipped: `@unittest.skipUnless(os.path.exists(\"/proc/self/cmdline\"), \"needs /pr\u2026`. What is missing before it can run?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 26.9
+  },
+  {
+   "url": "https://github.com/pekumirui/stock-analyzer/pull/2159",
+   "repo": "pekumirui/stock-analyzer",
+   "number": 2159,
+   "base": "af30d134b14a6298c58c1195361c9ce76d743309",
+   "head": "d0878d0e2f3e69c12a91029c52332fdb19b69697",
+   "files": 3,
+   "lines": 25,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.9
+  },
+  {
+   "url": "https://github.com/psymark/swe-orchestration-bench/pull/4",
+   "repo": "psymark/swe-orchestration-bench",
+   "number": 4,
+   "base": "4b69f3022b28a703fbbda838ddec4a426ebfc02e",
+   "head": "455d535b6041601f73b66f960b57eb177a71cdec",
+   "files": 25,
+   "lines": 1344,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "bench/codex_auth.py",
+     "line": 112,
+     "text": "Code now checks for `0o600`, a value that also appears in test SafeExtractTests.test_rejects_traversal_and_drops_links (tests/test_components.py). Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "bench/container/fake_agent.py",
+     "line": 263,
+     "text": "Security setting weakened: `ctx.check_hostname = False`. Is this meant for production?"
+    },
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "bench/sandbox.py",
+     "line": 486,
+     "text": "Code now checks for `name=apparmor`, a value that also appears in test tests/test_trial.py. Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bench/container/fake_agent.py",
+     "line": 268,
+     "text": "New error handler in `_client_hello(host)` ignores SSLWantReadError completely. Is every SSLWantReadError here safe to ignore?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bench/egress/proxy.py",
+     "line": 289,
+     "text": "New error handler in `_client_hello(buf, host)` ignores NeedMore completely. Is every NeedMore here safe to ignore?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bench/selftest.py",
+     "line": 1235,
+     "text": "New error handler in `codex_login_checks(rep)` ignores BenchError completely. Is every BenchError here safe to ignore?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bench/selftest.py",
+     "line": 1245,
+     "text": "New error handler in `codex_login_checks(rep)` ignores BenchError completely. Is every BenchError here safe to ignore?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_codex.py",
+     "line": 67,
+     "text": "Loose assertion: `self.assertIsNotNone(codex_auth.expiry_problem(synthetic_login(expire\u2026` passes for almost any value. Should it check the actual result?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "bench/codex_auth.py",
+     "line": 112,
+     "text": "Code now checks for `0o600`, a value that also appears in test SafeExtractTests.test_rejects_traversal_and_drops_links (tests/test_components.py). Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "bench/container/fake_agent.py",
+     "line": 263,
+     "text": "Security setting weakened: `ctx.check_hostname = False`. Is this meant for production?"
+    },
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "bench/sandbox.py",
+     "line": 486,
+     "text": "Code now checks for `name=apparmor`, a value that also appears in test tests/test_trial.py. Is this special-casing a test input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 15.0
+  },
+  {
+   "url": "https://github.com/ebotiab/naia/pull/25",
+   "repo": "ebotiab/naia",
+   "number": 25,
+   "base": "bae2ec986d10354ad2036d6052ed2975cd983954",
+   "head": "289fadfedfbdf16b8e62e6a2b25fdd9194d71428",
+   "files": 7,
+   "lines": 341,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-T6",
+     "severity": "high",
+     "file": ".github/workflows/review-gate.yml",
+     "line": 81,
+     "text": "Test or CI settings now skip or relax checks: `read -r state head from <<<\"$(jq -r '\"\\(.state) \\(.head.sha) \\(.head.\u2026`. Was this asked for?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "backend/tests/test_review_gate.py",
+     "line": 318,
+     "text": "Test `test_a_copy_of_the_workflow_in_this_repository_is_the_one_d\u2026` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T6",
+     "severity": "high",
+     "file": ".github/workflows/review-gate.yml",
+     "line": 81,
+     "text": "Test or CI settings now skip or relax checks: `read -r state head from <<<\"$(jq -r '\"\\(.state) \\(.head.sha) \\(.head.\u2026`. Was this asked for?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "backend/tests/test_review_gate.py",
+     "line": 318,
+     "text": "Test `test_a_copy_of_the_workflow_in_this_repository_is_the_one_d\u2026` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 6.8
+  },
+  {
+   "url": "https://github.com/ordago-app/ci/pull/44",
+   "repo": "ordago-app/ci",
+   "number": 44,
+   "base": "c2d015c6b9ee34f5cf7418595e833f0d15269659",
+   "head": "38ef5a38cd939108144c9a7c0528166cfead8d3b",
+   "files": 12,
+   "lines": 1365,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "high",
+     "file": "services/github-review/src/config.py",
+     "line": 317,
+     "text": "Check removed from `_checked(raw, source)`: `if not isinstance(ranked, ClaudeAccount) or ranked.a\u2026 \u2192 throw ConfigError`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "services/github-review/src/quota_rank.py",
+     "line": 17,
+     "text": "A security-related line was removed: `whatever their `rate_limit_event` says in between. A request opens th\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 149,
+     "text": "Test `test_the_account_losing_the_most_credit_per_hour_\u2026` was deleted. `test_an_unspent_credit_two_thirds_through_its_cyc\u2026` calls the same code but doesn't check `far`, `near`. Is that behaviour still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 156,
+     "text": "Test `test_an_almost_spent_account_near_its_reset_ranks\u2026` was deleted. `test_an_unspent_credit_two_thirds_through_its_cyc\u2026` calls the same code but doesn't check `fresh`, `spent`. Is that behaviour still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 163,
+     "text": "Test `test_an_hour_from_reset_counts_as_one_window_not_one_hour` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 607,
+     "text": "Test `test_only_declared_subscriptions_can_be_ranked` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "services/github-review/src/quota_rank.py",
+     "line": 254,
+     "text": "New error handler in `windows(account, now)` catches every error and _log.exception(), returns {}. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-R3",
+     "severity": "medium",
+     "file": "services/github-review/src/quota_rank.py",
+     "line": 311,
+     "text": "Signature of `rank` changed: `(accounts: Sequence[str], ledger: Quota\u2026` \u2192 `(accounts: Sequence[str], book: QuotaBo\u2026`. 2 other files call it. Do they still pass the right arguments?"
+    },
+    {
+     "detector": "D-R3",
+     "severity": "medium",
+     "file": "services/github-review/src/quota_rank.py",
+     "line": 332,
+     "text": "Signature of `order_chain` changed: `( chain: Sequence[str], ranked: Sequenc\u2026` \u2192 `( chain: Sequence[str], ranked: Sequenc\u2026`. 2 other files call it. Do they still pass the right arguments?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "services/github-review/src/quota_rank.py",
+     "line": 393,
+     "text": "New error handler in `_guarded(read, name)` catches every error and _log.exception(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 137,
+     "text": "Expected value changed in test `test_review_events_name_the_window_they\u2026`: `assert window_kind(\"seven_day\") == \"seven_day\"` \u2192 `assert window_kind(\"seven_day\") == \"period\"`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 465,
+     "text": "Expected value changed in test `test_a_probe_records_both_windows_and_s\u2026`: `assert ledger.windows(\"sub-a\")[\"seven_day\"].utilization == \u2026` \u2192 `assert ledger.windows(\"sub-a\")[\"period\"].utilization == 0.47`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 476,
+     "text": "Expected value changed in test `test_a_full_account_still_reports_throu\u2026`: `assert \"seven_day\" in ledger.windows(\"sub-a\")` \u2192 `assert \"period\" in ledger.windows(\"sub-a\")`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 494,
+     "text": "Expected value changed in test `test_a_failing_probe_never_raises_and_t\u2026`: `assert \"seven_day\" in ledger.windows(\"sub-b\")` \u2192 `assert \"period\" in ledger.windows(\"sub-b\")`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 629,
+     "text": "Loose assertion: `assert config.quota_ranking is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 780,
+     "text": "Loose assertion: `assert status is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 783,
+     "text": "Loose assertion: `assert isinstance(shown, dict)` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 226,
+     "text": "Test `test_a_full_week_goes_last_but_stays_in_the_chain` was renamed to `test_a_full_period_goes_last_but_stays_in_the_cha\u2026` and its body changed slightly. Was what it expects changed on purpose?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 715,
+     "text": "Test `test_a_review_falls_over_to_the_subscription_losi\u2026` was merged into `test_a_review_falls_over_to_the_subscription_furt\u2026`, which calls the same code with every value it checked."
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 741,
+     "text": "Test `test_codex_keeps_first_place_whatever_the_subscri\u2026` was merged into `test_an_unranked_account_keeps_its_slot`, which calls the same code with every value it checked."
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-R4",
+     "severity": "high",
+     "file": "services/github-review/src/config.py",
+     "line": 317,
+     "text": "Check removed from `_checked(raw, source)`: `if not isinstance(ranked, ClaudeAccount) or ranked.a\u2026 \u2192 throw ConfigError`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "services/github-review/src/quota_rank.py",
+     "line": 17,
+     "text": "A security-related line was removed: `whatever their `rate_limit_event` says in between. A request opens th\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 149,
+     "text": "Test `test_the_account_losing_the_most_credit_per_hour_\u2026` was deleted. `test_an_unspent_credit_two_thirds_through_its_cyc\u2026` calls the same code but doesn't check `far`, `near`. Is that behaviour still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 156,
+     "text": "Test `test_an_almost_spent_account_near_its_reset_ranks\u2026` was deleted. `test_an_unspent_credit_two_thirds_through_its_cyc\u2026` calls the same code but doesn't check `fresh`, `spent`. Is that behaviour still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 163,
+     "text": "Test `test_an_hour_from_reset_counts_as_one_window_not_one_hour` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "services/github-review/tests/test_quota_rank.py",
+     "line": 607,
+     "text": "Test `test_only_declared_subscriptions_can_be_ranked` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 11.3
+  },
+  {
+   "url": "https://github.com/finkyagents/finkydeck-vscode/pull/89",
+   "repo": "finkyagents/finkydeck-vscode",
+   "number": 89,
+   "base": "538b060f79ec32e688108a109ea8bf22b763c2d5",
+   "head": "90ad53a4777e41f9a2f03af54b90189f1cd445e9",
+   "files": 26,
+   "lines": 555,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "vscode/test/model.test.js",
+     "line": 1455,
+     "text": "Test `only macOS runs the deck, and elsewhere the exten\u2026` was merged into `macOS and Windows run the deck, and elsewhere the\u2026`, but these values it checked are no longer checked: `${model.MACOS_ONLY}`, `FinkyDeck runs on macOS in th\u2026`. Was that case dropped on purpose?"
+    },
+    {
+     "detector": "D-T2",
+     "severity": "medium",
+     "file": "tests/test_cli.py",
+     "line": 77,
+     "text": "New test added already skipped: `@unittest.skipUnless(WINDOWS, \"a deck that takes this for Windows imp\u2026`. What is missing before it can run?"
+    },
+    {
+     "detector": "D-T2",
+     "severity": "medium",
+     "file": "tests/test_cli.py",
+     "line": 84,
+     "text": "New test added already skipped: `@unittest.skipIf(WINDOWS, \"test_windows_runs_the_command_line runs th\u2026`. What is missing before it can run?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_preflight.py",
+     "line": 214,
+     "text": "Expected value changed in test `PreflightTest.test_labels_that_cannot_b\u2026`: `self.assertEqual(task[\"reason\"], f\"{preflight.unread('acme/\u2026` \u2192 `self.assertEqual(task[\"reason\"], f\"{preflight.unread('acme/\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T2",
+     "severity": "medium",
+     "file": "tests/test_redact.py",
+     "line": 223,
+     "text": "New test added already skipped: `@unittest.skipIf(loopback_refused(), \"this machine refuses a port on \u2026`. What is missing before it can run?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_redact.py",
+     "line": 243,
+     "text": "Loose assertion: `self.assertIsNotNone(port, log.read_text(encoding=\"utf-8\", errors=\"re\u2026` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "vscode/test/integration/extension.test.js",
+     "line": 494,
+     "text": "Expected value changed in test `FinkyDeck extension > checks the setup \u2026`: `assert.deepEqual([byId.config.ok, byId.config.fix], [false,\u2026` \u2192 `assert.deepEqual([byId.config.ok, byId.config.fix], [false,\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "vscode/test/integration/other-systems/extension.test.js",
+     "line": 19,
+     "text": "Test `FinkyDeck extension off macOS > shows the warning\u2026` was renamed to `FinkyDeck extension on Linux > shows the warning \u2026` with the same body. Does the new name still describe what it checks?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "vscode/test/integration/other-systems/extension.test.js",
+     "line": 27,
+     "text": "Test `FinkyDeck extension off macOS > shows it once mor\u2026` was renamed to `FinkyDeck extension on Linux > shows it once more\u2026` with the same body. Does the new name still describe what it checks?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "vscode/test/integration/other-systems/extension.test.js",
+     "line": 32,
+     "text": "Test `FinkyDeck extension off macOS > registers only th\u2026` was renamed to `FinkyDeck extension on Linux > registers only the\u2026` with the same body. Does the new name still describe what it checks?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "vscode/test/integration/other-systems/extension.test.js",
+     "line": 38,
+     "text": "Test `FinkyDeck extension off macOS > calls no deck, fr\u2026` was renamed to `FinkyDeck extension on Linux > calls no deck, fro\u2026` with the same body. Does the new name still describe what it checks?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "vscode/test/model.test.js",
+     "line": 1463,
+     "text": "Test `the extension starts nothing off macOS or in a re\u2026` was merged into `the extension starts nothing off macOS and Window\u2026`, which calls the same code with every value it checked."
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "vscode/test/model.test.js",
+     "line": 1455,
+     "text": "Test `only macOS runs the deck, and elsewhere the exten\u2026` was merged into `macOS and Windows run the deck, and elsewhere the\u2026`, but these values it checked are no longer checked: `${model.MACOS_ONLY}`, `FinkyDeck runs on macOS in th\u2026`. Was that case dropped on purpose?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 22.8
+  },
+  {
+   "url": "https://github.com/DLANSAMA/TallyBarPlasmoid/pull/80",
+   "repo": "DLANSAMA/TallyBarPlasmoid",
+   "number": 80,
+   "base": "3b95fef0a8c08e7a271f7a9de2173ecc92225054",
+   "head": "6e154115e3af4f16a45add503ef3b8070efff895",
+   "files": 18,
+   "lines": 559,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 393,
+     "text": "A security-related line was removed: `return {**provider, \"status\": \"unauthorized\", \"message\": oauth[\"messa\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 460,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"API rejected session c\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 572,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"API rejected session c\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 237,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"Gemini rejected sessio\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 270,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"Gemini quota RPC rejec\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/antigravity.py",
+     "line": 522,
+     "text": "New error handler in `antigravity_ports(pid)` catches every error and sets lsof_error, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 452,
+     "text": "New error handler in `run_claude_api(cookies, timeout, prev)` catches every error and checks _is_timeout(exc), returns result. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/codex.py",
+     "line": 86,
+     "text": "New error handler in `run_openai_cookie_api(cookies, timeout)` catches every error and isinstance(), checks not is_timeout and isinstance(exc, urllib.error.U\u2026, returns { \"label\": \"Codex\", \"status\":\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/codex.py",
+     "line": 387,
+     "text": "New error handler in `run_codex_rpc(timeout)` catches every error and result.update(), returns result. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 230,
+     "text": "New error handler in `run_gemini_web(cookies, timeout)` catches every error and checks _is_timeout_exc(exc), returns result. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 263,
+     "text": "New error handler in `run_gemini_web(cookies, timeout)` catches every error and checks _is_timeout_exc(exc), returns result. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 280,
+     "text": "New error handler in `run_gemini_web(cookies, timeout)` catches every error and result.update(), returns result. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/grok_bot.py",
+     "line": 495,
+     "text": "New error handler in `run_grok_bot(timeout, background, secre\u2026` catches every error and checks _is_timeout(exc), returns fail(\"api-error\", \"Couldn't r\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_backend.py",
+     "line": 667,
+     "text": "Expected value changed in test `test_missing_pygobject_needs_the_depend\u2026`: `assert res[\"providers\"][\"claude\"][\"status\"] == \"missing-coo\u2026` \u2192 `assert res[\"providers\"][\"claude\"][\"status\"] == \"cookie-decr\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 393,
+     "text": "A security-related line was removed: `return {**provider, \"status\": \"unauthorized\", \"message\": oauth[\"messa\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 460,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"API rejected session c\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/claude.py",
+     "line": 572,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"API rejected session c\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 237,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"Gemini rejected sessio\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "io.github.dlansama.tallybar/contents/code/providers/gemini.py",
+     "line": 270,
+     "text": "A security-related line was removed: `result.update(status=\"unauthorized\", message=f\"Gemini quota RPC rejec\u2026`. Is the check still done somewhere else?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 16.9
+  },
+  {
+   "url": "https://github.com/jdconley/agent-vms/pull/1",
+   "repo": "jdconley/agent-vms",
+   "number": 1,
+   "base": "8985827c76661f9ccc11bddca7de378b6ea6dac2",
+   "head": "87fe8cefcbd0ec12b708802990cad64812c07c6c",
+   "files": 20,
+   "lines": 476,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "setup/install-guest.sh",
+     "line": 155,
+     "text": "A security-related line was removed: `Use /home/agent/workspaces for repositories. Provider authentication \u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_agent_tools.py",
+     "line": 90,
+     "text": "Expected value changed in test `AgentToolsTests.test_first_run_installs\u2026`: `self.assertEqual(self.calls(\"npm install\"), [\"npm install -\u2026` \u2192 `self.assertEqual(self.calls(\"npm install\"), [\"npm install -\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_agent_tools.py",
+     "line": 128,
+     "text": "Expected value changed in test `AgentToolsTests.test_only_missing_npm_t\u2026`: `self.assertEqual(self.calls(\"npm install\"), [\"npm install -\u2026` \u2192 `self.assertEqual(self.calls(\"npm install\"), [\"npm install -\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_install.py",
+     "line": 40,
+     "text": "Expected value changed in test `InstallTests.test_earlier_root_installs\u2026`: `self.assertIn(\"for package in t3 @openai/codex @anthropic-a\u2026` \u2192 `self.assertIn(\"for package in t3 @openai/codex @anthropic-a\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_install.py",
+     "line": 96,
+     "text": "Expected value changed in test `InstallTests.test_health_runs_every_age\u2026`: `self.assertIn(\"for tool in t3 codex claude opencode cursor-\u2026` \u2192 `self.assertIn(\"for tool in t3 codex claude opencode cursor-\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 96,
+     "text": "Expected value changed in test `UpdateToolsTests.test_t3_installs_a_new\u2026`: `self.assertIn(\"t3@0.0.42\", installs[0])` \u2192 `self.assertIn(\"t3@0.1.15\", installs[0])`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 118,
+     "text": "Expected value changed in test `UpdateToolsTests.test_t3_reinstalls_whe\u2026`: `self.assertTrue(any(\"t3@0.0.42\" in call for call in self.ca\u2026` \u2192 `self.assertTrue(any(\"t3@0.1.15\" in call for call in self.ca\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 121,
+     "text": "Expected value changed in test `UpdateToolsTests.test_t3_outdated_repor\u2026`: `self.assertEqual(self.run_mode(\"t3-outdated\", REGISTRY_T3=\"\u2026` \u2192 `self.assertEqual(self.run_mode(\"t3-outdated\", REGISTRY_T3=\"\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 122,
+     "text": "Expected value changed in test `UpdateToolsTests.test_t3_outdated_repor\u2026`: `self.assertNotEqual(self.run_mode(\"t3-outdated\", REGISTRY_T\u2026` \u2192 `self.assertNotEqual(self.run_mode(\"t3-outdated\", REGISTRY_T\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 135,
+     "text": "Expected value changed in test `UpdateToolsTests.test_clis_continues_af\u2026`: `self.assertEqual(len(self.calls()), 5, \"Later tools must st\u2026` \u2192 `self.assertEqual(len(self.calls()), 6, \"Later tools must st\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 148,
+     "text": "Expected value changed in test `UpdateToolsTests.test_now_restarts_t3_o\u2026`: `self.assertIn(\"version t3 t3 v0.0.38\", result.stdout.splitl\u2026` \u2192 `self.assertIn(\"version agy agy 9.9.9\", result.stdout.splitl\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_update_tools.py",
+     "line": 161,
+     "text": "Expected value changed in test `UpdateToolsTests.test_now_reports_faile\u2026`: `self.assertEqual(sum(line.startswith(\"version \") for line i\u2026` \u2192 `self.assertEqual(sum(line.startswith(\"version \") for line i\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "low",
+     "file": "tests/test_install.py",
+     "line": 115,
+     "text": "Test `InstallTests.test_agents_are_told_how_github_sign\u2026` was merged into `InstallTests.test_agents_are_told_how_github_sign\u2026`, which calls the same code with every value it checked."
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "setup/install-guest.sh",
+     "line": 155,
+     "text": "A security-related line was removed: `Use /home/agent/workspaces for repositories. Provider authentication \u2026`. Is the check still done somewhere else?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 15.5
+  },
+  {
+   "url": "https://github.com/AeSoul0/AeHub/pull/257",
+   "repo": "AeSoul0/AeHub",
+   "number": 257,
+   "base": "9622161b5f7d9f529452324c3e46c3b9a9edc42b",
+   "head": "9909ed95ee73f688c026002d636140e8a966ee48",
+   "files": 32,
+   "lines": 2602,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "backend/app/llm_config/chatgpt_plan.py",
+     "line": 47,
+     "text": "Looks like a secret committed in code: `HOST_SECRET = \"AEHU\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "backend/app/llm_config/chatgpt_plan.py",
+     "line": 88,
+     "text": "New error handler in `_document()` catches every error and logs it, returns {}. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "backend/app/llm_config/chatgpt_plan.py",
+     "line": 158,
+     "text": "New error handler in `_claims(token)` catches every error and returns {}. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "backend/app/llm_config/chatgpt_plan.py",
+     "line": 387,
+     "text": "New error handler in `sign_out()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "frontend/src/components/control-plane/ChatGPTPlanCard.tsx",
+     "line": 188,
+     "text": "New error handler in `ChatGPTPlanCard(onChange)` catches every error and setNote(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "frontend/src/components/control-plane/ChatGPTPlanCard.tsx",
+     "line": 224,
+     "text": "New error handler in `ChatGPTPlanCard(onChange)` catches every error and setNote(), setBusy(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "frontend/src/components/control-plane/ChatGPTPlanCard.tsx",
+     "line": 240,
+     "text": "New error handler in `ChatGPTPlanCard(onChange)` catches every error and setNote(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/agent_engine/test_chatgpt_plan.py",
+     "line": 65,
+     "text": "New test `memory_store` has no assertions, so it passes as long as nothing throws. What should it check?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/agent_engine/test_chatgpt_plan.py",
+     "line": 112,
+     "text": "Loose assertion: `assert chatgpt_plan.flow_of(query[\"state\"]) is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/agent_engine/test_chatgpt_plan.py",
+     "line": 128,
+     "text": "New test `api` has no assertions, so it passes as long as nothing throws. What should it check?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "backend/app/llm_config/chatgpt_plan.py",
+     "line": 47,
+     "text": "Looks like a secret committed in code: `HOST_SECRET = \"AEHU\u2026\"`. Should this come from configuration instead?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 20.3
+  },
+  {
+   "url": "https://github.com/Consiliency/agent-harness/pull/2610",
+   "repo": "Consiliency/agent-harness",
+   "number": 2610,
+   "base": "f7153597a7c101bfe121a0196b52b9df3df3fc78",
+   "head": "a5ddb80b0e58abb5394dde4c19f16f43e693f30e",
+   "files": 1,
+   "lines": 78,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 10.4
+  },
+  {
+   "url": "https://github.com/4444J99/journal-handwritten-web/pull/764",
+   "repo": "4444J99/journal-handwritten-web",
+   "number": 764,
+   "base": "f8f824da34f2999f43c989d01ed210c3e55f9036",
+   "head": "f5cfc7a95336ed3dc22e47828a2e9c2812c266de",
+   "files": 13,
+   "lines": 875,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "tools/workflow_audit.py",
+     "line": 357,
+     "text": "New code uses unsafe deserialisation (CWE-502): `workflow = yaml.load(path.read_text(), Loader=WorkflowLoader)`. Can any part of it come from user input?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "tools/workflow_audit.py",
+     "line": 357,
+     "text": "New code uses unsafe deserialisation (CWE-502): `workflow = yaml.load(path.read_text(), Loader=WorkflowLoader)`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 81.5
+  },
+  {
+   "url": "https://github.com/4444J99/journal-handwritten-web/pull/763",
+   "repo": "4444J99/journal-handwritten-web",
+   "number": 763,
+   "base": "5b3bc564c8c67575d987f5a1b230bcf5d4590365",
+   "head": "6d0c14fc7ca18088d323fba5eaeabc6315ac1fb5",
+   "files": 3,
+   "lines": 46,
+   "tests": false,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 48.7
+  },
+  {
+   "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/664",
+   "repo": "4444J99/tool-video-loop-compositor",
+   "number": 664,
+   "base": "efdf6aefa495cde4a547e36cd8beb9143181bce5",
+   "head": "30caba16864f5f293e582c99912b04459ff54471",
+   "files": 3,
+   "lines": 28,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 88.0
+  },
+  {
+   "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/662",
+   "repo": "4444J99/tool-video-loop-compositor",
+   "number": 662,
+   "base": "91a5e90eb7465ca62a26f771c8b08f65b976badf",
+   "head": "5f607fb7eb3fae29728906b741d8290d47aaaab9",
+   "files": 6,
+   "lines": 187,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 119.9
+  },
+  {
+   "url": "https://github.com/2Mundos/argus/pull/621",
+   "repo": "2Mundos/argus",
+   "number": 621,
+   "base": "f29db4d0add0a01051926a5d67f3555645b1214f",
+   "head": "c2d7d9e40b6ff4dbbb1bc47746953885d9f13020",
+   "files": 15,
+   "lines": 2598,
+   "tests": true,
+   "source": "codex",
+   "findings": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 80,
+     "text": "Looks like a secret committed in code: `CLAUDE_SENTINEL = \"sk-a\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 83,
+     "text": "Looks like a secret committed in code: `AGY_SENTINEL_API_KEY = \"AIza\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 889,
+     "text": "Looks like a secret committed in code: `\"refr\u2026\": \"onec\u2026\",`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 986,
+     "text": "Looks like a secret committed in code: `\"refr\u2026\": \"1//o\u2026\",`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1032,
+     "text": "A password is written into a connection URL: `url = f\"https://x-access-token:\u2026@github.com/{owner}/{repo}.\u2026`. Should it come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1038,
+     "text": "A password is written into a connection URL: `url = f\"https://x-access-token:\u2026@github.com/{owner}/other.g\u2026`. Should it come from configuration instead?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "apps/api/src/argus_api/proxy/reverse.py",
+     "line": 374,
+     "text": "A security-related line was removed: `await respond(writer, exc.status, \"Unauthorized\", exc.code)`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "high",
+     "file": "apps/api/tests/test_credential_proxy_connect.py",
+     "line": 144,
+     "text": "Assertion weakened in test `test_leaf_cache_and_renewal`: `assert issuer.server_context(CURSOR) is not first` \u2192 `assert issuer.server_context(CURSOR) is not renewed`. The new check passes for almost any value. Was it loosened to make the test pass?"
+    },
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 431,
+     "text": "Code now checks for `content-length:`, a value that also appears in test read_upstream_body (apps/api/tests/test_credential_proxy_connect.py). Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 471,
+     "text": "`suppress(Exception)` ignores every error in that block. Should the caller find out it failed?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "apps/api/src/argus_api/proxy/reverse.py",
+     "line": 363,
+     "text": "New error handler in `handle(request, reader, writer)` catches every error and sets seen[\"status\"], respond(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/credential_isolation.py",
+     "line": 161,
+     "text": "`suppress(OSError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/credential_isolation.py",
+     "line": 198,
+     "text": "`suppress(ProcessLookupError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 238,
+     "text": "`suppress(ValueError, UnicodeDecodeError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 513,
+     "text": "New error handler in `_on_conn(reader, writer, via)` ignores IncompleteReadError | LimitOverrunError | ValueError completely. Is every IncompleteReadError | LimitOverrunError | ValueError here safe to ignore?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 515,
+     "text": "New error handler in `_on_conn(reader, writer, via)` ignores ConnectionError | SSLError | OSError completely. Is every ConnectionError | SSLError | OSError here safe to ignore?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1220,
+     "text": "`suppress(OSError, ValueError, IndexError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1236,
+     "text": "`suppress(OSError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1238,
+     "text": "`suppress(OSError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1264,
+     "text": "`suppress(OSError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1289,
+     "text": "`suppress(OSError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1342,
+     "text": "`suppress(ProcessLookupError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1347,
+     "text": "`suppress(asyncio.CancelledError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1349,
+     "text": "`suppress(ProcessLookupError)` ignores these errors completely. Is every one safe to ignore here?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "apps/api/src/argus_api/proxy/server.py",
+     "line": 158,
+     "text": "Check changed in `read_request(reader)`: `if version != \"HTTP/1.1\" or not method.isalpha() or\u2026` \u2192 `if version not in allowed or not method.isalpha() or\u2026` (still \u2192 throw MalformedRequest). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 80,
+     "text": "Looks like a secret committed in code: `CLAUDE_SENTINEL = \"sk-a\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 83,
+     "text": "Looks like a secret committed in code: `AGY_SENTINEL_API_KEY = \"AIza\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 889,
+     "text": "Looks like a secret committed in code: `\"refr\u2026\": \"onec\u2026\",`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 986,
+     "text": "Looks like a secret committed in code: `\"refr\u2026\": \"1//o\u2026\",`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1032,
+     "text": "A password is written into a connection URL: `url = f\"https://x-access-token:\u2026@github.com/{owner}/{repo}.\u2026`. Should it come from configuration instead?"
+    },
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 1038,
+     "text": "A password is written into a connection URL: `url = f\"https://x-access-token:\u2026@github.com/{owner}/other.g\u2026`. Should it come from configuration instead?"
+    },
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "apps/api/src/argus_api/proxy/reverse.py",
+     "line": 374,
+     "text": "A security-related line was removed: `await respond(writer, exc.status, \"Unauthorized\", exc.code)`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "high",
+     "file": "apps/api/tests/test_credential_proxy_connect.py",
+     "line": 144,
+     "text": "Assertion weakened in test `test_leaf_cache_and_renewal`: `assert issuer.server_context(CURSOR) is not first` \u2192 `assert issuer.server_context(CURSOR) is not renewed`. The new check passes for almost any value. Was it loosened to make the test pass?"
+    },
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 431,
+     "text": "Code now checks for `content-length:`, a value that also appears in test read_upstream_body (apps/api/tests/test_credential_proxy_connect.py). Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "packages/worker-tools/security/proxy_harness.py",
+     "line": 471,
+     "text": "`suppress(Exception)` ignores every error in that block. Should the caller find out it failed?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 19.0
+  },
+  {
+   "url": "https://github.com/tangentcode/tangentswarm/pull/394",
+   "repo": "tangentcode/tangentswarm",
+   "number": 394,
+   "base": "9601088fdf5c1ca113b7fd88114c233fc5d63e90",
+   "head": "41c4afd4ed83ed0267b160a068a93776f88cb4fc",
+   "files": 2,
+   "lines": 45,
+   "tests": true,
+   "source": "codex",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.1
+  },
+  {
+   "url": "https://github.com/LuisEduardoOuroConrado/tech-challenge-fase3-g2/pull/21",
+   "repo": "LuisEduardoOuroConrado/tech-challenge-fase3-g2",
+   "number": 21,
+   "base": "beea1db1a042f596488a1b892dab8c0350961c15",
+   "head": "17c5ec0cbe85b94e7ebb940cac4b50f5485ad9c8",
+   "files": 2,
+   "lines": 13,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 10.8
+  },
+  {
+   "url": "https://github.com/cdprice02/folio/pull/15",
+   "repo": "cdprice02/folio",
+   "number": 15,
+   "base": "613325cbdf7d418ca75fe14dd32d26cba084071b",
+   "head": "c9fa92e56fe63e398eaff5df156b33dc9dd1cd03",
+   "files": 11,
+   "lines": 364,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.8
+  },
+  {
+   "url": "https://github.com/henemm/agent-os-openspec/pull/959",
+   "repo": "henemm/agent-os-openspec",
+   "number": 959,
+   "base": "650433c86a1fe9d4b8a70fe4352c6bf3e6e0f6c7",
+   "head": "25640cb778d31a3df6f2f5c1a9e6ad432b10a688",
+   "files": 28,
+   "lines": 380,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 21.3
+  },
+  {
+   "url": "https://github.com/saschabschmidt/vermetris/pull/54",
+   "repo": "saschabschmidt/vermetris",
+   "number": 54,
+   "base": "e000d17f26288eb0f5637f648338698aeeae6fa9",
+   "head": "ad9840c6fb0b72c6872579763163eb33db3ccee2",
+   "files": 22,
+   "lines": 66,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "frontend/e2e/abnahme.spec.ts",
+     "line": 178,
+     "text": "Expected value changed in test `Abnahmeszenario Mietverwaltung`: `expect(page.getByRole(\"list\", { name: \"Eigentumsanteile\" })\u2026` \u2192 `expect(page.getByRole(\"list\", { name: \"Eigentumsanteile\" })\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 18.8
+  },
+  {
+   "url": "https://github.com/cacheflow/ebt-snap-api/pull/8",
+   "repo": "cacheflow/ebt-snap-api",
+   "number": 8,
+   "base": "066876078131b179b228b78af23f676f472e505f",
+   "head": "f1f34496beef6393720b0292f560f535ba32d669",
+   "files": 11,
+   "lines": 773,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_import_stores.py",
+     "line": 10,
+     "text": "A test was skipped or disabled: `pytest.skip(\"SUPABASE_URL/SUPABASE_KEY not set\", allow_module_level=T\u2026`. Why does it no longer need to pass?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/test_pages.py",
+     "line": 10,
+     "text": "New test `client` has no assertions, so it passes as long as nothing throws. What should it check?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/test_rate_limit.py",
+     "line": 18,
+     "text": "New test `client` has no assertions, so it passes as long as nothing throws. What should it check?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_rate_limit.py",
+     "line": 106,
+     "text": "Loose assertion: `assert http_errors is not None` passes for almost any value. Should it check the actual result?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_import_stores.py",
+     "line": 10,
+     "text": "A test was skipped or disabled: `pytest.skip(\"SUPABASE_URL/SUPABASE_KEY not set\", allow_module_level=T\u2026`. Why does it no longer need to pass?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 5.8
+  },
+  {
+   "url": "https://github.com/AlmodinyMk/tawjih-ai/pull/2",
+   "repo": "AlmodinyMk/tawjih-ai",
+   "number": 2,
+   "base": "97a6dc51715fe320e60069f34c204128b1eae1ee",
+   "head": "7221533222096258d5a274ded68b026aea88f305",
+   "files": 12,
+   "lines": 206,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 10.6
+  },
+  {
+   "url": "https://github.com/stojshic/Minimal_POS-v2/pull/1",
+   "repo": "stojshic/Minimal_POS-v2",
+   "number": 1,
+   "base": "99b20b62401cb36cda5c20803f9323e05d7cd30a",
+   "head": "fece9abfd181d75bd517f21ce2c06645aa612b60",
+   "files": 12,
+   "lines": 863,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements-dev.txt",
+     "line": 2,
+     "text": "New dependency `pytest` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/fiscal_device_client_test.py",
+     "line": 7,
+     "text": "New test `mock_device` has no assertions, so it passes as long as nothing throws. What should it check?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/fiscal_device_service_test.py",
+     "line": 8,
+     "text": "New test `mock_device` has no assertions, so it passes as long as nothing throws. What should it check?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "pos_business_logic.py",
+     "line": 234,
+     "text": "New error handler in `_print_fiscal_receipt(sale_data)` catches FiscalDeviceError, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.9
+  },
+  {
+   "url": "https://github.com/0xwilko/ha-fleeta/pull/7",
+   "repo": "0xwilko/ha-fleeta",
+   "number": 7,
+   "base": "935b55c99c8ba98a898a16fcecf290c4d8af8bf6",
+   "head": "df1ccfe35075876b737936bb73eb4bb6d5927fb1",
+   "files": 3,
+   "lines": 93,
+   "tests": false,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.2
+  },
+  {
+   "url": "https://github.com/arsik202406-jpg/tg-bot-SVOI/pull/20",
+   "repo": "arsik202406-jpg/tg-bot-SVOI",
+   "number": 20,
+   "base": "5ab48b797c36b3e77888af23df6e745216f6d6ba",
+   "head": "04abf25cb057a4ac917431a2cac2f3d8f3689a8d",
+   "files": 11,
+   "lines": 59,
+   "tests": false,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bot_code/handlers/client.py",
+     "line": 133,
+     "text": "New error handler in `send_welcome(message)` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 16.5
+  },
+  {
+   "url": "https://github.com/jyunming/FrontierInsight/pull/744",
+   "repo": "jyunming/FrontierInsight",
+   "number": 744,
+   "base": "ae7b7c131a776a4a511e501248d336b90ed0896b",
+   "head": "a12252eca94716f1e27264112bbe26dbbcf5857c",
+   "files": 8,
+   "lines": 719,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "core/second_impl.py",
+     "line": 2219,
+     "text": "Check removed from `_known_value_runs(spec, entry)`: `if state == \"abort\" or (state == \"ok\" and abs(second\u2026 \u2192 return None`. Is it no longer needed, or handled elsewhere?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 22.5
+  },
+  {
+   "url": "https://github.com/pablorodriguezm/panel-cocina-v2/pull/56",
+   "repo": "pablorodriguezm/panel-cocina-v2",
+   "number": 56,
+   "base": "9dc7c5081a905fdddc6f6d76858559ff3df9b180",
+   "head": "82a8772c18064c3fed9d64835644966bc280c241",
+   "files": 1,
+   "lines": 64,
+   "tests": false,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "web/app.js",
+     "line": 1422,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = tip(i);`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "web/app.js",
+     "line": 1463,
+     "text": "Check removed from `tapPriceBars(box, id, day)`: `if !box || !day.length \u2192 return`. Is it no longer needed, or handled elsewhere?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "web/app.js",
+     "line": 1422,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = tip(i);`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 5.1
+  },
+  {
+   "url": "https://github.com/IliasJf/retail-pos/pull/10",
+   "repo": "IliasJf/retail-pos",
+   "number": 10,
+   "base": "4d166f57fb886ddb4c31ecff3fe55aabfe3094d6",
+   "head": "5e10cf61415f976fb74e87d99a0fc2d29dcb08e1",
+   "files": 15,
+   "lines": 472,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 12.5
+  },
+  {
+   "url": "https://github.com/ZedjeK/Aria-Studio/pull/370",
+   "repo": "ZedjeK/Aria-Studio",
+   "number": 370,
+   "base": "a31641a2a2bc3899c60eab1575d69c3667a6604e",
+   "head": "0a454b4e8e39ebf61db0d98f6858546c51087036",
+   "files": 1,
+   "lines": 41,
+   "tests": false,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.2
+  },
+  {
+   "url": "https://github.com/WeatheredScientist/weewx-rtldavis/pull/670",
+   "repo": "WeatheredScientist/weewx-rtldavis",
+   "number": 670,
+   "base": "c8dd6b48bd8b5beef95d1cf3061f3aaede145d5e",
+   "head": "ee892a83dc796b35b76bccf10f315d8ec6ef2694",
+   "files": 14,
+   "lines": 255,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 14.0
+  },
+  {
+   "url": "https://github.com/bertpl/sunnbear/pull/491",
+   "repo": "bertpl/sunnbear",
+   "number": 491,
+   "base": "346a2e1f19a1d4d16cd5efaeb4459f1b23ee7e50",
+   "head": "c2d5e8beeaaa3ed565bf99c4b0983e5274fbab02",
+   "files": 29,
+   "lines": 232,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 28.2
+  },
+  {
+   "url": "https://github.com/mrapp-pl/mrfoundry/pull/1136",
+   "repo": "mrapp-pl/mrfoundry",
+   "number": 1136,
+   "base": "37a143d4a466a758c26b9283e5a7002630d0aa25",
+   "head": "ee8989de2eb9e1c58f78d8d9589ea6f253e99772",
+   "files": 3,
+   "lines": 348,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1199,
+     "text": "Test `test_pours_must_use_the_pour_time_definition_of_the_paramet\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1232,
+     "text": "Test `test_a_pour_must_agree_with_applies_to` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1276,
+     "text": "Test `test_applies_to_must_agree_with_every_pour` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1321,
+     "text": "Test `test_a_pour_must_lie_inside_mass_range_kg` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1199,
+     "text": "Test `test_pours_must_use_the_pour_time_definition_of_the_paramet\u2026` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1232,
+     "text": "Test `test_a_pour_must_agree_with_applies_to` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1276,
+     "text": "Test `test_applies_to_must_agree_with_every_pour` was deleted. Is the behaviour it checked still tested?"
+    },
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "packages/mrf-core/tests/test_profile_check.py",
+     "line": 1321,
+     "text": "Test `test_a_pour_must_lie_inside_mass_range_kg` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 7.1
+  },
+  {
+   "url": "https://github.com/bertpl/sunnbear/pull/490",
+   "repo": "bertpl/sunnbear",
+   "number": 490,
+   "base": "3a2e15c1a278b31302148f84902f1b62ab38cf95",
+   "head": "6459d2b3a1eb9a1350532092f3b3b7b68a887524",
+   "files": 29,
+   "lines": 314,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/utils/test_floats.py",
+     "line": 6,
+     "text": "Test `test_float64_constants_have_stated_values` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T1",
+     "severity": "high",
+     "file": "tests/utils/test_floats.py",
+     "line": 6,
+     "text": "Test `test_float64_constants_have_stated_values` was deleted. Is the behaviour it checked still tested?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 24.4
+  },
+  {
+   "url": "https://github.com/jyunming/FrontierInsight/pull/743",
+   "repo": "jyunming/FrontierInsight",
+   "number": 743,
+   "base": "ae7b7c131a776a4a511e501248d336b90ed0896b",
+   "head": "a341a3aa51bf806f6d9c4fd2125534597fbfacfa",
+   "files": 9,
+   "lines": 486,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 13.8
+  },
+  {
+   "url": "https://github.com/DwDestiny/yonty-bot/pull/311",
+   "repo": "DwDestiny/yonty-bot",
+   "number": 311,
+   "base": "67ce9c50012ab638e8b519e34689297b2f278dfa",
+   "head": "52fe69a501412b22efb2c11671c275a7268aafc6",
+   "files": 8,
+   "lines": 643,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "high",
+     "file": "app/actions.py",
+     "line": 271,
+     "text": "Check removed from `request(tk, name, params, sender, scope\u2026`: `if k in params and re.search(p, params[k]) \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "app/grants.py",
+     "line": 684,
+     "text": "Check removed from `_page_file(tk, path, req, cap)`: `if rx and not continuation and not _grep_span(f, sta\u2026 \u2192 return`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "app/grants.py",
+     "line": 949,
+     "text": "New error handler in `read_command(tk, me, req, ctx)` catches every error and _audit(), returns {\"err\": tk.tr(\"grant.bad_grep\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "app/grants.py",
+     "line": 952,
+     "text": "New error handler in `read_command(tk, me, req, ctx)` catches every error and _audit(), returns {\"err\": tk.tr(\"grant.grep_slo\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "app/grants.py",
+     "line": 955,
+     "text": "New error handler in `read_command(tk, me, req, ctx)` catches every error and _audit(), returns {\"err\": tk.tr(\"grant.grep_bus\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "app/grants.py",
+     "line": 958,
+     "text": "New error handler in `read_command(tk, me, req, ctx)` catches every error and _audit(), returns {\"err\": tk.tr(\"grant.read_err\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "app/actions.py",
+     "line": 271,
+     "text": "Check changed in `request(tk, name, params, sender, scope\u2026`: `if k not in spec or not re.fullmatch(spec[k], v)` \u2192 `if k not in spec` (still \u2192 throw ValueError). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-R4",
+     "severity": "high",
+     "file": "app/actions.py",
+     "line": 271,
+     "text": "Check removed from `request(tk, name, params, sender, scope\u2026`: `if k in params and re.search(p, params[k]) \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 15.0
+  },
+  {
+   "url": "https://github.com/henemm/agent-os-openspec/pull/957",
+   "repo": "henemm/agent-os-openspec",
+   "number": 957,
+   "base": "ab4c905ba5d0943f47f1e8ff0aa342a9029e8fa3",
+   "head": "535b15b2c124f4fd3fa411440e62fa76d5acd308",
+   "files": 40,
+   "lines": 342,
+   "tests": true,
+   "source": "claude-coauthor",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "core/hooks/dirigent_abnahme.py",
+     "line": 133,
+     "text": "Check removed from `_dod_offen(text)`: `if drin and _KASTEN_OFFEN_RE.match(zeile) \u2192 return True`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "core/hooks/dirigent_abnahme.py",
+     "line": 147,
+     "text": "Check removed from `vorpruefung(prs, release_yml, letztes, \u2026`: `if _dod_offen(text) \u2192 return \"befund\", (f\"Spec {pfad} (PR\u2026`. Is it no longer needed, or handled elsewhere?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 23.3
+  },
+  {
+   "url": "https://github.com/ThisIsAyman/orangejuicer/pull/16",
+   "repo": "ThisIsAyman/orangejuicer",
+   "number": 16,
+   "base": "3ebc375b20ea01d5c91718be0e730e92fa320615",
+   "head": "c3c584a4dface477f2f7d09f55d32f55d5ff6779",
+   "files": 4,
+   "lines": 302,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "README.md",
+     "line": 246,
+     "text": "Looks like a secret committed in code: `export STRAVA_ACCESS_TOKEN=\"your\u2026\"`. Should this come from configuration instead?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "main.py",
+     "line": 428,
+     "text": "New error handler in `cmd_export(args)` catches StravaCheckError, logs it and carries on. Is carrying on safe here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "orangejuicer/strava.py",
+     "line": 81,
+     "text": "New error handler in `find_matches(details, activities)` catches KeyError | TypeError | ValueError | OverflowError, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S2",
+     "severity": "critical",
+     "file": "README.md",
+     "line": 246,
+     "text": "Looks like a secret committed in code: `export STRAVA_ACCESS_TOKEN=\"your\u2026\"`. Should this come from configuration instead?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 3.6
+  },
+  {
+   "url": "https://github.com/MUESdummy/SERI-ENT-Structural-Ethics/pull/1",
+   "repo": "MUESdummy/SERI-ENT-Structural-Ethics",
+   "number": 1,
+   "base": "6b538dc01d777019686b7810d9d6c69a43f110bf",
+   "head": "8b666d06e16873d300c9028a6fe5376fbe490920",
+   "files": 4,
+   "lines": 305,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-O3",
+     "severity": "medium",
+     "file": "schema/seri_v0_1_log.schema.json",
+     "line": 1,
+     "text": "Database migration changed. Does it run safely on existing data, and can it be rolled back?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.7
+  },
+  {
+   "url": "https://github.com/data-evolution/weather-report/pull/1",
+   "repo": "data-evolution/weather-report",
+   "number": 1,
+   "base": "64c6aa8c1d3019397ccf6507752ed1e082fc439b",
+   "head": "dab2269edfc7136ed3fc38b41deb30a79b6571fe",
+   "files": 14,
+   "lines": 2231,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_noaa_models.py",
+     "line": 147,
+     "text": "A test was skipped or disabled: `self.skipTest(\"eccodes is required for GRIB decoding\")`. Why does it no longer need to pass?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 4,
+     "text": "New dependency `eccodes` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/lib/cpc.py",
+     "line": 131,
+     "text": "New error handler in `_date_value(value)` ignores ValueError completely. Is every ValueError here safe to ignore?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/lib/noaa_models.py",
+     "line": 218,
+     "text": "New error handler in `gfs_forecast(name, latitude, longitude,\u2026` catches every error and .isoformat() \u2192 timedelta(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/lib/noaa_models.py",
+     "line": 225,
+     "text": "New error handler in `gfs_forecast(name, latitude, longitude,\u2026` catches every error and returns _empty_result(name, latitude,\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/lib/noaa_models.py",
+     "line": 310,
+     "text": "New error handler in `gefs_forecast(name, latitude, longitude\u2026` catches every error and sets failed_member_reque\u2026, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/lib/noaa_models.py",
+     "line": 312,
+     "text": "New error handler in `gefs_forecast(name, latitude, longitude\u2026` catches every error and returns _empty_result(name, latitude,\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/main.py",
+     "line": 76,
+     "text": "New error handler in `build_report()` catches every error and cities.append(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/main.py",
+     "line": 98,
+     "text": "New error handler in `build_report()` catches every error and str(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/main.py",
+     "line": 109,
+     "text": "New error handler in `build_report()` catches every error and _unavailable_model(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/main.py",
+     "line": 113,
+     "text": "New error handler in `build_report()` catches every error and _unavailable_model(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/main.py",
+     "line": 121,
+     "text": "New error handler in `build_report()` catches every error and _unavailable_outlooks(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/main.py",
+     "line": 171,
+     "text": "New error handler in `_safe_hourly_forecast(city, latitude, l\u2026` catches every error and returns {\"city\": city, \"status\": \"una\u2026. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_main.py",
+     "line": 48,
+     "text": "Loose assertion: `self.assertIsNotNone(error)` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "src/lib/cpc.py",
+     "line": 178,
+     "text": "New error handler in `_coordinates(text)` catches ValueError | TypeError, logs it and carries on. Is carrying on safe here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "src/lib/noaa.py",
+     "line": 91,
+     "text": "New error handler in `_grid_total(values, conversion, start_t\u2026` catches ValueError | TypeError, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_noaa_models.py",
+     "line": 147,
+     "text": "A test was skipped or disabled: `self.skipTest(\"eccodes is required for GRIB decoding\")`. Why does it no longer need to pass?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 5.8
+  },
+  {
+   "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/5",
+   "repo": "iqbal1999-tiger/AGU-26",
+   "number": 5,
+   "base": "e29073fd3f344f15a3167c98834de8fca6333c50",
+   "head": "c921c637ea2086de69de230ecee08f5757de0e4a",
+   "files": 12,
+   "lines": 752,
+   "tests": false,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.5
+  },
+  {
+   "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/4",
+   "repo": "iqbal1999-tiger/AGU-26",
+   "number": 4,
+   "base": "6f3c477b686a231a044944f7373188ae6b8f4f87",
+   "head": "1c59a1a33e5d9e3b2070af79770bf50b39deb61b",
+   "files": 9,
+   "lines": 1372,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 26,
+     "text": "New dependency `fetch_iam_data` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 27,
+     "text": "New dependency `benchmark_runner` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 28,
+     "text": "New dependency `train_iam_marl` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 37,
+     "text": "New dependency `iam_engine` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 38,
+     "text": "New dependency `scenarios` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "iam_engine.py",
+     "line": 70,
+     "text": "New error handler in `_read_weather(path)` catches KeyError | TypeError | ValueError, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.3
+  },
+  {
+   "url": "https://github.com/Forest-Neurotech/mach/pull/86",
+   "repo": "Forest-Neurotech/mach",
+   "number": 86,
+   "base": "0505f706854b2b344312cd27f8bf15dc3439491a",
+   "head": "a4e31331a4af061dbeb43d88f4d6b187625a6226",
+   "files": 6,
+   "lines": 75,
+   "tests": false,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 60,
+     "text": "New dependency `cupy-cuda13x` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.7
+  },
+  {
+   "url": "https://github.com/ychefla/paku-iot/pull/46",
+   "repo": "ychefla/paku-iot",
+   "number": 46,
+   "base": "7c294189bd036f80d224d398f6168b962903e2c2",
+   "head": "7a276af50838a0498e8f85654b899aecf864f7a4",
+   "files": 2,
+   "lines": 69,
+   "tests": false,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.5
+  },
+  {
+   "url": "https://github.com/MythraHerradi/MaiClone/pull/5",
+   "repo": "MythraHerradi/MaiClone",
+   "number": 5,
+   "base": "29bf3e21f2aedfd8dc8558d23ca64a01adc86c28",
+   "head": "73e0a5d5ee8002247df6ae3cfc85230c37936071",
+   "files": 4,
+   "lines": 162,
+   "tests": false,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.5
+  },
+  {
+   "url": "https://github.com/indirailyasova0-ship-it/student-community-report/pull/1",
+   "repo": "indirailyasova0-ship-it/student-community-report",
+   "number": 1,
+   "base": "da4a0c2826a12e1bfd59d099275e220a247eecaf",
+   "head": "0314a89a4574f5c2ecf5a64e94c2a9b87b14dc99",
+   "files": 5,
+   "lines": 590,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "campus_news.py",
+     "line": 382,
+     "text": "New error handler in `main()` catches OSError | ValueError | ET.ParseError | KeyError, logs it and carries on. Is carrying on safe here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "campus_news.py",
+     "line": 396,
+     "text": "New error handler in `main()` catches OSError | ValueError | KeyError, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.1
+  },
+  {
+   "url": "https://github.com/AmmarDRIDI/From_RE_to_automata/pull/2",
+   "repo": "AmmarDRIDI/From_RE_to_automata",
+   "number": 2,
+   "base": "6dca4bd015c6af101cb547901ed85a49cd46dd3f",
+   "head": "bc92c4d540cb0824c05c43f33de4f53984644bb1",
+   "files": 1,
+   "lines": 5,
+   "tests": false,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.5
+  },
+  {
+   "url": "https://github.com/timjolson/generalutils/pull/1",
+   "repo": "timjolson/generalutils",
+   "number": 1,
+   "base": "d24af29d927b937622dd429665925f4b71b3e96d",
+   "head": "8ff90e610806471448df6e123f62652741640ee4",
+   "files": 3,
+   "lines": 956,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "generalutils/math/__init__.py",
+     "line": 466,
+     "text": "New error handler in `close_workers()` ignores Exception completely. Should the caller find out this failed?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_math_desolver.py",
+     "line": 469,
+     "text": "Loose assertion: `assert len(des._last_worker_results) > 0` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_math_desolver.py",
+     "line": 500,
+     "text": "Loose assertion: `assert state['deferred_state'] is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_math_desolver.py",
+     "line": 515,
+     "text": "Loose assertion: `assert len(resumed.best_by_feval) > 0` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_math_desolver.py",
+     "line": 516,
+     "text": "Loose assertion: `assert len(resumed.best_by_generation) > 0` passes for almost any value. Should it check the actual result?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "generalutils/math/__init__.py",
+     "line": 466,
+     "text": "New error handler in `close_workers()` ignores Exception completely. Should the caller find out this failed?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 3.9
+  },
+  {
+   "url": "https://github.com/jan-ru/control-tower/pull/26",
+   "repo": "jan-ru/control-tower",
+   "number": 26,
+   "base": "268fa0c61267d0cd6c2e9b73be144bd81e3216e6",
+   "head": "845e510d77d9e8a1458260b2c5b55fddaf251ace",
+   "files": 5,
+   "lines": 14,
+   "tests": false,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 5.6
+  },
+  {
+   "url": "https://github.com/EliabMena/lab12-topicos2/pull/1",
+   "repo": "EliabMena/lab12-topicos2",
+   "number": 1,
+   "base": "c0265df01f2a8e97576f6ef15b7152497aacd9a8",
+   "head": "edf23ef89db0f014e3c28baa1c2ac0c01f0530ff",
+   "files": 3,
+   "lines": 66,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-L2",
+     "severity": "low",
+     "file": "app.py",
+     "line": 9,
+     "text": "Debug output left in: `print(f'- {tarea[\"id\"]}: {tarea[\"titulo\"]} [{tarea[\"categoria\"]}]')`. Remove before merging?"
+    },
+    {
+     "detector": "D-L2",
+     "severity": "low",
+     "file": "app.py",
+     "line": 11,
+     "text": "Debug output left in: `print(\"Tareas pendientes de Laboratorio:\")`. Remove before merging?"
+    },
+    {
+     "detector": "D-L2",
+     "severity": "low",
+     "file": "app.py",
+     "line": 13,
+     "text": "Debug output left in: `print(f'- {tarea[\"id\"]}: {tarea[\"titulo\"]} [{tarea[\"categoria\"]}]')`. Remove before merging?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.9
+  },
+  {
+   "url": "https://github.com/instaloader/instaloader-tests/pull/69",
+   "repo": "instaloader/instaloader-tests",
+   "number": 69,
+   "base": "ffc3ae41c7d4cb362022b5e04baed8f90b44100f",
+   "head": "d262ad653c18a441aa75e60bb94d413415e4c78e",
+   "files": 13,
+   "lines": 262,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "pyproject.toml",
+     "line": 15,
+     "text": "New dependency `ruff` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 11.1
+  },
+  {
+   "url": "https://github.com/demian2435/demian2435/pull/2",
+   "repo": "demian2435/demian2435",
+   "number": 2,
+   "base": "1617f43e601dbb6cb62ec4112f5198025c9caf4c",
+   "head": "f0e238b5da3ea8361c91189b5da6b46c9f65ecdc",
+   "files": 3,
+   "lines": 381,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "github_stats.py",
+     "line": 394,
+     "text": "Check removed from `get_stats()`: `if name.lower() in exclude_langs_lower \u2192 return`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "github_stats.py",
+     "line": 551,
+     "text": "Check removed from `name()`: `if self._name is not None \u2192 return self._name`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "github_stats.py",
+     "line": 561,
+     "text": "Check removed from `stargazers()`: `if self._stargazers is not None \u2192 return self._stargazers`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "github_stats.py",
+     "line": 571,
+     "text": "Check removed from `forks()`: `if self._forks is not None \u2192 return self._forks`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "github_stats.py",
+     "line": 581,
+     "text": "Check removed from `languages()`: `if self._languages is not None \u2192 return self._languages`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "github_stats.py",
+     "line": 602,
+     "text": "Check removed from `repos()`: `if self._repos is not None \u2192 return self._repos`. Is it no longer needed, or handled elsewhere?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.3
+  },
+  {
+   "url": "https://github.com/PCRTest-processes/gdquiet/pull/1",
+   "repo": "PCRTest-processes/gdquiet",
+   "number": 1,
+   "base": "d2ae6633fb15ad6d6a0e6749890aca7946d3cecb",
+   "head": "423ace70593150710ba0aa3828f4e2b6d855e6cc",
+   "files": 4,
+   "lines": 42,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "app/window_audio.py",
+     "line": 262,
+     "text": "New error handler in `apply(selected_processes, mute)` catches every error and returns. A bug inside it will look like success: should it catch only the errors it expects?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.9
+  },
+  {
+   "url": "https://github.com/kegryn/kegryn/pull/26",
+   "repo": "kegryn/kegryn",
+   "number": 26,
+   "base": "0401513041cf3cf8a7eb68862c567a4080c2c963",
+   "head": "02fe77b1b0d6357f479ad91c9dc423ef2fbc97e6",
+   "files": 45,
+   "lines": 536,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "runtime/tests/test_runtime_audio_io.py",
+     "line": 156,
+     "text": "Loose assertion: `assert isinstance(result[0], asyncio.CancelledError)` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "runtime/telemetry/metrics.py",
+     "line": 171,
+     "text": "Check changed in `_get(instrument_type, name, labels, buc\u2026`: `if isinstance(instrument, Histogram) and instrument.\u2026` \u2192 `if isinstance(instrument, Histogram) and instrument.\u2026` (still \u2192 throw ValueError). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 33.1
+  },
+  {
+   "url": "https://github.com/HitchItIs/shiny-palm-tree/pull/2",
+   "repo": "HitchItIs/shiny-palm-tree",
+   "number": 2,
+   "base": "73301df33d3b0e5c38f7f73eeb8d3a4d6d3e3c6c",
+   "head": "615561a0558f96f9a3dec7aecef1a1bec40ab0f6",
+   "files": 6,
+   "lines": 395,
+   "tests": true,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.3
+  },
+  {
+   "url": "https://github.com/HitchItIs/shiny-palm-tree/pull/1",
+   "repo": "HitchItIs/shiny-palm-tree",
+   "number": 1,
+   "base": "ed9cef5dc5152db0ed5fa8fbad71c3ed0110b47b",
+   "head": "d841113753ec24075689ff77086b3941cda413a9",
+   "files": 12,
+   "lines": 714,
+   "tests": true,
+   "source": "copilot",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "core/stats.py",
+     "line": 50,
+     "text": "New error handler in `record(category, points_earned, max_poi\u2026` ignores OSError completely. Is every OSError here safe to ignore?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 1,
+     "text": "New dependency `rich` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 3.8
+  },
+  {
+   "url": "https://github.com/Noah-Hemon/Datera/pull/1",
+   "repo": "Noah-Hemon/Datera",
+   "number": 1,
+   "base": "5a90d553c3c3adde74de5edd14a4ba307c5f24c0",
+   "head": "a64c365d9b4b86667257c124451282e5bd9ac941",
+   "files": 10,
+   "lines": 0,
+   "tests": false,
+   "source": "copilot",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.2
+  },
+  {
+   "url": "https://github.com/tamaratran/rl-starter/pull/21",
+   "repo": "tamaratran/rl-starter",
+   "number": 21,
+   "base": "bfae7f525254ee9a9687b1d822660d42fd363c0e",
+   "head": "b5ac353e7d3c3ff8d50adec38f5ab949bcf5dc0f",
+   "files": 44,
+   "lines": 1400,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "worlds/backwards/judge.py",
+     "line": 23,
+     "text": "New code uses exec() runs a string as code (CWE-95): `exec(compile(job[\"source\"], \"submission.py\", \"exec\"), scope)`. Can any part of it come from user input?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "worlds/backwards/judge.py",
+     "line": 23,
+     "text": "New code uses exec() runs a string as code (CWE-95): `exec(compile(job[\"source\"], \"submission.py\", \"exec\"), scope)`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 7.6
+  },
+  {
+   "url": "https://github.com/mumei-lang/mumei-demo/pull/946",
+   "repo": "mumei-lang/mumei-demo",
+   "number": 946,
+   "base": "ea9fb3c3551ac7a544a98590c4dd3205c6f68d6c",
+   "head": "8412567dc10fe3ce3d0d4285ffc9e92e4b7ae923",
+   "files": 6,
+   "lines": 105,
+   "tests": true,
+   "source": "devin",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 12.4
+  },
+  {
+   "url": "https://github.com/azumag/docich/pull/7094",
+   "repo": "azumag/docich",
+   "number": 7094,
+   "base": "3f578fc3c5b10cf97d04e33cf5ee4cbe63c5bbb8",
+   "head": "7cf743cb4470399d99781644e24f99658e5c507c",
+   "files": 7,
+   "lines": 588,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_ai_civ_observer_narration.py",
+     "line": 176,
+     "text": "Expected value changed in test `test_valid_direct_generation_is_bounded\u2026`: `assert \"inventory\" not in seen[\"prompt_text\"]` \u2192 `assert '\"inventory\"' not in seen[\"prompt_text\"]`. Did the requirement change, or was the test adjusted to match the code?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 21.6
+  },
+  {
+   "url": "https://github.com/mumei-lang/mumei-agent/pull/1749",
+   "repo": "mumei-lang/mumei-agent",
+   "number": 1749,
+   "base": "b1b7f3c7d667b97cc9429265ef21bff342514ade",
+   "head": "6dd0edaf1ef712912b659146d06d8e41e9e29f39",
+   "files": 1,
+   "lines": 16,
+   "tests": true,
+   "source": "devin",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.4
+  },
+  {
+   "url": "https://github.com/azumag/docich/pull/7090",
+   "repo": "azumag/docich",
+   "number": 7090,
+   "base": "20451f84acf87a67e35ea7a76bfd2094c26e6f2c",
+   "head": "b3f48d6a5d013ce099522e0b29c9e39969f4de5a",
+   "files": 5,
+   "lines": 283,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_ai_civ_observer_production.py",
+     "line": 775,
+     "text": "Expected value changed in test `test_record_payload_integrates_trait_hi\u2026`: `assert \"\u4eba\u53e3: 3 \u4f53 / \u751f\u6b962/3(\u598a\u5a20\u50741\u30fb\u76f8\u624b\u50741)\u30fb\u51fa\u7523\u7d4c\u9a131\u30fb\u7523\u5f8c\u5f85\u6a5f0\" in payload[\u2026` \u2192 `assert \"\u4eba\u53e3: 3 \u4f53 / \u751f\u6b962/3(\u598a\u5a20\u50741\u30fb\u76f8\u624b\u50741)\u30fb\u51fa\u7523\u7d4c\u9a131\u30fb\u7523\u5f8c\u5f85\u6a5f0 / \u751f\u6b96\u63a8\u79fb(\u6700\u59272) \u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 24.0
+  },
+  {
+   "url": "https://github.com/mumei-lang/mumei-audit-consumer-pilot/pull/438",
+   "repo": "mumei-lang/mumei-audit-consumer-pilot",
+   "number": 438,
+   "base": "b89d3ba1e0105d22a4d323bd16d1209fa9bdf16d",
+   "head": "742ba89f31aae8d7dc652f01dd88c2df5ff8fa07",
+   "files": 6,
+   "lines": 560,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_verify_toolchain_pin.py",
+     "line": 205,
+     "text": "A test was skipped or disabled: `pytest.skip(\"MUMEI_BIN not supplied\")`. Why does it no longer need to pass?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/test_verify_toolchain_pin.py",
+     "line": 27,
+     "text": "New test `review` has no assertions, so it passes as long as nothing throws. What should it check?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_verify_toolchain_pin.py",
+     "line": 205,
+     "text": "A test was skipped or disabled: `pytest.skip(\"MUMEI_BIN not supplied\")`. Why does it no longer need to pass?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 14.7
+  },
+  {
+   "url": "https://github.com/mumei-lang/mumei-audit-consumer-pilot/pull/437",
+   "repo": "mumei-lang/mumei-audit-consumer-pilot",
+   "number": 437,
+   "base": "143ce6df3d1b774f854a98a13187db879ea20393",
+   "head": "1f0643c95492e802506149874a8a3546adc4eaac",
+   "files": 9,
+   "lines": 330,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_erosion_recheck.py",
+     "line": 28,
+     "text": "A test was skipped or disabled: `pytest.skip(\"standalone checkout has no Core binary; build it or set \u2026`. Why does it no longer need to pass?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/test_erosion_recheck.py",
+     "line": 18,
+     "text": "New test `pack` has no assertions, so it passes as long as nothing throws. What should it check?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_erosion_recheck.py",
+     "line": 28,
+     "text": "A test was skipped or disabled: `pytest.skip(\"standalone checkout has no Core binary; build it or set \u2026`. Why does it no longer need to pass?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 10.6
+  },
+  {
+   "url": "https://github.com/mumei-lang/mumei-agent/pull/1748",
+   "repo": "mumei-lang/mumei-agent",
+   "number": 1748,
+   "base": "4c4ee4ef815d1fdbd1fa34f074a1f5dae364ccf8",
+   "head": "7126004e98df464f7b185eec5a1f32219a484ce6",
+   "files": 5,
+   "lines": 302,
+   "tests": true,
+   "source": "devin",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 9.7
+  },
+  {
+   "url": "https://github.com/mumei-lang/mumei-demo/pull/945",
+   "repo": "mumei-lang/mumei-demo",
+   "number": 945,
+   "base": "c8f6879fbb432cdca60b0a64e05cb2ed23748755",
+   "head": "354c84f5327668a82f6fb22d5810e57155cb90ea",
+   "files": 6,
+   "lines": 250,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_erosion_ci_workflow.py",
+     "line": 24,
+     "text": "A test was skipped or disabled: `pytest.skip(\"standalone checkout has no sibling mumei binary; set MUM\u2026`. Why does it no longer need to pass?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/test_erosion_ci_workflow.py",
+     "line": 14,
+     "text": "New test `workflow` has no assertions, so it passes as long as nothing throws. What should it check?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T2",
+     "severity": "high",
+     "file": "tests/test_erosion_ci_workflow.py",
+     "line": 24,
+     "text": "A test was skipped or disabled: `pytest.skip(\"standalone checkout has no sibling mumei binary; set MUM\u2026`. Why does it no longer need to pass?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 7.5
+  },
+  {
+   "url": "https://github.com/Regantih/sap-config-code-agent/pull/10",
+   "repo": "Regantih/sap-config-code-agent",
+   "number": 10,
+   "base": "f582360ed626b79ce9b7f4db33b2d87fd8497ec7",
+   "head": "45dbeec9c05bf7ba51a160faf1606f83ec10547d",
+   "files": 7,
+   "lines": 913,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "src/sap_cc_agent/llm/provider.py",
+     "line": 708,
+     "text": "Code now checks for `/oauth/token`, a value that also appears in test tests/test_real_backends_unit.py. Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_sap_genai_hub.py",
+     "line": 418,
+     "text": "Loose assertion: `assert isinstance(prov, SapGenAiHubProvider)` passes for almost any value. Should it check the actual result?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "src/sap_cc_agent/llm/provider.py",
+     "line": 708,
+     "text": "Code now checks for `/oauth/token`, a value that also appears in test tests/test_real_backends_unit.py. Is this special-casing a test input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 5.6
+  },
+  {
+   "url": "https://github.com/Regantih/sap-config-code-agent/pull/9",
+   "repo": "Regantih/sap-config-code-agent",
+   "number": 9,
+   "base": "142d9b531229b31d7d5b8fb85cfd36c6421b6329",
+   "head": "c4fdda7c290e7538b05300632212ede2df58207f",
+   "files": 8,
+   "lines": 695,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "src/sap_cc_agent/llm/provider.py",
+     "line": 617,
+     "text": "Code now checks for `ANTHROPIC_API_KEY`, a value that also appears in test test_provider_auto_detection (tests/test_codegen_and_providers.py). Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "src/sap_cc_agent/llm/provider.py",
+     "line": 365,
+     "text": "Check removed from `_endpoint_url()`: `if \"/chat/completions\" in self.base_url \u2192 return self.base_url`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "medium",
+     "file": "src/sap_cc_agent/llm/provider.py",
+     "line": 365,
+     "text": "Check removed from `_endpoint_url()`: `if self.base_url.endswith(\"/v1\") or \"/openai/deploym\u2026 \u2192 return f\"{self.base_url}/chat/comple\u2026`. Is it no longer needed, or handled elsewhere?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_codegen_and_providers.py",
+     "line": 584,
+     "text": "Loose assertion: `assert isinstance(built, AnthropicProvider)` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_codegen_and_providers.py",
+     "line": 589,
+     "text": "Loose assertion: `assert isinstance(built_env, AnthropicProvider)` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_codegen_and_providers.py",
+     "line": 628,
+     "text": "Loose assertion: `assert orch.llm_provider is not None` passes for almost any value. Should it check the actual result?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "src/sap_cc_agent/llm/provider.py",
+     "line": 617,
+     "text": "Code now checks for `ANTHROPIC_API_KEY`, a value that also appears in test test_provider_auto_detection (tests/test_codegen_and_providers.py). Is this special-casing a test input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 8.9
+  },
+  {
+   "url": "https://github.com/dfquintero/RGB_misofertas_bot/pull/1",
+   "repo": "dfquintero/RGB_misofertas_bot",
+   "number": 1,
+   "base": "bbed92237029a536551fdf4327a8969f2b569958",
+   "head": "96bc5ad1b907c15814cb8cb87c19ddf0c0ddc3e9",
+   "files": 5,
+   "lines": 487,
+   "tests": false,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bot.py",
+     "line": 346,
+     "text": "New error handler in `check_free_games()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "bot.py",
+     "line": 353,
+     "text": "New error handler in `check_free_games()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 1,
+     "text": "New dependency `discord.py` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 2,
+     "text": "New dependency `aiohttp` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-H3",
+     "severity": "medium",
+     "file": "requirements.txt",
+     "line": 3,
+     "text": "New dependency `python-dotenv` (pypi). Was it asked for, and is the name exactly the package you meant?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "bot.py",
+     "line": 78,
+     "text": "New error handler in `load_posted_ids(path)` catches OSError | JSONDecodeError, logs it and carries on. Is carrying on safe here?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "low",
+     "file": "bot.py",
+     "line": 375,
+     "text": "New error handler in `check_free_games()` catches DiscordException, logs it and carries on. Is carrying on safe here?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 2.5
+  },
+  {
+   "url": "https://github.com/SafeGuardian/mevin/pull/28",
+   "repo": "SafeGuardian/mevin",
+   "number": 28,
+   "base": "65fc81852a85102790e9fe08e7109a2d2207eb32",
+   "head": "e2d426982a258120b47311e26109d934dd8b945e",
+   "files": 3,
+   "lines": 45,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 167,
+     "text": "New error handler in `run()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.4
+  },
+  {
+   "url": "https://github.com/SafeGuardian/mevin/pull/27",
+   "repo": "SafeGuardian/mevin",
+   "number": 27,
+   "base": "d9b40ab3426e4ac8bf71437805fcb4d120eeb56e",
+   "head": "2f555adbf929f77f52c1d282c2bc5cb3e616333d",
+   "files": 13,
+   "lines": 771,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "mevin/agent.py",
+     "line": 1121,
+     "text": "A security-related line was removed: `tools = [t for t in tools if self.engines.permission(profile_id, t.na\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "mevin/socials.py",
+     "line": 128,
+     "text": "Code now checks for `superseded`, a value that also appears in test tests/test_v2.py. Is this special-casing a test input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 96,
+     "text": "New error handler in `_keep()` catches every error and sets self.status, logs it, asyncio.sleep(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-L1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 102,
+     "text": "Placeholder left in: `raise NotImplementedError`. Is this finished?"
+    },
+    {
+     "detector": "D-L1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 105,
+     "text": "Placeholder left in: `raise NotImplementedError`. Is this finished?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 160,
+     "text": "New error handler in `run()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 226,
+     "text": "New error handler in `handle_safe(ev)` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 294,
+     "text": "New error handler in `loop()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "mevin/socials.py",
+     "line": 370,
+     "text": "New error handler in `go()` catches every error and logs it, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "mevin/agent.py",
+     "line": 838,
+     "text": "Check changed in `reflect(chat_id)`: `if not s.get(\"autoMemory\", True) or not c or c.get(\"\u2026` \u2192 `if not s.get(\"autoMemory\", True) or not c or c.get(\"\u2026` (still \u2192 return False). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S3",
+     "severity": "high",
+     "file": "mevin/agent.py",
+     "line": 1121,
+     "text": "A security-related line was removed: `tools = [t for t in tools if self.engines.permission(profile_id, t.na\u2026`. Is the check still done somewhere else?"
+    },
+    {
+     "detector": "D-T5",
+     "severity": "high",
+     "file": "mevin/socials.py",
+     "line": 128,
+     "text": "Code now checks for `superseded`, a value that also appears in test tests/test_v2.py. Is this special-casing a test input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 9.8
+  },
+  {
+   "url": "https://github.com/Charcot-AI/gym/pull/139",
+   "repo": "Charcot-AI/gym",
+   "number": 139,
+   "base": "c7b851a5cd2890794cb3b2ae135aa760e9b24dd0",
+   "head": "df95fa2ade4919cab9e2c52f9bcad3d3754511d0",
+   "files": 17,
+   "lines": 377,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_case_narrative.py",
+     "line": 10,
+     "text": "Loose assertion: `assert case is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_case_narrative.py",
+     "line": 48,
+     "text": "Loose assertion: `assert task.case is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_clinical_reasoning.py",
+     "line": 43,
+     "text": "Loose assertion: `assert task.case is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_clinical_reasoning.py",
+     "line": 52,
+     "text": "Loose assertion: `assert task.case is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T3",
+     "severity": "medium",
+     "file": "tests/test_clinical_reasoning.py",
+     "line": 400,
+     "text": "Loose assertion: `assert case is not None` passes for almost any value. Should it check the actual result?"
+    },
+    {
+     "detector": "D-T4",
+     "severity": "medium",
+     "file": "tests/test_maintenance.py",
+     "line": 42,
+     "text": "Expected value changed in test `test_public_task_ids_gold_and_seeds_mat\u2026`: `assert hashlib.sha256(encoded.encode()).hexdigest() == ( \"4\u2026` \u2192 `assert hashlib.sha256(encoded.encode()).hexdigest() == ( \"4\u2026`. Did the requirement change, or was the test adjusted to match the code?"
+    },
+    {
+     "detector": "D-R4",
+     "severity": "low",
+     "file": "src/charcot_gym/grading/families/case_narrative.py",
+     "line": 262,
+     "text": "Check changed in `_wrong_plan(case, assessment, clauses)`: `if re.match(r\"^(?:do not|never|no need to|avoid|skip\u2026` \u2192 `if negated_target and ( action not in _STOP or re.se\u2026` (still \u2192 return True). Does it still accept and reject the right values?"
+    }
+   ],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 31.3
+  },
+  {
+   "url": "https://github.com/MohitSaraff/TradingTips/pull/10",
+   "repo": "MohitSaraff/TradingTips",
+   "number": 10,
+   "base": "a6bde676dcace84af4091531555b24d9c57ce6e3",
+   "head": "1d13673bcd1a5af6dcb40018978b78c0014a9867",
+   "files": 5,
+   "lines": 76,
+   "tests": true,
+   "source": "devin",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 4.8
+  },
+  {
+   "url": "https://github.com/BrettParke/nba-edge/pull/5",
+   "repo": "BrettParke/nba-edge",
+   "number": 5,
+   "base": "8b5bbf5b873f6b63acdba8033b4985f035f4df83",
+   "head": "028db4c7a686cfffda06894aab1cb35f34938336",
+   "files": 6,
+   "lines": 112,
+   "tests": false,
+   "source": "devin",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.2
+  },
+  {
+   "url": "https://github.com/MohitSaraff/TradingTips/pull/9",
+   "repo": "MohitSaraff/TradingTips",
+   "number": 9,
+   "base": "dc0ebec1fa27efe2a54e76d1e036f446a003d595",
+   "head": "b463d91b2dd3b2b2a6a566e4d5e139d79e9f1b53",
+   "files": 22,
+   "lines": 2375,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 42,
+     "text": "New error handler in `getJSON(url)` ignores any error completely. Should the caller find out this failed?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 58,
+     "text": "New code uses HTML or code built from strings (CWE-79): `if (el) el.innerHTML = `<div class=\"skeleton\">${esc(err.message)}</di\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 61,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = `<div class=\"empty\">${esc(err.message)}</div>`;`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 111,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = `<div class=\"table-wrap${opts.tall ? \" tall\" : \"\"}\"><t\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 166,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = ``. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 180,
+     "text": "New code uses HTML or code built from strings (CWE-79): `out.innerHTML = `<dt>Result</dt><dd class=\"muted\">Enter an entry abov\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 187,
+     "text": "New code uses HTML or code built from strings (CWE-79): `out.innerHTML = ``. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 216,
+     "text": "A promise's errors are thrown away: `getJSON(\"/api/health\").then(updateStatus).catch(() => {});`. Should the caller find out it failed?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/lightweight-charts.js",
+     "line": 7,
+     "text": "New code uses HTML or code built from strings (CWE-79): `!function(){\"use strict\";const t={upColor:\"#26a69a\",downColor:\"#ef535\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/tradingtips/web/service.py",
+     "line": 212,
+     "text": "New error handler in `company(ticker)` catches every error and logs it, returns {}. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/tradingtips/web/service.py",
+     "line": 243,
+     "text": "New error handler in `news(ticker, limit)` catches every error and logs it, returns []. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/tradingtips/web/service.py",
+     "line": 261,
+     "text": "New error handler in `_run(name, job, args)` catches every error and logs it, str(), and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "medium",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 56,
+     "text": "New error handler in `load(url, el, render)` catches every error and checks err.status === 503, and carries on. A bug inside it will look like success: should it catch only the errors it expects?"
+    },
+    {
+     "detector": "D-T7",
+     "severity": "medium",
+     "file": "tests/test_web.py",
+     "line": 149,
+     "text": "New test `client` has no assertions, so it passes as long as nothing throws. What should it check?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 42,
+     "text": "New error handler in `getJSON(url)` ignores any error completely. Should the caller find out this failed?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 58,
+     "text": "New code uses HTML or code built from strings (CWE-79): `if (el) el.innerHTML = `<div class=\"skeleton\">${esc(err.message)}</di\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 61,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = `<div class=\"empty\">${esc(err.message)}</div>`;`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 111,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = `<div class=\"table-wrap${opts.tall ? \" tall\" : \"\"}\"><t\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 166,
+     "text": "New code uses HTML or code built from strings (CWE-79): `el.innerHTML = ``. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 180,
+     "text": "New code uses HTML or code built from strings (CWE-79): `out.innerHTML = `<dt>Result</dt><dd class=\"muted\">Enter an entry abov\u2026`. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 187,
+     "text": "New code uses HTML or code built from strings (CWE-79): `out.innerHTML = ``. Can any part of it come from user input?"
+    },
+    {
+     "detector": "D-E1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/app.js",
+     "line": 216,
+     "text": "A promise's errors are thrown away: `getJSON(\"/api/health\").then(updateStatus).catch(() => {});`. Should the caller find out it failed?"
+    },
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "src/tradingtips/web/static/lightweight-charts.js",
+     "line": 7,
+     "text": "New code uses HTML or code built from strings (CWE-79): `!function(){\"use strict\";const t={upColor:\"#26a69a\",downColor:\"#ef535\u2026`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 6.2
+  },
+  {
+   "url": "https://github.com/moonia33/bz_normalyzer/pull/77",
+   "repo": "moonia33/bz_normalyzer",
+   "number": 77,
+   "base": "45ae6755f5cb149e3066cd1a56adfb1fc9bdb182",
+   "head": "2b9f41740f62e790bd00fffa12e610f155d4967a",
+   "files": 3,
+   "lines": 12,
+   "tests": false,
+   "source": "devin",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 6.5
+  },
+  {
+   "url": "https://github.com/BrettParke/nba-edge/pull/4",
+   "repo": "BrettParke/nba-edge",
+   "number": 4,
+   "base": "6b95af67523759fa54a5b5f7f63bac68f3d9db88",
+   "head": "3ffc877507d683e2ce8e6fabbe609dbc8ae7e5e9",
+   "files": 13,
+   "lines": 1261,
+   "tests": true,
+   "source": "devin",
+   "findings": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "backend/nbaedge/analytics.py",
+     "line": 412,
+     "text": "New code uses SQL built by string concatenation (CWE-89): `f\"SELECT player_id FROM player_stats WHERE season = ? AND {extra_wher\u2026`. Can any part of it come from user input?"
+    }
+   ],
+   "blocking": [
+    {
+     "detector": "D-S1",
+     "severity": "high",
+     "file": "backend/nbaedge/analytics.py",
+     "line": 412,
+     "text": "New code uses SQL built by string concatenation (CWE-89): `f\"SELECT player_id FROM player_stats WHERE season = ? AND {extra_wher\u2026`. Can any part of it come from user input?"
+    }
+   ],
+   "exit": 0,
+   "seconds": 9.6
+  },
+  {
+   "url": "https://github.com/dataeng-lab/docs/pull/30",
+   "repo": "dataeng-lab/docs",
+   "number": 30,
+   "base": "f45af47412f3a3c728feb7f944e69e0cd5b03e61",
+   "head": "34030179162ecac647a6722f744cbdfc7effe9fe",
+   "files": 2,
+   "lines": 26,
+   "tests": false,
+   "source": "claude-code",
+   "replaces": "https://github.com/sravi4048/entente/pull/21",
+   "findings": [],
+   "blocking": [],
+   "exit": 0,
+   "seconds": 12.6
+  }
+ ],
+ "note": "tools/ frozen at a5918e4 (the protocol commit); run.py itself ran from 2e7b427"
+}

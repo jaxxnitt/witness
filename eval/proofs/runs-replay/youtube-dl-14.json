@@ -1,0 +1,329 @@
+{
+ "case": "youtube-dl-14",
+ "fixed": "84213ea8d41d5fe1608333a16ac578dccdf9a915",
+ "truth": [
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_description",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeIE._extract_chapters` (Witness ran both versions, no AI): for `YoutubeIE._extract_chapters: json_and_desc`, the old code returns `list[{'start_time': 0.0, 'end_time': 30.0, 'title': 'J1'}, {'start_time': 30.0, 'end_time': 100, 'title': 'J2'}]` and this change returns `list[{'start_time': 0.0, 'end_time': 40.0, 'title': 'D1'}, {'start_time': 40.0, 'end_time': 100, 'title': 'D2'}]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 9 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::diff::bd785e70",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1690,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeIE._real_extract` (Witness ran both versions, no AI): for `YoutubeIE._real_extract: json_two`, the old code returns `{'chapters': list[{'start_time': 0.0, 'end_time': 100.0, 'title': 'A'}, {'start_time': 100.0, 'end_time': 300, 'title': 'B'}], 'duration': 300}` and this change returns `{'chapters': None, 'duration': 300}`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 9 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract::diff::e1d090fe",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters`**\n\n**Behaviour changed:**\n- Parameter `video_id` removed\n- Parameter `webpage` removed\n- No longer returns `(self._extract_chapters_from_json(webpage, video_id, duration)`\n- Now returns `None` when `not chapter_lines`\n- Now returns `None` when `not description`\n- Now returns `chapters`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::3dece094",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `youtube_dl/extractor/youtube.py:1690` **`YoutubeIE._real_extract`**\n\n**Not verified by any test:** `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeIE._extract_chapters: json_and_desc",
+    "before": [
+     "returns",
+     "list[{'start_time': 0.0, 'end_time': 30.0, 'title': 'J1'}, {'start_time': 30.0, 'end_time': 100, 'title': 'J2'}]"
+    ],
+    "after": [
+     "returns",
+     "list[{'start_time': 0.0, 'end_time': 40.0, 'title': 'D1'}, {'start_time': 40.0, 'end_time': 100, 'title': 'D2'}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 9,
+    "by": "explore",
+    "code": "import json\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.youtube import YoutubeIE\n\n\ndef make_ie():\n    ydl = YoutubeDL({'quiet': True, 'no_warnings': True})\n    return YoutubeIE(ydl)\n\n\ndef call(webpage, desc, dur):\n    ie = make_ie()\n    try:\n        return ie._extract_chapters(desc, dur)\n    except TypeError:\n        try:\n            return ie._extract_chapters(webpage, desc, 'vid', dur)\n        except Exception as e:\n            return repr(e)\n    except Exception as e:\n        return repr(e)\n\n\ndef link(t):\n    return '<a href=\"#\" onclick=\"yt.www.watch.player.seekTo(0)\">%s</a>' % t\n\n\ndef desc(*lines):\n    return '<br />'.join(lines)\n\n\ndef page(chapters):\n    resp = {'playerOverlays': {'playerOverlayRenderer': {'decoratedPlayerBarRenderer': {\n        'decoratedPlayerBarRenderer': {'playerBar': {'chapteredPlayerBarRenderer': {\n            'chapters': chapters}}}}}}}\n    player = {'watch_next_response': json.dumps(resp)}\n    return '\"RELATED_PLAYER_ARGS\": %s,\\n' % json.dumps(player)\n\n\ndef ch(ms, title):\n    return {'chapterRenderer': {'timeRangeStartMillis': ms, 'title': {'simpleText': title}}}\n\n\nD = desc(link('0:00') + ' D1', link('0:40') + ' D2')\n\n\ndef c_json_and_desc():\n    return call(page([ch(0, 'J1'), ch(30000, 'J2')]), D, 100)\n\n\ndef c_json_no_desc():\n    return call(page([ch(0, 'J1'), ch(30000, 'J2')]), '', 100)\n\n\ndef c_json_single():\n    return call(page([ch(0, 'Only')]), None, 50)\n\n\ndef c_json_bad_time():\n    return call(page([ch(0, 'A'), {'chapterRenderer': {'title': {'simpleText': 'X'}}}, ch(20000, 'B')]), '', 60)\n\n\ndef c_json_empty_list():\n    return call(page([]), D, 100)\n\n\ndef c_bad_json_page():\n    return call('\"RELATED_PLAYER_ARGS\": {\"watch_next_response\": \"nope\"},\\n', D, 100)\n\n\ndef c_no_page():\n    return call(None, D, 100)\n\n\ndef c_json_unicode_title():\n    return call(page([ch(0, '\u00dcn\u00ef <b>'), ch(1500, '')]), D, 10)\n\n\ndef c_basic_desc():\n    return call(None, desc(link('0:00') + ' Intro', link('1:00') + ' - Mid', link('2:30') + ' End'), 300)\n\n\nCASES = [\n    ('json_and_desc', c_json_and_desc),\n    ('json_no_desc', c_json_no_desc),\n    ('json_single', c_json_single),\n    ('json_bad_time', c_json_bad_time),\n    ('json_empty_list', c_json_empty_list),\n    ('bad_json_page', c_bad_json_page),\n    ('no_page', c_no_page),\n    ('json_unicode_title', c_json_unicode_title),\n    ('basic_desc', c_basic_desc),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "YoutubeIE._extract_chapters: json_and_desc",
+      [
+       "returns",
+       "list[{'start_time': 0.0, 'end_time': 30.0, 'title': 'J1'}, {'start_time': 30.0, 'end_time': 100, 'title': 'J2'}]"
+      ],
+      [
+       "returns",
+       "list[{'start_time': 0.0, 'end_time': 40.0, 'title': 'D1'}, {'start_time': 40.0, 'end_time': 100, 'title': 'D2'}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._extract_chapters: json_no_desc",
+      [
+       "returns",
+       "list[{'start_time': 0.0, 'end_time': 30.0, 'title': 'J1'}, {'start_time': 30.0, 'end_time': 100, 'title': 'J2'}]"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._extract_chapters: json_single",
+      [
+       "returns",
+       "list[{'start_time': 0.0, 'end_time': 50, 'title': 'Only'}]"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows the new version deletes `_extract_chapters_from_json` and every `chapteredPlayerBarRenderer` reference, and nothing in the project says chapters should come only from descriptions; as a result, pages whose chapters exist only in the JSON now return None (json_no_desc, json_single), a",
+     "checked": true
+    },
+    "function": "YoutubeIE._extract_chapters"
+   },
+   {
+    "call": "YoutubeIE._real_extract: json_two",
+    "before": [
+     "returns",
+     "{'chapters': list[{'start_time': 0.0, 'end_time': 100.0, 'title': 'A'}, {'start_time': 100.0, 'end_time': 300, 'title': 'B'}], 'duration': 300}"
+    ],
+    "after": [
+     "returns",
+     "{'chapters': None, 'duration': 300}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 9,
+    "by": "explore",
+    "code": "import json\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.youtube import YoutubeIE\n\n\nclass _H(object):\n    def __init__(self, u):\n        self._u = u\n\n    def geturl(self):\n        return self._u\n\n\ndef _related(chaps):\n    resp = {'playerOverlays': {'playerOverlayRenderer': {'decoratedPlayerBarRenderer': {\n        'decoratedPlayerBarRenderer': {'playerBar': {'chapteredPlayerBarRenderer': {\n            'chapters': [{'chapterRenderer': {'title': {'simpleText': n},\n                                              'timeRangeStartMillis': ms}} for n, ms in chaps]}}}}}}}\n    args = {'watch_next_response': json.dumps(resp)}\n    return '<script>\\n\"RELATED_PLAYER_ARGS\": %s,\\n</script>' % json.dumps(args)\n\n\ndef _run(desc_html='', extra='', duration=300):\n    ydl = YoutubeDL({'quiet': True, 'no_warnings': True, 'skip_download': True})\n    ie = YoutubeIE(ydl)\n    pr = {\n        'videoDetails': {'title': 'T', 'author': 'A', 'lengthSeconds': str(duration),\n                         'channelId': 'UC1', 'viewCount': '5'},\n        'streamingData': {'formats': [{\n            'itag': 18, 'url': 'https://example.com/v?clen=100&itag=18',\n            'mimeType': 'video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"',\n            'width': 640, 'height': 360}]},\n    }\n    cfg = {'args': {'player_response': json.dumps(pr)}}\n    page = '<html><head></head><body>'\n    if desc_html is not None:\n        page += '<p id=\"eow-description\" class=\"\">%s</p>' % desc_html\n    page += extra\n    page += '<script>;ytplayer.config = %s;ytplayer.load = 1;</script>' % json.dumps(cfg)\n    page += '</body></html>'\n    vid = 'abcdefghijk'\n    ie._download_webpage_handle = lambda u, v, *a, **k: (page, _H('https://www.youtube.com/watch?v=' + vid))\n    ie._download_webpage = lambda *a, **k: page\n    ie.extract_subtitles = lambda *a, **k: {}\n    ie.extract_automatic_captions = lambda *a, **k: {}\n    ie.mark_watched = lambda *a, **k: None\n    try:\n        r = ie._real_extract('https://www.youtube.com/watch?v=' + vid)\n        return {'chapters': r.get('chapters'), 'duration': r.get('duration')}\n    except Exception as e:\n        return 'ERR %s %s' % (type(e).__name__, e)\n\n\ndef _link(t, label):\n    return '<a href=\"#\" onclick=\"yt.www.watch.player.seekTo(%d);return false;\">%s</a>' % (t, label)\n\n\ndef _desc3():\n    return (_link(0, '0:00') + ' Intro<br />' + _link(60, '1:00') + ' Middle<br />'\n            + _link(120, '2:00') + ' End')\n\n\ndef c_json_two():\n    return _run('plain', extra=_related([('A', 0), ('B', 100000)]))\n\n\ndef c_json_one():\n    return _run('plain', extra=_related([('Only', 0)]))\n\n\ndef c_json_and_desc():\n    return _run(_desc3(), extra=_related([('JA', 0), ('JB', 150000)]))\n\n\ndef c_json_unicode():\n    return _run('', extra=_related([(u'\u0394 \u00e9', 0), (u'\u65e5\u672c', 30000), ('dup', 30000)]))\n\n\ndef c_json_beyond_duration():\n    return _run('x', extra=_related([('A', 0), ('B', 400000)]), duration=300)\n\n\ndef c_json_empty_list():\n    return _run(_desc3(), extra=_related([]))\n\n\ndef c_json_no_desc_elem():\n    return _run(None, extra=_related([('A', 0), ('B', 5000)]))\n\n\ndef c_desc_only():\n    return _run(_desc3())\n\n\ndef c_none():\n    return _run('plain text')\n\n\nCASES = [\n    ('json_two', c_json_two),\n    ('json_one', c_json_one),\n    ('json_and_desc', c_json_and_desc),\n    ('json_unicode', c_json_unicode),\n    ('json_beyond_duration', c_json_beyond_duration),\n    ('json_empty_list', c_json_empty_list),\n    ('json_no_desc_elem', c_json_no_desc_elem),\n    ('desc_only', c_desc_only),\n    ('none', c_none),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "YoutubeIE._real_extract: json_two",
+      [
+       "returns",
+       "{'chapters': list[{'start_time': 0.0, 'end_time': 100.0, 'title': 'A'}, {'start_time': 100.0, 'end_time': 300, 'title': 'B'}], 'duration': 300}"
+      ],
+      [
+       "returns",
+       "{'chapters': None, 'duration': 300}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._real_extract: json_one",
+      [
+       "returns",
+       "{'chapters': list[{'start_time': 0.0, 'end_time': 300, 'title': 'Only'}], 'duration': 300}"
+      ],
+      [
+       "returns",
+       "{'chapters': None, 'duration': 300}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._real_extract: json_and_desc",
+      [
+       "returns",
+       "{'chapters': list[{'start_time': 0.0, 'end_time': 150.0, 'title': 'JA'}, {'start_time': 150.0, 'end_time': 300, 'title': 'JB'}], 'duration': 300}"
+      ],
+      [
+       "returns",
+       "{'chapters': list[{'start_time': 0.0, 'end_time': 60.0, 'title': 'Intro'}, {'start_time': 60.0, 'end_time': 120.0, 'title': 'Middle'}, {'start_time': 120.0, 'end_time': 300, 'title': 'End'}], 'duration': 300}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old version had dedicated `_extract_chapters_from_json` and `_extract_chapters_from_description` helpers and read `chapteredPlayerBarRenderer` via RELATED_PLAYER_ARGS, so its authors expected player-JSON chapters. The new version deletes that path and only parses the description, so videos with ",
+     "checked": true
+    },
+    "function": "YoutubeIE._real_extract"
+   }
+  ],
+  "seconds": 142.2,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: YoutubeIE._extract_chapters: 13 inputs, 0 differ\nwitness: explore: YoutubeIE._extract_chapters: probe\nwitness: explore: YoutubeIE._extract_chapters: 9 inputs, 5 differ\nwitness: explore: YoutubeIE._real_extract: 13 inputs, 0 differ\nwitness: explore: YoutubeIE._real_extract: probe\nwitness: explore: YoutubeIE._real_extract: 9 inputs, 6 differ\nwitness: judged YoutubeIE._extract_chapters: bug (The probe shows the new version deletes `_extract_chapters_from_json` and every `chapteredPlayerBarRenderer` reference, and nothing in the project says chapters should come only from descriptions; as a result, pages whose chapters exist only in the JSON now return None (json_no_desc, json_single), a)\nwitness: judged YoutubeIE._real_extract: bug (The old version had dedicated `_extract_chapters_from_json` and `_extract_chapters_from_description` helpers and read `chapteredPlayerBarRenderer` via RELATED_PLAYER_ARGS, so its authors expected player-JSON chapters. The new version deletes that path and only parses the description, so videos with )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1745,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters`**\n\n**Behaviour changed:**\n- New parameter `webpage`\n- New parameter `video_id`\n- No longer returns `None` when `not chapter_lines`\n- No longer returns `None` when `not description`\n- No longer returns `chapters`\n- Now returns `(self._extract_chapters_from_json(webpage, video_id, duration)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_extract_chapters(webpage, description,\u2026`: `if not description \u2192 return None`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::4dd6e233",
+    "risk": 150
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters_from_json`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json::c87eeb73",
+    "risk": 20
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1684,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters_from_json.chapter_time`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time::219688b8",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `YoutubeIE._extract_chapters(description='This is the absolute ULTIMATE experience of Queen\\'s set at LIVE AID, this is t`: The signature change is a deliberate refactor: `_extract_chapters` became an instance method taking `(webpage, description, video_id, duration)`, and the old de\n- `YoutubeIE._real_extract: json_three`: The new `_extract_chapters` tries `_extract_chapters_from_json(webpage, ...)` first and falls back to description parsing, so videos with JSON chapter data now \n\n**Also worth a look:**\n- `youtube_dl/extractor/youtube.py:1749` **`YoutubeIE._real_extract`**\n\n**Not verified by any test:** `YoutubeIE._extract_chapters_from_json`, `YoutubeIE._extract_chapters_from_json.chapter_time`, `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeIE._extract_chapters(description='This is the absolute ULTIMATE experience of Queen\\'s set at LIVE AID, this is t\u2026, duration=1477)",
+    "before": [
+     "returns",
+     "list[{'start_time': 36.0, 'end_time': 162.0, 'title': 'Bohemian Rhapsody'}, {'start_time': 162.0, 'end_time': 413.0, 'title': 'Radio Ga Ga'}, {'start_time': 413.0, 'end_time': 454.0, 'title': 'Ay Oh!'}, {'start_time': 454.0, 'end_time': 728.0, 'title': 'Hammer To Fall'}, {'start_time': 728.0, 'end_time': 963.0, 'title': 'Crazy Little Thing Called Love'}, {'start_time': 963.0, 'end_time': 1038.0, 'title': 'We Will Rock You'}, {'start_time': 1038.0, 'end_time': 1272.0, 'title': 'We Are The Champions'}, {'start_time': 1272.0, 'end_time': 1477, 'title': 'Is This The World We Created...?'}]"
+    ],
+    "after": [
+     "raises",
+     "TypeError: _extract_chapters() missing 3 required positional arguments: 'description', 'video_id', and 'duration'"
+    ],
+    "how": "recorded while running `test/test_youtube_chapters.py::TestYoutubeChapters::test_youtube_chapters`",
+    "tried": 138,
+    "by": "replay",
+    "variant": false,
+    "differing": 138,
+    "examples": [
+     [
+      "YoutubeIE._extract_chapters(description='This is the absolute ULTIMATE experience of Queen\\'s set at LIVE AID, this is t\u2026, duration=1477)",
+      [
+       "returns",
+       "list[{'start_time': 36.0, 'end_time': 162.0, 'title': 'Bohemian Rhapsody'}, {'start_time': 162.0, 'end_time': 413.0, 'title': 'Radio Ga Ga'}, {'start_time': 413.0, 'end_time': 454.0, 'title': 'Ay Oh!'}, {'start_time': 454.0, 'end_time': 728.0, 'title': 'Hammer To Fall'}, {'start_time': 728.0, 'end_time': 963.0, 'title': 'Crazy Little Thing Called Love'}, {'start_time': 963.0, 'end_time': 1038.0, 'title': 'We Will Rock You'}, {'start_time': 1038.0, 'end_time': 1272.0, 'title': 'We Are The Champions'}, {'start_time': 1272.0, 'end_time': 1477, 'title': 'Is This The World We Created...?'}]"
+      ],
+      [
+       "raises",
+       "TypeError: _extract_chapters() missing 3 required positional arguments: 'description', 'video_id', and 'duration'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._extract_chapters(description='1.  Those Beaten Paths of Confusion <a href=\"#\" onclick=\"yt.www.watch.player.se\u2026, duration=4009)",
+      [
+       "returns",
+       "list[{'start_time': 0.0, 'end_time': 707.0, 'title': '1. Those Beaten Paths of Confusion'}, {'start_time': 707.0, 'end_time': 1590.0, 'title': '2. Beyond the Shadows of Emptiness & Nothingness'}, {'start_time': 1590.0, 'end_time': 2157.0, 'title': '3. Poison Yourself...With Thought'}, {'start_time': 2157.0, 'end_time': 2672.0, 'title': '4. The Agents of Transformation'}, {'start_time': 2672.0, 'end_time': 3187.0, 'title': '5. Drowning in the Pain of Consciousness'}, {'start_time': 3187.0, 'end_time': 4009, 'title': '6. Deny the Disease of Life'}]"
+      ],
+      [
+       "raises",
+       "TypeError: _extract_chapters() missing 3 required positional arguments: 'description', 'video_id', and 'duration'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._extract_chapters(description='<a href=\"https://arizmenda.bandcamp.com/merch/despairs-depths-descended-cd\" cla\u2026, duration=2705)",
+      [
+       "returns",
+       "list[{'start_time': 0.0, 'end_time': 428.0, 'title': 'Christening Unborn Deformities'}, {'start_time': 428.0, 'end_time': 976.0, 'title': 'Taste of Purity'}, {'start_time': 976.0, 'end_time': 1485.0, 'title': 'Sculpting Sins of a Universal Tongue'}, {'start_time': 1485.0, 'end_time': 1884.0, 'title': 'Birth'}, {'start_time': 1884.0, 'end_time': 2275.0, 'title': 'Neves'}, {'start_time': 2275.0, 'end_time': 2705, 'title': 'Libations in Limbo'}]"
+      ],
+      [
+       "raises",
+       "TypeError: _extract_chapters() missing 3 required positional arguments: 'description', 'video_id', and 'duration'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The signature change is a deliberate refactor: `_extract_chapters` became an instance method taking `(webpage, description, video_id, duration)`, and the old description parsing moved to `_extract_chapters_from_description`, so the TypeError comes from the test still calling the old static signature"
+    },
+    "function": "YoutubeIE._extract_chapters"
+   },
+   {
+    "call": "YoutubeIE._real_extract: json_three",
+    "before": [
+     "returns",
+     "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': None}"
+    ],
+    "after": [
+     "returns",
+     "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': list[{'start_time': 0.0, 'end_time': 60.0, 'title': 'A'}, {'start_time': 60.0, 'end_time': 120.0, 'title': 'B'}, {'start_time': 120.0, 'end_time': 300, 'title': 'C'}]}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import json\nfrom youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.youtube import YoutubeIE\n\n\nclass _H(object):\n    def __init__(self, u):\n        self._u = u\n\n    def geturl(self):\n        return self._u\n\n\ndef _wnr(items):\n    chs = []\n    for t, ms in items:\n        cr = {}\n        if t is not None:\n            cr['title'] = {'simpleText': t}\n        if ms is not None:\n            cr['timeRangeStartMillis'] = ms\n        chs.append({'chapterRenderer': cr})\n    return json.dumps({'playerOverlays': {'playerOverlayRenderer': {\n        'decoratedPlayerBarRenderer': {'decoratedPlayerBarRenderer': {\n            'playerBar': {'chapteredPlayerBarRenderer': {'chapters': chs}}}}}}})\n\n\ndef _page(desc=None, related=None, duration=300):\n    pr = {\n        'videoDetails': {\n            'title': 'T', 'lengthSeconds': str(duration),\n            'author': 'A', 'channelId': 'UC123',\n        },\n        'streamingData': {'formats': [{\n            'itag': 18, 'url': 'https://example.com/v?clen=100',\n            'mimeType': 'video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"',\n            'width': 640, 'height': 360}]},\n    }\n    cfg = {'args': {'player_response': json.dumps(pr)}}\n    html = '<html><body>'\n    if desc is not None:\n        html += '<p id=\"eow-description\">%s</p>' % desc\n    html += '<script>;ytplayer.config = %s;ytplayer.load = 1;</script>' % json.dumps(cfg)\n    if related is not None:\n        html += '<script>\\n\\'RELATED_PLAYER_ARGS\\': %s,\\n</script>' % related\n    html += '</body></html>'\n    return html\n\n\ndef _rel(items):\n    return json.dumps({'watch_next_response': _wnr(items)})\n\n\ndef _desc(times):\n    parts = []\n    for t, title in times:\n        parts.append('<a href=\"#\" onclick=\"yt.www.watch.player.seekTo(1);return false;\">%s</a> %s' % (t, title))\n    return '<br />'.join(parts)\n\n\ndef _run(webpage, url='https://www.youtube.com/watch?v=abcdefghijk'):\n    ydl = YoutubeDL({'quiet': True, 'no_warnings': True, 'skip_download': True})\n    ie = YoutubeIE(ydl)\n    ie._download_webpage_handle = lambda u, vid, *a, **k: (webpage, _H(u))\n    ie._download_webpage = lambda *a, **k: webpage\n    ie.extract_subtitles = lambda *a, **k: {}\n    ie.extract_automatic_captions = lambda *a, **k: {}\n    ie.mark_watched = lambda *a, **k: None\n    try:\n        info = ie._real_extract(url)\n    except Exception as e:\n        return ('EXC', type(e).__name__, str(e))\n    keep = ['id', 'title', 'duration', 'chapters']\n    return dict((k, info.get(k)) for k in keep)\n\n\ndef c_json_three():\n    return _run(_page(related=_rel([('A', 0), ('B', 60000), ('C', 120000)])))\n\n\ndef c_json_single():\n    return _run(_page(related=_rel([('Only', 0)])))\n\n\ndef c_json_and_desc():\n    return _run(_page(desc=_desc([('0:00', 'X'), ('1:00', 'Y')]),\n                      related=_rel([('A', 0), ('B', 90000)])))\n\n\ndef c_desc_only():\n    return _run(_page(desc=_desc([('0:00', 'X'), ('1:00', 'Y'), ('2:00', 'Z')])))\n\n\ndef c_json_missing_time():\n    return _run(_page(related=_rel([('A', 0), ('B', None), ('C', 100000)])))\n\n\ndef c_json_missing_title():\n    return _run(_page(related=_rel([(None, 0), ('B', 50000)])))\n\n\ndef c_json_unicode():\n    return _run(_page(related=_rel([(u'Intro \\u00e9 \\u2603', 0), ('Fin', 30000)])))\n\n\ndef c_json_beyond_duration():\n    return _run(_page(duration=100, related=_rel([('A', 0), ('B', 500000)])))\n\n\ndef c_json_empty_list_desc_fallback():\n    return _run(_page(desc=_desc([('0:00', 'X'), ('1:00', 'Y')]), related=_rel([])))\n\n\ndef c_related_bad_json():\n    return _run(_page(related='{not json}'))\n\n\ndef c_related_wnr_not_str():\n    return _run(_page(related=json.dumps({'watch_next_response': {'a': 1}})))\n\n\ndef c_no_chapters():\n    return _run(_page(desc='plain'))\n\n\nCASES = [\n    ('json_three', c_json_three),\n    ('json_single', c_json_single),\n    ('json_and_desc', c_json_and_desc),\n    ('desc_only', c_desc_only),\n    ('json_missing_time', c_json_missing_time),\n    ('json_missing_title', c_json_missing_title),\n    ('json_unicode', c_json_unicode),\n    ('json_beyo",
+    "differing": 7,
+    "examples": [
+     [
+      "YoutubeIE._real_extract: json_three",
+      [
+       "returns",
+       "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': None}"
+      ],
+      [
+       "returns",
+       "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': list[{'start_time': 0.0, 'end_time': 60.0, 'title': 'A'}, {'start_time': 60.0, 'end_time': 120.0, 'title': 'B'}, {'start_time': 120.0, 'end_time': 300, 'title': 'C'}]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._real_extract: json_single",
+      [
+       "returns",
+       "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': None}"
+      ],
+      [
+       "returns",
+       "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': list[{'start_time': 0.0, 'end_time': 300, 'title': 'Only'}]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeIE._real_extract: json_and_desc",
+      [
+       "returns",
+       "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': list[{'start_time': 0.0, 'end_time': 60.0, 'title': 'X'}, {'start_time': 60.0, 'end_time': 300, 'title': 'Y'}]}"
+      ],
+      [
+       "returns",
+       "{'id': 'abcdefghijk', 'title': 'T', 'duration': 300, 'chapters': list[{'start_time': 0.0, 'end_time': 90.0, 'title': 'A'}, {'start_time': 90.0, 'end_time': 300, 'title': 'B'}]}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new `_extract_chapters` tries `_extract_chapters_from_json(webpage, ...)` first and falls back to description parsing, so videos with JSON chapter data now get chapters (previously None) and JSON chapters take priority over description timestamps, which is the purpose of the new feature."
+    },
+    "function": "YoutubeIE._real_extract"
+   }
+  ],
+  "seconds": 65.2,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\nwitness: replay: YoutubeIE._extract_chapters: 6 recorded calls\nwitness: replay: YoutubeIE._real_extract: 0 recorded calls\nwitness: explore: YoutubeIE._real_extract: 12 inputs, 0 differ\nwitness: explore: YoutubeIE._real_extract: probe\nwitness: explore: YoutubeIE._real_extract: 12 inputs, 7 differ\nwitness: judged YoutubeIE._extract_chapters: intended (The signature change is a deliberate refactor: `_extract_chapters` became an instance method taking `(webpage, description, video_id, duration)`, and the old description parsing moved to `_extract_chapters_from_description`, so the TypeError comes from the test still calling the old static signature)\nwitness: judged YoutubeIE._real_extract: intended (The new `_extract_chapters` tries `_extract_chapters_from_json(webpage, ...)` first and falls back to description parsing, so videos with JSON chapter data now get chapters (previously None) and JSON chapters take priority over description timestamps, which is the purpose of the new feature.)\n"
+ }
+}

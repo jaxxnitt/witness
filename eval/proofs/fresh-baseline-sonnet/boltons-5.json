@@ -1,0 +1,29 @@
+{
+ "case": "boltons-5",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "boltons/jsonutils.py::JSONLIterator.__init__",
+  "boltons/jsonutils.py::JSONLIterator._align_to_newline"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/jsonutils.py",
+    "line": 155,
+    "issue": "For negative rel_seek, `1.0 - rel_seek` yields a value greater than 1.0 (e.g. -0.25 becomes 1.25) instead of `1.0 + rel_seek`, so the seek target lies past the end of the file.",
+    "function": "JSONLIterator.__init__"
+   },
+   {
+    "file": "boltons/jsonutils.py",
+    "line": 175,
+    "issue": "The EOF check was removed, so when no newline is found `fo.read` returns '' forever and the `while '\\n' not in cur` loop never terminates (infinite loop); the `except ValueError` is unreachable and just re-raises.",
+    "function": null
+   }
+  ],
+  "cost": 0.0118
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0134
+ }
+}

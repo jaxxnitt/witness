@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-1",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/utils.py::_match_one"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2577,
+    "issue": "The unary operators no longer treat boolean values specially, so a field whose value is False now passes the bare `key` filter (since `False is not None`) and fails `!key`, which reverses the intended boolean semantics (e.g. `is_live` = False is now considered present/true).",
+    "function": "_match_one"
+   }
+  ],
+  "cost": 0.0095
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.01
+ }
+}

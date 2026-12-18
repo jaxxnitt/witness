@@ -1,0 +1,22 @@
+{
+ "case": "pygments-1",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "pygments/cmdline.py::main_inner"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pygments/cmdline.py",
+    "line": 206,
+    "issue": "Invalid -L argument now returns 0 instead of 2, so an error condition reports success, and the version banner is printed before the argument is validated.",
+    "function": "main_inner"
+   }
+  ],
+  "cost": 0.0081
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0073
+ }
+}

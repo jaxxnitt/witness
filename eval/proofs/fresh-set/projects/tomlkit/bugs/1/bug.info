@@ -1,0 +1,4 @@
+buggy_commit_id="cb9cb4c4a434463891592479e1c01cabe5d68e06^"
+fixed_commit_id="cb9cb4c4a434463891592479e1c01cabe5d68e06"
+test_file="tests/test_utils.py"
+subject="fix: write the underlying characters of str subclasses in dumps() (#726)"

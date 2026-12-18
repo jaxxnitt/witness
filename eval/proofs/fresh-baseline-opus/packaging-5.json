@@ -1,0 +1,22 @@
+{
+ "case": "packaging-5",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "src/packaging/requirements.py::Requirement.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "src/packaging/requirements.py",
+    "line": 83,
+    "issue": "Removing the try/except means an InvalidSpecifier raised by SpecifierSet(parsed.specifier) now escapes as InvalidSpecifier instead of being converted to InvalidRequirement, breaking the documented contract that badly-formed requirement strings raise InvalidRequirement.",
+    "function": "Requirement.__init__"
+   }
+  ],
+  "cost": 0.0219
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0194
+ }
+}

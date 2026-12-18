@@ -1,0 +1,330 @@
+{
+ "case": "tqdm-9",
+ "fixed": "d877c1dfb4739852105f7b967a8fceb869ac5042",
+ "truth": [
+  "tqdm/_tqdm.py::format_sizeof",
+  "tqdm/_tqdm.py::tqdm.__init__",
+  "tqdm/_tqdm.py::tqdm.__iter__",
+  "tqdm/_tqdm.py::tqdm.__len__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `format_sizeof` (Witness ran both versions, no AI): for `format_sizeof: between_9995_and_10`, the old code returns `'10.0'` and this change returns `'10.00'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::format_sizeof::diff::46209202",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 362,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `tqdm.__len__` (Witness ran both versions, no AI): for `tqdm.__len__: empty_list_total`, the old code returns `tuple['ok', 5]` and this change returns `tuple['ok', 0]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::diff::a94ae2aa",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 9.995 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "tqdm/_tqdm.py::format_sizeof::4fd43ae1",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `tqdm/_tqdm.py:362` **`tqdm.__len__`**\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "format_sizeof: between_9995_and_10",
+    "before": [
+     "returns",
+     "'10.0'"
+    ],
+    "after": [
+     "returns",
+     "'10.00'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from tqdm._tqdm import format_sizeof, format_meter\n\nCASES = [\n    (\"below_9995\", lambda: format_sizeof(9.99)),\n    (\"between_9995_and_10\", lambda: format_sizeof(9.996)),\n    (\"just_under_10\", lambda: format_sizeof(9.9996)),\n    (\"exactly_10\", lambda: format_sizeof(10)),\n    (\"between_99_95_and_100\", lambda: format_sizeof(99.97)),\n    (\"exactly_100\", lambda: format_sizeof(100)),\n    (\"between_999_95_and_1000\", lambda: format_sizeof(999.97)),\n    (\"exactly_1000\", lambda: format_sizeof(1000)),\n    (\"large_rounding_edge\", lambda: format_sizeof(999960, 'B')),\n    (\"negative_edge\", lambda: format_sizeof(-99.97)),\n    (\"huge_yotta\", lambda: format_sizeof(1e27, 'B')),\n    (\"suffix_mega\", lambda: format_sizeof(9996000, 'B')),\n    (\"meter_unit_scale\", lambda: format_meter(999.97, 2000, 1.0, unit_scale=True)),\n    (\"meter_no_total\", lambda: format_meter(99970, None, 10.0, unit_scale=True)),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "format_sizeof: between_9995_and_10",
+      [
+       "returns",
+       "'10.0'"
+      ],
+      [
+       "returns",
+       "'10.00'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "format_sizeof: just_under_10",
+      [
+       "returns",
+       "'10.0'"
+      ],
+      [
+       "returns",
+       "'10.00'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "format_sizeof: between_99_95_and_100",
+      [
+       "returns",
+       "'100'"
+      ],
+      [
+       "returns",
+       "'100.0'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new thresholds make values that round up overflow their format: 9.996 gives '10.00', 99.97 gives '100.0', 999.97 gives '1000' and 999960 gives '1000K', whereas the old code gives '10.0', '100', '1.00K' and '1.00M', the same as the exact boundary inputs 10, 100 and 1000 (which match on both versi",
+     "checked": true
+    },
+    "function": "format_sizeof"
+   },
+   {
+    "call": "tqdm.__len__: empty_list_total",
+    "before": [
+     "returns",
+     "tuple['ok', 5]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', 0]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from tqdm import tqdm\nimport io\n\n\ndef _call(f):\n    try:\n        return (\"ok\", f())\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n\n\ndef _mk(*a, **k):\n    k.setdefault(\"file\", io.StringIO())\n    return tqdm(*a, **k)\n\n\ndef c_list():\n    t = _mk([1, 2, 3])\n    return _call(lambda: len(t))\n\n\ndef c_empty_list_no_total():\n    t = _mk([])\n    return _call(lambda: len(t))\n\n\ndef c_empty_list_total():\n    t = _mk([], total=5)\n    return _call(lambda: len(t))\n\n\ndef c_range():\n    t = _mk(range(10))\n    return _call(lambda: len(t))\n\n\ndef c_empty_range_total():\n    t = _mk(range(0), total=7)\n    return _call(lambda: len(t))\n\n\ndef c_none_iterable_total():\n    t = _mk(total=10)\n    return _call(lambda: len(t))\n\n\ndef c_none_iterable_no_total():\n    t = _mk()\n    return _call(lambda: len(t))\n\n\ndef c_generator_total():\n    t = _mk((i for i in range(3)), total=3)\n    return _call(lambda: len(t))\n\n\ndef c_generator_no_total():\n    t = _mk(i for i in range(3))\n    return _call(lambda: len(t))\n\n\ndef c_string():\n    t = _mk(\"abc\")\n    return _call(lambda: len(t))\n\n\ndef c_empty_string_total():\n    t = _mk(\"\", total=4)\n    return _call(lambda: len(t))\n\n\ndef c_dict():\n    t = _mk({1: 2, 3: 4})\n    return _call(lambda: len(t))\n\n\ndef c_list_total_mismatch():\n    t = _mk([1, 2], total=99)\n    return _call(lambda: len(t))\n\n\nCASES = [\n    (\"list\", c_list),\n    (\"empty_list_no_total\", c_empty_list_no_total),\n    (\"empty_list_total\", c_empty_list_total),\n    (\"range\", c_range),\n    (\"empty_range_total\", c_empty_range_total),\n    (\"none_iterable_total\", c_none_iterable_total),\n    (\"none_iterable_no_total\", c_none_iterable_no_total),\n    (\"generator_total\", c_generator_total),\n    (\"generator_no_total\", c_generator_no_total),\n    (\"string\", c_string),\n    (\"empty_string_total\", c_empty_string_total),\n    (\"dict\", c_dict),\n    (\"list_total_mismatch\", c_list_total_mismatch),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "tqdm.__len__: empty_list_total",
+      [
+       "returns",
+       "tuple['ok', 5]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 0]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.__len__: empty_range_total",
+      [
+       "returns",
+       "tuple['ok', 7]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 0]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.__len__: none_iterable_total",
+      [
+       "returns",
+       "tuple['ok', 10]"
+      ],
+      [
+       "returns",
+       "tuple['err', 'TypeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old `__len__` deliberately fell back to `self.total` when the iterable was falsy; the new one returns 0 for `tqdm([], total=5)` and raises TypeError for the documented manual-update form `tqdm(total=10)`, which returned 10 before.",
+     "checked": true
+    },
+    "function": "tqdm.__len__"
+   }
+  ],
+  "seconds": 45.8,
+  "log": "witness: __len__: no literal calls to start from\nwitness: replay: no tests touch the changed functions\nwitness: explore: format_sizeof: 14 inputs, 9 differ\nwitness: explore: tqdm.__len__: 13 inputs, 4 differ\nwitness: judged format_sizeof: bug (The new thresholds make values that round up overflow their format: 9.996 gives '10.00', 99.97 gives '100.0', 999.97 gives '1000' and 999960 gives '1000K', whereas the old code gives '10.0', '100', '1.00K' and '1.00M', the same as the exact boundary inputs 10, 100 and 1000 (which match on both versi)\nwitness: judged tqdm.__len__: bug (The old `__len__` deliberately fell back to `self.total` when the iterable was falsy; the new one returns 0 for `tqdm([], total=5)` and raises TypeError for the documented manual-update form `tqdm(total=10)`, which returned 10 before.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 362,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `tqdm.__len__` (Witness ran both versions, no AI): for `len(tqdm(np.arange(5)))`, the old code returns `['returns', \"{'len': 5, 'iter': [0, 1, 2, 3, 4]}\"]` and this change returns `['returns', \"{'len': 'ValueError: The truth value of an array with more than one element is ambiguous.', 'iter': 'ValueError: The truth value of an array with more than one element is ambiguous.'}\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::diff::c7556622",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 10.0 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "tqdm/_tqdm.py::format_sizeof::349c5a61",
+    "risk": 150
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 362,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `format_sizeof: boundary_9_995`: The thresholds moved to the rounding points (9.995, 99.95, 999.95) so that values which round up switch to the next format instead of printing overly wide strin\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "format_sizeof: boundary_9_995",
+    "before": [
+     "returns",
+     "'9.99'"
+    ],
+    "after": [
+     "returns",
+     "'10.0'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from tqdm._tqdm import format_sizeof, tqdm\n\ndef _fm(**kw):\n    return tqdm.format_meter(**kw)\n\nCASES = [\n    (\"small\", lambda: format_sizeof(1)),\n    (\"just_below_10\", lambda: format_sizeof(9.99)),\n    (\"boundary_9_995\", lambda: format_sizeof(9.995)),\n    (\"boundary_9_996\", lambda: format_sizeof(9.996)),\n    (\"just_below_100\", lambda: format_sizeof(99.96)),\n    (\"boundary_99_95\", lambda: format_sizeof(99.95)),\n    (\"boundary_999_5\", lambda: format_sizeof(999.5)),\n    (\"boundary_999_95\", lambda: format_sizeof(999.96)),\n    (\"exact_1000\", lambda: format_sizeof(1000)),\n    (\"k_rounding\", lambda: format_sizeof(999950)),\n    (\"suffix\", lambda: format_sizeof(999.97, suffix='B')),\n    (\"negative\", lambda: format_sizeof(-9.996)),\n    (\"huge\", lambda: format_sizeof(1e27)),\n    (\"meter_scale\", lambda: _fm(n=999.97, total=2000, elapsed=1, unit_scale=True)),\n    (\"meter_no_total\", lambda: _fm(n=9999.6, total=None, elapsed=1, unit_scale=True)),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "format_sizeof: boundary_9_995",
+      [
+       "returns",
+       "'9.99'"
+      ],
+      [
+       "returns",
+       "'10.0'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "format_sizeof: boundary_9_996",
+      [
+       "returns",
+       "'10.00'"
+      ],
+      [
+       "returns",
+       "'10.0'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "format_sizeof: just_below_100",
+      [
+       "returns",
+       "'100.0'"
+      ],
+      [
+       "returns",
+       "'100'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The thresholds moved to the rounding points (9.995, 99.95, 999.95) so that values which round up switch to the next format instead of printing overly wide strings like '10.00' or '100.0'; the new output keeps a consistent 3-significant-digit width."
+    },
+    "function": "format_sizeof"
+   },
+   {
+    "call": "len(tqdm(np.arange(5)))",
+    "before": [
+     "returns",
+     "['returns', \"{'len': 5, 'iter': [0, 1, 2, 3, 4]}\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"{'len': 'ValueError: The truth value of an array with more than one element is ambiguous.', 'iter': 'ValueError: The truth value of an array with more than one element is ambiguous.'}\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import io\nfrom tqdm import tqdm\n\n\ndef _mk(*a, **k):\n    k.setdefault(\"file\", io.StringIO())\n    k.setdefault(\"disable\", False)\n    return tqdm(*a, **k)\n\n\ndef _try(f):\n    try:\n        return (\"ok\", f())\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n\n\ndef c_list():\n    return len(_mk([1, 2, 3]))\n\n\ndef c_empty_list_total():\n    return _try(lambda: len(_mk([], total=5)))\n\n\ndef c_empty_list_no_total():\n    return _try(lambda: len(_mk([])))\n\n\ndef c_range():\n    return len(_mk(range(10)))\n\n\ndef c_range_zero_with_total():\n    return _try(lambda: len(_mk(range(0), total=7)))\n\n\ndef c_none_iterable_total():\n    return _try(lambda: len(_mk(total=9)))\n\n\ndef c_none_iterable_no_total():\n    return _try(lambda: len(_mk()))\n\n\ndef c_generator_total():\n    return _try(lambda: len(_mk((i for i in range(4)), total=4)))\n\n\ndef c_generator_no_total():\n    return _try(lambda: len(_mk(i for i in range(4))))\n\n\ndef c_total_zero_empty():\n    return _try(lambda: len(_mk([], total=0)))\n\n\ndef c_string():\n    return len(_mk(\"abc\"))\n\n\ndef c_list_total_override():\n    return len(_mk([1, 2], total=100))\n\n\ndef c_dict_empty():\n    return _try(lambda: len(_mk({}, total=3)))\n\n\ndef c_set():\n    return len(_mk({1, 2, 3, 4}))\n\n\nCASES = [\n    (\"list\", c_list),\n    (\"empty_list_total\", c_empty_list_total),\n    (\"empty_list_no_total\", c_empty_list_no_total),\n    (\"range\", c_range),\n    (\"range_zero_with_total\", c_range_zero_with_total),\n    (\"none_iterable_total\", c_none_iterable_total),\n    (\"none_iterable_no_total\", c_none_iterable_no_total),\n    (\"generator_total\", c_generator_total),\n    (\"generator_no_total\", c_generator_no_total),\n    (\"total_zero_empty\", c_total_zero_empty),\n    (\"string\", c_string),\n    (\"list_total_override\", c_list_total_override),\n    (\"dict_empty\", c_dict_empty),\n    (\"set\", c_set),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "len(tqdm(np.arange(5)))",
+      [
+       "returns",
+       "['returns', \"{'len': 5, 'iter': [0, 1, 2, 3, 4]}\"]"
+      ],
+      [
+       "returns",
+       "['returns', \"{'len': 'ValueError: The truth value of an array with more than one element is ambiguous.', 'iter': 'ValueError: The truth value of an array with more than one element is ambiguous.'}\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.__len__: empty_list_total",
+      [
+       "returns",
+       "tuple['ok', 0]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 5]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "tqdm.__len__: range_zero_with_total",
+      [
+       "returns",
+       "tuple['ok', 0]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 7]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With an array-like object whose __bool__ raises (as numpy arrays do), the old version returns len 3 and iterates [0, 1, 2], but the new version raises ValueError('ambiguous') on both len() and iteration, because `if self.iterable` evaluates the iterable's truth value instead of checking `is not None",
+     "prosecuted": "`if self.iterable` evaluates the iterable's truthiness. For numpy arrays or pandas objects with more than one element this raises ValueError ('truth value is ambiguous'), where the old `len(self.iterable)` worked, so `len(tqdm(np_array))` now crashes; it should check `self.iterable is not None`.",
+     "checked": true
+    },
+    "function": "tqdm.__len__"
+   }
+  ],
+  "seconds": 56.4,
+  "log": "witness: __len__: no literal calls to start from\nwitness: replay: no tests touch the changed functions\nwitness: explore: format_sizeof: 15 inputs, 8 differ\nwitness: explore: tqdm.__len__: 14 inputs, 4 differ\nwitness: judged format_sizeof: intended (The thresholds moved to the rounding points (9.995, 99.95, 999.95) so that values which round up switch to the next format instead of printing overly wide strings like '10.00' or '100.0'; the new output keeps a consistent 3-significant-digit width.)\nwitness: judged tqdm.__len__: bug (With an array-like object whose __bool__ raises (as numpy arrays do), the old version returns len 3 and iterates [0, 1, 2], but the new version raises ValueError('ambiguous') on both len() and iteration, because `if self.iterable` evaluates the iterable's truth value instead of checking `is not None)\n"
+ }
+}

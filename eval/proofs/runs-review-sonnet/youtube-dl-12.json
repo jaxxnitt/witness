@@ -1,0 +1,64 @@
+{
+ "case": "youtube-dl-12",
+ "fixed": "e118a8794ffe5a3a414afd489726f34d753b0b23",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL._build_format_filter"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `YoutubeDL._build_format_filter` \u00b7 format selector with a negated string filter, e.g. 'best[ext!=mp4]' or '[format_id!*=dash]': The lambda returns `not str_op`, where str_op is the function object and always truthy, so the result is always False. Every format with a n",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "youtube_dl/YoutubeDL.py",
+     "line": 1083,
+     "trigger": "format selector with a negated string filter, e.g. 'best[ext!=mp4]' or '[format_id!*=dash]'",
+     "consequence": "The lambda returns `not str_op`, where str_op is the function object and always truthy, so the result is always False. Every format with a non-None value for that key is rejected by a negated filter, whatever the value. Formats with a missing key are still governed by none_inclusive.",
+     "expect": "`not str_op(attr, value)`: exclude only formats whose attribute matches, and keep the others (e.g. ext!=mp4 keeps webm formats).",
+     "symbols": [
+      "_build_format_filter",
+      "str_op",
+      "op",
+      "_filter"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "test/test_format_filter_negation.py",
+       "content": "#!/usr/bin/env python\n# coding: utf-8\n\nfrom __future__ import unicode_literals\n\nimport os\nimport sys\nimport unittest\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\n\n\nclass TestFormatFilterNegation(unittest.TestCase):\n    def test_negated_string_filter_keeps_non_matching(self):\n        ydl = FakeYDL()\n        filter_fn = ydl._build_format_filter('ext!=mp4')\n        self.assertTrue(filter_fn({'ext': 'webm'}))\n        self.assertFalse(filter_fn({'ext': 'mp4'}))\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n____ TestFormatFilterNegation.test_negated_string_filter_keeps_non_matching ____\n\nself = <test.test_format_filter_negation.TestFormatFilterNegation testMethod=test_negated_string_filter_keeps_non_matching>\n\n    def test_negated_string_filter_keeps_non_matching(self):\n        ydl = FakeYDL()\n        filter_fn = ydl._build_format_filter('ext!=mp4')\n>       self.assertTrue(filter_fn({'ext': 'webm'}))\nE       AssertionError: False is not true\n\ntest/test_format_filter_negation.py:18: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  <work>/youtube-dl/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_format_filter_negation.py::TestFormatFilterNegation::test_negated_string_filter_keeps_non_matching\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.40s\n",
+      "cost": 0.0017,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <tmp>/witness-base-nc11dcck/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\nyoutube_dl/extractor/tvnow.py:210\n  <tmp>/witness-base-nc11dcck/youtube_dl/extractor/tvnow.py:210: DeprecationWarning: invalid escape sequence \\.\n    \"\"\"\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 2 warnings in 0.37s\n"
+     },
+     "function": "YoutubeDL._build_format_filter"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0133
+  },
+  "diffs": [],
+  "seconds": 10.4,
+  "log": "witness: _build_format_filter: no literal calls to start from\nwitness: youtube_dl/YoutubeDL.py:1083 regression ()\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0097
+  },
+  "diffs": [],
+  "seconds": 9.2,
+  "log": "witness: _build_format_filter: no literal calls to start from\n"
+ }
+}
