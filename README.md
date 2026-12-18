@@ -294,21 +294,30 @@ Prints a short brief for an AI reviewer, within a token budget (`--budget`, 8,00
 
 We publish what we measure, including where Witness doesn't come out ahead.
 
-**On real bugs.** These are 49 real bugs from open-source Python projects: set 1 was mined from the commit histories of six libraries (boltons, dateutil, packaging, pygments, tomlkit, toolz), set 2 comes from BugsInPy (thefuck, youtube-dl). Each one is replayed as two pull requests: one that adds the bug, and the project's own fix. Every reviewer sees both. A bug counts as caught when the reviewer points at it on the pull request that adds it. An alarm is a complaint on the correct fix: for Witness, any red or orange finding; for a model or Bugbot, any bug it claims. The models were each asked once to review the diff, with no tools and no repository access.
+**On real bugs.** We replayed real bugs from open-source Python projects as pull requests: one pull request that adds the bug, and one with the project's own fix. Every reviewer saw both. "Caught" means it pointed at the bug on the pull request that adds it. "Fixes it flagged" counts the project's own fixes it raised a problem with. That's usually a false alarm, but not always: 3 of Bugbot's 4 comments on fixes were real problems the fix introduced.
 
-| Reviewer | 21 bugs (set 1): caught | Alarms on the 21 fixes | 28 bugs (set 2): caught | Alarms on the 28 fixes | AI cost per bug |
-|---|---|---|---|---|---|
-| Witness without AI (the default) | 8 | 8 | 0 | 2 | $0 |
-| Witness with AI (`--judge`, experimental) | 21 | 1 | 27 | 7 | about $0.70 |
-| Claude Opus 5.5 alone, high effort | 20 of 20 | 3 | 26 | 5 | about $0.05–0.08 |
-| Claude Sonnet 5.5 alone | 15 of 20 | 2 | not run | | about $0.03 |
-| Cursor Bugbot | 19 of 20 | 2 (3 of its 4 comments were real problems) | not run | | |
+Set 1: 20 bugs from six libraries (boltons, dateutil, packaging, pygments, tomlkit, toolz).
 
-So, without AI, Witness is not a logic-bug finder: it catches a bug only when the project's tests or code happen to call the changed function with an input where old and new code differ. Its job is catching an agent's shortcuts (deleted or loosened tests, removed checks, swallowed errors, secrets, broken callers) and telling you which tests now fail. With AI it catches about as many bugs as Opus alone, at roughly ten times the cost. Witness was tuned on both sets, so these numbers say little about bugs it has never seen; a new set is next. To reproduce: [`eval/proofs/compare.py`](eval/proofs/compare.py), results in `eval/proofs/` (`fresh-noai-n2`, `u2-noai-n2`, `fresh-r19`, `u2-r17`, `*-baseline-*`), with Bugbot's comments and our labels in [`eval/head_to_head/market/`](eval/head_to_head/market/).
+| Reviewer | Bugs caught | Fixes it flagged | AI cost per bug |
+|---|---|---|---|
+| Witness without AI (the default) | 8 of 20 | 8 of 20 | $0 |
+| Witness with AI (`--judge`, experimental) | 20 of 20 | 1 of 20 | about $0.72 |
+| Claude Opus 5.5 alone | 20 of 20 | 3 of 20 | about $0.08 |
+| Claude Sonnet 5.5 alone | 15 of 20 | 2 of 20 | about $0.03 |
+| Cursor Bugbot | 19 of 20 | 2 of 20 | subscription |
+
+Set 2: 28 bugs from BugsInPy (thefuck, youtube-dl).
+
+| Reviewer | Bugs caught | Fixes it flagged | AI cost per bug |
+|---|---|---|---|
+| Witness without AI | 0 of 28 | 2 of 28 | $0 |
+| Witness with AI | 27 of 28 | 7 of 28 | about $0.70 |
+| Claude Opus 5.5 alone | 26 of 28 | 5 of 28 | about $0.05 |
+
+What this means: without AI, Witness is not a bug finder for logic errors. It catches a bug only when the project's own tests or code happen to call the changed function with an input where the old and new code differ. With AI it catches about as many bugs as Opus alone, at about ten times the cost. Witness was tuned on both sets, so these numbers say little about bugs it hasn't seen. The models were each asked once to review the diff, with no tools or repository access. To reproduce: `python eval/proofs/compare.py --common` with the run folders in `eval/proofs/`; Bugbot's comments and our labels are in [`eval/head_to_head/market/`](eval/head_to_head/market/).
 
 - **On pull requests written by AI agents.** We pre-registered a test on 100 merged pull requests from public Python repositories (Claude Code, Codex, Copilot's coding agent, Devin and others) and published the first number as measured: Witness blocked 33, and 23 of those blocks rested on something false, according to both of two labellers (Witness's builder and a separate model; no outside person has labelled them yet). Neither labeller judged any blocking finding clearly correct. On real agent pull requests that humans accepted, the blocking line is drawn far too low today. Every finding, with both labels: [`eval/agent_prs/results.md`](eval/agent_prs/results.md).
 - **False alarms.** On the 50 most recent commits to Django, Nest, Spring PetClinic, Gin and Tokio (17 December, default options), Witness first raised 5 findings and all 5 were wrong or inaccurate, 3 of them blocking. Each was fixed with a test; the same commits now give one medium and one low finding, both fair questions, and nothing blocks. These are the commits the fixes were made on, so a fresh sample is still owed. Every finding is labelled in [`eval/results/perf-findings.md`](eval/results/perf-findings.md). Median time per commit: 0.1–0.2 s for Java, Go and Rust, 1.5 s for Nest, 2.8 s for Django (up to 27 s when the behaviour check tries Django's own tests). Details: [`eval/results/perf.md`](eval/results/perf.md). Replayed over Witness's own last 40 commits, it blocks 4 at `fail-on: high`: a `pickle.loads`, fake keys in a results file, a test skipped when no sandbox is available, and a string the code compares that also appears in a test. Each is listed in [`eval/results/self-check.md`](eval/results/self-check.md), produced by `eval/results/self_check.py`.
-- **Planted mistakes.** Witness caught 22 of 22 mistakes planted in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest. Every planted mistake had a matching check by construction, so this shows the checks fire where they should, not how many real-world mistakes they find.
 - **Compared with an AI code review.** A Claude review (Opus 5.5) caught the same planted mistakes and found other real bugs as well. Free static tools (ruff, semgrep, detect-secrets) on the same cases caught the security case and two undefined names Witness missed, and none of the other planted mistakes: [`eval/head_to_head/tools-results.md`](eval/head_to_head/tools-results.md). So use Witness alongside an AI reviewer and a linter, not instead of them. What it adds: facts a reviewer reading the diff can't see (callers outside the diff, which tests reach the change, results of running old and new code), checks that give the same answer every time and that the agent can't argue with, no cost, and code that stays on your machine. The static checks take under a second; the behaviour check adds a few seconds on a small project and up to a minute on a large change (it gives up after `--run-budget`, 60 s by default). Details: [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
 - **Large codebases.** We mapped six large open-source repositories, from 130k to 4.9M lines each: VS Code, TypeScript, Lightning Web Components, Guava, React and Django. VS Code (4.9M lines, 208k functions) maps in under 2 minutes, and the others in 2–31 s. After that first map, reviewing each of 52 recent real commits took a median 0.6–13 s, because only changed files are read again.
   - In 10 of the 52 commits, a changed function was called from a file the diff didn't include (34 call sites in all). A reviewer who sees only the diff can't see those callers. Witness lists each one with its line.
