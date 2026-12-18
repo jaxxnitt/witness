@@ -79,6 +79,8 @@ witness-review --install-hook
 
 27 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
 
+Every run that tries the behaviour check ends with one line saying what it compared, for example `Behaviour check: compared 2 of 3 changed Python functions; save: no inputs (no call with literal arguments in the code). Python: .venv/bin/python (the repository's .venv folder)`. If the change itself stops a module from importing (a package that doesn't exist, a syntax error), that is reported as a finding rather than quietly comparing less.
+
 What the checks don't do: decide whether new logic is correct. Outside the behaviour check, a wrong calculation that touches no test, guard or error handler passes silently. The behaviour check covers Python only, and only functions that the project's own code or tests call with real values; it reports that a result changed, and a person decides whether the change was meant. It runs your repository's code, as your tests do, with network access and file writes outside the temporary folder blocked by the operating system on macOS, and on Linux when `bwrap` is installed (see [SECURITY.md](SECURITY.md)).
 
 Each finding points to a line and is written as a question a reviewer can answer. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
@@ -101,6 +103,8 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 | `--registry` | Check that new dependencies exist in their package registry (uses the network) |
 | `--session PATH` | The agent session log to check claims against. `auto` (the default) uses this project's latest Claude Code session if it changed in the last 12 hours, and says so when it does; `none` skips this |
 | `--no-run` | Skip the behaviour check (static checks only) |
+| `--python PATH` | The project's Python for the behaviour check. Default: `WITNESS_PYTHON`, then `$VIRTUAL_ENV`, then a `.venv` or `venv` folder in the repository that git doesn't track, else Witness's own (which, installed with pipx, won't have your project's packages) |
+| `--require-run` | Fail when the change has Python functions but the behaviour check compared none of them, or its Python can't run the tests |
 | `--run-budget SECONDS` | Give up on the behaviour check after this long (default 60) |
 
 ### Before every commit

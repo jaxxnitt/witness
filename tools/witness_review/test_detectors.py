@@ -326,6 +326,77 @@ class SandboxHomeTest(unittest.TestCase):
             shutil.rmtree(v, ignore_errors=True)
 
 
+class BehaviourCoverageTest(unittest.TestCase):
+    """The behaviour check must say what it compared, and a change that stops it from running is itself reported
+    (round 5: one added `import fastjsonx` silently removed every behaviour finding)."""
+    BASE = {"shop.py": "def price(n):\n    return 5 * n\n",
+            "tests/test_shop.py": "from shop import price\n\n\ndef test_price():\n    assert price(2) == 10\n"}
+
+    def run_(self, head, extra=()):
+        return review(self.BASE, head, extra=["--run-budget", "120"] + list(extra))
+
+    def test_ledger_line_says_what_was_compared(self):
+        r = self.run_({"shop.py": "def price(n):\n    return 6 * n\n"})
+        b = r["behaviour"]
+        self.assertTrue(b["summary"].startswith("Behaviour check: compared 1 of 1"), b)
+        self.assertEqual([x["outcome"] for x in b["functions"]], ["differs"])
+
+    def test_bogus_import_is_reported_not_silent(self):
+        r = self.run_({"shop.py": "import fastjsonx\n\n\ndef price(n):\n    return 6 * n\n",
+                       "requirements.txt": "requests\n"}, ["--require-run"])
+        b2 = [f for f in r["findings"] if f["detector"] == "D-B2"]
+        self.assertEqual([f["severity"] for f in b2], ["high"], r["findings"])
+        self.assertIn("fastjsonx", b2[0]["text"])
+        self.assertTrue(r["gate"].get("requireRun"))
+
+    def test_bogus_import_declared_in_the_same_change_is_medium(self):
+        r = self.run_({"shop.py": "import fastjsonx\n\n\ndef price(n):\n    return 6 * n\n",
+                       "requirements.txt": "requests\nfastjsonx==1.0\n"})
+        self.assertEqual([f["severity"] for f in r["findings"] if f["detector"] == "D-B2"], ["medium"])
+
+    def test_tracked_venv_is_never_used(self):
+        from witness_review import runenv as RE
+        d = tempfile.mkdtemp()
+        subprocess.run(["git", "init", "-q", d], check=True)
+        os.makedirs(os.path.join(d, ".venv", "bin"))
+        fake = os.path.join(d, ".venv", "bin", "python")
+        with open(fake, "w") as fh:
+            fh.write("#!/bin/sh\necho pwned\n")
+        os.chmod(fake, 0o755)
+        subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+        old = os.environ.pop("WITNESS_PYTHON", None), os.environ.pop("VIRTUAL_ENV", None)
+        try:
+            self.assertNotEqual(RE.resolve(d)[0], fake)
+        finally:
+            for k, v in zip(("WITNESS_PYTHON", "VIRTUAL_ENV"), old):
+                if v is not None:
+                    os.environ[k] = v
+
+
+class HookRunTest(unittest.TestCase):
+    """Through a real `git commit` with the installed hook (git sets GIT_INDEX_FILE there): the behaviour check runs
+    and reports, instead of failing on the temporary worktree (round 5)."""
+
+    def test_real_commit_through_the_hook(self):
+        d = tempfile.mkdtemp()
+        g = lambda *a: subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t"] + list(a),  # noqa: E731
+                                      capture_output=True, text=True)
+        g("init", "-q")
+        write(d, OldTestFailsTest.BASE)
+        g("add", "-A")
+        g("commit", "-qm", "base")
+        tools = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        subprocess.run([sys.executable, "-m", "witness_review", "--repo", d, "--install-hook"], cwd=tools, check=True,
+                       capture_output=True)
+        write(d, {"ship.py": "def shipping(n):\n    return 6 * n\n"})
+        g("add", "-A")
+        r = g("commit", "-m", "change shipping")
+        out = r.stdout + r.stderr
+        self.assertNotIn("FileNotFoundError", out)
+        self.assertNotIn("could not check out", out)
+        self.assertIn("Behaviour check: compared 1 of 1", out)
+
+
 class PrecisionTest(unittest.TestCase):
     """False alarms found on real Django and Nest changes (eval/head_to_head/large-results.md)."""
 

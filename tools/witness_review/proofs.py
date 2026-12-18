@@ -475,7 +475,7 @@ def prove(ctx, claim, ask=X.ask, run=_run):
                 return dict(last, verdict="fails")  # new code: no base to compare with
             if wt is None:
                 wt = tempfile.mkdtemp(prefix="witness-base-")
-                C.git(root, "worktree", "add", "--detach", "-f", wt, ctx["base"])
+                C.worktree_add(root, wt, ctx["base"])
             based, bout = _with_file(wt, path, t["content"], lambda: run(wt, cmd))
             if based == "no-runner":
                 return dict(last, verdict="not proven", error=True,
@@ -492,7 +492,7 @@ def prove(ctx, claim, ask=X.ask, run=_run):
         return dict(last or {}, verdict="not proven", why="the test did not run", cost=cost)
     finally:
         if wt:
-            C.git(root, "worktree", "remove", "--force", wt)
+            C.worktree_remove(root, wt)
             shutil.rmtree(wt, ignore_errors=True)
 
 

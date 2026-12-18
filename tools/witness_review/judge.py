@@ -177,7 +177,7 @@ def refute(ctx, diffs, ask=X.ask, model=None, python=None):
     root, cost = ctx["root"], 0
     wt = tempfile.mkdtemp(prefix="witness-refute-base-")
     try:
-        C.git(root, "worktree", "add", "--detach", "-f", wt, ctx["base"])
+        C.worktree_add(root, wt, ctx["base"])
         for d in bugs:
             f = d["fn"]
             qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
@@ -223,7 +223,7 @@ def refute(ctx, diffs, ask=X.ask, model=None, python=None):
                 d["judge"]["checked"] = True
         return cost
     finally:
-        C.git(root, "worktree", "remove", "--force", wt)
+        C.worktree_remove(root, wt)
         shutil.rmtree(wt, ignore_errors=True)
 
 
@@ -361,7 +361,7 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
     root = ctx["root"]
     wt = tempfile.mkdtemp(prefix="witness-prosecute-base-")
     try:
-        C.git(root, "worktree", "add", "--detach", "-f", wt, ctx["base"])
+        C.worktree_add(root, wt, ctx["base"])
         for f, issues in targets[:max_targets]:
             qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
             mine = [d for d in diffs if d["fn"]["id"] == f["id"]]
@@ -421,5 +421,5 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
                               "by": "prosecute", "code": last[0][:3000], "judge": judge})
         return cost
     finally:
-        C.git(root, "worktree", "remove", "--force", wt)
+        C.worktree_remove(root, wt)
         shutil.rmtree(wt, ignore_errors=True)

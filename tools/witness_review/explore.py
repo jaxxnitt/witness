@@ -221,7 +221,7 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
         return found, notes, cost
     wt = tempfile.mkdtemp(prefix="witness-explore-base-")
     try:
-        C.git(root, "worktree", "add", "--detach", "-f", wt, base)
+        C.worktree_add(root, wt, base)
         for f in fs:
             qual = g.nodes[f["id"]].get("qual") or f["name"]
             module = R._module(f["path"])
@@ -307,5 +307,5 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
                               "examples": [("%s: %s" % (qual, x), list(a[x]), list(h[x]), "", "") for x in diffs[:3]]})
         return found, notes, cost
     finally:
-        C.git(root, "worktree", "remove", "--force", wt)
+        C.worktree_remove(root, wt)
         shutil.rmtree(wt, ignore_errors=True)

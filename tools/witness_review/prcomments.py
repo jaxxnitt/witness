@@ -587,6 +587,7 @@ def main(argv):
                           "cost": round(spent + ((ai or {}).get("cost") or 0), 4),
                           "costs": {k: round(v, 4) for k, v in costs.items()},
                           "agreed": ctx.get("agreed", []),
+                          "ledger": ctx.get("ledger", []),
                           "diffs": [{k: v for k, v in d.items() if k != "fn"} | {"function": d["fn"]["name"],
                                      "path": d["fn"].get("path"), "line": d["fn"].get("line")}
                                     for d in diffs or []]}, indent=2))

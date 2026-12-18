@@ -16,7 +16,6 @@ import ast
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -194,8 +193,11 @@ def _does_io(ctx, fid, depth=3):
 
 def _top_level_io(root, path):
     """True if importing the module would do I/O (a line outside any function or class body that does)."""
+    return _top_level_io_text("\n".join(C._lines(root, path)))
+
+
+def _top_level_io_text(text):
     from . import design as DZ
-    text = "\n".join(C._lines(root, path))
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -226,6 +228,11 @@ def check(ctx, python=None):
     g, root, base = ctx["g"], ctx["root"], ctx["base"]
     py_files = [p for p, i in g.files.items() if i.get("lang") == "python"]
     found, notes, wt = [], [], None
+    ledger = ctx.setdefault("ledger", [])
+
+    def log(f, outcome, reason=""):
+        ledger.append({"path": f["path"], "name": g.nodes[f["id"]].get("qual") or g.nodes[f["id"]]["name"],
+                       "outcome": outcome, "reason": reason, "by": "inputs from the code"})
     try:
         for f in ctx["facts"]:
             n = g.nodes[f["id"]]
@@ -234,6 +241,11 @@ def check(ctx, python=None):
             name = n["name"]
             if _does_io(ctx, f["id"]) or _top_level_io(root, f["path"]):
                 notes.append("%s: does I/O, not run" % name)
+                before_io = _top_level_io_text(C._show(root, "%s:%s" % (base, f["path"])) or "")
+                if _top_level_io(root, f["path"]) and not before_io and not _does_io(ctx, f["id"]):
+                    log(f, "regressed", "the module now does I/O when imported, so the check can't run it")
+                else:
+                    log(f, "not run", "does I/O")
                 continue
             head_src = "\n".join(C._lines(root, f["path"])[n["line"] - 1:n["end"]])
             before = C._show(root, "%s:%s" % (base, f["path"])) or ""
@@ -244,6 +256,7 @@ def check(ctx, python=None):
             entry, via = _entry(ctx, f["id"], py_files)
             if entry is None:
                 notes.append("%s: no literal calls to start from" % name)
+                log(f, "no inputs", "no call with literal arguments in the code")
                 continue
             seeds, en = via, g.nodes[entry]
             if entry != f["id"]:  # run the nearest caller that is called with literals; it reaches the change
@@ -251,6 +264,7 @@ def check(ctx, python=None):
                 named = list(dict.fromkeys(named + _named_values(_dedent(es))))
                 if _does_io(ctx, entry, depth=0) or _top_level_io(root, en["path"]):
                     notes.append("%s: its caller %s does I/O, not run" % (name, en["name"]))
+                    log(f, "not run", "its caller %s does I/O" % en["name"])
                     continue
             cs = cases(seeds, named)
             spec = {"module": _module(en["path"]), "name": _callable(root, en),
@@ -258,20 +272,32 @@ def check(ctx, python=None):
             head = _run(root, spec, python)
             if wt is None:
                 wt = tempfile.mkdtemp(prefix="witness-diff-")
-                C.git(root, "worktree", "add", "--detach", "-f", wt, base)
+                try:
+                    C.worktree_add(root, wt, base)
+                except C.GitError as e:
+                    notes.append(str(e))
+                    log(f, "not run", str(e))
+                    break
             was = _run(wt, spec, python)
             if "results" not in head or "results" not in was:
-                notes.append("%s: could not run (%s)" % (name, (head.get("import") or was.get("import") or "")[:120]))
+                why = (head.get("import") or was.get("import") or "")[:160]
+                notes.append("%s: could not run (%s)" % (name, why))
+                if "results" in was:  # ran on the base, not on this change: the change itself stopped the check
+                    log(f, "regressed", head.get("import", "")[:200])
+                else:
+                    log(f, "not run", why)
                 continue
+            differs = False
             for (args, kw, how), b, a in zip(cs, was["results"], head["results"]):
                 if b != a:
                     found.append({"fn": f, "call": _show(args, kw, en["name"]), "before": b, "after": a, "how": how,
                                   "tried": len(cs), "via": en["name"] if entry != f["id"] else None})
+                    differs = True
                     break  # one input per function is enough to show it
+            log(f, "differs" if differs else "same", "%d input%s" % (len(cs), "" if len(cs) == 1 else "s"))
     finally:
         if wt:
-            C.git(root, "worktree", "remove", "--force", wt)
-            shutil.rmtree(wt, ignore_errors=True)
+            C.worktree_remove(root, wt)
     return found, notes
 
 

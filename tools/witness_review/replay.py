@@ -430,7 +430,7 @@ def _tests_for(wt, targets):
 
 
 def _sh(cwd, *args):
-    return subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, text=True)
+    return subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, text=True, env=C.git_env())
 
 
 def _tests_from(wt, base, rev):
@@ -478,9 +478,18 @@ def check(ctx, python=None):
     found, notes = [], []
     if not any(f["status"] == "M" and f["path"].endswith(".py") for f in ctx["facts"]):
         return found, notes
-    wt = tempfile.mkdtemp(prefix="witness-record-")
+    ledger = ctx.setdefault("ledger", [])
+
+    def log(t, outcome, reason=""):
+        ledger.append({"path": t["fact"]["path"], "name": t["qual"], "outcome": outcome, "reason": reason,
+                       "by": "inputs recorded from the tests"})
+    wt, d = tempfile.mkdtemp(prefix="witness-record-"), None
     try:
-        C.git(root, "worktree", "add", "--detach", "-f", wt, base)
+        try:
+            C.worktree_add(root, wt, base)
+        except C.GitError as e:
+            notes.append("replay: %s" % e)
+            return found, notes
         rev = os.environ.get("WITNESS_REPLAY_TESTS_FROM")
         if rev:
             _tests_from(wt, base, rev)
@@ -494,7 +503,10 @@ def check(ctx, python=None):
         json.dump([{k: t[k] for k in ("file", "short", "start", "end")} for t in targets], open(tp, "w"))
         r = _run(wt, RECORDER, [tp, cp] + tests, RECORD_TIMEOUT, python)
         if not os.path.exists(cp):
-            notes.append("replay: recording failed (%s)" % ("timed out" if r is None else (r.stderr or r.stdout)[-200:]))
+            why = "timed out" if r is None else (r.stderr or r.stdout)[-200:]
+            notes.append("replay: recording failed (%s)" % why)
+            for t in targets:
+                log(t, "not run", "recording the tests failed: %s" % why[-120:])
             return found, notes
         calls = json.load(open(cp))
         shutil.rmtree(d, ignore_errors=True)
@@ -505,7 +517,11 @@ def check(ctx, python=None):
             if tail and re.search(r"\berrors?\b", tail[0]) and "passed" not in tail[0]:
                 notes.append("replay: the tests could not run here (%s); set WITNESS_PYTHON to the project's "
                              "environment, or run with --no-run" % tail[0][:160])
+                for t in targets:
+                    log(t, "not run", "the tests could not run: %s" % tail[0][:120])
             else:
+                for t in targets:
+                    log(t, "not reached", "no test called it")
                 notes.append("replay: the tests never called the changed functions%s" % (
                     " (the test run ended with: %s)" % tail[0][:160] if tail else ""))
             return found, notes
@@ -517,6 +533,13 @@ def check(ctx, python=None):
         for t, s, a, b, h in zip(targets, spec, old1, old2, new):
             if "import" in a or "import" in h:
                 notes.append("replay: %s: %s" % (t["qual"], a.get("import") or h.get("import")))
+                if "import" in h and "import" not in a:  # ran on the base, not on this change
+                    log(t, "regressed", h["import"][:200])
+                else:
+                    log(t, "not run", (a.get("import") or h.get("import"))[:160])
+                continue
+            if not s["calls"]:
+                log(t, "not reached", "no test called it")
                 continue
             notes.append("replay: %s: %d recorded calls" % (t["qual"], len(s["calls"])))
             A = {x["id"]: x for x in a["res"]}
@@ -537,7 +560,10 @@ def check(ctx, python=None):
                 if compared:
                     ctx.setdefault("agreed", []).append({"path": t["fact"]["path"], "name": t["fact"]["name"],
                                                          "inputs": compared, "raised_same": raised_same})
+                log(t, "same" if compared else "not run", "%d recorded input%s" % (compared, "" if compared == 1 else "s")
+                    if compared else "no recorded input ran on both versions")
                 continue
+            log(t, "differs", "%d recorded input%s" % (compared, "" if compared == 1 else "s"))
             # a recorded input beats a variant of one; an input the old code handled beats one it rejected
             differs.sort(key=lambda p: (p[0]["variant"], p[0]["r"][0] == "raises"))
             x, z = differs[0]
@@ -554,5 +580,6 @@ def check(ctx, python=None):
                                         p[0]["state"][:200], p[1]["state"][:200]) for p in differs[:3]]})
         return found, notes
     finally:
-        C.git(root, "worktree", "remove", "--force", wt)
-        shutil.rmtree(wt, ignore_errors=True)
+        C.worktree_remove(root, wt)
+        if d:  # also on the early returns (a failed recording left witness-rec-* folders behind)
+            shutil.rmtree(d, ignore_errors=True)

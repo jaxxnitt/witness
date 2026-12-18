@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -45,6 +46,33 @@ BUILTINS = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else
 def git(root, *args):
     r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else ""
+
+
+# git exports these to hooks (GIT_INDEX_FILE always, during a commit); inherited by `git worktree add` or commands run
+# inside a worktree, they point at the main repository's index and break the checkout
+_GIT_LOCAL = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX",
+              "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+class GitError(RuntimeError):
+    pass
+
+
+def git_env():
+    return {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL}
+
+
+def worktree_add(root, wt, rev):
+    """A detached worktree of rev at wt. Raises GitError instead of leaving an empty folder behind silently."""
+    r = subprocess.run(["git", "-C", root, "worktree", "add", "--detach", "-f", wt, rev], capture_output=True,
+                       text=True, env=git_env())
+    if r.returncode or not os.path.exists(os.path.join(wt, ".git")):
+        raise GitError("could not check out %s in a temporary worktree: %s" % (rev, (r.stderr or "").strip()[-200:]))
+
+
+def worktree_remove(root, wt):
+    subprocess.run(["git", "-C", root, "worktree", "remove", "--force", wt], capture_output=True, env=git_env())
+    shutil.rmtree(wt, ignore_errors=True)
 
 
 def read_text(path):
