@@ -22,6 +22,18 @@ def code_near(work, rec, path, line):
     return "\n".join("%5d  %s" % (k + 1, lines[k]) for k in range(lo, hi))
 
 
+def clean(text):
+    """Remove reviewer names and bot markup so the labeller can't tell which reviewer wrote an item."""
+    t = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    t = re.sub(r"<details>\s*<summary>(?:(?!</summary>).)*?(Prompt to fix|Review info|Run configuration)(?:(?!</details>).)*?</details>", "", t, flags=re.S | re.I)
+    t = re.sub(r"<details>\s*<summary>(?:(?!</summary>).)*Prompt to fix.*", "", t, flags=re.S | re.I)
+    t = re.sub(r"<picture>.*?</picture>|<img[^>]*>", "", t, flags=re.S)
+    t = re.sub(r"</?(details|summary|dl|dd|dt|br|sub|h6|div|p|ol|ul|li)[^>]*>", "", t)
+    t = re.sub(r"(?i)coderabbit(ai)?(\[bot\])?|\bwitness\b(?!-)", "the reviewer", t)
+    t = re.sub(r"✅ Addressed in commit \w+", "", t)
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
+
+
 def items(results, work):
     out = []
     for rec in results:
@@ -35,13 +47,15 @@ def items(results, work):
                 if ln.startswith("- "):
                     out.append(("witness-guidance", rec, None, None, ln[2:]))
         for b in rec.get("bots", []):
+            if b["kind"] == "review" and "Actionable comments" in b["text"]:
+                continue  # an index of the bot's own inline comments, already items
             out.append((b["by"], rec, b["file"], b["line"], b["text"]))
     random.Random(20261218).shuffle(out)
     rows, key = [], {}
     for n, (src, rec, path, line, text) in enumerate(out, 1):
         key[n] = {"source": src, "url": rec["url"]}
         rows.append({"id": n, "url": rec["url"], "files": rec["url"] + "/files", "path": path, "line": line,
-                     "code": code_near(work, rec, path, line), "text": text})
+                     "code": code_near(work, rec, path, line), "text": clean(text)})
     return rows, key
 
 
