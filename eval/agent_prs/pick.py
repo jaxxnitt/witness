@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
@@ -27,7 +28,12 @@ def search(query, author):
             "--order", "desc", "--limit", "300", "--json", "url,repository,number,body,author"] + query
     if author:
         args += ["--author", author]
-    return gh(*args) or []
+    for attempt in range(5):  # GitHub's search API rate-limits bursts; an empty answer here is that, not "no PRs"
+        got = gh(*args)
+        if got:
+            return got
+        time.sleep(30 * (attempt + 1))
+    raise SystemExit("search returned nothing after retries: %s %s" % (query, author or ""))
 
 
 def details(repo, num):
