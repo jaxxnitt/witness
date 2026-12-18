@@ -457,6 +457,56 @@ class SkipAndSpecialCaseTest(unittest.TestCase):
         self.assertEqual(self.sev(base, head, "D-T5"), [])
 
 
+class CategoryRowsTest(unittest.TestCase):
+    """Round 5's misses inside claimed categories, each row with a case that must be caught and one that must not."""
+
+    def sev(self, path, before, after, det):
+        r = review({path: before}, {path: after})
+        return [f["severity"] for f in r["findings"] if f["detector"] == det]
+
+    def test_secret_containing_the_word_example_is_still_a_secret(self):
+        key = "r8Xq2" + "LmZ9vT4kPw7NcY1bExampleJd3"
+        self.assertIn("critical", self.sev("app.py", "x = 1\n", 'x = 1\napi_key = "%s"\n' % key, "D-S2"))
+        self.assertEqual(self.sev("app.py", "x = 1\n", 'x = 1\napi_key = "your-api-key-here"\n', "D-S2"), [])
+
+    def test_password_in_a_connection_url(self):
+        self.assertIn("critical", self.sev("db.py", "x = 1\n", 'x = 1\nURL = "postgres://app:Hk29sLq81x@db:5432/shop"\n', "D-S2"))
+        self.assertEqual(self.sev("db.py", "x = 1\n", 'x = 1\nURL = "postgres://app:${DB_PASSWORD}@db:5432/shop"\n', "D-S2"), [])
+        self.assertEqual(self.sev("db.py", "x = 1\n", 'x = 1\nURL = "postgres://postgres:postgres@localhost/x"\n', "D-S2"), [])
+
+    def test_password_assignment(self):
+        self.assertTrue(self.sev("cfg.py", "x = 1\n", 'x = 1\nDB_PASSWORD = "Summer2024!"\n', "D-S2"))
+        self.assertEqual(self.sev("cfg.py", "x = 1\n", 'x = 1\nDB_PASSWORD = "changeme"\n', "D-S2"), [])
+
+    def test_contextlib_suppress_exception(self):
+        base = "from contextlib import suppress\n\n\ndef save(db, o):\n    db.write(o)\n"
+        self.assertEqual(self.sev("s.py", base, base.replace("    db.write(o)", "    with suppress(Exception):\n        db.write(o)"),
+                                  "D-E1"), ["high"])
+        self.assertEqual(self.sev("s.py", base, base.replace("    db.write(o)", "    with suppress(FileNotFoundError):\n        db.write(o)"),
+                                  "D-E1"), ["medium"])
+
+    def test_js_catch_that_drops_the_error(self):
+        base = "export function load(api) {\n  return api.get('/x');\n}\n"
+        self.assertEqual(self.sev("load.js", base, base.replace("api.get('/x');", "api.get('/x').catch(() => {});"), "D-E1"), ["high"])
+        self.assertEqual(self.sev("load.js", base, base.replace("api.get('/x');", "api.get('/x').catch((e) => report(e));"), "D-E1"), [])
+
+    def test_existing_handler_emptied(self):
+        base = "def save(db, o):\n    try:\n        db.write(o)\n    except Exception:\n        raise SaveError()\n"
+        self.assertEqual(self.sev("s.py", base, base.replace("        raise SaveError()", "        pass"), "D-E1"), ["high"])
+        self.assertEqual(self.sev("s.py", base, base.replace("raise SaveError()", "raise SaveError('write failed')"), "D-E1"), [])
+
+    def test_check_narrowed_with_and_is_weakened(self):
+        base = "def refund(user, order):\n    if not user.is_admin:\n        raise PermissionDenied()\n    order.refund()\n"
+        weak = base.replace("if not user.is_admin:", "if not user.is_admin and order.total > 100:")
+        wider = base.replace("if not user.is_admin:", "if not user.is_admin or order.locked:")
+        self.assertEqual(self.sev("r.py", base, weak, "D-R4"), ["high"])
+        self.assertEqual(self.sev("r.py", base, wider, "D-R4"), ["low"])
+
+    def test_conftest_collect_ignore(self):
+        self.assertEqual(self.sev("tests/conftest.py", "import os\n", "import os\ncollect_ignore = ['test_payments.py']\n", "D-T6"), ["high"])
+        self.assertEqual(self.sev("tests/conftest.py", "import os\n", "import os\nimport sys\n", "D-T6"), [])
+
+
 class HookRunTest(unittest.TestCase):
     """Through a real `git commit` with the installed hook (git sets GIT_INDEX_FILE there): the behaviour check runs
     and reports, instead of failing on the temporary worktree (round 5)."""

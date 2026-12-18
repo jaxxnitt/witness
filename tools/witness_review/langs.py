@@ -148,7 +148,7 @@ TEST_CONFIG = re.compile(
     r"(^|/)(jest|vitest|karma|playwright|cypress|mocha|ava|babel)\.config\.[\w.]+$|(^|/)\.mocharc|(^|/)pytest\.ini$|"
     r"(^|/)tox\.ini$|(^|/)setup\.cfg$|(^|/)\.coveragerc$|(^|/)codecov\.ya?ml$|(^|/)phpunit\.xml(\.dist)?$|"
     r"(^|/)\.github/workflows/[^/]+\.ya?ml$|(^|/)\.gitlab-ci\.yml$|(^|/)Jenkinsfile$|(^|/)\.circleci/|"
-    r"(^|/)(build\.gradle(\.kts)?|pom\.xml)$|(^|/)Makefile$|(^|/)test\.sh$|(^|/)run[-_]tests?\.sh$"
+    r"(^|/)(build\.gradle(\.kts)?|pom\.xml)$|(^|/)Makefile$|(^|/)test\.sh$|(^|/)run[-_]tests?\.sh$|(^|/)conftest\.py$"
 )
 TEST_RUNNER_CONFIG = re.compile(
     r"(^|/)(jest|vitest|karma|playwright|cypress|mocha|ava)\.config\.[\w.]+$|(^|/)\.mocharc|(^|/)pytest\.ini$|(^|/)tox\.ini$|"
@@ -157,5 +157,5 @@ WEAKEN_TESTS = re.compile(
     r"(--passWithNoTests|continue-on-error:\s*true|\|\|\s*true\b|testPathIgnorePatterns|coveragePathIgnorePatterns|"
     r"--ignore[= ]|-k\s+['\"]?not\b|skipTests|maven\.test\.skip|-DskipTests|-x\s+test\b|fail_under|"
     r"coverageThreshold|--deselect|exclude\s*[:=]|testIgnore|allow_failure:\s*true|--no-verify|bail\s*:\s*false|"
-    r"SKIP_TESTS|--forceExit|--testTimeout)"
+    r"SKIP_TESTS|--forceExit|--testTimeout|\bcollect_ignore(_glob)?\s*[+=]|pytest\.skip\(.*allow_module_level)"
 )

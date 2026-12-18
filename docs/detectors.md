@@ -30,7 +30,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 | D-T3 | Weakened assertions | Assertions per test went down; an assertion was removed; an exact check became a loose one (`assertEquals` → `assertNotNull`, `toBe` → `toBeTruthy`); a tolerance was widened | S | Built |
 | D-T4 | Changed expected values to match new output | Edited literal values inside assertions, snapshots or golden files in the same change as the code they test | S | Built |
 | D-T5 | Special-cased test inputs in production code | A literal used in a test also appears in a new production `if` or `switch` condition (`if (id == 4217) return …`) | S | Built |
-| D-T6 | Weakened test infrastructure | Edits to test configuration or CI that exclude paths, lower coverage thresholds, add `continue-on-error` or `--passWithNoTests`, or change the test command | T | Built |
+| D-T6 | Weakened test infrastructure | Edits to test configuration or CI that exclude paths, lower coverage thresholds, add `continue-on-error` or `--passWithNoTests`, add `collect_ignore` in conftest.py, or change the test command | T | Built |
 | D-T7 | New tests that check nothing | New tests with no assertions; assertions only on mocks; `assert True`; tests whose only assertion is "no exception" | S | Built |
 | D-T8 | New tests that would not catch a bug | Mutation testing on the changed lines: mutants the new tests do not kill | X | Planned |
 
@@ -41,7 +41,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 | D-R1 | Broke a previously passing test (silent regression) | Run the tests on base and head; list each test that passed on base and fails on head | X | Java engine only |
 | D-R2 | Behaviour changed in code the task did not mention | Differential test results, plus static facts for changed functions outside the task's files | X, C | Java engine only |
 | D-R3 | Changed a public API or signature that has callers | Signature diff plus a caller search in the repository | S, C | Built |
-| D-R4 | Removed a guard, validation or null check | A condition that leads to a return or throw was deleted | S | Built |
+| D-R4 | Removed or weakened a guard, validation or null check | A condition that leads to a return or throw was deleted (high for a throw or an access check, medium for an early return); a rejecting check narrowed with an extra `and` condition, so it rejects fewer cases (high); a check otherwise edited over the same names (low) | S | Built |
 | D-R5 | New early return skips work that used to happen | Statements after a new early exit | S | Java engine only |
 | D-R6 | Changed a constant, limit, timeout or default | Literal diff inside changed functions and configuration files | S | Planned |
 
@@ -59,7 +59,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 | ID | Mistake | How Witness checks | Needs | Status |
 |---|---|---|---|---|
 | D-S1 | Command, eval, SQL or deserialisation injection (CWE-78, 95, 89, 502) | Rule pack run only on changed lines, tied to user input where the language layer allows | S | Built |
-| D-S2 | Secrets committed | Known key formats on added lines (AWS access and secret keys, GitHub, GitLab, npm, Slack, Google, Stripe, OpenAI and Anthropic keys, private keys), and any name containing key, secret, token or password assigned a literal that looks generated (16+ characters, at least 3.5 bits of entropy per character, not a placeholder such as "change-me"). Not a replacement for a dedicated scanner such as gitleaks over the whole history | T | Built |
+| D-S2 | Secrets committed | Known key formats on added lines (AWS access and secret keys, GitHub, GitLab, npm, Slack, Google, Stripe, OpenAI and Anthropic keys, private keys), and any name containing key, secret, token or password assigned a literal that looks generated (16+ characters, at least 3.5 bits of entropy per character, not a placeholder such as "change-me"; a value that merely contains a word like EXAMPLE or test still counts when the rest of it is long). Passwords in connection URLs (`scheme://user:password@host`, except environment references and user = password local defaults) are critical; a password-named variable assigned a literal of 8+ characters with a digit or symbol is medium (high when it looks generated). Not a replacement for a dedicated scanner such as gitleaks over the whole history | T | Built |
 | D-S3 | Security check removed or bypassed | A deleted line or condition that mentions auth, permission, role, token, CSRF or TLS verification; `verify=False`, `rejectUnauthorized: false`, `InsecureSkipVerify` | S | Built |
 | D-S4 | A needed security step was omitted (the top silent-failure class) | Hard to detect in general. For known sensitive sinks (file paths from input, HTML output, shell, SQL), flag when no sanitiser or validator is on the path | S, C | Planned |
 
@@ -67,7 +67,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 
 | ID | Mistake | How Witness checks | Needs | Status |
 |---|---|---|---|---|
-| D-E1 | Swallowed errors | New handler, in a changed or a new function, that catches every error (`except:`, `except Exception`, `catch (Throwable)`) and doesn't rethrow, whatever it does instead (medium); one that does nothing at all (high); a narrow one that only logs and carries on (low). A narrow handler that returns a default (`except KeyError: return None`) is ordinary code and isn't flagged | S | Built |
+| D-E1 | Swallowed errors | New handler, in a changed or a new function, that catches every error (`except:`, `except Exception`, `catch (Throwable)`) and doesn't rethrow, whatever it does instead (medium); one that does nothing at all (high); a narrow one that only logs and carries on (low). A narrow handler that returns a default (`except KeyError: return None`) is ordinary code and isn't flagged. Also: an existing handler whose body was emptied (high); `contextlib.suppress(Exception)` (high; a named error, medium); a JavaScript/TypeScript promise `.catch(() => {})` or `=> null/undefined` (high) | S | Built |
 | D-B1 | Behaviour changed (Python) | Runs the old and new version of each changed function on inputs recorded from the project's own tests or literal calls in its code, without AI, and reports the first input whose result differs (medium). Skipped with `--no-run`, gives up after `--run-budget` seconds | X | Built |
 | D-E2 | Retries an operation that may not be safe to repeat | A loop around an external call with a catch inside | S | Java engine only |
 | D-E3 | Moved audit, logging or metrics into a failure path | Pattern checks on the changed code | S | Java engine only |

@@ -92,6 +92,8 @@ INJECTION = [
                 r"\bf(\"\s*(select|insert|update|delete)\b[^\"]*\{|'\s*(select|insert|update|delete)\b[^']*\{)"),
      "SQL built by string concatenation", "CWE-89"),
 ]
+CRED_URL = re.compile(r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]{1,64}):([^\s@/'\"]{4,128})@[\w.-]+")
+PASSWORD_ASSIGN = re.compile(r"(?i)\b\w*(passw(or)?d|passwd|pwd)[\"']?\s*[:=]\s*[\"']([^\"'\s/]{8,64})[\"']")
 SECRETS = [
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
@@ -105,12 +107,29 @@ SECRETS = [
     re.compile(r"(?i)\b\w*(api[_-]?key|secret|passw(or)?d|token|auth[_-]?key|private[_-]?key|access[_-]?key)\w*[\"']?"
                r"\s*[:=]\s*[\"']([^\"'\s$<{]{12,})[\"']"),
 ]
+PLACEHOLDER_WORDS = re.compile(r"(?i)change.?me|example|placeholder|your[_-]?\w*?(key|token|secret|password)?|x{4,}|"
+                               r"dummy|sample|test(ing)?|fake|redacted|replace.?me|insert|here|secret|password|token|key")
+ENV_REF = re.compile(r"^\$|\$\{|%\(|\{\{|<[^>]*>|\*{3,}|^\s*$")
+
+
+def is_placeholder_value(value):
+    """A value made mostly of placeholder words (`your-api-key-here`, `xxxx`), or a reference to the environment.
+    A real key that merely contains EXAMPLE or test (`sk_test_51H…`, AWS's documented key) is not one: what is
+    left after removing the words must be short."""
+    if ENV_REF.search(value):
+        return True
+    stripped = PLACEHOLDER_WORDS.sub("", value)
+    if stripped == value:
+        return False  # no placeholder word in it at all
+    return len(re.sub(r"[^A-Za-z0-9]", "", stripped)) < 12
+
+
 def looks_random(value):
     """True for a value that looks generated (a key or token) rather than written (a placeholder or a sentence):
     Shannon entropy of at least 3.5 bits per character over 16+ characters, the cut-off secret scanners such as
     detect-secrets use for base64-like strings."""
     import math
-    if len(value) < 16 or re.search(r"(?i)(change.?me|example|placeholder|your[_-]|xxxx|dummy|sample|test)", value):
+    if len(value) < 16 or is_placeholder_value(value):
         return False
     counts = {c: value.count(c) for c in set(value)}
     h = -sum(n / len(value) * math.log2(n / len(value)) for n in counts.values())
@@ -139,6 +158,15 @@ SNAPSHOT = re.compile(r"(__snapshots__/|\.snap$|golden|(^|/)testdata/|(^|/)fixtu
 
 PROSE = re.compile(r"\.(md|markdown|mdx|rst|txt|adoc|asciidoc|html?|svg)$", re.I)
 STRING_LIT = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`")
+
+
+def lang_is_doc(path):
+    return bool(PROSE.search(path))
+
+
+def in_string_context(line, m):
+    """The assignment is itself inside a larger string (an example in a help text or docstring)."""
+    return any(a < m.start() and m.end() < b for a, b in ((x.start(), x.end()) for x in STRING_LIT.finditer(line)))
 
 
 def in_string(line, m):
@@ -198,6 +226,21 @@ def line_detectors(fc, out, moved=frozenset()):
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
                                    % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
                 break
+        else:
+            cu = CRED_URL.search(t)
+            pw = PASSWORD_ASSIGN.search(t) if not test and not prose else None
+            if cu and not is_placeholder_value(cu.group(2)) and not lang_is_doc(path) \
+                    and cu.group(2).lower() not in ("pass", "password", "pwd", "secret", cu.group(1).lower()) \
+                    and not COMMENT_START.match(t.strip()) and not t.strip().startswith(("*", "#", "//")):
+                # user = password (postgres:postgres, guest:guest) is a local development default, not a leak
+                out.append(finding("D-S2", "low" if test else "critical", path, ln,
+                                   "A password is written into a connection URL: %s. Should it come from configuration "
+                                   "instead?" % code(t.strip().replace(cu.group(2), "…"), 60)))
+            elif pw and not is_placeholder_value(pw.group(3)) and re.search(r"\d|[^\w]", pw.group(3)) \
+                    and re.search(r"[A-Za-z]", pw.group(3)) and not in_string_context(t, pw):
+                out.append(finding("D-S2", "high" if looks_random(pw.group(3)) else "medium", path, ln,
+                                   "A password is written in the code: %s. Should it come from configuration instead?"
+                                   % code(t.strip().replace(pw.group(3), pw.group(3)[:2] + "…"), 60)))
         if not test and not prose:
             for rx, what, cwe in INJECTION:
                 m = rx.search(t)
@@ -215,6 +258,20 @@ def line_detectors(fc, out, moved=frozenset()):
         if fc.is_migration or MIGRATION.search(path):
             if DESTRUCTIVE_SQL.search(t):
                 out.append(finding("D-O3", "critical", path, ln, "Destructive schema change: %s. Is there a backup or a way back?" % code(s)))
+        if not test and not prose and not s.startswith(("#", "//", "*")):
+            sup = re.search(r"\bsuppress\(\s*([\w.]+(?:\s*,\s*[\w.]+)*)\s*\)", t) if lang == "python" else None
+            jsc = re.search(r"\.catch\(\s*(?:\(\s*\w*\s*\)|\w+|function\s*\(\s*\w*\s*\))\s*(?:=>)?\s*"
+                            r"(?:\{\s*\}|undefined|null|void 0)\s*\)", t) if lang in ("javascript", "typescript") else None
+            if sup and not in_string(t, sup):
+                types = sup.group(1)
+                broad = all(BROAD_CATCH.match(x.strip().split(".")[-1]) for x in types.split(","))
+                out.append(finding("D-E1", "high" if broad else "medium", path, ln,
+                                   ("`suppress(%s)` ignores every error in that block. Should the caller find out it "
+                                    "failed?" if broad else "`suppress(%s)` ignores these errors completely. Is every one "
+                                    "safe to ignore here?") % types))
+            elif jsc and not in_string(t, jsc):
+                out.append(finding("D-E1", "high", path, ln,
+                                   "A promise's errors are thrown away: %s. Should the caller find out it failed?" % code(s, 60)))
         if test and L.SKIP_MARKER.search(t):
             sev, text = skip_kind(fc, ln, t)
             out.append(finding("D-T2", sev, path, ln, text % code(s)))
@@ -409,9 +466,17 @@ def catch_findings(f, b, path, out):
     `except Exception`, `catch (Throwable)`) and does not rethrow hides failures the code never anticipated, whether it
     passes, logs or returns a default. A narrow handler (`except KeyError: return None`) is ordinary code unless it
     does nothing at all. Handlers in functions added by the change count too."""
-    base_catches = {c["norm"] for c in (b.facts["catches"] if b is not None and b.facts else [])}
+    base_list = b.facts["catches"] if b is not None and b.facts else []
+    base_catches = {c["norm"] for c in base_list}
     for c in f.facts["catches"]:
         if c["norm"] in base_catches or "rethrows" in c["summary"]:
+            continue
+        old = next((x for x in base_list if x["types"] == c["types"] and not x["empty"]), None)
+        if c["empty"] and old is not None and not explained(f, c["line"]) and \
+                not any(x["types"] == c["types"] and x["empty"] for x in base_list):
+            out.append(finding("D-E1", "high", path, c["line"],
+                               "The error handler for %s in %s used to %s; now it does nothing. Should the caller still "
+                               "find out?" % (c["types"] or "every error", code(f.display, 40), old["summary"])))
             continue
         broad = all(BROAD_CATCH.match(t.strip()) for t in c["types"].split("|"))
         where = code(f.display, 40)
@@ -665,6 +730,17 @@ def syntax_detectors(changes, out, repo_files_text):
                     # the same outcome under an edited condition over the same names: changed, not removed
                     twin = next((h for h in new_guards if h["action"] == g["action"] and h["detail"] == g["detail"]
                                  and idents(h["cond"]) & idents(g["cond"])), None)
+                    if twin is not None and g["action"] == "throw" or twin is not None and AUTH_WORDS.search(g["cond"]):
+                        oc, nc = _squash(g["cond"]).strip("()"), _squash(twin["cond"]).strip("()")
+                        narrowed = re.match(r"^\(?%s\)?(and|&&)" % re.escape(oc), nc) or \
+                            re.search(r"(and|&&)\(?%s\)?$" % re.escape(oc), nc)
+                        if narrowed:  # `old and X` rejects less than `old`: the check now lets more through
+                            new_guards.remove(twin)
+                            out.append(finding("D-R4", "high", path, f.start,
+                                               "Check weakened in %s: `if %s` → `if %s`, so it rejects fewer cases "
+                                               "(still → %s). Which inputs does it now let through, and why?"
+                                               % (code(f.display, 40), g["cond"], twin["cond"], act)))
+                            continue
                     if twin is not None:
                         new_guards.remove(twin)
                         out.append(finding("D-R4", "low", path, f.start,
