@@ -575,11 +575,15 @@ def syntax_detectors(changes, out, repo_files_text):
         for hf in (fc.head_mod.functions if fc.head_mod else []):
             head_fns.setdefault(hf.name, []).append(hf.text)
 
-    def moved_into_callee(f, cond):
-        """True when a function f now calls contains the same condition: the check was extracted, not dropped."""
+    def moved_into_callee(f, cond, outcome=None):
+        """A function f now calls that holds the check: True for the same condition, the callee's name when it
+        has the same outcome (raises the same error / returns the same value) under a condition with the same
+        constants (the check was extracted and rewritten: `x < 0 or x > 100` -> `not 0 <= x <= 100`), else False."""
         want = _squash(cond)
         if not want:
             return False
+        consts = set(re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?|['\"][^'\"]{1,40}['\"]", cond))
+        similar = None
         for name in set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", f.text)) - {f.name}:
             texts = list(head_fns.get(name, []))
             if not texts:
@@ -590,7 +594,10 @@ def syntax_detectors(changes, out, repo_files_text):
                         texts.append("\n".join(txt[m.start():].split("\n")[:80]))
             if any(want in _squash(t) for t in texts):
                 return True
-        return False
+            if outcome and similar is None and any(outcome in t and consts <= set(
+                    re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?|['\"][^'\"]{1,40}['\"]", t)) for t in texts):
+                similar = name
+        return similar or False
 
     # every test after the change in any changed test file, and which existed before: where a missing test went
     head_tests = [(fc.path, h) for fc in changes if fc.is_test and fc.head_mod for h in fc.head_mod.functions if h.is_test]
@@ -727,7 +734,14 @@ def syntax_detectors(changes, out, repo_files_text):
             new_guards = [h for h in f.facts["guards"] if h["norm"] not in base_guards]
             idents = lambda t: set(re.findall(r"[A-Za-z_]\w*", t)) - {"not", "and", "or", "in", "is", "None", "True", "False"}
             for g in b.facts["guards"]:
-                if g["norm"] not in head_guards and not moved_into_callee(f, g["cond"]):
+                outcome = (g["detail"] or "").split("(")[0].strip() if g["action"] == "throw" else None
+                mv = moved_into_callee(f, g["cond"], outcome or None) if g["norm"] not in head_guards else True
+                if mv is not True and mv:
+                    out.append(finding("D-R4", "low", path, f.start,
+                                       "Check moved from %s into `%s` and rewritten (was `if %s → throw %s`). Does the new "
+                                       "form reject the same values?" % (code(f.display, 40), mv, g["cond"], g["detail"])))
+                    continue
+                if not mv:
                     act = "throw %s" % g["detail"] if g["action"] == "throw" else ("return %s" % g["detail"]).strip()
                     # the same outcome under an edited condition over the same names: changed, not removed
                     twin = next((h for h in new_guards if h["action"] == g["action"] and h["detail"] == g["detail"]

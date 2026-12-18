@@ -209,6 +209,8 @@ def canon(x, depth=0):
         return "…"
     if x is None or isinstance(x, (bool, int, float, complex, str, bytes)):
         return re.sub(r" at 0x[0-9a-fA-F]+", "", repr(x))[:400]
+    if type(x).__name__ == "Decimal" and x.is_finite():  # Decimal('90') == Decimal('90.0'): compare values
+        return "Decimal('%s')" % format(x.normalize(), "f")
     if isinstance(x, (list, tuple)):
         return "%s[%s]" % (type(x).__name__, ", ".join(canon(v, depth + 1) for v in x[:50]))
     if isinstance(x, (set, frozenset)):

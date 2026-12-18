@@ -46,6 +46,8 @@ def _alarm(*a):
     raise TimeoutError("witness: call took too long")
 signal.signal(signal.SIGALRM, _alarm)
 def _repr(v):
+    if type(v).__name__ == "Decimal" and v.is_finite():  # equal values, equal text
+        v = type(v)(format(v.normalize(), "f"))
     s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))
     return s if len(s) <= 300 else s[:300] + "…"
 spec = json.loads(sys.argv[1])

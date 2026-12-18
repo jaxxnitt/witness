@@ -1,5 +1,5 @@
 name: Witness
-description: Checks a pull request for AI-agent mistakes (deleted or weakened tests, removed checks, swallowed errors, secrets, changed behaviour). No AI by default; the optional ai input sends changed code to Anthropic's API.
+description: Reviews a pull request with evidence the diff does not show (callers it breaks, tests that reach it, old versus new results) plus advisory checks for agent shortcuts. No AI by default; the optional ai input sends changed code to Anthropic's API.
 branding:
   icon: eye
   color: purple

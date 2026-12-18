@@ -1,5 +1,6 @@
 # Copy to .github/workflows/witness.yml in your repository.
-# Then, in branch protection, mark the "witness" check as required so a flagged change cannot be merged.
+# It is advisory by default (fail-on: none). Once you trust its findings on your pull requests, set fail-on: high and
+# mark the "witness" check as required in branch protection.
 name: Witness
 on:
   pull_request:

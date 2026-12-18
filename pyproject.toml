@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "witness-review"
 version = "0.5.0.dev0"
-description = "Shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system. Built for code written by AI coding agents."
+description = "Reviews pull requests, especially ones written by AI coding agents, with evidence the diff does not show: callers it breaks, tests that reach it, and old versus new results."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"

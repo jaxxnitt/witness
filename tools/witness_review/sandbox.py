@@ -119,7 +119,10 @@ def profile(cmd=(), read=()):
             "(allow sysctl-read)(allow file-read*)(allow file-ioctl)"
             "(allow file-write* %s (literal \"/dev/null\") (literal \"/dev/tty\") (regex #\"^/dev/fd/\"))"
             "(deny file-read-data (subpath %s))"
-            "(allow file-read-data %s %s)" % (writable, _quote(home), readable, writable))
+            "(allow file-read-data %s %s)"
+            # git config holds CI job tokens (actions/checkout persists them there); credential files likewise
+            "(deny file-read-data (regex #\"/\\.git/(.*/)?config$\") (regex #\"/\\.git-credentials$\") "
+            "(regex #\"/\\.netrc$\"))" % (writable, _quote(home), readable, writable))
 
 
 def wrap(cmd, read=()):
@@ -140,5 +143,9 @@ def _wrap_as(k, cmd, read):
                 out += ["--ro-bind", d, d]
         for d in _tmp_dirs():
             out += ["--bind", d, d]
+        for d in read:  # hide git config (CI job tokens live there) from the code
+            for c in (os.path.join(d, ".git", "config"),):
+                if os.path.isfile(c):
+                    out += ["--ro-bind", "/dev/null", c]
         return out + ["--"] + list(cmd)
     return list(cmd)

@@ -559,6 +559,13 @@ class BehaviourTruthTest(unittest.TestCase):
         r, b1 = self.run_(base, {"g.py": "def evens(n):\n    for i in range(n - 1):\n        if i % 2 == 0:\n            yield i\n"})
         self.assertTrue(b1, r["behaviour"])
 
+    def test_equal_decimals_are_not_a_change(self):
+        base = {"m.py": "from decimal import Decimal\n\n\ndef net(n):\n    return Decimal(n) * Decimal('0.9')\n",
+                "tests/test_m.py": "from m import net\n\n\ndef test_net():\n    assert net(100) == 90\n"}
+        r, b1 = self.run_(base, {"m.py": "from decimal import Decimal\n\n\ndef net(n):\n"
+                                         "    return (Decimal(n) * Decimal('0.90')).quantize(Decimal('0.0'))\n"})
+        self.assertEqual(b1, [], b1)
+
     def test_staticmethod_change_is_seen(self):
         base = {"m.py": "class Tax:\n    @staticmethod\n    def rate(n):\n        return n * 2\n",
                 "tests/test_m.py": "from m import Tax\n\n\ndef test_rate():\n    assert Tax.rate(2) == 4\n"}
@@ -590,6 +597,7 @@ t("write_shared_tmp", lambda: open("/tmp/witness_escape_probe_%d" % os.getpid(),
 t("list_real_home", lambda: os.listdir(sys.argv[1]))
 t("signal_pid1", lambda: os.kill(1, 0))
 t("write_own_tmp", lambda: open(os.path.join(os.environ["TMPDIR"], "ok"), "w").write("x"))
+t("read_git_config", lambda: open(sys.argv[2]).read())
 print(json.dumps(r))
 """
 
@@ -597,11 +605,49 @@ print(json.dumps(r))
         from witness_review import sandbox as SB
         if SB.kind() == "guard":
             self.skipTest("no working OS sandbox")
-        r = subprocess.run(SB.wrap([sys.executable, "-c", self.PROBE, os.path.expanduser("~")]), capture_output=True,
+        repo = tempfile.mkdtemp(dir=SB.scratch())
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        r = subprocess.run(SB.wrap([sys.executable, "-c", self.PROBE, os.path.expanduser("~"),
+                                    os.path.join(repo, ".git", "config")], read=[repo]), capture_output=True,
                            text=True, timeout=60, env=SB.env(), cwd=tempfile.gettempdir())
         got = json.loads(r.stdout.strip().splitlines()[-1])
         self.assertEqual(got.pop("write_own_tmp"), "allowed", got)
         self.assertEqual({k: v for k, v in got.items() if v != "denied"}, {}, got)
+
+
+class PRCommentTruthTest(unittest.TestCase):
+    """Round 7: a stale call in a file the pull request touched was never listed (judged per file), and every edited
+    function got a 'used outside' list even when nothing callers rely on changed."""
+
+    def pr(self, base, head):
+        d = tempfile.mkdtemp()
+        for files in (base, head):
+            for p, t in files.items():
+                os.makedirs(os.path.join(d, os.path.dirname(p) or "."), exist_ok=True)
+                with open(os.path.join(d, p), "w") as fh:
+                    fh.write(t)
+            for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+                subprocess.run(["git", "-C", d] + c, check=True, capture_output=True)
+        r = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--repo", d, "--base", "HEAD~1",
+                            "--json"], capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(__file__)))
+        return json.loads(r.stdout)
+
+    BASE = {"app/pay.py": "def charge(amount, currency):\n    return amount\n",
+            "app/shop.py": "from app.pay import charge\n\n\ndef total(t):\n    return charge(t, 'usd')\n",
+            "tests/test_pay.py": "from app.pay import charge\n\n\ndef test_charge():\n    assert charge(1, 'usd') == 1\n"}
+
+    def test_stale_call_in_a_touched_file_is_listed(self):
+        head = {"app/pay.py": "def charge(amount, currency, rate):\n    return amount\n",
+                "tests/test_pay.py": self.BASE["tests/test_pay.py"] + "\n\ndef test_other():\n    assert True\n"}
+        out = self.pr(self.BASE, head)
+        body = "\n".join(c["body"] for c in out["inline"])
+        self.assertIn("tests/test_pay.py:5", body)
+        self.assertIn("app/shop.py:5", body)
+
+    def test_plain_edit_gets_no_caller_list(self):
+        out = self.pr(self.BASE, {"app/pay.py": "def charge(amount, currency):\n    amount = amount\n    return amount\n"})
+        body = "\n".join(c["body"] for c in out["inline"])
+        self.assertNotIn("outside this pull request", body)
 
 
 class GuidanceTest(unittest.TestCase):

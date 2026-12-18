@@ -22,7 +22,7 @@ python3 -m venv .venv
 cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors witness_review.test_ai_stages
 ```
 
-The tests take about a minute, because some of them run Witness's behaviour check on small sample repositories.
+The tests take about three minutes, because some of them run Witness's behaviour check on small sample repositories.
 
 ## Changing or adding a check
 

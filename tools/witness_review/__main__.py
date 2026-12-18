@@ -1,4 +1,5 @@
-"""witness-review: find the mistakes an AI agent may have made in a change, in any language.
+"""witness-review: review a change with evidence the diff does not show: callers it breaks, tests that reach it,
+old versus new results (Python), and advisory checks for AI-agent shortcuts.
 
   witness-review --repo .                      working copy vs HEAD (or vs the branch point if nothing is uncommitted)
   witness-review --repo . --base main          working copy vs main
@@ -252,8 +253,8 @@ def behaviour_check(a, root, base, changes, findings):
     # including inputs that made the old code raise, still behaves as before: say so, and don't block on it
     agreed = {(x["path"], x["name"].split(".")[-1]): x for x in d.get("agreed") or []}
     for f in findings:
-        if f["detector"] not in ("D-R4", "D-S3") or f["severity"] not in ("high", "critical", "medium"):
-            continue
+        if f["detector"] not in ("D-R4", "D-S3") or "Witness ran the old and new" in f["text"]:
+            continue  # low ones too: "moved and rewritten" is answered by the run
         m = re.search(r"from `([\w.]+)", f["text"])
         ag = agreed.get((f["file"], m.group(1).split(".")[-1])) if m else None
         # a dropped throw needs inputs that made the old code raise; a dropped early return needs a few inputs

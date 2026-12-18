@@ -105,6 +105,15 @@ def _behaviour_change(g, root, base, n):
         return sorted({(t[1] + (" (%s)" % _status_of(lines, t[0]) if _status_of(lines, t[0]) else ""))
                        for t in d.get("throws") or []})
     a, b = thrown(was, blines), thrown(now, hlines)
+    # an error now raised by a helper the function calls (a check extracted into it) is still raised
+    span = next((x for x in C.scan_file(n["path"], "\n".join(hlines))["funcs"] if x["qual"] == n.get("qual")), None)
+    if span:
+        body_text = "\n".join(hlines[span["start"] - 1:span["end"]])
+        called = set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", body_text)) - {n["name"]}
+        defs = {x["name"]: "\n".join(hlines[x["start"] - 1:x["end"]]) for x in C.scan_file(n["path"], "\n".join(hlines))["funcs"]}
+        via = lambda exc: any(re.search(r"\b(raise|throw new|throw)\s+%s\b" % re.escape(exc.split(" ")[0]), defs.get(c, ""))
+                              for c in called)
+        b = sorted(set(b) | {x for x in a if via(x)})
     if a != b:
         out.append("- Throws: %s → %s" % (", ".join("`%s`" % x for x in a) or "nothing",
                                           ", ".join("`%s`" % x for x in b) or "nothing"))
@@ -297,23 +306,24 @@ def comments(root, base, slug=None, sha=None, ctx=None):
             L.append(head)
             outside = [(c, ln) for c in n.get("callers") or [] if g.nodes[c]["path"] not in changed_files
                        for ln in C._call_sites(g, c, i)[:2]]
-            if st == "M" and outside:
+            # for a parameter change, a call is stale unless its own line was edited, even in a file this pull
+            # request touches (judging by file hid an old-style call in an edited test)
+            stale = [(c, ln) for c in n.get("callers") or [] if c != i
+                     for ln in C._call_sites(g, c, i)[:2]
+                     if g.nodes[c]["path"] not in changed_files or
+                     ln not in hunks.setdefault(g.nodes[c]["path"], _hunk_lines(root, base, g.nodes[c]["path"]))["addedR"]]
+            if st == "M" and stale:
                 before = C._show(root, "%s:%s" % (base, path)) or ""
                 old = A._params(before.splitlines(), A._base_line(before, n), n["name"]) if before else None
                 new = A._params(C._lines(root, path), n["line"], n["name"])
                 if old and new and old != new and not A.compatible(old, new):
                     sig_changed = True
-                    L.append("\n⚠️ **Parameters changed** `%s` → `%s`, but these callers outside this pull request "
-                             "were not updated:" % (old[:120], new[:120]))
-                    L += _sites(g, slug, sha, outside)
+                    outside = stale
+                    L.append("\n⚠️ **Parameters changed** `%s` → `%s`, but these calls were not updated:"
+                             % (old[:120], new[:120]))
+                    L += _sites(g, slug, sha, stale)
                     risk += 500
             outside = [(c, ln) for c, ln in outside if sig_changed or not g.nodes[c].get("test")]
-            if outside and not sig_changed:
-                ncall = len({c for c, _ in outside})
-                L.append("\n**Used outside this pull request** by %d function%s. Do they still get what they "
-                         "expect?" % (ncall, "" if ncall == 1 else "s"))
-                L += _sites(g, slug, sha, outside)
-                risk += 50 + ncall
             ch = []
             if st == "M":
                 ch = _behaviour_change(g, root, base, n)
@@ -324,6 +334,13 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                              "rewrite can keep the same results):")
                     L += ch
                     risk += 30
+            # callers elsewhere matter when something they rely on changed; a list of them on every edit is noise
+            if outside and not sig_changed and ch:
+                ncall = len({c for c, _ in outside})
+                L.append("\n**Called outside this pull request** by %d function%s, which may rely on those paths:"
+                         % (ncall, "" if ncall == 1 else "s"))
+                L += _sites(g, slug, sha, outside)
+                risk += 50 + ncall
             tests = sorted({g.nodes[t]["path"] for t in n.get("reachedBy") or []})
             hits = _route_tests(g, i, routes, slug, sha,
                                 lambda p: hunks.setdefault(p, _hunk_lines(root, base, p))["addedR"]) if not tests else []
@@ -358,6 +375,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         same = re.sub(r"/blob/[^/)]+/", "/blob/", body)  # a new push changes the links, not the comment
         key = "%s::%s::%s" % (path, name, hashlib.sha1(same.encode()).hexdigest()[:8])
         out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk,
+                    "fn": sorted({name, n.get("qual") or name}),
                     "blocking": any(f.get("severity") in ("critical", "high") and not f.get("allowed") for f in fs)})
         posted.add(i)
     out += _loose_findings(g, root, base, changed_files, hunks, posted)
@@ -446,6 +464,22 @@ def post(cs, slug, pr, sha, token, api="https://api.github.com", summary=None):
     return n
 
 
+STATIC_HEAD = "\n**Return and error paths changed in the code**"
+
+
+def overrule(cs, ledger):
+    """A run beats a reading: where Witness ran a function's old and new versions and they behaved the same, its
+    static notes about changed return and error paths are dropped from the comment (they'd contradict the run)."""
+    same = {x["name"] for x in ledger if x.get("outcome") == "same"}
+    same -= {x["name"] for x in ledger if x.get("outcome") == "differs"}
+    for c in cs:
+        if not set(c.get("fn") or ()) & same or STATIC_HEAD not in c["body"]:
+            continue
+        head, rest = c["body"].split(STATIC_HEAD, 1)
+        tail = rest.split("\n\n", 1)[1] if "\n\n" in rest else ""
+        c["body"] = (head.rstrip() + ("\n\n" + tail if tail else "")).strip()
+
+
 def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     """(inline comments, review summary). Proven bugs first, then the strongest facts, then at most one unproven
     question; past the budget, one line each in the summary, with the risky changed code no test reaches."""
@@ -453,10 +487,15 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     ordered = []
     if ai:
         ordered += [P.comment_for(ctx, cl) for cl in ai["proven"]]
+    # broken callers first: the strongest fact, and the one a reviewer can act on at once
+    ordered += [c for c in cs if c.get("risk", 0) >= 500]
     if diffs:
         from . import diffexec as D
-        ordered += [D.comment_for(ctx, d) for d in diffs if (d.get("judge") or {}).get("verdict") != "intended"]
-    ordered += cs
+        sig = {f["name"] for f in (ctx or {}).get("facts", []) if f.get("sigChanged")}
+        ordered += [D.comment_for(ctx, d) for d in diffs if (d.get("judge") or {}).get("verdict") != "intended"
+                    and not (d["fn"].get("name") in sig and re.search(r"TypeError.*(positional argument|keyword "
+                                                                     r"argument|takes \d+)", str(d.get("after"))))]
+    ordered += [c for c in cs if c.get("risk", 0) < 500]
     if ai and ai["unproven"]:
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
     # past the budget, serious static findings (a secret, a removed check, a deleted test) still go inline:
@@ -582,6 +621,7 @@ def main(argv):
         notes += rnotes
         for m in notes:
             print("witness: %s" % m, file=sys.stderr)
+        overrule(allc, ctx.get("ledger") or [])
     if a.judge and ctx.get("facts") is not None and diffs is not None:
         from . import explore as E
         more, enotes, ecost = E.check(ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")})

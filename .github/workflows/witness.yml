@@ -19,7 +19,7 @@ jobs:
           fetch-depth: 0
       - uses: ./
         with:
-          fail-on: high
+          fail-on: none  # advisory, as the README recommends
 
   tests:
     runs-on: ubuntu-latest
