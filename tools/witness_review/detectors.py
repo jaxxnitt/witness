@@ -207,7 +207,8 @@ def line_detectors(fc, out, moved=frozenset()):
     if not test and not prose:
         for ln, t in fc.removed:
             if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and _squash(t) not in moved \
-                    and not t.strip().startswith(("//", "#", "*", "/*")):
+                    and not t.strip().startswith(("//", "#", "*", "/*")) \
+                    and not re.match(r"""[rRbBfFuU]{0,2}["'`]""", t.strip()):  # a string or pattern being edited: data, not a check
                 out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),
                                    "A security-related line was removed: %s. Is the check still done somewhere else?" % code(t.strip())))
     if (fc.is_migration or MIGRATION.search(path)) and fc.status in ("A", "M") and not test:  # tests/migrations/test_x.py

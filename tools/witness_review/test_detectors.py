@@ -346,6 +346,10 @@ class PrecisionTest(unittest.TestCase):
         self.assertEqual(e1, {(6, "medium"),    # existing function now hides every error behind 0
                               (18, "medium"),   # new function, bare except that logs and returns None
                               (25, "medium")})  # new function, ignores one named error: asked, not blocking
+        # a comment on the handler line is not an error type (it read `# noqa: BLE001` as catching "BLE001")
+        r = review({"app/w.py": "import os\n"}, {"app/w.py": "import os\n\n\ndef wipe(p):\n    try:\n        os.remove(p)\n"
+                                                             "    except Exception:  # noqa: BLE001\n        pass\n"})
+        self.assertTrue(all("BLE001" not in f["text"] for f in r["findings"]), r["findings"])
         # ignoring every error still blocks
         r = review({"app/w.py": "import os\n"}, {"app/w.py": "import os\n\n\ndef wipe(p):\n    try:\n        os.remove(p)\n"
                                                              "    except Exception:\n        pass\n"})

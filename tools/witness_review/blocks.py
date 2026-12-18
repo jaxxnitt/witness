@@ -375,6 +375,8 @@ class _P:
             (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement")), None)
         head = self.text(c)[: (body.start_byte - c.start_byte)] if body is not None else self.text(c).split("\n")[0]
         head = re.sub(r"^\s*(catch|except\*?|rescue)\b", "", head)
+        # a comment on the handler line (`except Exception:  # noqa: BLE001 - why`) names no error type
+        head = re.sub(r"/\*.*?\*/|(#|//)[^\n]*", "", head, flags=re.S)
         head = re.sub(r"\bas\s+\w+|=>\s*\w+", "", head)
         types = re.findall(r"\b([A-Z]\w*(?:\.[A-Z]\w*)*)\b", head)
         types = [t for t in types if t not in ("Exception",)] or (["Exception"] if "Exception" in head else [])
