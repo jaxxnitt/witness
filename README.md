@@ -35,6 +35,12 @@ This installs the `witness-review` command. To run Witness from a clone instead,
 
 ## Quick start
 
+To see it first, run the demo from a clone. It builds a small shop project, makes the kind of change a hurried agent might, and reviews it in a few seconds. It needs no AI and no network:
+
+```bash
+sh examples/demo/run.sh
+```
+
 Run these from inside a git repository.
 
 Check your uncommitted changes, or your branch if everything is committed:
