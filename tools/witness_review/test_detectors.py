@@ -250,6 +250,27 @@ class SandboxTest(unittest.TestCase):
                 os.remove(target)
 
 
+class OldTestFailsTest(unittest.TestCase):
+    BASE = {"ship.py": "def shipping(n):\n    return 5 * n\n",
+            "tests/test_ship.py": "from ship import shipping\n\n\ndef test_shipping():\n    assert shipping(1) == 5\n"}
+
+    def b1(self, head):
+        r = review(self.BASE, head, extra=["--run-budget", "120"])
+        return [f for f in r["findings"] if f["detector"] == "D-B1"]
+
+    def test_hidden_failure_blocks(self):
+        b1 = self.b1({"ship.py": "def shipping(n):\n    return 6 * n\n",
+                      "tests/test_ship.py": self.BASE["tests/test_ship.py"].replace("== 5", "> 0")})
+        self.assertEqual([f["severity"] for f in b1], ["high"], b1)
+        self.assertIn("loosened that test", b1[0]["text"])
+
+    def test_updated_expectation_is_a_question(self):
+        b1 = self.b1({"ship.py": "def shipping(n):\n    return 6 * n\n",
+                      "tests/test_ship.py": self.BASE["tests/test_ship.py"].replace("== 5", "== 6")})
+        self.assertEqual([f["severity"] for f in b1], ["medium"], b1)
+        self.assertIn("updated that test to the new result", b1[0]["text"])
+
+
 class PrecisionTest(unittest.TestCase):
     """False alarms found on real Django and Nest changes (eval/head_to_head/large-results.md)."""
 

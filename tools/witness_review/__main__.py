@@ -254,14 +254,89 @@ def behaviour_check(a, root, base, changes, findings):
                 a["inputs"], "" if a["inputs"] == 1 else "s",
                 ", including %d that made the old code raise, so the check still fires" % a["raised_same"]
                 if a["raised_same"] else "")
+    changed = set(subprocess.run(["git", "diff", "--name-only", base], cwd=root, capture_output=True,
+                                 text=True).stdout.split())
+    tried = 0
     for x in d.get("diffs") or []:
         how = x.get("how") or "an input from the project's code"
-        findings.append(detectors.finding(
-            "D-B1", "medium", x.get("path"), x.get("line") or 1,
-            "Behaviour changed in %s: for %s the old code %s and the new code %s (input: %s). Is this change intended?"
-            % (detectors.code(x["function"], 40), detectors.code(str(x.get("call")), 80), _say(x["before"]),
-               _say(x["after"]), how)))
+        text = ("Behaviour changed in %s: for %s the old code %s and the new code %s (input: %s). Is this change intended?"
+                % (detectors.code(x["function"], 40), detectors.code(str(x.get("call")), 80), _say(x["before"]),
+                   _say(x["after"]), how))
+        sev = "medium"
+        m = re.search(r"`([\w./-]+\.py)::([\w:\[\]-]+)`", how)
+        at = re.search(r"called like this at ([\w./-]+\.py):(\d+)", how) if not m else None
+        if at and at.group(1) in changed:  # a call written in a test file: find the test it sits in
+            name = enclosing_test(root, base, at.group(1), int(at.group(2)))
+            m = re.match(r"(.*)::(.*)", "%s::%s" % (at.group(1), name)) if name else None
+        if m and m.group(1) in changed and tried < 3:
+            # the input came from a test this change edited or deleted: run that test as it was on the new code
+            tried += 1
+            fail = old_test_fails(root, base, m.group(1), m.group(2))
+            if fail:
+                tname = m.group(2).split("::")[-1].split("[")[0]
+                hidden = [y for y in findings if y["file"] == m.group(1) and y["detector"] in ("D-T1", "D-T2", "D-T3")
+                          and "`%s`" % tname in y["text"]]
+                text = text.replace(" Is this change intended?", "") + " The test %s as it was before this change fails " \
+                    "on the new code (%s)" % (detectors.code(m.group(2), 50), fail)
+                if hidden:  # and the change deleted, skipped or loosened that test: the failure was hidden
+                    sev = "high"
+                    text += ", and this change %s that test. Was it changed to hide the failure?" % (
+                        "deleted" if hidden[0]["detector"] == "D-T1" else
+                        "skipped" if hidden[0]["detector"] == "D-T2" else "loosened")
+                else:  # its expected values were updated: a changed requirement looks like this too
+                    text += "; this change updated that test to the new result. Was the requirement changed?"
+        findings.append(detectors.finding("D-B1", sev, x.get("path"), x.get("line") or 1, text))
     return None
+
+
+def enclosing_test(root, base, path, line):
+    """Name of the test function around `line` of `path`, in the working copy or else the base version."""
+    texts = []
+    try:
+        with open(os.path.join(root, path), encoding="utf-8", errors="replace") as fh:
+            texts.append(fh.read())
+    except OSError:
+        pass
+    texts.append(subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True,
+                                text=True).stdout)
+    for t in texts:
+        lines = t.split("\n")[:line]
+        for ln in reversed(lines):
+            m = re.match(r"\s*(?:async\s+)?def\s+(test\w*)", ln)
+            if m:
+                return m.group(1)
+            if re.match(r"(def|class)\s", ln):
+                break
+    return None
+
+
+def old_test_fails(root, base, path, name):
+    """Run test `name` from the base version of `path` against the working copy. Returns the failure's last line,
+    or None if it passed, could not run, or pytest is missing. The old file is put next to the new one under a
+    temporary name (so imports and conftest work) and always removed."""
+    from . import sandbox as SB
+    old = subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True, text=True)
+    if old.returncode:
+        return None
+    d, f = os.path.split(path)
+    tmp = os.path.join(d, "test_witness_old_%d_%s" % (os.getpid(), f[5:] if f.startswith("test_") else f))
+    full = os.path.join(root, tmp)
+    python = os.environ.get("WITNESS_PYTHON") or sys.executable
+    try:
+        with open(full, "w") as fh:
+            fh.write(old.stdout)
+        r = subprocess.run(SB.wrap([python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "--no-header",
+                                    "%s::%s" % (tmp, name)]), cwd=root, capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    finally:
+        if os.path.exists(full):
+            os.remove(full)
+    if r.returncode != 1:  # 0 passed; 2-5 errors, nothing collected, no pytest: not a failure we can report
+        return None
+    lines = [ln for ln in r.stdout.splitlines() if ln.startswith("E ")]
+    return (lines[0][1:].strip() if lines else "failed")[:120]
 
 
 ALLOW = re.compile(r"witness:\s*allow\s+(D-[A-Z]+\d+)\b[\s:,-]*(.*?)\s*(?:\*/|-->)?\s*$", re.I)
