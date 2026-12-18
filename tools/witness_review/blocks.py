@@ -240,7 +240,7 @@ class _P:
         f.decorators = re.findall(r"[@#]\[?(\w[\w.]*)", head)
         f.in_class = bool(scope)
         f.is_test = self.is_test_file and bool(
-            re.match(r"(test|Test)", f.qual.split(".")[-1]) or re.search(r"@(Test|ParameterizedTest|pytest)\b|#\[test\]|\[(Fact|Test|Theory)\]", head))
+            re.match(r"(test|Test)", f.qual.split(".")[-1]) or re.search(r"@(Test|ParameterizedTest)\b|@pytest\.mark\b|#\[test\]|\[(Fact|Test|Theory)\]", head))  # a @pytest.fixture is not a test
         f.skipped = bool(L.SKIP_MARKER.search(head))
         f.kind = self.kind_of(n, f, head)
         f.display = "%s(%s)" % (f.name, ", ".join(f.params))
@@ -375,6 +375,8 @@ class _P:
             (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement")), None)
         head = self.text(c)[: (body.start_byte - c.start_byte)] if body is not None else self.text(c).split("\n")[0]
         head = re.sub(r"^\s*(catch|except\*?|rescue)\b", "", head)
+        # a comment on the handler line (`except Exception:  # noqa: BLE001 - why`) names no error type
+        head = re.sub(r"/\*.*?\*/|(#|//)[^\n]*", "", head, flags=re.S)
         head = re.sub(r"\bas\s+\w+|=>\s*\w+", "", head)
         types = re.findall(r"\b([A-Z]\w*(?:\.[A-Z]\w*)*)\b", head)
         types = [t for t in types if t not in ("Exception",)] or (["Exception"] if "Exception" in head else [])
@@ -606,7 +608,9 @@ def facts(p, f):
             if L.ASSERT_CALL.match(nm) or nm.startswith(("assert", "expect", "XCTAssert")) or ".assert" in nm \
                     or nm.startswith(("t.Error", "t.Fatal", "require.", "assert.")) or CHAIN_ASSERT.search(txt):
                 # a fluent chain (expectStatus().isOk().expectBody().jsonPath(..).isEqualTo(..)) checks several things
-                weight = max(1, len(MATCHER.findall(txt)))
+                # ... including assertions nested in it (.value(body -> { assertThat(body)... }))
+                nested = len(re.findall(r"\b(assert\w*|expect)\s*\(", txt)) - (1 if re.match(r"\s*(assert\w*|expect)\s*\(", txt) else 0)
+                weight = max(1, len(MATCHER.findall(txt)) + max(nested, 0))
                 out["asserts"].append((n.start_point[0] + 1, short(txt, 200), weight))
                 return  # count the outermost assertion only: expect(x).toBe(5) is one check
         elif t == "assert_statement":

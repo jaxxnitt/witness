@@ -1,0 +1,31 @@
+name: Missed mistake
+description: Witness said nothing about a real problem in a change
+labels: ["missed"]
+body:
+  - type: textarea
+    id: mistake
+    attributes:
+      label: The mistake
+      description: What was wrong with the change, and what should Witness have said?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: A public repository and commit range, or a small before/after pair of files.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: "witness-review --repo . --base main"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Witness version or commit
+    validations:
+      required: true

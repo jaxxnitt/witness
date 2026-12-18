@@ -19,8 +19,9 @@ def gate(review, fail_on):
     if not fail_on or fail_on == "none":
         return dict(failOn="none", failed=False, blocking=0)
     limit = SEV[fail_on]
-    blocking = [f for f in review["findings"] if SEV[f["severity"]] <= limit]
-    return dict(failOn=fail_on, failed=bool(blocking), blocking=len(blocking))
+    blocking = [f for f in review["findings"] if SEV[f["severity"]] <= limit and not f.get("allowed")]
+    return dict(failOn=fail_on, failed=bool(blocking), blocking=len(blocking),
+                allowed=sum(1 for f in review["findings"] if f.get("allowed")))
 
 
 def _esc(s, prop=False):
@@ -71,7 +72,7 @@ def summary_markdown(review, note=None):
 HOOK_MARK = "# installed by witness-review --install-hook"
 
 
-def install_hook(repo, fail_on="high", force=False):
+def install_hook(repo, fail_on="none", force=False):
     """Write <hooks dir>/pre-commit. Respects core.hooksPath. Refuses to replace a hook it did not write."""
     def git(where, *a):
         return subprocess.run(["git", "-C", where] + list(a), capture_output=True, text=True, check=True).stdout.strip()
@@ -110,5 +111,5 @@ def install_hook(repo, fail_on="high", force=False):
 
 def hook_command(fail_on):
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return ('PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec "%s" -m witness_review --staged --session none --fail-on %s'
+    return ('PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec "%s" -m witness_review --staged --session none --run-budget 20 --fail-on %s'
             % (pkg_parent, sys.executable, fail_on))

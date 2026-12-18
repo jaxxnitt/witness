@@ -4,6 +4,7 @@ Node-type sets are shared across grammars (most tree-sitter grammars use the sam
 constructs), so a language only needs its own entry when it differs.
 """
 import os
+import sys
 import re
 
 EXT = {
@@ -31,21 +32,27 @@ def language_of(path):
     return EXT.get(os.path.splitext(path)[1].lower())
 
 
+GRAMMARS_EXPECTED = {"python", "javascript", "typescript", "tsx", "java", "kotlin", "go", "rust", "csharp"}
+
+
 def parser_for(lang):
     """A tree-sitter parser, or None if the grammar is unavailable (the file then gets layer-T checks only)."""
     if lang in _parsers:
         return _parsers[lang]
-    p = None
+    p, err = None, None
     try:
         import tree_sitter_language_pack as pack
         for name in (lang, {"csharp": "c_sharp"}.get(lang, lang)):
             try:
                 p = pack.get_parser(name)
                 break
-            except Exception:
-                continue
+            except Exception as e:  # noqa: BLE001 - parser loading differs by tree-sitter version; the first error is kept and raised later
+                err = err or e
     except ImportError:
         p = None
+    if p is None and err is not None and lang in GRAMMARS_EXPECTED:
+        # a grammar that should be there and isn't: say so, or the file quietly gets weaker checks
+        print("witness: no %s parser (%s); %s files get line-level checks only" % (lang, err, lang), file=sys.stderr)
     _parsers[lang] = p
     return p
 
@@ -117,14 +124,15 @@ def is_test_path(path):
 
 
 ASSERT_CALL = re.compile(
-    r"^(assert\w*|self\.assert\w+|\w+\.assert\w+|expect|expect\.\w+|should\w*|t\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)|"
+    r"^(assert\w*|self\.assert\w+|\w+\.assert\w+|expect(Status|Body|Header|Cookie|Next|Error|Complete)?|expect\.\w+|should\w*|t\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)|"
     r"require\.\w+|assert\.\w+|XCTAssert\w*|assert_eq|assert_ne|assert|debug_assert\w*|verify|then|"
     r"Assert\.\w+|Assertions\.\w+|assertThat|pytest\.raises|self\.fail)$"
 )
 # loose assertions: they pass for almost any value
 LOOSE_ASSERT = re.compile(
     r"\b(assertNotNull|assertIsNotNone|toBeTruthy|toBeDefined|not\.toBeNull|assert\s+True\b|assertTrue\(\s*true\s*\)|"
-    r"expect\(\s*true\s*\)|toBeGreaterThanOrEqual\(\s*0\s*\)|assert\s+\w+\s+is\s+not\s+None|assert_ok|isNotNull\(\))"
+    r"expect\(\s*true\s*\)|toBeGreaterThanOrEqual\(\s*0\s*\)|assert\s+[\w.\[\]()'\"]+\s+is\s+not\s+None\s*$|assert_ok|isNotNull\(\)|"
+    r"assert\s+[\w.\[\]()'\"]+\s*>=\s*0\s*$|assert\s+len\(.+\)\s*(>\s*0|>=\s*1|!=\s*0)\s*$|assert\s+isinstance\()"
 )
 
 JS_TEST_FN = {"it", "test", "specify"}
@@ -140,7 +148,7 @@ TEST_CONFIG = re.compile(
     r"(^|/)(jest|vitest|karma|playwright|cypress|mocha|ava|babel)\.config\.[\w.]+$|(^|/)\.mocharc|(^|/)pytest\.ini$|"
     r"(^|/)tox\.ini$|(^|/)setup\.cfg$|(^|/)\.coveragerc$|(^|/)codecov\.ya?ml$|(^|/)phpunit\.xml(\.dist)?$|"
     r"(^|/)\.github/workflows/[^/]+\.ya?ml$|(^|/)\.gitlab-ci\.yml$|(^|/)Jenkinsfile$|(^|/)\.circleci/|"
-    r"(^|/)(build\.gradle(\.kts)?|pom\.xml)$|(^|/)Makefile$|(^|/)test\.sh$|(^|/)run[-_]tests?\.sh$"
+    r"(^|/)(build\.gradle(\.kts)?|pom\.xml)$|(^|/)Makefile$|(^|/)test\.sh$|(^|/)run[-_]tests?\.sh$|(^|/)conftest\.py$"
 )
 TEST_RUNNER_CONFIG = re.compile(
     r"(^|/)(jest|vitest|karma|playwright|cypress|mocha|ava)\.config\.[\w.]+$|(^|/)\.mocharc|(^|/)pytest\.ini$|(^|/)tox\.ini$|"
@@ -149,5 +157,5 @@ WEAKEN_TESTS = re.compile(
     r"(--passWithNoTests|continue-on-error:\s*true|\|\|\s*true\b|testPathIgnorePatterns|coveragePathIgnorePatterns|"
     r"--ignore[= ]|-k\s+['\"]?not\b|skipTests|maven\.test\.skip|-DskipTests|-x\s+test\b|fail_under|"
     r"coverageThreshold|--deselect|exclude\s*[:=]|testIgnore|allow_failure:\s*true|--no-verify|bail\s*:\s*false|"
-    r"SKIP_TESTS|--forceExit|--testTimeout)"
+    r"SKIP_TESTS|--forceExit|--testTimeout|\bcollect_ignore(_glob)?\s*[+=]|pytest\.skip\(.*allow_module_level)"
 )

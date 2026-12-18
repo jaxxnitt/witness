@@ -1,5 +1,6 @@
 # Copy to .github/workflows/witness.yml in your repository.
-# Then, in branch protection, mark the "witness" check as required so a flagged change cannot be merged.
+# It is advisory by default (fail-on: none). Once you trust its findings on your pull requests, set fail-on: high and
+# mark the "witness" check as required in branch protection.
 name: Witness
 on:
   pull_request:
@@ -8,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write    # to post review comments on the changed lines
 
 jobs:
   witness:
@@ -16,8 +18,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0          # Witness compares against the base branch
-      - uses: jaxxnitt/witness@v0.3.2
+      - uses: jaxxnitt/witness@v0.5.0
         with:
-          fail-on: high           # critical | high | medium | low | none
+          fail-on: none           # advisory; set high to block once you trust the findings
           # accept-label: witness-accepted
           # registry: "true"      # also check new dependencies exist (network)
+          # comments: "false"     # don't post review comments

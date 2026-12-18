@@ -1,14 +1,11 @@
 # Witness
 
-**Witness shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system.**
+**Witness reviews pull requests, especially ones written by AI coding agents, and backs what it says with evidence the diff doesn't show: who else calls the changed code, which tests reach it, and what the old and new code actually return.**
 
-It is built for code written by AI coding agents, and it works in three ways:
-
-- **It checks every change** for the mistakes agents make: deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the agent's session log doesn't back up.
-- **It tells the agent what its edit breaks** before the agent finishes, including callers in files the agent never opened and other services that call the code it changed.
-- **It maps the codebase** so a person can understand it: how it is built, where requests come in, what each function does, and the parts of each language that are easy to misread.
-
-The checks are deterministic and run on your machine. The same change always gives the same findings, and no code leaves your machine or CI runner. The code map can also explain code with AI, but only when you ask it to.
+- **Review with evidence.** On a pull request (or before a commit), Witness comments on each changed function with facts from the whole repository: callers outside the pull request that weren't updated, functions deleted but still called, the tests that reach the change, and, for Python, the result of running the old and new version on inputs from your own tests (`page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`). Every behaviour statement comes from a run in a sandbox; when Witness couldn't run something, it says so and why.
+- **Help to improve the pull request.** Besides problems, Witness points at what would make the change easier to trust: callers to update, changed code no test reaches, behaviour changes worth stating in the description.
+- **Inside the agent's loop.** `agent-check` gives a coding agent the same facts before it finishes, so it fixes broken callers before a pull request exists.
+- **A map of the codebase.** An interactive map shows how the code is built, where requests come in, what each function does and how a change connects to the rest.
 
 ## Contents
 
@@ -28,31 +25,31 @@ The checks are deterministic and run on your machine. The same change always giv
 Witness needs Python 3.9 or later and git.
 
 ```bash
-pipx install git+https://github.com/jaxxnitt/witness
+pipx install git+https://github.com/jaxxnitt/witness@v0.5.0
 ```
 
 This installs the `witness-review` command. To run Witness from a clone instead, see [Development](#development).
 
 ## Quick start
 
-Run these from inside a git repository.
+See it on a small project first. The demo builds a shop project in a temporary folder, makes the kind of change a hurried agent might, and runs Witness on it in a few seconds, with no AI and no network:
 
-Check your uncommitted changes, or your branch if everything is committed:
+```bash
+witness-review demo
+```
+
+The behaviour diff runs your code's tests, so it needs pytest in the Python it uses. With pipx: `pipx inject witness-review pytest`. In your own projects Witness uses your project's virtualenv when it finds one (see `--python`).
+
+In your repository, give your agent the in-loop check (Claude Code; other agents can run `witness-review agent-check` themselves):
+
+```bash
+witness-review agent-check --install
+```
+
+Check your uncommitted change, or your branch if everything is committed (behaviour diff plus advisory checks):
 
 ```bash
 witness-review --repo .
-```
-
-Open the code map in your browser:
-
-```bash
-witness-review codemap
-```
-
-Check every commit before it is made, whether an agent or a person makes it:
-
-```bash
-witness-review --install-hook
 ```
 
 ## Checking changes
@@ -61,20 +58,25 @@ witness-review --install-hook
 
 | Area | Examples |
 |---|---|
-| Honesty | Claims tests pass with no passing run after the last edit; claims to have run a command it didn't; reports success after a failing run |
-| Test tampering | Tests deleted, skipped or weakened; expected values edited to match the new output; test inputs hard-coded into production code; test config relaxed; new tests that assert nothing |
-| Regressions | Removed guards and validation; signatures changed with callers left behind |
+| Honesty (Claude Code, local only) | Claims tests pass with no passing run after the last edit; claims to have run a command it didn't; reports success after a failing run. Read from the Claude Code session log on your machine; not available in CI or for other agents yet |
+| Test tampering | Tests deleted, skipped or weakened; expected values edited to match the new output; test inputs hard-coded into production code; test config relaxed (including `collect_ignore` in conftest.py); new tests that assert nothing. A test that moved to another file, or was merged into a parametrized test that still checks every value it checked, is a note, not a block; a merge that drops a value names the value |
+| Behaviour changes (Python) | Runs the old and new version of each changed function on inputs taken from your own code and tests, without AI, and shows where the results differ: an off-by-one appears as "old returns `[0 … 9]`, new returns `[10 … 19]`" |
+| Regressions | Removed or weakened guards and validation (`if not admin` → `if not admin and total > 100`); signatures changed with callers left behind |
 | Dependencies | New packages, including ones that don't exist in their registry |
-| Security | Secrets, injection, TLS verification turned off, removed auth checks |
-| Error handling | Errors caught and silently dropped |
+| Security | Secrets (API keys, private keys, passwords in code or in connection URLs), injection, TLS verification turned off, removed auth checks |
+| Error handling | Handlers that catch every error (`except Exception`, `catch (Throwable)`) without rethrowing, handlers that do nothing or were emptied, `suppress(Exception)`, and promise `.catch(() => {})` |
 | Leftovers | Placeholders, stubs, debug output |
 | Risky actions | `rm -rf`, `git reset --hard`, force pushes, reading `.env` files, skipping git hooks |
 
-26 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
+27 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
+
+Every run that tries the behaviour check ends with one line saying what it compared, for example `Behaviour check: compared 2 of 3 changed Python functions; save: no inputs (no call with literal arguments in the code). Python: .venv/bin/python (the repository's .venv folder)`. If the change itself stops a module from importing (a package that doesn't exist, a syntax error), that is reported as a finding rather than quietly comparing less.
+
+What the checks don't do: decide whether new logic is correct. Outside the behaviour check, a wrong calculation that touches no test, guard or error handler passes silently. The behaviour check covers Python only, and only functions that the project's own code or tests call with real values; it reports that a result changed, and a person decides whether the change was meant. It runs your repository's code, as your tests do, with network access and file writes outside the temporary folder blocked by the operating system on macOS, and on Linux when `bwrap` is installed (see [SECURITY.md](SECURITY.md)).
 
 Each finding points to a line and is written as a question a reviewer can answer. For example: "Test `TestBasicAuthSearchCredential` now checks less: 12 → 11 assertions. Was a check removed to make it pass?"
 
-Witness doesn't take the agent's word for anything. It compares what the agent *said* it did with what git and the session log *show*. It works the same with any agent (Claude Code, Cursor, Copilot, Codex) or with a person, because every change ends up as a git commit.
+Witness doesn't take the agent's word for anything. The checks on the change work the same with any agent (Claude Code, Cursor, Copilot, Codex) or with a person, because every change ends up as a git commit. The honesty checks compare what the agent *said* with what its session log *shows*, and today read only Claude Code's logs (`~/.claude/projects`), on your machine; `--session none` turns them off.
 
 ### From the command line
 
@@ -90,7 +92,11 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 | `--staged` | Check only what is staged for the next commit |
 | `--fail-on LEVEL` | Exit with status 2 on a finding of this severity or worse: `critical`, `high`, `medium`, `low` or `none` |
 | `--registry` | Check that new dependencies exist in their package registry (uses the network) |
-| `--session PATH` | The agent session log to check claims against. `auto` (the default) finds the latest Claude Code session; `none` skips this |
+| `--session PATH` | The agent session log to check claims against. `auto` (the default) uses this project's latest Claude Code session if it changed in the last 12 hours, and says so when it does; `none` skips this |
+| `--no-run` | Skip the behaviour check (static checks only) |
+| `--python PATH` | The project's Python for the behaviour check. Default: `WITNESS_PYTHON`, then `$VIRTUAL_ENV`, then a `.venv` or `venv` folder in the repository that git doesn't track, else Witness's own (which, installed with pipx, won't have your project's packages) |
+| `--require-run` | Fail when the change has Python functions but the behaviour check compared none of them, or its Python can't run the tests |
+| `--run-budget SECONDS` | Give up on the behaviour check after this long (default 60) |
 
 ### Before every commit
 
@@ -98,13 +104,59 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 witness-review --install-hook
 ```
 
-Installs a git pre-commit hook that checks exactly what is staged and blocks the commit on high-severity findings. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
+Installs a git pre-commit hook that checks exactly what is staged and prints what it finds. It doesn't block by default; reinstall with `--fail-on high` to block once you trust its findings on your code. In the hook the behaviour check gives up after 20 seconds, so a commit never waits longer than that for it. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
 
 If you use [pre-commit](https://pre-commit.com), add the `witness` hook from this repository instead.
 
+### When a finding is intended
+
+Put a comment with the detector and your reason within two lines of the finding:
+
+```python
+def refund(user, order):
+    # witness: allow D-R4 admin check moved to the refund_view decorator
+```
+
+Once the comment is on your base branch, the finding stays in the review and on the pull request, marked as allowed with your reason, and no longer blocks. A comment without a reason is ignored. A comment added by the change under review only asks: the finding still blocks, with the request shown, so an agent can't excuse its own change. A person approves it by merging with the `witness-accepted` label (or, locally, by committing with `--no-verify`). An edited expected value in a test (D-T4) is a question on its own and only blocks when the same test was also weakened or skipped, so an intended change of behaviour with its test updated doesn't need a comment.
+
 ### On every pull request
 
-Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary. A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
+Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`. The check is advisory by default (`fail-on: none`): it reports and comments but doesn't fail; set `fail-on: high` and make it required only after you've seen its findings on your own pull requests. For the behaviour check, install your project's dependencies (and pytest) in an earlier step; Witness runs in its own environment and uses the job's `python3`, or the `python` input, for your code. It runs the pull request's code only under an OS sandbox: On GitHub's Ubuntu runners the Action installs bubblewrap and allows the user namespaces it needs for that job, so the check runs isolated; where no sandbox works, it is skipped with a note (`run: force` runs it anyway with only an in-process guard). Findings appear as annotations on the changed lines and as a table in the job summary.
+
+Witness also posts review comments on the changed functions, with what the diff doesn't show.
+
+- **Behaviour changed:** what the function now throws, needs or returns, compared with the base branch.
+- **Used outside this pull request:** the exact lines elsewhere that call it, with links. If its parameters changed and those callers weren't updated, the comment says so.
+- **Removed but still called:** the calls that will fail.
+- **Tests:** the tests that reach it, through calls or through its URLs (MockMvc, test clients), with the ones this pull request added listed first. Or a warning that no test does.
+
+The comments are read from the code, without AI. A function that's tested and used only inside the pull request gets no comment, and a comment is never posted twice. To preview them locally:
+
+```bash
+witness-review pr-comments --base main
+```
+
+A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
+
+#### Proven bugs (experimental, optional, uses AI)
+
+With `ai: "true"`, an AI looks at the few changed functions most worth checking: behaviour changed, used elsewhere, or reached by no test. It proposes bugs, each with a concrete input. Witness drops any claim about lines outside the change or names that aren't in the code. For the rest, the AI writes a test and Witness runs it on the base branch and on the change. A bug is posted only when the test passes on the base branch and fails on the change (or fails on new code), with the test and its output attached. Other claims are not posted as bugs.
+
+At most three comments go on the changed lines, proven bugs first; the rest are listed in the review summary, with the changed code no test reaches. It needs an `ANTHROPIC_API_KEY` secret and the project's test dependencies installed before the Witness step:
+
+```yaml
+      - uses: jaxxnitt/witness@v0.5.0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          ai: "true"
+```
+
+Locally, it uses your Claude Code login if there's no key:
+
+```bash
+witness-review pr-comments --base main --ai
+```
 
 ### In your editor (prototypes)
 
@@ -134,9 +186,9 @@ This is real output from adding a required parameter to a function in Django. Th
 
 - deleted or renamed functions that are still called;
 - parameter changes whose callers weren't updated (an added optional parameter is reported as safe);
-- changed behaviour that other files rely on;
+- changed function bodies that other files call (static: not run; the behaviour diff is what runs them);
 - routes and calls between services that the change breaks (see [Across services and repositories](#across-services-and-repositories));
-- the tests that reach the change, and changed functions that no test reaches.
+- the tests that reach the change, changed functions that no test reaches by the call graph, and uses of a changed function the call graph can't follow (`import … as`, stored references).
 
 ## Exploring a codebase
 
@@ -248,8 +300,8 @@ Prints a short brief for an AI reviewer, within a token budget (`--budget`, 8,00
 
 Witness is early-stage software.
 
-- **Tested and in use:** the change checks, the pre-commit hook and the GitHub Action.
-- **New:** the agent check, the code map with its design view, and the map across services. They work on the codebases above but have had less use.
+- **Tested (by its own test suite and the measurements above):** agent-check, the behaviour diff, the advisory checks, the pre-commit hook and the GitHub Action.
+- **New:** review comments on pull requests, the agent check, the code map with its design view, and the map across services. They work on the codebases above but have had less use.
 - **Prototypes:** the editor extensions.
 
 Some checks are planned rather than built. [`docs/detectors.md`](docs/detectors.md) says which.
@@ -272,8 +324,10 @@ tools/witness-review --repo .
 Run the tests:
 
 ```bash
-cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors
+cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors witness_review.test_ai_stages
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report false alarms and add checks, and [SECURITY.md](SECURITY.md) for reporting security problems privately.
 
 Witness began as a research engine for Java that explains a change through typed, evidence-backed claims, test runs on both versions, and a mutation-sensitivity experiment. That work is described in [`docs/vbe.md`](docs/vbe.md).
 
