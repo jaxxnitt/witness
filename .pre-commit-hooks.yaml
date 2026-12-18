@@ -1,7 +1,7 @@
 # For https://pre-commit.com users:
 #   repos:
 #     - repo: https://github.com/jaxxnitt/witness
-#       rev: v0.4.0
+#       rev: v0.5.0
 #       hooks:
 #         - id: witness
 # pre-commit installs Witness in its own environment, which lacks your project's packages: set WITNESS_PYTHON to
