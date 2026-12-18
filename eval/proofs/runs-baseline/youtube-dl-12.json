@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-12",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL._build_format_filter"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/YoutubeDL.py",
+    "line": 1083,
+    "issue": "The negation lambda returns `not str_op` (the function object, always truthy, so always False) instead of `not str_op(attr, value)`, so negated string filters like `ext!=mp4` never match any format.",
+    "function": "YoutubeDL._build_format_filter"
+   }
+  ],
+  "cost": 0.0089
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0078
+ }
+}

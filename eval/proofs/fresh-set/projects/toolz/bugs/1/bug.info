@@ -1,0 +1,4 @@
+buggy_commit_id="d2eba0374a452c2b18fe188b04527e22bda3548c^"
+fixed_commit_id="d2eba0374a452c2b18fe188b04527e22bda3548c"
+test_file="toolz/tests/test_itertoolz.py"
+subject="Fix interpose([]) raising StopIteration (#635)"

@@ -1,0 +1,33 @@
+{
+ "case": "thefuck-24",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/types.py::CorrectedCommand.__eq__",
+  "thefuck/types.py::CorrectedCommand.__hash__",
+  "thefuck/types.py::CorrectedCommand.__init__",
+  "thefuck/types.py::CorrectedCommand.__repr__",
+  "thefuck/types.py::SortedCorrectedCommandsSequence._get_first_two_unique",
+  "thefuck/types.py::SortedCorrectedCommandsSequence._remove_duplicates"
+ ],
+ "bug": {
+  "bugs": [],
+  "cost": 0.0335
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "thefuck/types.py",
+    "line": 85,
+    "issue": "The filter compares `command.script` (a string) with `self._cached[0]` (a CorrectedCommand), so it is always True and duplicates of the first command are no longer removed from the realised sequence.",
+    "function": "SortedCorrectedCommandsSequence._remove_duplicates"
+   },
+   {
+    "file": "thefuck/types.py",
+    "line": 82,
+    "issue": "A set keeps the first equal element it sees, and the input is sorted by descending priority value, so the worst-priority duplicate is kept instead of the best one (the old dict kept the last, best one).",
+    "function": "SortedCorrectedCommandsSequence._remove_duplicates"
+   }
+  ],
+  "cost": 0.0399
+ }
+}

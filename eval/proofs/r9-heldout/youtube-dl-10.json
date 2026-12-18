@@ -1,0 +1,163 @@
+{
+ "case": "youtube-dl-10",
+ "fixed": "d305dd73a3d6927f0a2c63d08662a183fa173833",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `js_to_json: newline_escape`, the old code returns `'{\"a\": \"line\\\\nbreak\"}'` and this change returns `'{\"a\": \"\"line\"\\\\\"nbreak\"\"}'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 16 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::f0b85f9e",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 7 functions. Do they still get what they expect?\n- `youtube_dl/extractor/krasview.py:35` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/patreon.py:86` in `PatreonIE._real_extract` \u00b7 `playlist_json = js_to_json(playlist_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/sbs.py:40` in `SBSIE._real_extract` \u00b7 `release_urls_json = js_to_json(self._search_regex(`\n- \u2026 and 3 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::2bc86ecc",
+    "risk": 57
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "js_to_json: newline_escape",
+    "before": [
+     "returns",
+     "'{\"a\": \"line\\\\nbreak\"}'"
+    ],
+    "after": [
+     "returns",
+     "'{\"a\": \"\"line\"\\\\\"nbreak\"\"}'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 16,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\ndef _r(code):\n    try:\n        return js_to_json(code)\n    except Exception as e:\n        return ('EXC', type(e).__name__, str(e))\n\n\nCASES = [\n    (\"empty\", lambda: _r('')),\n    (\"empty_dq\", lambda: _r('\"\"')),\n    (\"empty_sq\", lambda: _r(\"''\")),\n    (\"simple_sq\", lambda: _r(\"{'a': 'b'}\")),\n    (\"escaped_dq_in_dq\", lambda: _r('{\"a\": \"x\\\\\"y\"}')),\n    (\"escaped_sq_in_sq\", lambda: _r(\"{'a': 'it\\\\'s'}\")),\n    (\"double_backslash_end\", lambda: _r('{\"a\": \"x\\\\\\\\\"}')),\n    (\"sq_double_backslash_end\", lambda: _r(\"{'a': 'x\\\\\\\\'}\")),\n    (\"newline_escape\", lambda: _r('{\"a\": \"line\\\\nbreak\"}')),\n    (\"unicode_escape\", lambda: _r('{\"a\": \"\\\\u00e9\"}')),\n    (\"sq_with_dq_inside\", lambda: _r(\"{'a': 'say \\\"hi\\\"'}\")),\n    (\"bare_keys_and_literals\", lambda: _r(\"{a: true, b: false, c: null, d.e: x_1}\")),\n    (\"trailing_comma\", lambda: _r(\"[1, 2, 'a', ]\")),\n    (\"other_escape\", lambda: _r('{\"a\": \"tab\\\\tx\"}')),\n    (\"two_strings\", lambda: _r(\"\"\"{'a': 'b\\\\'', \"c\": \"d\\\\\\\\\"}\"\"\")),\n    (\"unterminated\", lambda: _r('{\"a\": \"abc')),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "js_to_json: newline_escape",
+      [
+       "returns",
+       "'{\"a\": \"line\\\\nbreak\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"\"line\"\\\\\"nbreak\"\"}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: unicode_escape",
+      [
+       "returns",
+       "'{\"a\": \"\\\\u00e9\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"\\\\\"u00e9\"\"}'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows that the old code turned '{\"a\": \"line\\nbreak\"}', '{\"a\": \"\\u00e9\"}' and \"{'a': 'x\\ny'}\" into valid JSON (json.loads gives 'line\\nbreak', '\u00e9', 'x\\ny'), while the new regex splits these strings at \\n/\\u, so json.loads rejects its output.",
+     "checked": true
+    },
+    "function": "js_to_json"
+   }
+  ],
+  "seconds": 176.9,
+  "log": "witness: replay: js_to_json: 5 recorded calls\nwitness: explore: js_to_json: 16 inputs, 2 differ\nwitness: judged js_to_json: bug (The probe shows that the old code turned '{\"a\": \"line\\nbreak\"}', '{\"a\": \"\\u00e9\"}' and \"{'a': 'x\\ny'}\" into valid JSON (json.loads gives 'line\\nbreak', '\u00e9', 'x\\ny'), while the new regex splits these strings at \\n/\\u, so json.loads rejects its output.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1563,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 7 functions. Do they still get what they expect?\n- `youtube_dl/extractor/krasview.py:35` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/patreon.py:86` in `PatreonIE._real_extract` \u00b7 `playlist_json = js_to_json(playlist_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/sbs.py:40` in `SBSIE._real_extract` \u00b7 `release_urls_json = js_to_json(self._search_regex(`\n- \u2026 and 3 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::2bc86ecc",
+    "risk": 57
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `js_to_json: newline_escape`: The new regex accepts escape sequences such as \\n, \\u, \\' and \\\" inside string literals, so the newline and unicode inputs now convert to valid JSON ({'a': 'lin",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "js_to_json: newline_escape",
+    "before": [
+     "returns",
+     "tuple['{\"a\": \"\"line\"\\\\\"nbreak\"\"}', 'ERR', 'JSONDecodeError']"
+    ],
+    "after": [
+     "returns",
+     "tuple['{\"a\": \"line\\\\nbreak\"}', {'a': 'line\\nbreak'}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\nimport json\n\n\ndef _safe(s):\n    out = js_to_json(s)\n    try:\n        return (out, json.loads(out))\n    except Exception as e:\n        return (out, 'ERR', type(e).__name__)\n\n\ndef c1():\n    return _safe('{\"a\": \"b\"}')\n\n\ndef c2():\n    return _safe(\"{'a': 'b'}\")\n\n\ndef c3():\n    return _safe(r'{\"a\": \"x\\\"y\"}')\n\n\ndef c4():\n    return _safe(r\"{'a': 'x\\'y'}\")\n\n\ndef c5():\n    return _safe(r'{\"a\": \"x\\\\\"}')\n\n\ndef c6():\n    return _safe(r'{\"a\": \"line\\nbreak\"}')\n\n\ndef c7():\n    return _safe(r'{\"a\": \"\\u00e9t\\u00e9\"}')\n\n\ndef c8():\n    return _safe('{\"a\": \"\"}')\n\n\ndef c9():\n    return _safe(\"{'a': ''}\")\n\n\ndef c10():\n    return _safe(r'{\"a\": \"p\\\\\\\"q\", b: true}')\n\n\ndef c11():\n    return _safe(r\"{'a': 'it\\'s \\\"q\\\"', c: null}\")\n\n\ndef c12():\n    return _safe('{\"a\": \"x\\\\\\\\\", \"b\": \"y\"}')\n\n\ndef c13():\n    return _safe(r'{\"a\": \"tab\\tx\"}')\n\n\ndef c14():\n    return _safe('[1, 2, \"a\",]')\n\n\ndef c15():\n    return _safe(r'{\"a\": \"\\\\\\\\\\\\n\", key: false}')\n\n\nCASES = [\n    ('plain_double', c1),\n    ('plain_single', c2),\n    ('escaped_dq', c3),\n    ('escaped_sq', c4),\n    ('escaped_backslash', c5),\n    ('newline_escape', c6),\n    ('unicode_escape', c7),\n    ('empty_double', c8),\n    ('empty_single', c9),\n    ('mixed_escapes', c10),\n    ('single_with_both_quotes', c11),\n    ('backslash_then_string', c12),\n    ('tab_escape', c13),\n    ('trailing_comma', c14),\n    ('many_backslashes', c15),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "js_to_json: newline_escape",
+      [
+       "returns",
+       "tuple['{\"a\": \"\"line\"\\\\\"nbreak\"\"}', 'ERR', 'JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": \"line\\\\nbreak\"}', {'a': 'line\\nbreak'}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: unicode_escape",
+      [
+       "returns",
+       "tuple['{\"a\": \"\\\\\"u00e9t\"\\\\\"u00e9\"\"}', 'ERR', 'JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": \"\\\\u00e9t\\\\u00e9\"}', {'a': '\u00e9t\u00e9'}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: single_with_both_quotes",
+      [
+       "returns",
+       "tuple['{\"a\": \\'\"it\"\\\\\\'\"s\" \\\\\"\"q\"\\\\\"\\', \"c\": null}', 'ERR', 'JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": \"it\\'s \\\\\\\\\"q\\\\\\\\\"\", \"c\": null}', 'ERR', 'JSONDecodeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new regex accepts escape sequences such as \\n, \\u, \\' and \\\" inside string literals, so the newline and unicode inputs now convert to valid JSON ({'a': 'line\\nbreak'}, {'a': '\u00e9t\u00e9'}) where the old code produced broken output that failed to parse; the single-quote case still raises JSONDecodeError"
+    },
+    "function": "js_to_json"
+   }
+  ],
+  "seconds": 182.8,
+  "log": "witness: replay: js_to_json: 5 recorded calls\nwitness: explore: js_to_json: 15 inputs, 3 differ\nwitness: judged js_to_json: intended (The new regex accepts escape sequences such as \\n, \\u, \\' and \\\" inside string literals, so the newline and unicode inputs now convert to valid JSON ({'a': 'line\\nbreak'}, {'a': '\u00e9t\u00e9'}) where the old code produced broken output that failed to parse; the single-quote case still raises JSONDecodeError)\n"
+ }
+}

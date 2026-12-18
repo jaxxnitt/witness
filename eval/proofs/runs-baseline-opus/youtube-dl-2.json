@@ -1,0 +1,28 @@
+{
+ "case": "youtube-dl-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/extractor/common.py::InfoExtractor._parse_mpd_formats"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/extractor/common.py",
+    "line": 2011,
+    "issue": "Merging into an existing format with the same format_id (instead of appending a new one) loses distinct representations that share a non-unique @id, overwriting the earlier format's url/fragments (regression of #15111/#13919).",
+    "function": "InfoExtractor._parse_mpd_formats"
+   },
+   {
+    "file": "youtube_dl/extractor/common.py",
+    "line": 2013,
+    "issue": "Accessing fo['format_id'] directly can raise KeyError when the representation has no id, since format_id may be absent or None.",
+    "function": "InfoExtractor._parse_mpd_formats"
+   }
+  ],
+  "cost": 0.0255
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0227
+ }
+}

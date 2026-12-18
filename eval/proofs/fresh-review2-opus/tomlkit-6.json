@@ -1,0 +1,92 @@
+{
+ "case": "tomlkit-6",
+ "fixed": "55d07680cabf023885d511d2bf2000963e4e3dc7",
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::b2690685",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1229,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `OutOfOrderTableProxy.__setitem__`: Every later part that contains the key is removed entirely. Other keys stored in those parts are silently deleted from the document. when doc = parse('[a]\nx=1\n[b]\n[a.c]\ny=2\nz=3\n'); doc['a']['c'] = {...}, or any out-of-order table where the same key appears in two parts, e.g. '[a.b]\nx=1\n[c]\n[a.b]\ny=2' then proxy['b']=... on a split part holding other keys. Witness couldn't prove this with a test (the test fails on the base branch too), so treat it as a question.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::q::5847bb78",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.08). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "tomlkit/container.py",
+     "line": 1229,
+     "trigger": "doc = parse('[a]\nx=1\n[b]\n[a.c]\ny=2\nz=3\n'); doc['a']['c'] = {...}, or any out-of-order table where the same key appears in two parts, e.g. '[a.b]\nx=1\n[c]\n[a.b]\ny=2' then proxy['b']=... on a split part holding other keys",
+     "consequence": "Every later part that contains the key is removed entirely. Other keys stored in those parts are silently deleted from the document.",
+     "expect": "Only delete `key` from the later parts. Remove a part only if it becomes empty.",
+     "symbols": [
+      "OutOfOrderTableProxy.__setitem__",
+      "_remove_table",
+      "_tables_map",
+      "_tables"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_out_of_order_table_setitem.py",
+       "content": "from tomlkit import parse\n\n\ndef test_out_of_order_setitem_keeps_other_keys_in_later_parts():\n    doc = parse('[a.b.c]\\nv=1\\n[d]\\n[a]\\nk=1\\n[a.b.e]\\nw=2\\n')\n    doc['a']['b'] = 5\n    assert 'k = 1' in doc.as_string()\n    assert doc['a']['k'] == 1\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n__________ test_out_of_order_setitem_keeps_other_keys_in_later_parts ___________\n\n    def test_out_of_order_setitem_keeps_other_keys_in_later_parts():\n        doc = parse('[a.b.c]\\nv=1\\n[d]\\n[a]\\nk=1\\n[a.b.e]\\nw=2\\n')\n        doc['a']['b'] = 5\n>       assert 'k = 1' in doc.as_string()\nE       AssertionError: assert 'k = 1' in '[a]\\nb = 5\\n[d]\\n'\nE        +  where '[a]\\nb = 5\\n[d]\\n' = as_string()\nE        +    where as_string = {'a': {'b': 5}, 'd': {}}.as_string\n\ntests/test_out_of_order_table_setitem.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_out_of_order_table_setitem.py::test_out_of_order_setitem_keeps_other_keys_in_later_parts\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0251,
+      "verdict": "not proven",
+      "why": "the test fails on the base branch too",
+      "baseOutput": "F\n=================================== FAILURES ===================================\n__________ test_out_of_order_setitem_keeps_other_keys_in_later_parts ___________\n\n    def test_out_of_order_setitem_keeps_other_keys_in_later_parts():\n        doc = parse('[a.b.c]\\nv=1\\n[d]\\n[a]\\nk=1\\n[a.b.e]\\nw=2\\n')\n        doc['a']['b'] = 5\n>       assert 'k = 1' in doc.as_string()\nE       AssertionError: assert 'k = 1' in '[d]\\n[a]\\nk=1\\nb = 5\\n'\nE        +  where '[d]\\n[a]\\nk=1\\nb = 5\\n' = as_string()\nE        +    where as_string = {'a': {'k': 1, 'b': 5}, 'd': {}}.as_string\n\ntests/test_out_of_order_table_setitem.py:7: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_out_of_order_table_setitem.py::test_out_of_order_setitem_keeps_other_keys_in_later_parts\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n"
+     },
+     "function": "OutOfOrderTableProxy.__setitem__"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0751
+  },
+  "diffs": [],
+  "seconds": 29.4,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: tomlkit/container.py:1229 not proven (the test fails on the base branch too)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::b2690685",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0532
+  },
+  "diffs": [],
+  "seconds": 13.2,
+  "log": "witness: __setitem__: no literal calls to start from\n"
+ }
+}

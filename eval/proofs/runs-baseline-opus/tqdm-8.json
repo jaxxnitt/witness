@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-8",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.format_meter"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_tqdm.py",
+    "line": 228,
+    "issue": "The left and right sides are now formatted from the default l_bar/r_bar strings, not from the user's bar_format pieces (l_bar_user/r_bar_user), so a custom bar_format that contains {bar} is ignored.",
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "cost": 0.0184
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0163
+ }
+}

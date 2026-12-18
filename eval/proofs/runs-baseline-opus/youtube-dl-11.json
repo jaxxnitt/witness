@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-11",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::str_to_int"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 3524,
+    "issue": "Non-string, non-None inputs (e.g. integers already parsed from JSON) previously returned unchanged but now are passed to re.sub, raising TypeError.",
+    "function": "str_to_int"
+   }
+  ],
+  "cost": 0.0162
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.017
+ }
+}

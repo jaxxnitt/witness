@@ -1,0 +1,22 @@
+{
+ "case": "httpie-3",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "httpie/sessions.py::Session.update_headers"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "httpie/sessions.py",
+    "line": 104,
+    "issue": "Removing the `value is None` check means explicitly unset headers (e.g. `Header:` passed with no value, stored as None) now reach `value.decode('utf8')` and crash with AttributeError; they would also no longer be skipped from the saved session.",
+    "function": "Session.update_headers"
+   }
+  ],
+  "cost": 0.0207
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0149
+ }
+}

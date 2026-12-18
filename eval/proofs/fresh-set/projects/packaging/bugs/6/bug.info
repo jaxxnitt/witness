@@ -1,0 +1,4 @@
+buggy_commit_id="8af75907bf1140071a6a706874fcf1d73cc39c71^"
+fixed_commit_id="8af75907bf1140071a6a706874fcf1d73cc39c71"
+test_file="tests/test_utils.py"
+subject="fix: wheel filename regex for \n at end of string (#1341)"

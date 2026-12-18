@@ -1,0 +1,58 @@
+{
+ "case": "packaging-2",
+ "fixed": "2d873eb6002021a8c007c933fbdab58b37a5079b",
+ "truth": [
+  "src/packaging/metadata.py::RFC822Policy.header_store_parse",
+  "src/packaging/metadata.py::_Validator._process_summary"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 644,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_process_summary(value)`: `if _LINE_BOUNDARY_RE.search(value) \u2192 throw an error`. Is it no longer needed, or handled elsewhere?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::d3a4fab4",
+    "risk": 120
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`RFC822Policy.header_store_parse`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::b0c19ae0",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 22.8,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: replay: RFC822Policy.header_store_parse: 40 recorded calls\nwitness: replay: _Validator._process_summary: 3 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 651,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_process_summary(value)`: `if \"\\n\" in value \u2192 throw an error`. Is it no longer needed, or handled elsewhere?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::f0b64c3c",
+    "risk": 120
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 330,
+    "side": "RIGHT",
+    "body": "**`RFC822Policy.header_store_parse`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::b0c19ae0",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 23.3,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: replay: RFC822Policy.header_store_parse: 40 recorded calls\nwitness: replay: _Validator._process_summary: 3 recorded calls\n"
+ }
+}

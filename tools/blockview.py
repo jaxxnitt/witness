@@ -743,7 +743,7 @@ def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
         sts = {mm.status for mm in mems}
         status = "new" if sts == {"new"} else ("same" if sts == {"same"} else "changed")
         g = card["group"]
-        first, mem0 = mems[0], mems[0]
+        mem0 = mems[0]
         meta = []
         if g == "consts":
             kind = "Constant" + ("s" if len(mems) > 1 else "")
@@ -877,7 +877,6 @@ def build_file(rel, base_src, head_src, vbe, agent_files, all_questions):
         text = AGENT_STATUS.get(af["status"], "Agent test status: " + af["status"].replace("_", " "))
         agent = '<span class="chip %s">%s</span>' % ("ok" if ok else "bad", text)
     rem = ('<div class="removed">Removed: %s</div>' % ", ".join(html.escape(k.split(":", 1)[1]) for k in removed)) if removed else ""
-    nchanged = sum(1 for c in out_cards if 's-same"' not in c[:40])
     return dict(rel=rel, cls=P["cls"], decl=" ".join(P["cls_decl"]), agent=agent, cards=out_cards,
                 outline=outline, removed=rem, new_file=B is None, blocks=jblocks,
                 agent_status=af["status"] if af else None, removed_members=[k.split(":", 1)[1] for k in removed])

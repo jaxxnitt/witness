@@ -1,0 +1,41 @@
+{
+ "case": "tomlkit-6",
+ "fixed": "55d07680cabf023885d511d2bf2000963e4e3dc7",
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__setitem__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::b2690685",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 31.4,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: OutOfOrderTableProxy.__setitem__: 12 inputs, 0 differ\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1226,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__setitem__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__setitem__::b2690685",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__setitem__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 31.0,
+  "log": "witness: __setitem__: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: OutOfOrderTableProxy.__setitem__: 12 inputs, 0 differ\n"
+ }
+}

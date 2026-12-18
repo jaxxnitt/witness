@@ -1,0 +1,186 @@
+{
+ "case": "thefuck-26",
+ "fixed": "feb3eee2a08f0cba4552373d728509bc90b561ab",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/rules/vagrant_up.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_new_command` (Witness ran both versions, no AI): for `get_new_command: ssh_no_machine`, the old code returns `\"'vagrant up && vagrant ssh'\"` and this change returns `\"'vagrant up  && vagrant ssh'\"`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/vagrant_up.py::get_new_command::diff::ab70afe1",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- No longer returns `[ shells.and_(\"vagrant up \" +  machine, command.script), startAllInstances]`\n- No longer returns `startAllInstances` when `machine is None`\n- Now returns `shells.and_(\"vagrant up \" +  machine, command.script)`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/vagrant_up.py::get_new_command::b86550ca",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2451,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "get_new_command: ssh_no_machine",
+    "before": [
+     "returns",
+     "\"'vagrant up && vagrant ssh'\""
+    ],
+    "after": [
+     "returns",
+     "\"'vagrant up  && vagrant ssh'\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os, sys\n\ndef _load():\n    if 'thefuck.rules.vagrant_up' in sys.modules:\n        return sys.modules['thefuck.rules.vagrant_up'].get_new_command\n    real_open = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real_open(f, *a, **k)\n    builtins.open = fake_open\n    try:\n        for m in ['thefuck.utils', 'thefuck.shells', 'thefuck.rules.vagrant_up']:\n            if m in sys.modules and getattr(sys.modules[m], '__file__', None) is None:\n                del sys.modules[m]\n        import thefuck.utils\n        import thefuck.shells\n        from thefuck.rules.vagrant_up import get_new_command\n    finally:\n        builtins.open = real_open\n    return get_new_command\n\ndef _run(script, stderr='VM must be running to open SSH connection. Run `vagrant up`\\nto start the virtual machine.'):\n    try:\n        from tests.utils import Command\n        g = _load()\n        return repr(g(Command(script=script, stderr=stderr), None))\n    except BaseException as e:\n        return 'EXC ' + repr(e)\n\nCASES = [\n    ('ssh_no_machine', lambda: _run('vagrant ssh')),\n    ('ssh_machine', lambda: _run('vagrant ssh devbox')),\n    ('rdp_no_machine', lambda: _run('vagrant rdp')),\n    ('rdp_machine', lambda: _run('vagrant rdp devbox')),\n    ('bare_vagrant', lambda: _run('vagrant')),\n    ('empty_script', lambda: _run('')),\n    ('double_space', lambda: _run('vagrant  ssh x')),\n    ('trailing_space', lambda: _run('vagrant ssh ')),\n    ('extra_args', lambda: _run('vagrant ssh devbox -c ls')),\n    ('unicode_machine', lambda: _run('vagrant ssh d\u00e9v-box_1')),\n    ('dup_machine', lambda: _run('vagrant ssh box box')),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "get_new_command: ssh_no_machine",
+      [
+       "returns",
+       "\"'vagrant up && vagrant ssh'\""
+      ],
+      [
+       "returns",
+       "\"'vagrant up  && vagrant ssh'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: ssh_machine",
+      [
+       "returns",
+       "\"['vagrant up devbox && vagrant ssh devbox', 'vagrant up && vagrant ssh devbox']\""
+      ],
+      [
+       "returns",
+       "\"'vagrant up devbox && vagrant ssh devbox'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: rdp_no_machine",
+      [
+       "returns",
+       "\"'vagrant up && vagrant rdp'\""
+      ],
+      [
+       "returns",
+       "\"'vagrant up  && vagrant rdp'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "For 'vagrant ssh devbox' the old code deliberately returned two suggestions ('vagrant up devbox && vagrant ssh devbox' and 'vagrant up && vagrant ssh devbox') and the new code returns only the first; without a machine it now emits 'vagrant up  && vagrant ssh' with a double space. The test file tests",
+     "checked": true
+    },
+    "function": "get_new_command",
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8
+   }
+  ],
+  "seconds": 32.9,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 8 passed, 1 warning in 1.21s)\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 11 differ\nwitness: lead on get_new_command: With no machine argument (e.g. `vagrant ssh`), the command becomes `vagrant up  && vagrant ssh` with a stray trailing space, where it used to be `vagrant up && vagrant ssh`.\nwitness: lead on get_new_command: When a machine is given, the rule now returns only the machine-specific command and drops the previously offered `vagrant up && <script>` alternative, which removes the option to start all instances.\nwitness: lead on get_new_command: When no machine name is given, `machine` is an empty string, so the generated command is `vagrant up  && ...` with a stray trailing space instead of `vagrant up && ...`, which changes the output and b\nwitness: lead on get_new_command: This is a regression: when a machine is specified, the rule used to also offer a `vagrant up && <cmd>` alternative that starts all instances, and that suggestion is no longer returned.\nwitness: judged get_new_command: bug (For 'vagrant ssh devbox' the old code deliberately returned two suggestions ('vagrant up devbox && vagrant ssh devbox' and 'vagrant up && vagrant ssh devbox') and the new code returns only the first; without a machine it now emits 'vagrant up  && vagrant ssh' with a double space. The test file tests)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- No longer returns `shells.and_(\"vagrant up \" +  machine, command.script)`\n- Now returns `[ shells.and_(\"vagrant up \" +  machine, command.script), startAllInstances]`\n- Now returns `startAllInstances` when `machine is None`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/vagrant_up.py::get_new_command::0d7fe314",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_new_command: ssh_no_machine`: The new code removes the stray double space in 'vagrant up  && ...' when no machine is given, and returns a list of alternatives (start only the named machine, \n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.2188,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "get_new_command: ssh_no_machine",
+    "before": [
+     "returns",
+     "\"'vagrant up  && vagrant ssh'\""
+    ],
+    "after": [
+     "returns",
+     "\"'vagrant up && vagrant ssh'\""
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os, sys\n\ndef _load():\n    if 'thefuck.rules.vagrant_up' in sys.modules:\n        return sys.modules['thefuck.rules.vagrant_up']\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.rules.vagrant_up as m\n    finally:\n        builtins.open = real_open\n    return m\n\ndef _run(script):\n    def f():\n        try:\n            m = _load()\n            from tests.utils import Command\n            return repr(m.get_new_command(Command(script=script, stderr=''), None))\n        except BaseException as e:\n            return 'ERR ' + repr(e)\n    return f\n\nCASES = [\n    ('ssh_no_machine', _run('vagrant ssh')),\n    ('ssh_machine', _run('vagrant ssh devbox')),\n    ('rdp_no_machine', _run('vagrant rdp')),\n    ('rdp_machine', _run('vagrant rdp devbox')),\n    ('only_vagrant', _run('vagrant')),\n    ('empty', _run('')),\n    ('extra_args', _run('vagrant ssh web -c ls')),\n    ('double_space', _run('vagrant  ssh')),\n    ('trailing_space', _run('vagrant ssh ')),\n    ('unicode_machine', _run('vagrant ssh m\\u00e4chine-1')),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "get_new_command: ssh_no_machine",
+      [
+       "returns",
+       "\"'vagrant up  && vagrant ssh'\""
+      ],
+      [
+       "returns",
+       "\"'vagrant up && vagrant ssh'\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: ssh_machine",
+      [
+       "returns",
+       "\"'vagrant up devbox && vagrant ssh devbox'\""
+      ],
+      [
+       "returns",
+       "\"['vagrant up devbox && vagrant ssh devbox', 'vagrant up && vagrant ssh devbox']\""
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: rdp_no_machine",
+      [
+       "returns",
+       "\"'vagrant up  && vagrant rdp'\""
+      ],
+      [
+       "returns",
+       "\"'vagrant up && vagrant rdp'\""
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code removes the stray double space in 'vagrant up  && ...' when no machine is given, and returns a list of alternatives (start only the named machine, or start all instances) when a machine is named; thefuck rules may return a list of candidate commands, so both differences are a deliberate"
+    },
+    "function": "get_new_command",
+    "path": "thefuck/rules/vagrant_up.py",
+    "line": 8
+   }
+  ],
+  "seconds": 18.9,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 8 passed, 1 warning in 1.16s)\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 10 inputs, 10 differ\nwitness: prosecuted get_new_command: intended, probe same or none (The only difference for 'vagrant ssh' is that the old version emitted a double space ('vagrant up  && vagrant ssh') and the new one emits a single space; a shell splits both into the same words and ru)\nwitness: judged get_new_command: intended (The new code removes the stray double space in 'vagrant up  && ...' when no machine is given, and returns a list of alternatives (start only the named machine, or start all instances) when a machine is named; thefuck rules may return a list of candidate commands, so both differences are a deliberate)\n"
+ }
+}

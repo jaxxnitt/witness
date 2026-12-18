@@ -1,0 +1,22 @@
+{
+ "case": "tomlkit-5",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tomlkit/container.py::Container._raw_append"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 546,
+    "issue": "`item.is_table()` only checks `isinstance(self, Table)`, so array-of-tables (AoT) keys are no longer added to `_table_keys`, unlike the previous `isinstance(item, (Table, AoT))` check; this can break ordering and insertion logic that depends on table keys.",
+    "function": "Container._raw_append"
+   }
+  ],
+  "cost": 0.0253
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0272
+ }
+}

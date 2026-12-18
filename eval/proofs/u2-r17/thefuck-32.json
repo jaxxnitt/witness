@@ -1,0 +1,186 @@
+{
+ "case": "thefuck-32",
+ "fixed": "25cc98a21a3450a046caf418f08713c82a290805",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/rules/ls_lah.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/ls_lah.py",
+    "line": 1,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `match` (Witness ran both versions, no AI): for `match: contains_ls_inside_word`, the old code returns `False` and this change returns `True`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/ls_lah.py::match::diff::a29f205e",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/ls_lah.py",
+    "line": 1,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/ls_lah.py::match::efd2c189",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `match`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0692,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "match: contains_ls_inside_word",
+    "before": [
+     "returns",
+     "False"
+    ],
+    "after": [
+     "returns",
+     "True"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from mock import Mock\nfrom thefuck.rules.ls_lah import match\n\n\ndef _m(script):\n    return match(Mock(script=script), None)\n\n\nCASES = [\n    (\"plain_ls\", lambda: _m('ls')),\n    (\"ls_with_file\", lambda: _m('ls file.py')),\n    (\"ls_with_flag\", lambda: _m('ls -l')),\n    (\"ls_with_lah\", lambda: _m('ls -lah /tmp')),\n    (\"empty\", lambda: _m('')),\n    (\"unrelated\", lambda: _m('cd /tmp')),\n    (\"contains_ls_inside_word\", lambda: _m('tools')),\n    (\"cat_file_ls\", lambda: _m('cat ls')),\n    (\"pipe_ls\", lambda: _m('echo hi | ls')),\n    (\"ls_trailing_space\", lambda: _m('ls ')),\n    (\"lsof\", lambda: _m('lsof -i')),\n    (\"flag_later\", lambda: _m('ls foo -l')),\n    (\"git_ls_files\", lambda: _m('git ls-files')),\n    (\"uppercase\", lambda: _m('LS')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "match: contains_ls_inside_word",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: cat_file_ls",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: pipe_ls",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new substring test `'ls' in command.script` makes match() return True for unrelated commands such as 'tools', 'cat ls' and 'echo hi | ls'. The old code returned False for these because it required the script to equal 'ls' or start with 'ls '. As a result, thefuck would now offer to rewrite these",
+     "checked": true
+    },
+    "function": "match",
+    "path": "thefuck/rules/ls_lah.py",
+    "line": 1
+   }
+  ],
+  "seconds": 6.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 1 passed in 1.26s)\nwitness: explore: match: 14 inputs, 5 differ\nwitness: lead on match: The match now uses a substring check, so any command containing 'ls' (e.g. 'false', 'cat notes.ls', 'echo tools') matches, and get_new_command then replaces its first word with 'ls -lah', producing wr\nwitness: lead on match: The substring check `'ls' in command.script` matches any command containing 'ls' anywhere (e.g. `cd tools`, `false`, `cat calls.txt`, `pulls`), and get_new_command then replaces the first word with `l\nwitness: judged match: bug (The new substring test `'ls' in command.script` makes match() return True for unrelated commands such as 'tools', 'cat ls' and 'echo hi | ls'. The old code returned False for these because it required the script to equal 'ls' or start with 'ls '. As a result, thefuck would now offer to rewrite these)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/ls_lah.py",
+    "line": 1,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/ls_lah.py::match::efd2c189",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: lsof_prefix`: The ls_lah rule rewrites an `ls` command to `ls -lah`, so firing on `lsof`, `lsblk` or `echo ls` (substring matches the old code accepted) would suggest nonsens\n\n**Not verified by any test:** `match`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0774,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "match: lsof_prefix",
+    "before": [
+     "returns",
+     "True"
+    ],
+    "after": [
+     "returns",
+     "False"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from mock import Mock\nfrom thefuck.rules.ls_lah import match\n\n\ndef _m(script):\n    return match(Mock(script=script), None)\n\n\nCASES = [\n    (\"bare_ls\", lambda: _m('ls')),\n    (\"ls_file\", lambda: _m('ls file.py')),\n    (\"ls_with_flag\", lambda: _m('ls -l')),\n    (\"ls_file_then_flag\", lambda: _m('ls foo -a')),\n    (\"empty\", lambda: _m('')),\n    (\"lsof_prefix\", lambda: _m('lsof')),\n    (\"lsblk_args\", lambda: _m('lsblk -f')),\n    (\"echo_ls_inside\", lambda: _m('echo ls')),\n    (\"cd_then_ls\", lambda: _m('cd x && ls')),\n    (\"ls_trailing_space\", lambda: _m('ls ')),\n    (\"ls_double_dash\", lambda: _m('ls --color')),\n    (\"sudo_ls\", lambda: _m('sudo ls')),\n    (\"ls_pipe_ls_flag\", lambda: _m('ls foo | ls -l')),\n    (\"uppercase_LS\", lambda: _m('LS')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "match: lsof_prefix",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: lsblk_args",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: echo_ls_inside",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The ls_lah rule rewrites an `ls` command to `ls -lah`, so firing on `lsof`, `lsblk` or `echo ls` (substring matches the old code accepted) would suggest nonsense; the new code only matches when the command is actually `ls`, which fixes those false positives."
+    },
+    "function": "match",
+    "path": "thefuck/rules/ls_lah.py",
+    "line": 1
+   }
+  ],
+  "seconds": 11.4,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 1 passed in 1.41s)\nwitness: explore: match: 14 inputs, 5 differ\nwitness: prosecuted match: intended, probe same or none (Witness showed `lsof` matched under the old code and not under the new; the rule rewrites the command to `ls -lah`, so suggesting that for `lsof` was a false positive the old substring check caused, w)\nwitness: judged match: intended (The ls_lah rule rewrites an `ls` command to `ls -lah`, so firing on `lsof`, `lsblk` or `echo ls` (substring matches the old code accepted) would suggest nonsense; the new code only matches when the command is actually `ls`, which fixes those false positives.)\n"
+ }
+}

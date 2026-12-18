@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-8",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "tqdm/_tqdm.py::tqdm.format_meter"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/_tqdm.py",
+    "line": 224,
+    "issue": "The user's bar_format is split into l_bar_user and r_bar_user, but the code then formats the default l_bar and r_bar instead, so the custom format is ignored and l_bar_user and r_bar_user go unused.",
+    "function": "tqdm.format_meter"
+   }
+  ],
+  "cost": 0.0092
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0096
+ }
+}

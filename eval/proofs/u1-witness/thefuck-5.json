@@ -1,0 +1,160 @@
+{
+ "case": "thefuck-5",
+ "fixed": "c205683a8df8a57e2db1e9816a5a7ce3255b08fc",
+ "truth": [
+  "thefuck/rules/git_push.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_push.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `match` (Witness ran both versions, no AI): for `get_new_command(Command('git push', 'If you wish to set tracking information...\\n    git branch --set-upstream-to=origin/<branch> master\\n'))`, the old code returns `['returns', \"{'match': False}\"]` and this change returns `['returns', \"{'match': True, 'new': 'EXC IndexError: list index out of range'}\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/git_push.py::match::diff::eb0c6c33",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_new_command(Command('git push', 'If you wish to set tracking information...\\n    git branch --set-upstream-to=origin/<branch> master\\n'))",
+    "before": [
+     "returns",
+     "['returns', \"{'match': False}\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"{'match': True, 'new': 'EXC IndexError: list index out of range'}\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    orig = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return orig(f, *a, **k)\n    builtins.open = fake_open\n    try:\n        from thefuck.types import Command\n        from thefuck.rules.git_push import match\n    finally:\n        builtins.open = orig\n    return Command, match\n\ndef _m(script, output):\n    Command, match = _load()\n    try:\n        return match(Command(script, output))\n    except Exception as e:\n        return 'EXC ' + type(e).__name__\n\nFULL = '''fatal: The current branch master has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin master\n\n'''\n\nCASES = [\n    ('full_output', lambda: _m('git push', FULL)),\n    ('full_origin', lambda: _m('git push origin', FULL)),\n    ('only_flag', lambda: _m('git push', 'use --set-upstream origin master')),\n    ('bare_word', lambda: _m('git push', 'set-upstream')),\n    ('empty_output', lambda: _m('git push', '')),\n    ('not_push', lambda: _m('ls', FULL)),\n    ('alias_style', lambda: _m('git push', 'hint: git push -u / git --set-upstream')),\n    ('uppercase', lambda: _m('git push', 'GIT PUSH --SET-UPSTREAM')),\n    ('with_c_option', lambda: _m('git -c a=b push', '    git -c a=b push --set-upstream origin x')),\n    ('set_upstream_to', lambda: _m('git push', 'git branch --set-upstream-to=origin/master')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "get_new_command(Command('git push', 'If you wish to set tracking information...\\n    git branch --set-upstream-to=origin/<branch> master\\n'))",
+      [
+       "returns",
+       "['returns', \"{'match': False}\"]"
+      ],
+      [
+       "returns",
+       "['returns', \"{'match': True, 'new': 'EXC IndexError: list index out of range'}\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: only_flag",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: bare_word",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On real git 'no tracking information' output that contains only the 'git branch --set-upstream-to=origin/<branch> master' hint, the probe showed old match returned False and new match returns True. get_new_command then raises IndexError on both versions, so the rule now fires and crashes. The repo's",
+     "prosecuted": "Broadening the match to any output containing 'set-upstream' (for example a 'git branch --set-upstream-to' hint) makes the rule fire on output that lacks the 'git push --set-upstream ...' suggestion line, so get_new_command's regex extraction of 'git push (.*)' from the output finds nothing and cras",
+     "checked": true
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 80.4,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 10 inputs, 5 differ\nwitness: judged match: bug (On real git 'no tracking information' output that contains only the 'git branch --set-upstream-to=origin/<branch> master' hint, the probe showed old match returned False and new match returns True. get_new_command then raises IndexError on both versions, so the rule now fires and crashes. The repo's)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: short_only`: The new check requires the literal 'git push --set-upstream' suggestion that the rule's fix depends on, so outputs that only mention 'set-upstream' in passing (",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: short_only",
+    "before": [
+     "returns",
+     "'True'"
+    ],
+    "after": [
+     "returns",
+     "'False'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, os, io\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real_open(f, *a, **k)\n    builtins.open = fake_open\n    try:\n        from thefuck.types import Command\n        from thefuck.rules.git_push import match\n    finally:\n        builtins.open = real_open\n    return Command, match\n\ndef _m(script, out):\n    def f():\n        Command, match = _load()\n        try:\n            return repr(match(Command(script, out)))\n        except BaseException as e:\n            return 'EXC ' + repr(e)\n    return f\n\nFULL = '''fatal: The current branch master has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin master\n\n'''\n\nCASES = [\n    ('full_output', _m('git push', FULL)),\n    ('short_only', _m('git push', 'set-upstream')),\n    ('dashdash_only', _m('git push', 'use --set-upstream')),\n    ('empty', _m('git push', '')),\n    ('not_push', _m('ls', FULL)),\n    ('push_origin_full', _m('git push origin', FULL)),\n    ('branch_set_upstream', _m('git push', 'error: try git branch --set-upstream-to=origin/x')),\n    ('uppercase', _m('git push', 'GIT PUSH --SET-UPSTREAM origin master')),\n    ('extra_space', _m('git push', 'git  push --set-upstream origin master')),\n    ('opts_push', _m('git -c a=b push', FULL)),\n    ('hyphen_set_upstream_word', _m('git push', 'no set-upstream configured')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "match: short_only",
+      [
+       "returns",
+       "'True'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: dashdash_only",
+      [
+       "returns",
+       "'True'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: branch_set_upstream",
+      [
+       "returns",
+       "'True'"
+      ],
+      [
+       "returns",
+       "'False'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new check requires the literal 'git push --set-upstream' suggestion that the rule's fix depends on, so outputs that only mention 'set-upstream' in passing (such as 'branch --set-upstream' hints) no longer match. However, if a git version suggests only 'git push -u', the 'short_only' case could b"
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 67.4,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 11 inputs, 5 differ\nwitness: judged match: intended (The new check requires the literal 'git push --set-upstream' suggestion that the rule's fix depends on, so outputs that only mention 'set-upstream' in passing (such as 'branch --set-upstream' hints) no longer match. However, if a git version suggests only 'git push -u', the 'short_only' case could b)\n"
+ }
+}

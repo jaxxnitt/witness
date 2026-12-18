@@ -1,0 +1,153 @@
+{
+ "case": "boltons-6",
+ "fixed": "eb659013fbe4f355561fbead2116868366ba6e26",
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/tableutils.py::Table._set_width::f2b33bb7",
+    "risk": 20
+   },
+   {
+    "path": "boltons/tableutils.py",
+    "line": 578,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Table.to_text`: headers is empty, so headers[idx] raises IndexError when Table([[1,2],[3,4]], headers=[]).to_text() (table with data but no headers, with_headers=True default). Witness couldn't prove this with a test (no test written), so treat it as a question.",
+    "key": "boltons/tableutils.py::Table.to_text::q::1d4c747c",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.08). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `boltons/tableutils.py:581` \u00b7 h.center is called on raw header values (no to_text conversion), so it raises AttributeError for ints/None; also ignores maxlen truncation\n- `boltons/tableutils.py:293` \u00b7 max() of an empty list raises ValueError\n- `boltons/tableutils.py:579` \u00b7 cur_widths is an empty list, so max(cur_widths) raises ValueError. The old code returned an empty string because it used max(..., default=0).\n\n**Not verified by any test:** `Table._set_width`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "boltons/tableutils.py",
+     "line": 578,
+     "trigger": "Table([[1,2],[3,4]], headers=[]).to_text() (table with data but no headers, with_headers=True default)",
+     "consequence": "headers is empty, so headers[idx] raises IndexError",
+     "expect": "Omit the header row and render the data rows",
+     "symbols": [
+      "Table.to_text",
+      "headers",
+      "with_headers"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.001
+     },
+     "function": "Table.to_text"
+    },
+    {
+     "file": "boltons/tableutils.py",
+     "line": 581,
+     "trigger": "Table.from_data with non-string headers, e.g. headers=[1,2], then to_text()",
+     "consequence": "h.center is called on raw header values (no to_text conversion), so it raises AttributeError for ints/None; also ignores maxlen truncation",
+     "expect": "Center the text-converted headers",
+     "symbols": [
+      "Table.to_text",
+      "to_text"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0008
+     },
+     "function": "Table.to_text"
+    },
+    {
+     "file": "boltons/tableutils.py",
+     "line": 293,
+     "trigger": "Table(data=iter([])) or extend() with an empty non-list iterable when there are no headers",
+     "consequence": "max() of an empty list raises ValueError",
+     "expect": "Width defaults to 0",
+     "symbols": [
+      "Table._set_width",
+      "Table.extend"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0006
+     },
+     "function": "Table._set_width"
+    },
+    {
+     "file": "boltons/tableutils.py",
+     "line": 579,
+     "trigger": "Table(headers=['a','b']).to_text(with_headers=False): the table has headers but no data rows, so _width is 2 and text_data is empty",
+     "consequence": "cur_widths is an empty list, so max(cur_widths) raises ValueError. The old code returned an empty string because it used max(..., default=0).",
+     "expect": "Use a width of 0 for each column and return '' (or the separator lines) without raising.",
+     "symbols": [
+      "Table.to_text",
+      "Table._set_width",
+      "Table._width",
+      "Table._data"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_tableutils_no_rows.py",
+       "content": "from boltons.tableutils import Table\n\n\ndef test_to_text_headers_without_rows():\n    t = Table(headers=['a', 'b'])\n    assert t.to_text(with_headers=False) == ''\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0009,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "Table.to_text"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0751
+  },
+  "diffs": [],
+  "seconds": 31.4,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: boltons/tableutils.py:578 not proven (no test written)\nwitness: boltons/tableutils.py:581 not proven (no test written)\nwitness: boltons/tableutils.py:293 not proven (no test written)\nwitness: boltons/tableutils.py:579 not proven (the test passes on this change)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/tableutils.py::Table._set_width::f2b33bb7",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.06). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Table._set_width`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0562
+  },
+  "diffs": [],
+  "seconds": 10.0,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\n"
+ }
+}

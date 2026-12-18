@@ -1,0 +1,165 @@
+{
+ "case": "tqdm-9",
+ "fixed": "d877c1dfb4739852105f7b967a8fceb869ac5042",
+ "truth": [
+  "tqdm/_tqdm.py::format_sizeof",
+  "tqdm/_tqdm.py::tqdm.__init__",
+  "tqdm/_tqdm.py::tqdm.__iter__",
+  "tqdm/_tqdm.py::tqdm.__len__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 363,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `tqdm.__len__`: self.iterable is None, so len(None) raises TypeError. The old code fell back to self.total and returned 100, so this is a regression for any caller that takes the length of a manually updated bar.\n\n**When:** len(tqdm(total=100)), a progress bar created with no iterable and a total, as in the manual-update pattern `with tqdm(total=100) as pbar:`\n**Expected:** len() returns self.total (100) when there is no iterable, as the old code did.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tqdm/tests/tests_tqdm.py</code></summary>\n\n```python\nfrom __future__ import unicode_literals\n\nimport csv\n\ntry:\n    from StringIO import StringIO\nexcept:\n    from io import StringIO\n\nfrom tqdm import format_interval\nfrom tqdm import format_meter\nfrom tqdm import tqdm\nfrom tqdm import trange\n\n\ndef test_format_interval():\n    assert format_interval(60) == '01:00'\n    assert format_interval(6160) == '1:42:40'\n    assert format_interval(238113) == '66:08:33'\n\n\ndef test_format_meter():\n    try:\n        unich = unichr\n    except NameError:\n        unich = chr\n\n    assert format_meter(0, 1000, 13) == \\\n        \"  0%|          | 0/1000 [00:13<?,  0.00it/s]\"\n    assert format_meter(0, 1000, 13, ncols=68, prefix='desc: ') == \\\n        \"desc:   0%|                            | 0/1000 [00:13<?,  0.00it/s]\"\n    assert format_meter(231, 1000, 392) == \\\n        \" 23%|\" + unich(0x2588)*2 + unich(0x258e) + \\\n        \"       | 231/1000 [06:32<21:44,  0.59it/s]\"\n    assert format_meter(10000, 1000, 13) == \\\n        \"10000it [00:13, 769.23it/s]\"\n    assert format_meter(231, 1000, 392, ncols=56, ascii=True) == \\\n        \" 23%|\" + '#'*3 + '6' + \\\n        \"            | 231/1000 [06:32<21:44,  0.59it/s]\"\n    assert format_meter(100000, 1000, 13, unit_scale=True, unit='iB') == \\\n        \"100KiB [00:13, 7.69KiB/s]\"\n    assert format_meter(100, 1000, 12, ncols=0) == \\\n        \" 10% 100/1000 [00:12<01:48,  8.33it/s]\"\n\n\ndef test_si_format():\n    \"\"\" Test SI unit prefixes \"\"\"\n    assert '9.00 ' in format_meter(1, 9, 1, unit_scale=True, unit='B')\n    assert '99.0 ' in format_meter(1, 99, 1, unit_scale=True)\n    assert '999 ' in format_meter(1, 999, 1, unit_scale=True)\n    assert '9.99K ' in format_meter(1, 9994, 1, unit_scale=True)\n    assert '10.0K ' in format_meter(1, 9999, 1, unit_scale=True)\n    assert '99.5K ' in format_meter(1, 99499, 1, unit_scale=True)\n    assert '100K ' in format_meter(1, 99999, 1, unit_scale=True)\n    assert '1.00M ' in format_meter(1, 999999, 1, unit_scale=True)\n    assert '1.00G ' in format_meter(1, 999999999, 1, unit_scale=True)\n    assert '1.00T ' in format_meter(1, 999999999999, 1, unit_scale=True)\n    assert '1.00P ' in format_meter(1, 999999999999999, 1, unit_scale=True)\n    assert '1.00E ' in format_meter(1, 999999999999999999, 1, unit_scale=True)\n    assert '1.00Z ' in format_meter(1, 999999999999999999999, 1,\n                                    unit_scale=True)\n    assert '1.0Y ' in format_meter(1, 999999999999999999999999, 1,\n                                   unit_scale=True)\n    assert '10.0Y ' in format_meter(1, 9999999999999999999999999, 1,\n                                    unit_scale=True)\n    assert '100.0Y ' in format_meter(1, 99999999999999999999999999, 1,\n                                     unit_scale=True)\n    assert '1000.0Y ' in format_meter(1, 999999999999999999999999999, 1,\n                                      unit_scale=True)\n\n\ndef test_all_defaults():\n    progressbar = tqdm(range(10))\n    assert len(progressbar) == 10\n    for i in progressbar:\n        pass\n    import sys\n    sys.stderr.write('tests_tqdm.test_all_defaults ... ')\n\n\ndef test_len_manual_update():\n    # Test that len() works on manually updated progress bars\n    # Regression test for issue where len(tqdm(total=100)) would raise TypeError\n    pbar = tqdm(total=100)\n    assert len(pbar) == 100\n    pbar.close()\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n..F\n=================================== FAILURES ===================================\n________________________________ test_si_format ________________________________\n\n    def test_si_format():\n        \"\"\" Test SI unit prefixes \"\"\"\n        assert '9.00 ' in format_meter(1, 9, 1, unit_scale=True, unit='B')\n        assert '99.0 ' in format_meter(1, 99, 1, unit_scale=True)\n        assert '999 ' in format_meter(1, 999, 1, unit_scale=True)\n        assert '9.99K ' in format_meter(1, 9994, 1, unit_scale=True)\n>       assert '10.0K ' in format_meter(1, 9999, 1, unit_scale=True)\nE       AssertionError: assert '10.0K ' in '  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'\nE        +  where '  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]' = format_meter(1, 9999, 1, unit_scale=True)\n\ntqdm/tests/tests_tqdm.py:52: AssertionError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_tqdm.py::test_si_format - AssertionError: assert '10....\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed in 0.02s\n```\n\n</details>",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::proof::66b6b2be",
+    "risk": 10000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `format_sizeof` (Witness ran both versions, no AI): for `format_meter(1, 9999, 1, unit_scale=True)`, the old code returns `'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'` and this change returns `'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:52. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs. `format_meter` calls `format_sizeof`, which is what this change touched.",
+    "key": "tqdm/_tqdm.py::format_sizeof::diff::9314ae40",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 9.995 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "tqdm/_tqdm.py::format_sizeof::4fd43ae1",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `tqdm/_tqdm.py:362` **`tqdm.__len__`**\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "function": "tqdm.__len__",
+     "line": 363,
+     "trigger": "len(tqdm(total=100)), a progress bar created with no iterable and a total, as in the manual-update pattern `with tqdm(total=100) as pbar:`",
+     "consequence": "self.iterable is None, so len(None) raises TypeError. The old code fell back to self.total and returned 100, so this is a regression for any caller that takes the length of a manually updated bar.",
+     "expect": "len() returns self.total (100) when there is no iterable, as the old code did.",
+     "symbols": [
+      "tqdm.__len__",
+      "iterable",
+      "total"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_tqdm.py",
+       "content": "from __future__ import unicode_literals\n\nimport csv\n\ntry:\n    from StringIO import StringIO\nexcept:\n    from io import StringIO\n\nfrom tqdm import format_interval\nfrom tqdm import format_meter\nfrom tqdm import tqdm\nfrom tqdm import trange\n\n\ndef test_format_interval():\n    assert format_interval(60) == '01:00'\n    assert format_interval(6160) == '1:42:40'\n    assert format_interval(238113) == '66:08:33'\n\n\ndef test_format_meter():\n    try:\n        unich = unichr\n    except NameError:\n        unich = chr\n\n    assert format_meter(0, 1000, 13) == \\\n        \"  0%|          | 0/1000 [00:13<?,  0.00it/s]\"\n    assert format_meter(0, 1000, 13, ncols=68, prefix='desc: ') == \\\n        \"desc:   0%|                            | 0/1000 [00:13<?,  0.00it/s]\"\n    assert format_meter(231, 1000, 392) == \\\n        \" 23%|\" + unich(0x2588)*2 + unich(0x258e) + \\\n        \"       | 231/1000 [06:32<21:44,  0.59it/s]\"\n    assert format_meter(10000, 1000, 13) == \\\n        \"10000it [00:13, 769.23it/s]\"\n    assert format_meter(231, 1000, 392, ncols=56, ascii=True) == \\\n        \" 23%|\" + '#'*3 + '6' + \\\n        \"            | 231/1000 [06:32<21:44,  0.59it/s]\"\n    assert format_meter(100000, 1000, 13, unit_scale=True, unit='iB') == \\\n        \"100KiB [00:13, 7.69KiB/s]\"\n    assert format_meter(100, 1000, 12, ncols=0) == \\\n        \" 10% 100/1000 [00:12<01:48,  8.33it/s]\"\n\n\ndef test_si_format():\n    \"\"\" Test SI unit prefixes \"\"\"\n    assert '9.00 ' in format_meter(1, 9, 1, unit_scale=True, unit='B')\n    assert '99.0 ' in format_meter(1, 99, 1, unit_scale=True)\n    assert '999 ' in format_meter(1, 999, 1, unit_scale=True)\n    assert '9.99K ' in format_meter(1, 9994, 1, unit_scale=True)\n    assert '10.0K ' in format_meter(1, 9999, 1, unit_scale=True)\n    assert '99.5K ' in format_meter(1, 99499, 1, unit_scale=True)\n    assert '100K ' in format_meter(1, 99999, 1, unit_scale=True)\n    assert '1.00M ' in format_meter(1, 999999, 1, unit_scale=True)\n    assert '1.00G ' in format_meter(1, 999999999, 1, unit_scale=True)\n    assert '1.00T ' in format_meter(1, 999999999999, 1, unit_scale=True)\n    assert '1.00P ' in format_meter(1, 999999999999999, 1, unit_scale=True)\n    assert '1.00E ' in format_meter(1, 999999999999999999, 1, unit_scale=True)\n    assert '1.00Z ' in format_meter(1, 999999999999999999999, 1,\n                                    unit_scale=True)\n    assert '1.0Y ' in format_meter(1, 999999999999999999999999, 1,\n                                   unit_scale=True)\n    assert '10.0Y ' in format_meter(1, 9999999999999999999999999, 1,\n                                    unit_scale=True)\n    assert '100.0Y ' in format_meter(1, 99999999999999999999999999, 1,\n                                     unit_scale=True)\n    assert '1000.0Y ' in format_meter(1, 999999999999999999999999999, 1,\n                                      unit_scale=True)\n\n\ndef test_all_defaults():\n    progressbar = tqdm(range(10))\n    assert len(progressbar) == 10\n    for i in progressbar:\n        pass\n    import sys\n    sys.stderr.write('tests_tqdm.test_all_defaults ... ')\n\n\ndef test_len_manual_update():\n    # Test that len() works on manually updated progress bars\n    # Regression test for issue where len(tqdm(total=100)) would raise TypeError\n    pbar = tqdm(total=100)\n    assert len(pbar) == 100\n    pbar.close()\n"
+      },
+      "output": "..F\n=================================== FAILURES ===================================\n________________________________ test_si_format ________________________________\n\n    def test_si_format():\n        \"\"\" Test SI unit prefixes \"\"\"\n        assert '9.00 ' in format_meter(1, 9, 1, unit_scale=True, unit='B')\n        assert '99.0 ' in format_meter(1, 99, 1, unit_scale=True)\n        assert '999 ' in format_meter(1, 999, 1, unit_scale=True)\n        assert '9.99K ' in format_meter(1, 9994, 1, unit_scale=True)\n>       assert '10.0K ' in format_meter(1, 9999, 1, unit_scale=True)\nE       AssertionError: assert '10.0K ' in '  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'\nE        +  where '  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]' = format_meter(1, 9999, 1, unit_scale=True)\n\ntqdm/tests/tests_tqdm.py:52: AssertionError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_tqdm.py::test_si_format - AssertionError: assert '10....\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed in 0.02s\n",
+      "cost": 0,
+      "verdict": "regression",
+      "baseOutput": ".....                                                                    [100%]\n5 passed in 0.02s\n"
+     }
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0005
+  },
+  "diffs": [
+   {
+    "call": "format_meter(1, 9999, 1, unit_scale=True)",
+    "before": [
+     "ok",
+     "'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "after": [
+     "ok",
+     "'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "how": "called like this at tqdm/tests/tests_tqdm.py:52",
+    "tried": 60,
+    "via": "format_meter",
+    "function": "format_sizeof"
+   }
+  ],
+  "seconds": 25.5,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:363 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `format_sizeof` (Witness ran both versions, no AI): for `format_meter(1, 9999, 1, unit_scale=True)`, the old code returns `'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'` and this change returns `'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'`.\n\nThe input is called like this at tqdm/tests/tests_tqdm.py:52. If this change isn't intended, it's a bug. Witness tried 60 inputs taken from the code; this is the first that differs. `format_meter` calls `format_sizeof`, which is what this change touched.",
+    "key": "tqdm/_tqdm.py::format_sizeof::diff::ff8838b4",
+    "risk": 8000
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "**`format_sizeof`**\n\n**Behaviour changed:**\n- No longer returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 10.0`\n- No longer returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 100.0`\n- No longer returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 1000.0`\n- Now returns `'{0:1.2f}'.format(num) + unit + suffix` when `abs(num) < 9.995`\n- Now returns `'{0:2.1f}'.format(num) + unit + suffix` when `abs(num) < 99.95`\n- Now returns `'{0:3.0f}'.format(num) + unit + suffix` when `abs(num) < 999.95`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `format_sizeof(num, suffix)`: `if abs(num) < 10.0 \u2192 return '{0:1.2f}'.format(num) + unit\u2026`. Is it no longer needed, or handled elsewhere?",
+    "key": "tqdm/_tqdm.py::format_sizeof::349c5a61",
+    "risk": 150
+   },
+   {
+    "path": "tqdm/_tqdm.py",
+    "line": 362,
+    "side": "RIGHT",
+    "body": "**`tqdm.__len__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tqdm/_tqdm.py::tqdm.__len__::5b582d03",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `tqdm/_tqdm.py:363` \u2753 **Possible bug, not proven** in `tqdm.__len__`: The truthiness check treats the empty iterable as absent, so __len__ returns self.total, which is None. Python\n\n**Not verified by any test:** `format_sizeof`, `tqdm.__len__`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "tqdm.__len__",
+     "line": 363,
+     "trigger": "tqdm([]) (an empty list passed as the iterable, with no total)",
+     "consequence": "The truthiness check treats the empty iterable as absent, so __len__ returns self.total, which is None. Python's len() then raises TypeError: 'NoneType' object cannot be interpreted as an integer. The old code returned 0.",
+     "expect": "len(tqdm([])) returns 0, as the old code did. The length should come from the iterable whenever it has one, including when it is empty.",
+     "symbols": [
+      "tqdm.__len__",
+      "self.iterable",
+      "self.total"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0006
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0011
+  },
+  "diffs": [
+   {
+    "call": "format_meter(1, 9999, 1, unit_scale=True)",
+    "before": [
+     "ok",
+     "'  0%|          | 1.00/10.00K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "after": [
+     "ok",
+     "'  0%|          | 1.00/10.0K [00:01<2:46:38, 1.00it/s]'"
+    ],
+    "how": "called like this at tqdm/tests/tests_tqdm.py:52",
+    "tried": 60,
+    "via": "format_meter",
+    "function": "format_sizeof"
+   }
+  ],
+  "seconds": 24.9,
+  "log": "witness: __len__: no literal calls to start from\nwitness: tqdm/_tqdm.py:363 not proven (no test written)\n"
+ }
+}

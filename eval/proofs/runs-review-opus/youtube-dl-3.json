@@ -1,0 +1,103 @@
+{
+ "case": "youtube-dl-3",
+ "fixed": "95f3f7c20a05e7ac490e768b8470b20538ef8581",
+ "truth": [
+  "youtube_dl/utils.py::unescapeHTML"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unescapeHTML` (Witness ran both versions, no AI): for `unescapeHTML('&a&quot;')`, the old code returns `'&a\"'` and this change returns `'&a&quot;'`.\n\nThe input is called like this at test/test_utils.py:282. If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unescapeHTML::diff::0dc7c775",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "**`unescapeHTML`**\n\n**Used outside this pull request** by 62 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobepass.py:1523` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authn_token = unescapeHTML(xml_text(session, 'authnToken'))`\n- `youtube_dl/extractor/adobepass.py:1546` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authz_token = unescapeHTML(xml_text(authorize, 'authzToken'))`\n- `youtube_dl/extractor/adobepass.py:1388` in `AdobePassIE._extract_mvpd_auth.extract_redirect_url` \u00b7 `redirect_url = compat_urlparse.urljoin(url, unescapeHTML(redirect_url))`\n- `youtube_dl/extractor/aenetworks.py:217` in `HistoryTopicIE._real_extract` \u00b7 `release_url = unescapeHTML(release_url)`\n- `youtube_dl/extractor/atvat.py:30` in `ATVAtIE._real_extract` \u00b7 `video_data = self._parse_json(unescapeHTML(self._search_regex(`\n- \u2026 and 73 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unescapeHTML::5f44fe16",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0278
+  },
+  "diffs": [
+   {
+    "call": "unescapeHTML('&a&quot;')",
+    "before": [
+     "ok",
+     "'&a\"'"
+    ],
+    "after": [
+     "ok",
+     "'&a&quot;'"
+    ],
+    "how": "called like this at test/test_utils.py:282",
+    "tried": 10,
+    "via": null,
+    "function": "unescapeHTML"
+   }
+  ],
+  "seconds": 10.2,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unescapeHTML` (Witness ran both versions, no AI): for `unescapeHTML('&a&quot;')`, the old code returns `'&a&quot;'` and this change returns `'&a\"'`.\n\nThe input is called like this at test/test_utils.py:282. If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unescapeHTML::diff::e7ea4f73",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "**`unescapeHTML`**\n\n**Used outside this pull request** by 62 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobepass.py:1523` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authn_token = unescapeHTML(xml_text(session, 'authnToken'))`\n- `youtube_dl/extractor/adobepass.py:1546` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authz_token = unescapeHTML(xml_text(authorize, 'authzToken'))`\n- `youtube_dl/extractor/adobepass.py:1388` in `AdobePassIE._extract_mvpd_auth.extract_redirect_url` \u00b7 `redirect_url = compat_urlparse.urljoin(url, unescapeHTML(redirect_url))`\n- `youtube_dl/extractor/aenetworks.py:217` in `HistoryTopicIE._real_extract` \u00b7 `release_url = unescapeHTML(release_url)`\n- `youtube_dl/extractor/atvat.py:30` in `ATVAtIE._real_extract` \u00b7 `video_data = self._parse_json(unescapeHTML(self._search_regex(`\n- \u2026 and 73 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unescapeHTML::5f44fe16",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.018
+  },
+  "diffs": [
+   {
+    "call": "unescapeHTML('&a&quot;')",
+    "before": [
+     "ok",
+     "'&a&quot;'"
+    ],
+    "after": [
+     "ok",
+     "'&a\"'"
+    ],
+    "how": "called like this at test/test_utils.py:282",
+    "tried": 10,
+    "via": null,
+    "function": "unescapeHTML"
+   }
+  ],
+  "seconds": 10.1,
+  "log": ""
+ }
+}

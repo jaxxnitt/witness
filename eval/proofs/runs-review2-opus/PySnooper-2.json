@@ -1,0 +1,338 @@
+{
+ "case": "PySnooper-2",
+ "fixed": "814abc34a098c1b98cb327105ac396f985d2413e",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::Tracer.__call__",
+  "pysnooper/tracer.py::Tracer.__enter__",
+  "pysnooper/tracer.py::Tracer.__exit__",
+  "pysnooper/tracer.py::Tracer.__init__",
+  "pysnooper/tracer.py::Tracer.trace",
+  "pysnooper/tracer.py::get_local_reprs",
+  "pysnooper/tracer.py::get_source_from_frame"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 209,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `Tracer.__call__`: Tracing still happens because the DISABLED check was removed.\n\n**When:** PYSNOOPER_DISABLED=1 environment variable set\n**Expected:** Return the function unchanged and make __enter__/__exit__ no-ops.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_pysnooper_disabled.py</code></summary>\n\n```python\nimport pysnooper.tracer as tracer_module\nfrom pysnooper.tracer import Tracer\n\n\ndef test_disabled_returns_function_unchanged(monkeypatch):\n    monkeypatch.setattr(tracer_module, 'DISABLED', True)\n\n    def f(x):\n        return x + 1\n\n    assert Tracer()(f) is f\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n___________________ test_disabled_returns_function_unchanged ___________________\n\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a14ab50>\n\n    def test_disabled_returns_function_unchanged(monkeypatch):\n>       monkeypatch.setattr(tracer_module, 'DISABLED', True)\nE       AttributeError: <module 'pysnooper.tracer' from '<work>/PySnooper/pysnooper/tracer.py'> has no attribute 'DISABLED'\n\ntests/test_pysnooper_disabled.py:6: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_pysnooper_disabled.py::test_disabled_returns_function_unchanged\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n```\n\n</details>",
+    "key": "pysnooper/tracer.py::Tracer.__call__::proof::f1c1ff8e",
+    "risk": 10000
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 244,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `Tracer.__enter__`: The DISABLED early return was removed from __enter__. sys.settrace is installed and the calling frame is traced, so the block is snooped even though snooping should be disabled.\n\n**When:** PYSNOOPER_DISABLED=1 is set and the code uses `with pysnooper.snoop():` as a context manager\n**Expected:** When PYSNOOPER_DISABLED is set, __enter__ should return immediately without installing a trace function.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_disabled_tracer.py</code></summary>\n\n```python\nimport sys\n\nimport pysnooper\nimport pysnooper.tracer\n\n\ndef test_disabled_context_manager_does_not_install_trace(monkeypatch):\n    monkeypatch.setattr(pysnooper.tracer, 'DISABLED', True)\n    original = sys.gettrace()\n    try:\n        with pysnooper.snoop():\n            assert sys.gettrace() is original\n    finally:\n        sys.settrace(original)\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\nF\n=================================== FAILURES ===================================\n_____________ test_disabled_context_manager_does_not_install_trace _____________\n\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a78f670>\n\n    def test_disabled_context_manager_does_not_install_trace(monkeypatch):\n>       monkeypatch.setattr(pysnooper.tracer, 'DISABLED', True)\nE       AttributeError: <module 'pysnooper.tracer' from '<work>/PySnooper/pysnooper/tracer.py'> has no attribute 'DISABLED'\n\ntests/test_disabled_tracer.py:8: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_disabled_tracer.py::test_disabled_context_manager_does_not_install_trace\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n```\n\n</details>",
+    "key": "pysnooper/tracer.py::Tracer.__enter__::proof::54206773",
+    "risk": 10000
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 209,
+    "side": "RIGHT",
+    "body": "**`Tracer.__call__`**\n\n**Behaviour changed:**\n- No longer returns `function` when `DISABLED`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__call__(function)`: `if DISABLED \u2192 return function`. Is it no longer needed, or handled elsewhere?",
+    "key": "pysnooper/tracer.py::Tracer.__call__::145c638d",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** proved 2 bugs with a test (AI cost $0.15). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `pysnooper/tracer.py:254` \u00b7 The DISABLED early return was removed from __exit__. It pops the original trace stack and restores tracing, so the disable switch no longer has any effect on co\n- `pysnooper/tracer.py:99` \u00b7 The source is decoded as ascii with 'replace', so non-ASCII characters are printed as replacement characters. PEP 3120 makes UTF-8 the default source encoding.\n- `pysnooper/tracer.py:132` \u00b7 The file is opened without encoding='utf-8' (and io.open is no longer imported on PY2), so the write raises UnicodeEncodeError or TypeError.\n- `pysnooper/tracer.py:22` \u00b7 The custom_repr keyword was removed from get_local_reprs, so such a call raises TypeError. Custom value representations are also silently dropped for local vari\n\n**Also worth a look:**\n- `pysnooper/tracer.py:244` **`Tracer.__enter__`**\n- `pysnooper/tracer.py:254` **`Tracer.__exit__`**\n- `pysnooper/tracer.py:22` **`get_local_reprs`**\n- `pysnooper/tracer.py:180` **`Tracer.__init__`**\n- `pysnooper/tracer.py:87` **`get_source_from_frame`**\n- `pysnooper/tracer.py:132` **`FileWriter.write`**\n- `pysnooper/tracer.py:271` **`Tracer.trace`**\n- `pysnooper/tracer.py:180` \u2753 **Possible bug, not proven** in `Tracer.__init__`: Raises TypeError because the custom_repr parameter was removed, breaking existing callers. when pysnooper.s\n\n**Not verified by any test:** `get_local_reprs`, `get_source_from_frame`, `FileWriter.write`, `Tracer.__init__`, `Tracer.__call__`, `Tracer.__enter__`, `Tracer.__exit__`, `Tracer.trace`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 209,
+     "trigger": "PYSNOOPER_DISABLED=1 environment variable set",
+     "consequence": "Tracing still happens because the DISABLED check was removed.",
+     "expect": "Return the function unchanged and make __enter__/__exit__ no-ops.",
+     "symbols": [
+      "Tracer.__call__",
+      "Tracer.__enter__",
+      "DISABLED"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_pysnooper_disabled.py",
+       "content": "import pysnooper.tracer as tracer_module\nfrom pysnooper.tracer import Tracer\n\n\ndef test_disabled_returns_function_unchanged(monkeypatch):\n    monkeypatch.setattr(tracer_module, 'DISABLED', True)\n\n    def f(x):\n        return x + 1\n\n    assert Tracer()(f) is f\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n___________________ test_disabled_returns_function_unchanged ___________________\n\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a14ab50>\n\n    def test_disabled_returns_function_unchanged(monkeypatch):\n>       monkeypatch.setattr(tracer_module, 'DISABLED', True)\nE       AttributeError: <module 'pysnooper.tracer' from '<work>/PySnooper/pysnooper/tracer.py'> has no attribute 'DISABLED'\n\ntests/test_pysnooper_disabled.py:6: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_pysnooper_disabled.py::test_disabled_returns_function_unchanged\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n",
+      "cost": 0.0008,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "Tracer.__call__"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 244,
+     "trigger": "PYSNOOPER_DISABLED=1 is set and the code uses `with pysnooper.snoop():` as a context manager",
+     "consequence": "The DISABLED early return was removed from __enter__. sys.settrace is installed and the calling frame is traced, so the block is snooped even though snooping should be disabled.",
+     "expect": "When PYSNOOPER_DISABLED is set, __enter__ should return immediately without installing a trace function.",
+     "symbols": [
+      "Tracer.__enter__",
+      "DISABLED",
+      "sys.settrace"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_disabled_tracer.py",
+       "content": "import sys\n\nimport pysnooper\nimport pysnooper.tracer\n\n\ndef test_disabled_context_manager_does_not_install_trace(monkeypatch):\n    monkeypatch.setattr(pysnooper.tracer, 'DISABLED', True)\n    original = sys.gettrace()\n    try:\n        with pysnooper.snoop():\n            assert sys.gettrace() is original\n    finally:\n        sys.settrace(original)\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n_____________ test_disabled_context_manager_does_not_install_trace _____________\n\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a78f670>\n\n    def test_disabled_context_manager_does_not_install_trace(monkeypatch):\n>       monkeypatch.setattr(pysnooper.tracer, 'DISABLED', True)\nE       AttributeError: <module 'pysnooper.tracer' from '<work>/PySnooper/pysnooper/tracer.py'> has no attribute 'DISABLED'\n\ntests/test_disabled_tracer.py:8: AttributeError\n=========================== short test summary info ============================\nFAILED tests/test_disabled_tracer.py::test_disabled_context_manager_does_not_install_trace\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.01s\n",
+      "cost": 0.0007,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "Tracer.__enter__"
+    }
+   ],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 180,
+     "trigger": "pysnooper.snoop(custom_repr=(list, f))",
+     "consequence": "Raises TypeError because the custom_repr parameter was removed, breaking existing callers.",
+     "expect": "Accept custom_repr and apply it when representing values.",
+     "symbols": [
+      "Tracer.__init__",
+      "get_local_reprs"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0009
+     },
+     "function": "Tracer.__init__"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 254,
+     "trigger": "PYSNOOPER_DISABLED=1 is set and a `with pysnooper.snoop():` block exits",
+     "consequence": "The DISABLED early return was removed from __exit__. It pops the original trace stack and restores tracing, so the disable switch no longer has any effect on context-manager usage.",
+     "expect": "When PYSNOOPER_DISABLED is set, __exit__ should be a no-op.",
+     "symbols": [
+      "Tracer.__exit__",
+      "DISABLED"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_disabled_exit.py",
+       "content": "import importlib\nimport sys\n\nimport pysnooper.tracer as tracer\n\n\ndef test_context_manager_exit_is_noop_when_disabled(monkeypatch):\n    monkeypatch.setenv(\"PYSNOOPER_DISABLED\", \"1\")\n    importlib.reload(tracer)\n    try:\n        before = sys.gettrace()\n        with tracer.Tracer():\n            pass\n        assert sys.gettrace() is before\n    finally:\n        monkeypatch.undo()\n        importlib.reload(tracer)\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0011,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "Tracer.__exit__"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 99,
+     "trigger": "Tracing a function in a source file with non-ASCII UTF-8 characters and no coding declaration",
+     "consequence": "The source is decoded as ascii with 'replace', so non-ASCII characters are printed as replacement characters. PEP 3120 makes UTF-8 the default source encoding.",
+     "expect": "Decode as utf-8 by default.",
+     "symbols": [
+      "get_source_from_frame"
+     ],
+     "reached_from": "pysnooper/tracer.py:330",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.001
+     },
+     "function": "get_source_from_frame"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 132,
+     "trigger": "snoop('/log.txt') on Python 2 or with a non-UTF-8 locale, logging unicode non-ASCII values",
+     "consequence": "The file is opened without encoding='utf-8' (and io.open is no longer imported on PY2), so the write raises UnicodeEncodeError or TypeError.",
+     "expect": "Write the file as utf-8.",
+     "symbols": [
+      "FileWriter.write"
+     ],
+     "reached_from": "pysnooper/tracer.py:153",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not tried"
+     },
+     "function": "FileWriter.write"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 22,
+     "trigger": "An external caller calls get_local_reprs(frame, watch, custom_repr=...)",
+     "consequence": "The custom_repr keyword was removed from get_local_reprs, so such a call raises TypeError. Custom value representations are also silently dropped for local variables and return values.",
+     "expect": "get_local_reprs should accept custom_repr and pass it through to utils.get_shortish_repr.",
+     "symbols": [
+      "get_local_reprs",
+      "utils.get_shortish_repr",
+      "custom_repr"
+     ],
+     "reached_from": "none",
+     "pass": 2,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not tried"
+     },
+     "function": "get_local_reprs"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.1476
+  },
+  "diffs": [],
+  "seconds": 21.6,
+  "log": "witness: get_local_reprs: no literal calls to start from\nwitness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: __init__: no literal calls to start from\nwitness: __call__: no literal calls to start from\nwitness: __enter__: no literal calls to start from\nwitness: __exit__: no literal calls to start from\nwitness: trace: does I/O, not run\nwitness: pysnooper/tracer.py:180 not proven (no test written)\nwitness: pysnooper/tracer.py:209 regression ()\nwitness: pysnooper/tracer.py:244 regression ()\nwitness: pysnooper/tracer.py:254 not proven (the test passes on this change)\nwitness: pysnooper/tracer.py:99 not proven (no test written)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 25,
+    "side": "RIGHT",
+    "body": "**`get_local_reprs`**\n\n**Behaviour changed:**\n- New parameter `custom_repr` (optional)\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::get_local_reprs::929f0dd8",
+    "risk": 50
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 188,
+    "side": "RIGHT",
+    "body": "**`Tracer.__init__`**\n\n**Behaviour changed:**\n- New parameter `custom_repr` (optional)\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::Tracer.__init__::762ce17c",
+    "risk": 50
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 222,
+    "side": "RIGHT",
+    "body": "**`Tracer.__call__`**\n\n**Behaviour changed:**\n- Now returns `function` when `DISABLED`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::Tracer.__call__::c50f933d",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.15). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `pysnooper/tracer.py:213` \u00b7 The check for a single `(condition, func)` pair raises `AttributeError` when constructing the `Tracer`.\n- `pysnooper/tracer.py:28` \u00b7 `get_shortish_repr(value, custom_repr=...)` raises `TypeError: unexpected keyword argument 'custom_repr'` inside the trace function. Every snooped function then\n- `pysnooper/tracer.py:144` \u00b7 `bool('0')` is True, so snooping is silently disabled even though the user tried to turn disabling off.\n\n**Also worth a look:**\n- `pysnooper/tracer.py:90` **`get_source_from_frame`**\n- `pysnooper/tracer.py:135` **`FileWriter.write`**\n- `pysnooper/tracer.py:259` **`Tracer.__enter__`**\n- `pysnooper/tracer.py:273` **`Tracer.__exit__`**\n- `pysnooper/tracer.py:291` **`Tracer.trace`**\n- `pysnooper/tracer.py:393` \u2753 **Possible bug, not proven** in `Tracer.trace`: The return-value repr calls `utils.get_shortish_repr(arg, custom_repr=...)`. Because utils was not updated, th\n\n**Not verified by any test:** `get_local_reprs`, `get_source_from_frame`, `FileWriter.write`, `Tracer.__init__`, `Tracer.__call__`, `Tracer.__enter__`, `Tracer.__exit__`, `Tracer.trace`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 393,
+     "trigger": "A snooped function returns normally.",
+     "consequence": "The return-value repr calls `utils.get_shortish_repr(arg, custom_repr=...)`. Because utils was not updated, this raises `TypeError` and the traced program crashes.",
+     "expect": "Log `Return value:..` using the custom repr.",
+     "symbols": [
+      "Tracer.trace",
+      "utils.get_shortish_repr"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_return_custom_repr.py",
+       "content": "import io\n\nimport pysnooper\n\n\ndef test_return_value_uses_custom_repr():\n    output = io.StringIO()\n\n    class Thing(object):\n        pass\n\n    @pysnooper.snoop(output=output, custom_repr=[(Thing, lambda x: 'CUSTOM')])\n    def make():\n        return Thing()\n\n    make()\n    assert 'Return value:.. CUSTOM' in output.getvalue()\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0015,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "Tracer.trace"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 213,
+     "trigger": "`Tracer(custom_repr=...)` is constructed while `pycompat.collections_abc` is not defined in pycompat (pycompat is not in the diff).",
+     "consequence": "The check for a single `(condition, func)` pair raises `AttributeError` when constructing the `Tracer`.",
+     "expect": "Detect a single pair correctly without crashing.",
+     "symbols": [
+      "Tracer.__init__",
+      "pycompat.collections_abc"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_tracer_custom_repr_single_pair.py",
+       "content": "from pysnooper.tracer import Tracer\n\n\ndef test_single_custom_repr_pair_does_not_crash():\n    tracer = Tracer(custom_repr=(int, repr))\n    assert tracer.custom_repr == ((int, repr),)\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0008,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "Tracer.__init__"
+    },
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 28,
+     "trigger": "Any traced call, e.g. `@pysnooper.snoop()` on `def f(x): return x` followed by `f(1)`. The PR diff touches only tracer.py, so `utils.get_shortish_repr` still has its old signature.",
+     "consequence": "`get_shortish_repr(value, custom_repr=...)` raises `TypeError: unexpected keyword argument 'custom_repr'` inside the trace function. Every snooped function then crashes instead of being traced.",
+     "expect": "`utils.get_shortish_repr` should accept a `custom_repr` argument and apply it, so that tracing works normally.",
+     "symbols": [
+      "get_local_reprs",
+      "utils.get_shortish_repr",
+      "Tracer.trace"
+     ],
+     "reached_from": "pysnooper/tracer.py:306",
+     "pass": 2,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_get_local_reprs_custom_repr.py",
+       "content": "import pysnooper\n\n\ndef test_snoop_traces_call_without_type_error(capsys):\n    @pysnooper.snoop()\n    def f(x):\n        return x\n\n    assert f(1) == 1\n    assert 'x = 1' in capsys.readouterr().err\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0006,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "get_local_reprs"
+    }
+   ],
+   "dropped": [],
+   "loose": [
+    {
+     "file": "pysnooper/tracer.py",
+     "line": 144,
+     "trigger": "`PYSNOOPER_DISABLED=0` or `PYSNOOPER_DISABLED=false` is set in the environment.",
+     "consequence": "`bool('0')` is True, so snooping is silently disabled even though the user tried to turn disabling off.",
+     "expect": "Only truthy values such as '1' or 'true' should disable tracing.",
+     "symbols": [
+      "DISABLED"
+     ],
+     "reached_from": "entry",
+     "pass": 2
+    }
+   ],
+   "cost": 0.1473
+  },
+  "diffs": [],
+  "seconds": 28.0,
+  "log": "witness: get_local_reprs: no literal calls to start from\nwitness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: __init__: no literal calls to start from\nwitness: __call__: no literal calls to start from\nwitness: __enter__: no literal calls to start from\nwitness: __exit__: no literal calls to start from\nwitness: trace: does I/O, not run\nwitness: pysnooper/tracer.py:393 not proven (the test passes on this change)\nwitness: pysnooper/tracer.py:213 not proven (the test passes on this change)\nwitness: pysnooper/tracer.py:28 not proven (the test passes on this change)\n"
+ }
+}

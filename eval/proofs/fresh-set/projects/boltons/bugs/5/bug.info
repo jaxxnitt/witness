@@ -1,0 +1,4 @@
+buggy_commit_id="f1034b07ddf71f4d9285134a47a4ade16fe40789^"
+fixed_commit_id="f1034b07ddf71f4d9285134a47a4ade16fe40789"
+test_file="tests/test_jsonutils.py"
+subject="jsonutils: fix JSONLIterator nontermination at EOF and negative rel_seek"

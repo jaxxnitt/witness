@@ -1,0 +1,177 @@
+{
+ "case": "thefuck-3",
+ "fixed": "ce5feaebf7fd5c1190b5e14fbc1e962cc8db5f39",
+ "truth": [
+  "thefuck/shells/fish.py::Fish.info"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/shells/fish.py",
+    "line": 106,
+    "side": "RIGHT",
+    "body": "**`Fish.info`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/shells/fish.py::Fish.info::24a5198a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Fish.info: old_style_output`: The switch from parsing `fish --version` with `.split()[-1]` to reading `echo $FISH_VERSION` with `.strip()` is a deliberate way to get the bare version string,\n\n**Not verified by any test:** `Fish.info`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Fish.info: old_style_output",
+    "before": [
+     "returns",
+     "tuple['Fish Shell 3.6.1', list['fish', '--version']]"
+    ],
+    "after": [
+     "returns",
+     "tuple['Fish Shell fish, version 3.6.1', list['fish', '-c', 'echo $FISH_VERSION']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "import builtins, os, io\n\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.shells.fish as m\n    finally:\n        builtins.open = real_open\n    return m\n\n\ndef _run(output):\n    m = _load()\n    class P:\n        last = None\n        def __init__(self, args, **k):\n            P.last = list(args)\n            self.stdout = io.BytesIO(output)\n    old = m.Popen\n    m.Popen = P\n    try:\n        try:\n            res = m.Fish().info()\n        except BaseException as e:\n            res = ('EXC', type(e).__name__)\n        return (res, P.last)\n    finally:\n        m.Popen = old\n\n\nCASES = [\n    (\"old_style_output\", lambda: _run(b\"fish, version 3.6.1\\n\")),\n    (\"plain_version\", lambda: _run(b\"3.6.1\\n\")),\n    (\"empty_output\", lambda: _run(b\"\")),\n    (\"only_newline\", lambda: _run(b\"\\n\")),\n    (\"whitespace_padded\", lambda: _run(b\"  3.1.2  \\n\\n\")),\n    (\"no_trailing_newline\", lambda: _run(b\"2.7.1\")),\n    (\"multi_word\", lambda: _run(b\"3.0.0 beta\\n\")),\n    (\"git_version\", lambda: _run(b\"fish, version 3.6.0-12-gabcdef\\n\")),\n    (\"unicode_chars\", lambda: _run(\"fish, versi\u00f3n 3.\u00e9\\n\".encode(\"utf-8\"))),\n    (\"crlf\", lambda: _run(b\"3.5.0\\r\\n\")),\n    (\"tabs\", lambda: _run(b\"\\tfish\\tversion\\t2.2\\t\")),\n    (\"invalid_utf8\", lambda: _run(b\"\\xff\\xfe\")),\n]\n",
+    "differing": 12,
+    "examples": [
+     [
+      "Fish.info: old_style_output",
+      [
+       "returns",
+       "tuple['Fish Shell 3.6.1', list['fish', '--version']]"
+      ],
+      [
+       "returns",
+       "tuple['Fish Shell fish, version 3.6.1', list['fish', '-c', 'echo $FISH_VERSION']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Fish.info: plain_version",
+      [
+       "returns",
+       "tuple['Fish Shell 3.6.1', list['fish', '--version']]"
+      ],
+      [
+       "returns",
+       "tuple['Fish Shell 3.6.1', list['fish', '-c', 'echo $FISH_VERSION']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Fish.info: empty_output",
+      [
+       "returns",
+       "tuple[tuple['EXC', 'IndexError'], list['fish', '--version']]"
+      ],
+      [
+       "returns",
+       "tuple['Fish Shell ', list['fish', '-c', 'echo $FISH_VERSION']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The switch from parsing `fish --version` with `.split()[-1]` to reading `echo $FISH_VERSION` with `.strip()` is a deliberate way to get the bare version string, and it matches the docstring \"Returns the name and version of the current shell\". The 'Fish Shell fish, version 3.6.1' result only appears "
+    },
+    "function": "Fish.info"
+   }
+  ],
+  "seconds": 50.3,
+  "log": "witness: info: no literal calls to start from\nwitness: replay: no tests touch the changed functions\nwitness: explore: Fish.info: 12 inputs, 0 differ\nwitness: explore: Fish.info: probe\nwitness: explore: Fish.info: probe\nwitness: explore: Fish.info: probe\nwitness: explore: Fish.info: 12 inputs, 12 differ\nwitness: judged Fish.info: intended (The switch from parsing `fish --version` with `.split()[-1]` to reading `echo $FISH_VERSION` with `.strip()` is a deliberate way to get the bare version string, and it matches the docstring \"Returns the name and version of the current shell\". The 'Fish Shell fish, version 3.6.1' result only appears )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/shells/fish.py",
+    "line": 106,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Fish.info` (Witness ran both versions, no AI): for `Fish().info()  # with Popen stdout = b''`, the old code returns `['returns', '\"\\'Fish Shell \\'\"']` and this change returns `['returns', \"'IndexError: list index out of range'\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 9 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/shells/fish.py::Fish.info::diff::842268e8",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/shells/fish.py",
+    "line": 106,
+    "side": "RIGHT",
+    "body": "**`Fish.info`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/shells/fish.py::Fish.info::24a5198a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Fish.info`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Fish().info()  # with Popen stdout = b''",
+    "before": [
+     "returns",
+     "['returns', '\"\\'Fish Shell \\'\"']"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"'IndexError: list index out of range'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 9,
+    "by": "explore",
+    "code": "import io, os, builtins\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real_open(f, *a, **k)\n    builtins.open = fake_open\n    try:\n        import thefuck.shells.fish as m\n    finally:\n        builtins.open = real_open\n    return m\n\ndef _run(out):\n    m = _load()\n    orig = m.Popen\n    calls = []\n    class P:\n        def __init__(self, args, **kw):\n            calls.append(list(args))\n            self.stdout = io.BytesIO(out)\n    m.Popen = P\n    try:\n        try:\n            res = m.Fish().info()\n        except Exception as e:\n            res = 'EXC ' + type(e).__name__\n    finally:\n        m.Popen = orig\n    return (res, calls)\n\nCASES = [\n    ('full_version_line', lambda: _run(b'fish, version 3.5.9\\n')),\n    ('bare_version', lambda: _run(b'3.5.9\\n')),\n    ('empty', lambda: _run(b'')),\n    ('whitespace', lambda: _run(b'  \\n')),\n    ('git_version', lambda: _run(b'fish, version 2.7.1-1234-gabc\\n')),\n    ('unicode', lambda: _run(b'version \\xc3\\xa9\\n')),\n    ('no_newline', lambda: _run(b'fish, version 3.0.0')),\n    ('tabs_multi', lambda: _run(b'fish,\\tversion\\t3.1.2\\n\\n')),\n    ('single_char', lambda: _run(b'3')),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "Fish().info()  # with Popen stdout = b''",
+      [
+       "returns",
+       "['returns', '\"\\'Fish Shell \\'\"']"
+      ],
+      [
+       "returns",
+       "['returns', \"'IndexError: list index out of range'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Fish.info: full_version_line",
+      [
+       "returns",
+       "tuple['Fish Shell fish, version 3.5.9', list[list['fish', '-c', 'echo $FISH_VERSION']]]"
+      ],
+      [
+       "returns",
+       "tuple['Fish Shell 3.5.9', list[list['fish', '--version']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Fish.info: bare_version",
+      [
+       "returns",
+       "tuple['Fish Shell 3.5.9', list[list['fish', '-c', 'echo $FISH_VERSION']]]"
+      ],
+      [
+       "returns",
+       "tuple['Fish Shell 3.5.9', list[list['fish', '--version']]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With empty stdout from `fish --version`, the old info() returned the defined string 'Fish Shell ' but the new info() raises IndexError from split()[-1], as the empty case shows; this crash is plausible because some fish builds print --version to stderr, which is sent to DEVNULL.",
+     "prosecuted": "If `fish --version` writes nothing to stdout (older fish 2.x prints the version to stderr, which is sent to DEVNULL here, or the command fails), `split()` returns an empty list and `[-1]` raises IndexError, crashing `info()` where the old code returned an empty version string.",
+     "checked": true
+    },
+    "function": "Fish.info"
+   }
+  ],
+  "seconds": 77.7,
+  "log": "witness: info: no literal calls to start from\nwitness: replay: no tests touch the changed functions\nwitness: explore: Fish.info: probe\nwitness: explore: Fish.info: probe\nwitness: explore: Fish.info: probe\nwitness: explore: Fish.info: 9 inputs, 9 differ\nwitness: judged Fish.info: bug (With empty stdout from `fish --version`, the old info() returned the defined string 'Fish Shell ' but the new info() raises IndexError from split()[-1], as the empty case shows; this crash is plausible because some fish builds print --version to stderr, which is sent to DEVNULL.)\n"
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "case": "packaging-2",
+ "fixed": "2d873eb6002021a8c007c933fbdab58b37a5079b",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "src/packaging/metadata.py::RFC822Policy.header_store_parse",
+  "src/packaging/metadata.py::_Validator._process_summary"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 644,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.\n\n\ud83d\udfe1 Check changed in `_process_summary(value)`: `if _LINE_BOUNDARY_RE.search(value)` \u2192 `if \"\\n\" in value` (still \u2192 throw an error). Does it still accept and reject the right values?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::e03b4f14",
+    "risk": 120,
+    "blocking": false
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`RFC822Policy.header_store_parse`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::06d05cb4",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [
+   {
+    "path": "src/packaging/metadata.py",
+    "name": "RFC822Policy.header_store_parse",
+    "inputs": 440,
+    "raised_same": 0
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "name": "_Validator._process_summary",
+    "inputs": 96,
+    "raised_same": 4
+   }
+  ],
+  "diffs": [],
+  "seconds": 36.3,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: replay: RFC822Policy.header_store_parse: 40 recorded calls\nwitness: replay: _Validator._process_summary: 2 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 651,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.\n\n\ud83d\udfe1 Check changed in `_process_summary(value)`: `if \"\\n\" in value` \u2192 `if _LINE_BOUNDARY_RE.search(value)` (still \u2192 throw an error). Does it still accept and reject the right values?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::61e202f5",
+    "risk": 120,
+    "blocking": false
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 330,
+    "side": "RIGHT",
+    "body": "**`RFC822Policy.header_store_parse`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::06d05cb4",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [
+   {
+    "path": "src/packaging/metadata.py",
+    "name": "RFC822Policy.header_store_parse",
+    "inputs": 440,
+    "raised_same": 0
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "name": "_Validator._process_summary",
+    "inputs": 96,
+    "raised_same": 4
+   }
+  ],
+  "diffs": [],
+  "seconds": 37.5,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: replay: RFC822Policy.header_store_parse: 40 recorded calls\nwitness: replay: _Validator._process_summary: 2 recorded calls\n"
+ }
+}

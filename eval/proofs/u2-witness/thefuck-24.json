@@ -1,0 +1,445 @@
+{
+ "case": "thefuck-24",
+ "fixed": "5d74344994da89ed01afd448f1c9d86b85e85351",
+ "truth": [
+  "thefuck/types.py::CorrectedCommand.__eq__",
+  "thefuck/types.py::CorrectedCommand.__hash__",
+  "thefuck/types.py::CorrectedCommand.__init__",
+  "thefuck/types.py::CorrectedCommand.__repr__",
+  "thefuck/types.py::SortedCorrectedCommandsSequence._get_first_two_unique",
+  "thefuck/types.py::SortedCorrectedCommandsSequence._remove_duplicates"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 57,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._get_first_two_unique`**\n\n**Behaviour changed:**\n- No longer returns `[first, command]` when `command != first`\n- Now returns `[first, command]`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_get_first_two_unique()`: `if command != first \u2192 return [first, command]`. Is it no longer needed, or handled elsewhere?",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._get_first_two_unique::e262c184",
+    "risk": 150
+   },
+   {
+    "path": "thefuck/types.py",
+    "line": 62,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._remove_duplicates`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._remove_duplicates::98572446",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `SortedCorrectedCommandsSequence._get_first_two_unique: fake_same`: The docstring says \"Returns first two unique commands\"; the new code compares script and side_effect directly, so a duplicate-looking object (e.g. Fake with the\n- `SortedCorrectedCommandsSequence._remove_duplicates: dups_among_rest`: In thefuck a lower priority number ranks first; after the descending sort the dict keeps the last (lowest-number) entry per (script, side_effect), and side_effe\n- `CorrectedCommand.__init__: no_args`: CorrectedCommand became a namedtuple, so only the function name in the missing-argument TypeError changes ('<lambda>' instead of '__init__'); the same arguments\n- `CorrectedCommand.__eq__: eq_diff_priority`: The custom __eq__ (\"Ignores `priority` field\") was deliberately removed in favour of namedtuple equality, and changes 1 and 2 were rewritten to compare script a\n\n**Not verified by any test:** `SortedCorrectedCommandsSequence._get_first_two_unique`, `SortedCorrectedCommandsSequence._remove_duplicates`, `CorrectedCommand.__init__`, `CorrectedCommand.__eq__`, `CorrectedCommand.__hash__`, `CorrectedCommand.__repr__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SortedCorrectedCommandsSequence._get_first_two_unique: fake_same",
+    "before": [
+     "returns",
+     "{'cached': list[tuple['CorrectedCommand', 'ls', False, 1], tuple['Fake', 'ls', False, 2]], 'first': tuple['CorrectedCommand', 'ls', False, 1]}"
+    ],
+    "after": [
+     "returns",
+     "{'cached': list[tuple['CorrectedCommand', 'ls', False, 1]], 'first': tuple['CorrectedCommand', 'ls', False, 1]}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from thefuck.types import Settings, SortedCorrectedCommandsSequence\nfrom tests.utils import CorrectedCommand\n\n\ndef _settings():\n    return Settings({'debug': False, 'no_colors': True, 'priority': {}})\n\n\nclass Fake(object):\n    def __init__(self, script, side_effect=None, priority=0):\n        self.script = script\n        self.side_effect = side_effect\n        self.priority = priority\n\n\ndef _se(*_):\n    return None\n\n\ndef _d(c):\n    s = c.script\n    if isinstance(s, float) and s != s:\n        s = 'NaN'\n    return (type(c).__name__, str(s),\n            c.side_effect is not None and c.side_effect.__name__, c.priority)\n\n\ndef _run(cmds):\n    try:\n        seq = SortedCorrectedCommandsSequence(iter(cmds), _settings())\n        return {'cached': [_d(c) for c in seq._cached], 'first': _d(seq[0]) if seq._cached else None}\n    except Exception as e:\n        return 'EXC ' + type(e).__name__\n\nNAN = float('nan')\n\nCASES = [\n    ('empty', lambda: _run([])),\n    ('one', lambda: _run([CorrectedCommand('ls')])),\n    ('fake_same', lambda: _run([CorrectedCommand('ls', priority=1), Fake('ls', None, 2)])),\n    ('fake_same_se', lambda: _run([CorrectedCommand('ls', _se, 1), Fake('ls', _se, 2)])),\n    ('fake_diff', lambda: _run([CorrectedCommand('ls', priority=1), Fake('cd', None, 2)])),\n    ('fake_then_cc', lambda: _run([CorrectedCommand('ls', priority=1), Fake('ls', None, 2), CorrectedCommand('pwd', priority=3)])),\n    ('nan_script', lambda: _run([CorrectedCommand(NAN, priority=1), CorrectedCommand(NAN, priority=2)])),\n    ('nan_three', lambda: _run([CorrectedCommand(NAN, priority=1), CorrectedCommand(NAN, priority=2), CorrectedCommand('x', priority=3)])),\n    ('dup_prio', lambda: _run([CorrectedCommand('ls', priority=100), CorrectedCommand('ls', priority=200)])),\n    ('side_effect_diff', lambda: _run([CorrectedCommand('ls', priority=100), CorrectedCommand('ls', _se, 300)])),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "SortedCorrectedCommandsSequence._get_first_two_unique: fake_same",
+      [
+       "returns",
+       "{'cached': list[tuple['CorrectedCommand', 'ls', False, 1], tuple['Fake', 'ls', False, 2]], 'first': tuple['CorrectedCommand', 'ls', False, 1]}"
+      ],
+      [
+       "returns",
+       "{'cached': list[tuple['CorrectedCommand', 'ls', False, 1]], 'first': tuple['CorrectedCommand', 'ls', False, 1]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._get_first_two_unique: fake_same_se",
+      [
+       "returns",
+       "{'cached': list[tuple['CorrectedCommand', 'ls', '_se', 1], tuple['Fake', 'ls', '_se', 2]], 'first': tuple['CorrectedCommand', 'ls', '_se', 1]}"
+      ],
+      [
+       "returns",
+       "{'cached': list[tuple['CorrectedCommand', 'ls', '_se', 1]], 'first': tuple['CorrectedCommand', 'ls', '_se', 1]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._get_first_two_unique: fake_then_cc",
+      [
+       "returns",
+       "{'cached': list[tuple['CorrectedCommand', 'ls', False, 1], tuple['Fake', 'ls', False, 2]], 'first': tuple['CorrectedCommand', 'ls', False, 1]}"
+      ],
+      [
+       "returns",
+       "{'cached': list[tuple['CorrectedCommand', 'ls', False, 1], tuple['CorrectedCommand', 'pwd', False, 3]], 'first': tuple['CorrectedCommand', 'ls', False, 1]}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The docstring says \"Returns first two unique commands\"; the new code compares script and side_effect directly, so a duplicate-looking object (e.g. Fake with the same script and side_effect) is skipped instead of being counted as a second unique command."
+    },
+    "function": "SortedCorrectedCommandsSequence._get_first_two_unique"
+   },
+   {
+    "call": "SortedCorrectedCommandsSequence._remove_duplicates: dups_among_rest",
+    "before": [
+     "returns",
+     "{'len': 3, 'items': list[tuple['pwd', None, 1], tuple['cd', None, 50], tuple['ls', None, 200]]}"
+    ],
+    "after": [
+     "returns",
+     "{'len': 3, 'items': list[tuple['pwd', None, 1], tuple['cd', None, 50], tuple['ls', None, 100]]}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "from thefuck.types import SortedCorrectedCommandsSequence, Settings\nfrom tests.utils import CorrectedCommand\n\n\ndef se1(*_):\n    return None\n\n\ndef se2(*_):\n    return None\n\n\ndef _norm(c):\n    return (c.script, getattr(c.side_effect, '__name__', None), c.priority)\n\n\ndef _run(cmds):\n    seq = SortedCorrectedCommandsSequence(iter(cmds), Settings({'debug': False}))\n    items = [_norm(x) for x in seq]\n    return {'len': len(seq), 'items': items}\n\n\ndef c_first_dup_lower():\n    return _run([CorrectedCommand('ls', priority=100),\n                 CorrectedCommand('ls', priority=200)])\n\n\ndef c_first_dup_higher_priority_first():\n    return _run([CorrectedCommand('ls', priority=300),\n                 CorrectedCommand('ls', priority=10)])\n\n\ndef c_example():\n    return _run([CorrectedCommand('ls', priority=100),\n                 CorrectedCommand('ls', priority=200),\n                 CorrectedCommand('ls', se1, 300)])\n\n\ndef c_single():\n    return _run([CorrectedCommand('ls')])\n\n\ndef c_empty():\n    try:\n        return _run([])\n    except Exception as e:\n        return 'err:' + type(e).__name__\n\n\ndef c_dups_among_rest():\n    return _run([CorrectedCommand('pwd', priority=1),\n                 CorrectedCommand('ls', priority=200),\n                 CorrectedCommand('ls', priority=100),\n                 CorrectedCommand('cd', priority=50)])\n\n\ndef c_side_effects_distinct():\n    return _run([CorrectedCommand('git', se1, 5),\n                 CorrectedCommand('git', se2, 10),\n                 CorrectedCommand('git', se1, 20),\n                 CorrectedCommand('git', priority=30)])\n\n\ndef c_first_with_side_effect_dup():\n    return _run([CorrectedCommand('ls', se1, 100),\n                 CorrectedCommand('ls', se1, 50),\n                 CorrectedCommand('ls', priority=60)])\n\n\ndef c_unicode():\n    return _run([CorrectedCommand('\u00e9ch\u043e \u00fc', priority=5),\n                 CorrectedCommand('\u00e9ch\u043e \u00fc', priority=7),\n                 CorrectedCommand('', priority=1),\n                 CorrectedCommand('', priority=2)])\n\n\ndef c_many_same():\n    return _run([CorrectedCommand('x', priority=i) for i in range(5, 0, -1)])\n\n\ndef c_getitem():\n    seq = SortedCorrectedCommandsSequence(\n        iter([CorrectedCommand('a', priority=9),\n              CorrectedCommand('a', priority=3),\n              CorrectedCommand('b', priority=4)]), Settings({'debug': False}))\n    return [_norm(seq[i]) for i in range(len(seq))]\n\n\nCASES = [\n    ('first_dup_lower', c_first_dup_lower),\n    ('first_dup_higher', c_first_dup_higher_priority_first),\n    ('example', c_example),\n    ('single', c_single),\n    ('empty', c_empty),\n    ('dups_among_rest', c_dups_among_rest),\n    ('side_effects', c_side_effects_distinct),\n    ('first_side_effect_dup', c_first_with_side_effect_dup),\n    ('unicode', c_unicode),\n    ('many_same', c_many_same),\n    ('getitem', c_getitem),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "SortedCorrectedCommandsSequence._remove_duplicates: dups_among_rest",
+      [
+       "returns",
+       "{'len': 3, 'items': list[tuple['pwd', None, 1], tuple['cd', None, 50], tuple['ls', None, 200]]}"
+      ],
+      [
+       "returns",
+       "{'len': 3, 'items': list[tuple['pwd', None, 1], tuple['cd', None, 50], tuple['ls', None, 100]]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._remove_duplicates: side_effects",
+      [
+       "returns",
+       "{'len': 4, 'items': list[tuple['git', 'se1', 5], tuple['git', 'se2', 10], tuple['git', 'se1', 20], tuple['git', None, 30]]}"
+      ],
+      [
+       "returns",
+       "{'len': 3, 'items': list[tuple['git', 'se1', 5], tuple['git', 'se2', 10], tuple['git', None, 30]]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._remove_duplicates: unicode",
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['\u00e9ch\u043e \u00fc', None, 5], tuple['', None, 2]]}"
+      ],
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['\u00e9ch\u043e \u00fc', None, 5], tuple['', None, 1]]}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "In thefuck a lower priority number ranks first; after the descending sort the dict keeps the last (lowest-number) entry per (script, side_effect), and side_effect variants like 'se1' are now deduplicated, which fits the docstring \"Removes low-priority duplicates.\""
+    },
+    "function": "SortedCorrectedCommandsSequence._remove_duplicates"
+   },
+   {
+    "call": "CorrectedCommand.__init__: no_args",
+    "before": [
+     "returns",
+     "tuple['EXC', 'TypeError', \"__init__() missing 3 required positional arguments: 'script', 'side_effect', and 'priority'\"]"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'TypeError', \"<lambda>() missing 3 required positional arguments: 'script', 'side_effect', and 'priority'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from thefuck.types import CorrectedCommand, SortedCorrectedCommandsSequence\n\n\ndef _try(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e))\n\n\ndef c_positional():\n    c = CorrectedCommand('ls', None, 100)\n    return (c.script, c.side_effect, c.priority)\n\n\ndef c_keywords():\n    c = CorrectedCommand(script='git commit', side_effect=None, priority=200)\n    return (c.script, c.side_effect, c.priority)\n\n\ndef c_no_args():\n    return _try(lambda: CorrectedCommand())\n\n\ndef c_script_only():\n    def f():\n        c = CorrectedCommand('ls')\n        return (c.script, c.side_effect, c.priority)\n    return _try(f)\n\n\ndef c_two_args():\n    def f():\n        c = CorrectedCommand('ls', None)\n        return (c.script, c.side_effect, c.priority)\n    return _try(f)\n\n\ndef c_side_effect_callable():\n    def f():\n        se = lambda *_: None\n        c = CorrectedCommand('ls', se, 300)\n        return (c.script, c.side_effect is se, c.priority)\n    return _try(f)\n\n\ndef c_equality():\n    def f():\n        a = CorrectedCommand('ls', None, 100)\n        b = CorrectedCommand('ls', None, 100)\n        return (a == b, hash(a) == hash(b))\n    return _try(f)\n\n\ndef c_repr():\n    return _try(lambda: repr(CorrectedCommand('ls', None, 100)))\n\n\ndef c_zero_empty():\n    def f():\n        c = CorrectedCommand('', None, 0)\n        return (c.script, c.priority)\n    return _try(f)\n\n\ndef c_too_many():\n    return _try(lambda: CorrectedCommand('a', None, 1, 2))\n\n\ndef c_sequence():\n    def f():\n        seq = SortedCorrectedCommandsSequence(\n            iter([CorrectedCommand('b', None, 200),\n                  CorrectedCommand('a', None, 100)]), {})\n        return [x.script for x in seq]\n    return _try(f)\n\n\ndef c_dupes_set():\n    def f():\n        s = {CorrectedCommand('ls', None, 100),\n             CorrectedCommand('ls', None, 200)}\n        return len(s)\n    return _try(f)\n\n\nCASES = [\n    ('positional', c_positional),\n    ('keywords', c_keywords),\n    ('no_args', c_no_args),\n    ('script_only', c_script_only),\n    ('two_args', c_two_args),\n    ('side_effect_callable', c_side_effect_callable),\n    ('equality', c_equality),\n    ('repr', c_repr),\n    ('zero_empty', c_zero_empty),\n    ('too_many', c_too_many),\n    ('sequence', c_sequence),\n    ('dupes_set', c_dupes_set),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "CorrectedCommand.__init__: no_args",
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"__init__() missing 3 required positional arguments: 'script', 'side_effect', and 'priority'\"]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"<lambda>() missing 3 required positional arguments: 'script', 'side_effect', and 'priority'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "CorrectedCommand.__init__: script_only",
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"__init__() missing 2 required positional arguments: 'side_effect' and 'priority'\"]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"<lambda>() missing 2 required positional arguments: 'side_effect' and 'priority'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "CorrectedCommand.__init__: two_args",
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"__init__() missing 1 required positional argument: 'priority'\"]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError', \"<lambda>() missing 1 required positional argument: 'priority'\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "CorrectedCommand became a namedtuple, so only the function name in the missing-argument TypeError changes ('<lambda>' instead of '__init__'); the same arguments are still required."
+    },
+    "function": "CorrectedCommand.__init__"
+   },
+   {
+    "call": "CorrectedCommand.__eq__: eq_diff_priority",
+    "before": [
+     "returns",
+     "True"
+    ],
+    "after": [
+     "returns",
+     "False"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from thefuck.types import CorrectedCommand, SortedCorrectedCommandsSequence\nfrom thefuck.types import Settings\n\n\ndef _se(*_):\n    return None\n\n\ndef _se2(*_):\n    return None\n\n\ndef _settings():\n    return Settings({'debug': False, 'priority': {}})\n\n\ndef c_eq_same():\n    return CorrectedCommand('ls', None, 100) == CorrectedCommand('ls', None, 100)\n\n\ndef c_eq_diff_priority():\n    return CorrectedCommand('ls', None, 100) == CorrectedCommand('ls', None, 200)\n\n\ndef c_eq_diff_script():\n    return CorrectedCommand('ls', None, 100) == CorrectedCommand('cd', None, 100)\n\n\ndef c_eq_side_effect_same():\n    return CorrectedCommand('ls', _se, 100) == CorrectedCommand('ls', _se, 300)\n\n\ndef c_eq_side_effect_diff():\n    return CorrectedCommand('ls', _se, 100) == CorrectedCommand('ls', _se2, 100)\n\n\ndef c_eq_side_effect_vs_none():\n    return CorrectedCommand('ls', _se, 100) == CorrectedCommand('ls', None, 100)\n\n\ndef c_eq_other_type():\n    return CorrectedCommand('ls', None, 100) == 'ls'\n\n\ndef c_ne():\n    return CorrectedCommand('ls', None, 100) != CorrectedCommand('ls', None, 200)\n\n\ndef c_identity():\n    a = CorrectedCommand('ls', None, 100)\n    return a == a\n\n\ndef c_hash_set():\n    s = {CorrectedCommand('ls', None, 100), CorrectedCommand('ls', None, 200)}\n    return len(s)\n\n\ndef c_in_list():\n    return CorrectedCommand('ls', None, 5) in [CorrectedCommand('ls', None, 9)]\n\n\ndef c_seq_dedupe():\n    seq = SortedCorrectedCommandsSequence(\n        iter([CorrectedCommand('ls', None, 100),\n              CorrectedCommand('ls', None, 200),\n              CorrectedCommand('ls', _se, 300)]),\n        _settings())\n    return [(c.script, c.priority, c.side_effect is not None) for c in seq]\n\n\ndef c_seq_len_first():\n    seq = SortedCorrectedCommandsSequence(\n        iter([CorrectedCommand('a', None, 100),\n              CorrectedCommand('a', None, 100),\n              CorrectedCommand('b', None, 50)]),\n        _settings())\n    return (seq[0].script, len(seq))\n\n\nCASES = [\n    ('eq_same', c_eq_same),\n    ('eq_diff_priority', c_eq_diff_priority),\n    ('eq_diff_script', c_eq_diff_script),\n    ('eq_side_effect_same', c_eq_side_effect_same),\n    ('eq_side_effect_diff', c_eq_side_effect_diff),\n    ('eq_side_effect_vs_none', c_eq_side_effect_vs_none),\n    ('eq_other_type', c_eq_other_type),\n    ('ne', c_ne),\n    ('identity', c_identity),\n    ('hash_set', c_hash_set),\n    ('in_list', c_in_list),\n    ('seq_dedupe', c_seq_dedupe),\n    ('seq_len_first', c_seq_len_first),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "CorrectedCommand.__eq__: eq_diff_priority",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "CorrectedCommand.__eq__: eq_side_effect_same",
+      [
+       "returns",
+       "True"
+      ],
+      [
+       "returns",
+       "False"
+      ],
+      "",
+      ""
+     ],
+     [
+      "CorrectedCommand.__eq__: ne",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The custom __eq__ (\"Ignores `priority` field\") was deliberately removed in favour of namedtuple equality, and changes 1 and 2 were rewritten to compare script and side_effect explicitly, so callers no longer rely on priority-blind equality."
+    },
+    "function": "CorrectedCommand.__eq__"
+   }
+  ],
+  "seconds": 139.9,
+  "log": " no literal calls to start from\nwitness: _remove_duplicates: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: SortedCorrectedCommandsSequence._get_first_two_unique: probe\nwitness: explore: SortedCorrectedCommandsSequence._get_first_two_unique: 11 inputs, 0 differ\nwitness: explore: SortedCorrectedCommandsSequence._get_first_two_unique: probe\nwitness: explore: SortedCorrectedCommandsSequence._get_first_two_unique: 10 inputs, 5 differ\nwitness: explore: SortedCorrectedCommandsSequence._remove_duplicates: probe\nwitness: explore: SortedCorrectedCommandsSequence._remove_duplicates: 11 inputs, 3 differ\nwitness: explore: CorrectedCommand.__init__: 12 inputs, 6 differ\nwitness: explore: CorrectedCommand.__eq__: 13 inputs, 5 differ\nwitness: judged SortedCorrectedCommandsSequence._get_first_two_unique: intended (The docstring says \"Returns first two unique commands\"; the new code compares script and side_effect directly, so a duplicate-looking object (e.g. Fake with the same script and side_effect) is skipped instead of being counted as a second unique command.)\nwitness: judged SortedCorrectedCommandsSequence._remove_duplicates: intended (In thefuck a lower priority number ranks first; after the descending sort the dict keeps the last (lowest-number) entry per (script, side_effect), and side_effect variants like 'se1' are now deduplicated, which fits the docstring \"Removes low-priority duplicates.\")\nwitness: judged CorrectedCommand.__init__: intended (CorrectedCommand became a namedtuple, so only the function name in the missing-argument TypeError changes ('<lambda>' instead of '__init__'); the same arguments are still required.)\nwitness: judged CorrectedCommand.__eq__: intended (The custom __eq__ (\"Ignores `priority` field\") was deliberately removed in favour of namedtuple equality, and changes 1 and 2 were rewritten to compare script and side_effect explicitly, so callers no longer rely on priority-blind equality.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 80,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SortedCorrectedCommandsSequence._remove_duplicates` (Witness ran both versions, no AI): for `SortedCorrectedCommandsSequence._remove_duplicates: dup_nonfirst`, the old code returns `{'len': 2, 'items': list[tuple['a', 1, True], tuple['b', 3, True]]}` and this change returns `{'len': 2, 'items': list[tuple['a', 1, True], tuple['b', 5, True]]}`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._remove_duplicates::diff::0136d081",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/types.py",
+    "line": 76,
+    "side": "RIGHT",
+    "body": "**`SortedCorrectedCommandsSequence._get_first_two_unique`**\n\n**Behaviour changed:**\n- No longer returns `[first, command]`\n- Now returns `[first, command]` when `command != first`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_get_first_two_unique()`: `if command.script != first.script or \\ command.side_\u2026 \u2192 return [first, command]`. Is it no longer needed, or handled elsewhere?",
+    "key": "thefuck/types.py::SortedCorrectedCommandsSequence._get_first_two_unique::c9026ec9",
+    "risk": 150
+   },
+   {
+    "path": "thefuck/types.py",
+    "line": 12,
+    "side": "RIGHT",
+    "body": "**`CorrectedCommand.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/types.py::CorrectedCommand.__init__::f844677d",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `SortedCorrectedCommandsSequence._get_first_two_unique: cc_then_duck`: Replacing the explicit script/side_effect check with `command != first` is a refactor that relies on CorrectedCommand equality comparing script and side_effect;\n\n**Also worth a look:**\n- `thefuck/types.py:17` **`CorrectedCommand.__eq__`**\n- `thefuck/types.py:25` **`CorrectedCommand.__hash__`**\n- `thefuck/types.py:28` **`CorrectedCommand.__repr__`**\n- `thefuck/types.py:80` **`SortedCorrectedCommandsSequence._remove_duplicates`**\n\n**Not verified by any test:** `CorrectedCommand.__init__`, `CorrectedCommand.__eq__`, `CorrectedCommand.__hash__`, `CorrectedCommand.__repr__`, `SortedCorrectedCommandsSequence._get_first_two_unique`, `SortedCorrectedCommandsSequence._remove_duplicates`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SortedCorrectedCommandsSequence._get_first_two_unique: cc_then_duck",
+    "before": [
+     "returns",
+     "list[tuple['CorrectedCommand', 'ls', 1000, False]]"
+    ],
+    "after": [
+     "returns",
+     "list[tuple['CorrectedCommand', 'ls', 1000, False], tuple['Duck', 'ls', 1000, False]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "from collections import namedtuple\nfrom thefuck.types import Settings, SortedCorrectedCommandsSequence\nfrom tests.utils import CorrectedCommand\n\n\ndef _settings():\n    return Settings({'debug': False, 'no_colors': True, 'priority': {}})\n\n\ndef _seq(cmds):\n    return SortedCorrectedCommandsSequence(iter(cmds), _settings())\n\n\nclass Duck(object):\n    def __init__(self, script, side_effect=None, priority=1000):\n        self.script = script\n        self.side_effect = side_effect\n        self.priority = priority\n\n\nNT = namedtuple('NT', ['script', 'side_effect', 'priority'])\n\n\ndef _desc(c):\n    return (type(c).__name__, c.script, c.priority, c.side_effect is not None)\n\n\ndef _state(seq):\n    return [_desc(c) for c in seq._cached]\n\n\ndef _safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return 'ERR ' + type(e).__name__\n\n\nse = lambda *_: None\n\n\ndef c_cc_then_duck():\n    return _state(_seq([CorrectedCommand('ls'), Duck('ls')]))\n\n\ndef c_duck_then_cc():\n    return _state(_seq([Duck('ls'), CorrectedCommand('ls')]))\n\n\ndef c_duck_duck():\n    return _state(_seq([Duck('ls'), Duck('ls', priority=5)]))\n\n\ndef c_duck_side_effect():\n    return _state(_seq([Duck('ls', se), Duck('ls', se, 3)]))\n\n\ndef c_nt_then_nt():\n    return _state(_seq([NT('ls', None, 1), NT('ls', None, 2)]))\n\n\ndef c_cc_then_nt():\n    return _state(_seq([CorrectedCommand('ls'), NT('ls', None, 1000)]))\n\n\ndef c_duck_bool_multiple():\n    s = _seq([Duck('git'), Duck('git'), Duck('git')])\n    return (bool(s), s.is_multiple, _state(s))\n\n\ndef c_duck_first_item():\n    s = _seq([Duck('x'), Duck('x', priority=1)])\n    return (_desc(s[0]), s.is_multiple)\n\n\ndef c_diff_script():\n    return _state(_seq([CorrectedCommand('ls'), CorrectedCommand('pwd')]))\n\n\ndef c_all_same():\n    return _state(_seq([CorrectedCommand('ls'), CorrectedCommand('ls', priority=3)]))\n\n\ndef c_empty():\n    return _state(_seq([]))\n\n\nCASES = [\n    ('cc_then_duck', c_cc_then_duck),\n    ('duck_then_cc', c_duck_then_cc),\n    ('duck_duck', c_duck_duck),\n    ('duck_side_effect', c_duck_side_effect),\n    ('nt_then_nt', lambda: _safe(c_nt_then_nt)),\n    ('cc_then_nt', lambda: _safe(c_cc_then_nt)),\n    ('duck_bool_multiple', c_duck_bool_multiple),\n    ('duck_first_item', c_duck_first_item),\n    ('diff_script', c_diff_script),\n    ('all_same', c_all_same),\n    ('empty', c_empty),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "SortedCorrectedCommandsSequence._get_first_two_unique: cc_then_duck",
+      [
+       "returns",
+       "list[tuple['CorrectedCommand', 'ls', 1000, False]]"
+      ],
+      [
+       "returns",
+       "list[tuple['CorrectedCommand', 'ls', 1000, False], tuple['Duck', 'ls', 1000, False]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._get_first_two_unique: duck_then_cc",
+      [
+       "returns",
+       "list[tuple['Duck', 'ls', 1000, False]]"
+      ],
+      [
+       "returns",
+       "list[tuple['Duck', 'ls', 1000, False], tuple['CorrectedCommand', 'ls', 1000, False]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._get_first_two_unique: duck_duck",
+      [
+       "returns",
+       "list[tuple['Duck', 'ls', 1000, False]]"
+      ],
+      [
+       "returns",
+       "list[tuple['Duck', 'ls', 1000, False], tuple['Duck', 'ls', 5, False]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Replacing the explicit script/side_effect check with `command != first` is a refactor that relies on CorrectedCommand equality comparing script and side_effect; the differing outputs come from the test's 'Duck' stand-ins (and Duck-vs-Duck with different priority), which lack that `__eq__` and are no"
+    },
+    "function": "SortedCorrectedCommandsSequence._get_first_two_unique"
+   },
+   {
+    "call": "SortedCorrectedCommandsSequence._remove_duplicates: dup_nonfirst",
+    "before": [
+     "returns",
+     "{'len': 2, 'items': list[tuple['a', 1, True], tuple['b', 3, True]]}"
+    ],
+    "after": [
+     "returns",
+     "{'len': 2, 'items': list[tuple['a', 1, True], tuple['b', 5, True]]}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from thefuck.types import Settings, SortedCorrectedCommandsSequence\nfrom tests.utils import CorrectedCommand\n\n_s = Settings({'debug': False})\n_se = lambda *_: None\n_se2 = lambda *_: 1\n\n\ndef _run(cmds):\n    try:\n        seq = SortedCorrectedCommandsSequence(iter(cmds), _s)\n        return {'len': len(seq),\n                'items': sorted((c.script, c.priority, c.side_effect is None) for c in seq)}\n    except Exception as e:\n        return repr(e)\n\n\ndef c_example():\n    return _run([CorrectedCommand('ls', priority=100),\n                 CorrectedCommand('ls', priority=200),\n                 CorrectedCommand('ls', _se, 300)])\n\n\ndef c_dup_nonfirst():\n    return _run([CorrectedCommand('a', priority=1),\n                 CorrectedCommand('b', priority=5),\n                 CorrectedCommand('b', priority=3)])\n\n\ndef c_dup_nonfirst_three():\n    return _run([CorrectedCommand('a', priority=1),\n                 CorrectedCommand('c', priority=9),\n                 CorrectedCommand('c', priority=2),\n                 CorrectedCommand('c', priority=7)])\n\n\ndef c_single():\n    return _run([CorrectedCommand('a')])\n\n\ndef c_first_se():\n    return _run([CorrectedCommand('a', _se, 1),\n                 CorrectedCommand('a', priority=2)])\n\n\ndef c_same_se_dups():\n    return _run([CorrectedCommand('x', priority=1),\n                 CorrectedCommand('y', _se, 4),\n                 CorrectedCommand('y', _se, 8)])\n\n\ndef c_diff_se():\n    return _run([CorrectedCommand('x', priority=1),\n                 CorrectedCommand('y', _se, 4),\n                 CorrectedCommand('y', _se2, 8)])\n\n\ndef c_equal_priority_dups():\n    return _run([CorrectedCommand('x', priority=1),\n                 CorrectedCommand('z', priority=5),\n                 CorrectedCommand('z', priority=5)])\n\n\ndef c_unicode():\n    return _run([CorrectedCommand('\u00e9', priority=1),\n                 CorrectedCommand('\u65e5\u672c', priority=3),\n                 CorrectedCommand('\u65e5\u672c', priority=2)])\n\n\ndef c_getitem():\n    seq = SortedCorrectedCommandsSequence(iter([\n        CorrectedCommand('a', priority=1),\n        CorrectedCommand('b', priority=5),\n        CorrectedCommand('b', priority=3)]), _s)\n    try:\n        return [(seq[i].script, seq[i].priority) for i in range(len(seq))]\n    except Exception as e:\n        return repr(e)\n\n\nCASES = [\n    ('example', c_example),\n    ('dup_nonfirst', c_dup_nonfirst),\n    ('dup_nonfirst_three', c_dup_nonfirst_three),\n    ('single', c_single),\n    ('first_se', c_first_se),\n    ('same_se_dups', c_same_se_dups),\n    ('diff_se', c_diff_se),\n    ('equal_priority_dups', c_equal_priority_dups),\n    ('unicode', c_unicode),\n    ('getitem', c_getitem),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "SortedCorrectedCommandsSequence._remove_duplicates: dup_nonfirst",
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['a', 1, True], tuple['b', 3, True]]}"
+      ],
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['a', 1, True], tuple['b', 5, True]]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._remove_duplicates: dup_nonfirst_three",
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['a', 1, True], tuple['c', 2, True]]}"
+      ],
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['a', 1, True], tuple['c', 9, True]]}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "SortedCorrectedCommandsSequence._remove_duplicates: same_se_dups",
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['x', 1, True], tuple['y', 4, False]]}"
+      ],
+      [
+       "returns",
+       "{'len': 2, 'items': list[tuple['x', 1, True], tuple['y', 8, False]]}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Through the only caller, _realise, the visible SortedCorrectedCommandsSequence output already shows the new set comprehension keeping the first-inserted (highest priority number, worst) duplicate, e.g. ('b',5) instead of ('b',3) and ('c',9) instead of ('c',2), which contradicts the docstring 'Remove",
+     "checked": true
+    },
+    "function": "SortedCorrectedCommandsSequence._remove_duplicates"
+   }
+  ],
+  "seconds": 121.0,
+  "log": "ess: explore: SortedCorrectedCommandsSequence._remove_duplicates: probe\nwitness: explore: SortedCorrectedCommandsSequence._remove_duplicates: 10 inputs, 5 differ\nwitness: lead on SortedCorrectedCommandsSequence._remove_duplicates: The filter compares `command.script` (a string) with `self._cached[0]` (a CorrectedCommand), so it is always true; duplicates of the first command are no longer removed and can appear again in the rea\nwitness: lead on SortedCorrectedCommandsSequence._remove_duplicates: The set comprehension keeps the first-inserted element among equal commands, which is the one with the highest priority value because of the descending sort, whereas the old dict kept the last one (th\nwitness: lead on SortedCorrectedCommandsSequence._remove_duplicates: `command.script != self._cached[0]` compares a script string against a CorrectedCommand object, so it is always True; duplicates of the first command are no longer filtered out and will show up again \nwitness: lead on SortedCorrectedCommandsSequence._remove_duplicates: Switching from a dict comprehension to a set comprehension changes which duplicate survives: a set keeps the first inserted element, which after sorting by `-priority` is the worst duplicate (highest \nwitness: judged SortedCorrectedCommandsSequence._get_first_two_unique: intended (Replacing the explicit script/side_effect check with `command != first` is a refactor that relies on CorrectedCommand equality comparing script and side_effect; the differing outputs come from the test's 'Duck' stand-ins (and Duck-vs-Duck with different priority), which lack that `__eq__` and are no)\nwitness: judged SortedCorrectedCommandsSequence._remove_duplicates: bug (Through the only caller, _realise, the visible SortedCorrectedCommandsSequence output already shows the new set comprehension keeping the first-inserted (highest priority number, worst) duplicate, e.g. ('b',5) instead of ('b',3) and ('c',9) instead of ('c',2), which contradicts the docstring 'Remove)\n"
+ }
+}

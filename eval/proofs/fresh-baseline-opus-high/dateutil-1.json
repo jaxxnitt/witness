@@ -1,0 +1,22 @@
+{
+ "case": "dateutil-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "src/dateutil/relativedelta.py::relativedelta.__init__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "issue": "Changing the guard from `59 < yearday < 366` to `yearday > 59` sets `leapdays=-1` for yearday=366; that day maps to December 32, which is clamped to December 31, so in leap years the result is then moved back to December 30 instead of December 31.",
+    "function": "relativedelta.__init__"
+   }
+  ],
+  "cost": 0.0248
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0258
+ }
+}

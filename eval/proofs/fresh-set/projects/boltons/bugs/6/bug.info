@@ -1,0 +1,4 @@
+buggy_commit_id="eb659013fbe4f355561fbead2116868366ba6e26^"
+fixed_commit_id="eb659013fbe4f355561fbead2116868366ba6e26"
+test_file="tests/test_tableutils.py"
+subject="tableutils: fix Table.to_text crashes on degenerate tables and headers"

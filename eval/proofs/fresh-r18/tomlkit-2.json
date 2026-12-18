@@ -1,0 +1,550 @@
+{
+ "case": "tomlkit-2",
+ "fixed": "87fc86a8d1b4d920a7ed277eaea947c6228729ed",
+ "code": "6dbeaa7c46",
+ "models": {},
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__getitem__",
+  "tomlkit/container.py::OutOfOrderTableProxy.__init__",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_child_table",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_table"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1156,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy.__init__` (Witness ran both versions, no AI): for `OutOfOrderTableProxy.__init__: attrs`, the old code returns `tuple['OutOfOrderTableProxy', True, True, True]` and this change returns `tuple['OutOfOrderTableProxy', False, False, False]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 8 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__init__::diff::f8fa4328",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1297,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy._remove_table` (Witness ran both versions, no AI): for `OutOfOrderTableProxy._remove_table: del_then_readd`, the old code returns `tuple['[x]\\nq = 1\\n[a.b.d]\\nv = 2\\n\\n[a.b.c]\\nz = 9\\n[y]\\nq = 2\\n[a.e]\\nv = 3\\n', {'x': {'q': 1}, 'a': {'b': {'d': {\u2026: \u2026}, 'c': {\u2026: \u2026}}, 'e': {'v': 3}}, 'y': {'q': 2}}]` and this change returns `tuple['\\n[a.b.c]\\nz = 9\\n[x]\\nq = 1\\n[a.b.d]\\nv = 2\\n[y]\\nq = 2\\n[a.e]\\nv = 3\\n', {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}, 'e': {'v': 3}}, 'x': {'q': 1}, 'y': {'q': 2}}]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_table::diff::595956ce",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1313,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy._remove_child_table` (Witness ran both versions, no AI): for `OutOfOrderTableProxy._remove_child_table: nested_del_c`, the old code returns `tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', {'z': {'k': 1}, 'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}}]` and this change returns `tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'z': {'k': 1}}]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_child_table::diff::cb88d4c0",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `OutOfOrderTableProxy.__getitem__: s1_del_x`: The probe shows both versions keep an empty `[a.b]` header when `x` is deleted from an in-order document (`'[a.b]\\n[a.b.c]\\ny = 2\\n'`), so the new out-of-order \n\n**Also worth a look:**\n- `tomlkit/container.py:1156` **`OutOfOrderTableProxy.__init__`**\n- `tomlkit/container.py:1239` **`OutOfOrderTableProxy.__getitem__`**\n- `tomlkit/container.py:1297` **`OutOfOrderTableProxy._remove_table`**\n\n**Not verified by any test:** `OutOfOrderTableProxy.__init__`, `OutOfOrderTableProxy.__getitem__`, `OutOfOrderTableProxy._remove_table`, `OutOfOrderTableProxy._remove_child_table`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.994,
+  "agreed": [
+   {
+    "path": "tomlkit/container.py",
+    "name": "OutOfOrderTableProxy.__init__",
+    "inputs": 39,
+    "raised_same": 17
+   }
+  ],
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__init__: attrs",
+    "before": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', True, True, True]"
+    ],
+    "after": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', False, False, False]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 8,
+    "by": "explore",
+    "code": "from tomlkit import parse\nfrom tomlkit.container import OutOfOrderTableProxy\n\nSRC = \"[a.b.c]\\nx = 1\\n[z]\\nq = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n\"\n\n\ndef case_attrs():\n    d = parse(SRC)\n    a = d[\"a\"]\n    b = a[\"b\"]\n    return (type(b).__name__, hasattr(b, \"_parent\"), getattr(b, \"_parent\", \"MISSING\") is a, hasattr(a, \"_parent\"))\n\n\ndef case_deldeep_unwrap():\n    d = parse(SRC)\n    b = d[\"a\"][\"b\"]\n    del b[\"c\"]\n    return (d.as_string(), list(d.unwrap().keys()), d.unwrap())\n\n\ndef case_deldeep_keys():\n    d = parse(SRC)\n    b = d[\"a\"][\"b\"]\n    del b[\"c\"]\n    return (list(d.keys()), list(d[\"a\"].keys()))\n\n\ndef case_popdeep():\n    d = parse(SRC)\n    b = d[\"a\"][\"b\"]\n    v = b.pop(\"d\")\n    return (str(v), d.as_string(), list(d.unwrap().keys()))\n\n\ndef case_setdeep():\n    d = parse(SRC)\n    b = d[\"a\"][\"b\"]\n    b[\"c\"] = {\"n\": 1}\n    return (d.as_string(), list(d.unwrap().keys()))\n\n\ndef case_ctor_parent():\n    d = parse(\"[a.b]\\nx = 1\\n[c]\\ny = 2\\n[a.d]\\nz = 3\\n\")\n    p = OutOfOrderTableProxy(d, (0, 2))\n    return getattr(p, \"_parent\", \"MISSING\")\n\n\ndef case_del_top_proxy():\n    d = parse(\"[a.b]\\nx = 1\\n[c]\\ny = 2\\n[a.d]\\nz = 3\\n\")\n    del d[\"a\"][\"d\"]\n    return (d.as_string(), list(d.unwrap().keys()))\n\n\ndef case_deldeep_both():\n    d = parse(SRC)\n    b = d[\"a\"][\"b\"]\n    del b[\"c\"]\n    del b[\"d\"]\n    return (d.as_string(), list(d.unwrap().keys()), d.unwrap())\n\n\nCASES = [\n    (\"attrs\", case_attrs),\n    (\"deldeep_unwrap\", case_deldeep_unwrap),\n    (\"deldeep_keys\", case_deldeep_keys),\n    (\"popdeep\", case_popdeep),\n    (\"setdeep\", case_setdeep),\n    (\"ctor_parent\", case_ctor_parent),\n    (\"del_top_proxy\", case_del_top_proxy),\n    (\"deldeep_both\", case_deldeep_both),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__init__: attrs",
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', True, True, True]"
+      ],
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', False, False, False]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__init__: deldeep_unwrap",
+      [
+       "returns",
+       "tuple['[z]\\nq = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', list['z', 'a'], {'z': {'q': 1}, 'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}}]"
+      ],
+      [
+       "returns",
+       "tuple['[z]\\nq = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', list['a', 'z'], {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'z': {'q': 1}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__init__: ctor_parent",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "'MISSING'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "After deleting `a.b.c` through the nested proxy, the old version's `d.unwrap()` key order is ['z', 'a'], the same as re-parsing the identical `as_string()` output. The new version gives ['a', 'z'], so the document's state no longer matches its own serialization. This is consistent with dropping the ",
+     "checked": true
+    },
+    "function": "OutOfOrderTableProxy.__init__",
+    "path": "tomlkit/container.py",
+    "line": 1156
+   },
+   {
+    "call": "OutOfOrderTableProxy.__getitem__: s1_del_x",
+    "before": [
+     "returns",
+     "tuple['[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n', {'z': {'k': 0}, 'a': {'b': {'c': {\u2026: \u2026}}}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[a.b]\\n[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n', {'a': {'b': {'c': {\u2026: \u2026}}}, 'z': {'k': 0}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\ndef mk(src, path, key):\n    def f():\n        try:\n            d = parse(src)\n            o = d\n            for p in path:\n                o = o[p]\n            del o[key]\n            return (d.as_string(), d.unwrap())\n        except Exception as e:\n            return repr(e)\n    return f\n\nS1 = \"[a.b]\\nx = 1\\n[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n\"\nS2 = \"[a.b.c]\\nx = 1\\n[z]\\nk = 0\\n[a.b]\\nm = 3\\n[a.q]\\nw = 5\\n\"\nS3 = \"[a]\\nt = 0\\n[a.b]\\nx = 1\\n[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n\"\nS4 = \"[a.b]\\nx = 1\\n[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n[a.b.d]\\nv = 3\\n\"\nS5 = \"[a.b.c]\\nx = 1\\n[z]\\nk = 0\\n[a.b.d]\\ny = 2\\n[a.q]\\nw = 5\\n[a.b.e]\\nv = 7\\n\"\n\ndef setx():\n    try:\n        d = parse(S1)\n        b = d[\"a\"][\"b\"]\n        del b[\"x\"]\n        b[\"n\"] = 9\n        return (d.as_string(), d.unwrap())\n    except Exception as e:\n        return repr(e)\n\ndef reparse():\n    try:\n        d = parse(S1)\n        del d[\"a\"][\"b\"][\"x\"]\n        return parse(d.as_string()).unwrap()\n    except Exception as e:\n        return repr(e)\n\nCASES = [\n    (\"s1_del_x\", mk(S1, [\"a\", \"b\"], \"x\")),\n    (\"s1_del_c\", mk(S1, [\"a\", \"b\"], \"c\")),\n    (\"s2_del_m\", mk(S2, [\"a\", \"b\"], \"m\")),\n    (\"s2_del_c\", mk(S2, [\"a\", \"b\"], \"c\")),\n    (\"s3_del_x\", mk(S3, [\"a\", \"b\"], \"x\")),\n    (\"s4_del_x\", mk(S4, [\"a\", \"b\"], \"x\")),\n    (\"s4_del_d\", mk(S4, [\"a\", \"b\"], \"d\")),\n    (\"s5_del_c\", mk(S5, [\"a\", \"b\"], \"c\")),\n    (\"s1_del_then_set\", setx),\n    (\"s1_reparse\", reparse),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__getitem__: s1_del_x",
+      [
+       "returns",
+       "tuple['[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n', {'z': {'k': 0}, 'a': {'b': {'c': {\u2026: \u2026}}}}]"
+      ],
+      [
+       "returns",
+       "tuple['[a.b]\\n[z]\\nk = 0\\n[a.b.c]\\ny = 2\\n', {'a': {'b': {'c': {\u2026: \u2026}}}, 'z': {'k': 0}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__getitem__: s2_del_m",
+      [
+       "returns",
+       "tuple['[a.b.c]\\nx = 1\\n[z]\\nk = 0\\n[a.q]\\nw = 5\\n', {'a': {'b': {'c': {\u2026: \u2026}}, 'q': {'w': 5}}, 'z': {'k': 0}}]"
+      ],
+      [
+       "returns",
+       "tuple['[a.b.c]\\nx = 1\\n[z]\\nk = 0\\n[a.b]\\n[a.q]\\nw = 5\\n', {'a': {'b': {'c': {\u2026: \u2026}}, 'q': {'w': 5}}, 'z': {'k': 0}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__getitem__: s2_del_c",
+      [
+       "returns",
+       "tuple['[z]\\nk = 0\\n[a.b]\\nm = 3\\n[a.q]\\nw = 5\\n', {'z': {'k': 0}, 'a': {'b': {'m': 3}, 'q': {'w': 5}}}]"
+      ],
+      [
+       "returns",
+       "tuple['[z]\\nk = 0\\n[a.b]\\nm = 3\\n[a.q]\\nw = 5\\n', {'a': {'b': {'m': 3}, 'q': {'w': 5}}, 'z': {'k': 0}}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The probe shows both versions keep an empty `[a.b]` header when `x` is deleted from an in-order document (`'[a.b]\\n[a.b.c]\\ny = 2\\n'`), so the new out-of-order output (s1_del_x, s2_del_m), which keeps `[a.b]`, is the consistent behaviour and the old removal was the odd case; `unwrap()` returns equal",
+     "refuted": "`__getitem__` no longer links a nested proxy to its parent, so deleting through it leaves stale tables in the rendered document: s1_del_x now renders a leftover empty `[a.b]` header that the old version correctly removed."
+    },
+    "function": "OutOfOrderTableProxy.__getitem__",
+    "path": "tomlkit/container.py",
+    "line": 1239
+   },
+   {
+    "call": "OutOfOrderTableProxy._remove_table: del_then_readd",
+    "before": [
+     "returns",
+     "tuple['[x]\\nq = 1\\n[a.b.d]\\nv = 2\\n\\n[a.b.c]\\nz = 9\\n[y]\\nq = 2\\n[a.e]\\nv = 3\\n', {'x': {'q': 1}, 'a': {'b': {'d': {\u2026: \u2026}, 'c': {\u2026: \u2026}}, 'e': {'v': 3}}, 'y': {'q': 2}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple['\\n[a.b.c]\\nz = 9\\n[x]\\nq = 1\\n[a.b.d]\\nv = 2\\n[y]\\nq = 2\\n[a.e]\\nv = 3\\n', {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}, 'e': {'v': 3}}, 'x': {'q': 1}, 'y': {'q': 2}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\nDOC = \"\"\"[a.b.c]\nv = 1\n[x]\nq = 1\n[a.b.d]\nv = 2\n[y]\nq = 2\n[a.e]\nv = 3\n\"\"\"\n\ndef _res(doc):\n    return doc.as_string()\n\ndef c_del_nested():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"][\"c\"]\n    return (_res(d), list(d[\"a\"][\"b\"].keys()))\n\ndef c_del_nested_second():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"][\"d\"]\n    return (_res(d), list(d[\"a\"][\"b\"].keys()))\n\ndef c_del_both():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"][\"c\"]\n    del d[\"a\"][\"b\"][\"d\"]\n    return (_res(d), list(d[\"a\"].keys()))\n\ndef c_del_top_child():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"]\n    return (_res(d), list(d[\"a\"].keys()))\n\ndef c_del_e():\n    d = parse(DOC)\n    del d[\"a\"][\"e\"]\n    return (_res(d), list(d[\"a\"].keys()))\n\ndef c_set_nested():\n    d = parse(DOC)\n    d[\"a\"][\"b\"][\"c\"] = {\"n\": 5}\n    return (_res(d), dict(d[\"a\"][\"b\"][\"c\"]))\n\ndef c_set_replace_scalar():\n    d = parse(DOC)\n    d[\"a\"][\"b\"][\"d\"] = 7\n    return (_res(d), d.unwrap())\n\ndef c_reparse_after_del():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"][\"c\"]\n    return parse(d.as_string()).unwrap()\n\ndef c_unwrap_after_del():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"][\"d\"]\n    return d.unwrap()\n\ndef c_simple_ooo_del():\n    d = parse(\"[a.b]\\nx=1\\n[c]\\ny=1\\n[a.d]\\nz=1\\n\")\n    del d[\"a\"][\"b\"]\n    return (_res(d), d.unwrap())\n\ndef c_simple_ooo_set():\n    d = parse(\"[a.b]\\nx=1\\n[c]\\ny=1\\n[a.d]\\nz=1\\n\")\n    d[\"a\"][\"d\"] = {\"w\": 2}\n    return (_res(d), d.unwrap())\n\ndef c_del_then_readd():\n    d = parse(DOC)\n    del d[\"a\"][\"b\"][\"c\"]\n    d[\"a\"][\"b\"][\"c\"] = {\"z\": 9}\n    return (_res(d), d.unwrap())\n\nCASES = [\n    (\"del_nested\", c_del_nested),\n    (\"del_nested_second\", c_del_nested_second),\n    (\"del_both\", c_del_both),\n    (\"del_top_child\", c_del_top_child),\n    (\"del_e\", c_del_e),\n    (\"set_nested\", c_set_nested),\n    (\"set_replace_scalar\", c_set_replace_scalar),\n    (\"reparse_after_del\", c_reparse_after_del),\n    (\"unwrap_after_del\", c_unwrap_after_del),\n    (\"simple_ooo_del\", c_simple_ooo_del),\n    (\"simple_ooo_set\", c_simple_ooo_set),\n    (\"del_then_readd\", c_del_then_readd),\n]\n",
+    "differing": 1,
+    "examples": [
+     [
+      "OutOfOrderTableProxy._remove_table: del_then_readd",
+      [
+       "returns",
+       "tuple['[x]\\nq = 1\\n[a.b.d]\\nv = 2\\n\\n[a.b.c]\\nz = 9\\n[y]\\nq = 2\\n[a.e]\\nv = 3\\n', {'x': {'q': 1}, 'a': {'b': {'d': {\u2026: \u2026}, 'c': {\u2026: \u2026}}, 'e': {'v': 3}}, 'y': {'q': 2}}]"
+      ],
+      [
+       "returns",
+       "tuple['\\n[a.b.c]\\nz = 9\\n[x]\\nq = 1\\n[a.b.d]\\nv = 2\\n[y]\\nq = 2\\n[a.e]\\nv = 3\\n', {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}, 'e': {'v': 3}}, 'x': {'q': 1}, 'y': {'q': 2}}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately removed the table from the parent's real table, as its comment explains, and dropping that step leaves stale state behind: after `del d['a']['b']['c']`, `unwrap()` key order already differs (a moves first), and re-adding `c` renders `[a.b.c]` at the top of the document inst",
+     "checked": true
+    },
+    "function": "OutOfOrderTableProxy._remove_table",
+    "path": "tomlkit/container.py",
+    "line": 1297
+   },
+   {
+    "call": "OutOfOrderTableProxy._remove_child_table: nested_del_c",
+    "before": [
+     "returns",
+     "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', {'z': {'k': 1}, 'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}}]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'z': {'k': 1}}]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\ndef _safe(f):\n    try:\n        return f()\n    except Exception as e:\n        return (\"EXC\", type(e).__name__, str(e))\n\nS1 = \"[a.b.c]\\nx = 1\\n[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n\"\nS2 = \"[a.b.c]\\nx = 1\\n[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n\"\nS3 = \"[a.b.c]\\nx = 1\\n[z]\\nk = 1\\n[a.e]\\nw = 3\\n[q]\\n[a.b.d]\\ny = 2\\n\"\nS4 = \"[a.b.c.p]\\nx = 1\\n[z]\\n[a.b.c.r]\\ny = 2\\n[m]\\n[a.b.d]\\nv = 1\\n\"\n\ndef _run(s, path, key):\n    def f():\n        d = parse(s)\n        t = d\n        for p in path:\n            t = t[p]\n        r = (type(t).__name__,)\n        del t[key]\n        return r, d.as_string(), d.unwrap()\n    return _safe(f)\n\ndef c1(): return _run(S1, [\"a\", \"b\"], \"c\")\ndef c2(): return _run(S1, [\"a\", \"b\"], \"d\")\ndef c3(): return _run(S2, [\"a\", \"b\"], \"c\")\ndef c4(): return _run(S2, [\"a\", \"b\"], \"d\")\ndef c5(): return _run(S3, [\"a\", \"b\"], \"c\")\ndef c6(): return _run(S3, [\"a\", \"b\"], \"d\")\ndef c7(): return _run(S4, [\"a\", \"b\", \"c\"], \"p\")\ndef c8(): return _run(S4, [\"a\", \"b\"], \"c\")\n\ndef c9():\n    def f():\n        d = parse(S1)\n        b = d[\"a\"][\"b\"]\n        del b[\"c\"]\n        del b[\"d\"]\n        return d.as_string(), d.unwrap()\n    return _safe(f)\n\ndef c10():\n    def f():\n        d = parse(S1)\n        b = d[\"a\"][\"b\"]\n        del b[\"c\"]\n        return parse(d.as_string()).unwrap(), list(d[\"a\"].keys())\n    return _safe(f)\n\nCASES = [\n    (\"nested_del_c\", c1), (\"nested_del_d\", c2), (\"two_parts_del_c\", c3),\n    (\"two_parts_del_d\", c4), (\"three_del_c\", c5), (\"three_del_d\", c6),\n    (\"deep_del_p\", c7), (\"deep_del_c\", c8), (\"del_both\", c9), (\"reparse\", c10),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "OutOfOrderTableProxy._remove_child_table: nested_del_c",
+      [
+       "returns",
+       "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', {'z': {'k': 1}, 'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}}]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n[a.e]\\nw = 3\\n', {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'z': {'k': 1}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy._remove_child_table: two_parts_del_c",
+      [
+       "returns",
+       "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n', {'z': {'k': 1}, 'a': {'b': {'d': {\u2026: \u2026}}}}]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.b.d]\\ny = 2\\n', {'a': {'b': {'d': {\u2026: \u2026}}}, 'z': {'k': 1}}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy._remove_child_table: three_del_c",
+      [
+       "returns",
+       "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.e]\\nw = 3\\n[q]\\n[a.b.d]\\ny = 2\\n', {'z': {'k': 1}, 'a': {'e': {'w': 3}, 'b': {'d': {\u2026: \u2026}}}, 'q': {}}]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['OutOfOrderTableProxy'], '[z]\\nk = 1\\n[a.e]\\nw = 3\\n[q]\\n[a.b.d]\\ny = 2\\n', {'a': {'b': {'d': {\u2026: \u2026}}, 'e': {'w': 3}}, 'z': {'k': 1}, 'q': {}}]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With the old code, deleting a.b.c turned the emptied first [a] part into Null, so unwrap() gave key order ['z','a'], the same as re-parsing the identical as_string() output. The new code leaves an empty 'a' Table at body position 0, so unwrap() gives ['a','z'] while re-parsing the same text still gi",
+     "checked": true
+    },
+    "function": "OutOfOrderTableProxy._remove_child_table",
+    "path": "tomlkit/container.py",
+    "line": 1313
+   }
+  ],
+  "seconds": 225.2,
+  "log": "proxy's merged, unrendered `_internal_container`. The table stays in the\nwitness: lead on OutOfOrderTableProxy._remove_table: With the `_parent` back-reference removed, a proxy reached through another proxy has `_container` set to the parent's unrendered merged container, so `_remove_table` only removes the emptied table fro\nwitness: lead on OutOfOrderTableProxy.__getitem__: `__getitem__` no longer sets `_parent` on a nested `OutOfOrderTableProxy` it returns, so later removals through that nested proxy cannot propagate to the parent proxy's real tables.\nwitness: judged OutOfOrderTableProxy.__init__: bug (After deleting `a.b.c` through the nested proxy, the old version's `d.unwrap()` key order is ['z', 'a'], the same as re-parsing the identical `as_string()` output. The new version gives ['a', 'z'], so the document's state no longer matches its own serialization. This is consistent with dropping the )\nwitness: judged OutOfOrderTableProxy.__getitem__: intended (The probe shows both versions keep an empty `[a.b]` header when `x` is deleted from an in-order document (`'[a.b]\\n[a.b.c]\\ny = 2\\n'`), so the new out-of-order output (s1_del_x, s2_del_m), which keeps `[a.b]`, is the consistent behaviour and the old removal was the odd case; `unwrap()` returns equal)\nwitness: judged OutOfOrderTableProxy._remove_table: bug (The old code deliberately removed the table from the parent's real table, as its comment explains, and dropping that step leaves stale state behind: after `del d['a']['b']['c']`, `unwrap()` key order already differs (a moves first), and re-adding `c` renders `[a.b.c]` at the top of the document inst)\nwitness: judged OutOfOrderTableProxy._remove_child_table: bug (With the old code, deleting a.b.c turned the emptied first [a] part into Null, so unwrap() gave key order ['z','a'], the same as re-parsing the identical as_string() output. The new code leaves an empty 'a' Table at body position 0, so unwrap() gives ['a','z'] while re-parsing the same text still gi)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1313,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `OutOfOrderTableProxy._remove_child_table` (Witness ran both versions, no AI): for `doc=tomlkit.parse('[a.b.c]\\nx = 1\\n[x]\\ny=2\\n[a.d]\\nz=3\\n[a.b.e]\\nw=4\\n'); a=doc['a']; del a['b']['c']; del a['b']`, the old code returns `['returns', '[\\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n[a.b.e]\\\\nw=4\\\\n\\', \\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n\\', \\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=9\\\\n\\', \"{\\'x\\': {\\'y\\': 2}, \\'a\\': {\\'d\\': {\\'z\\': 9}}}\", \\'IndexError: list index out of range\\']']` and this change returns `['returns', \"['[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n[a.b.e]\\\\nw=4\\\\n', 'IndexError: list index out of range', 'IndexError: list index out of range']\"]`.\n\nThe input is an experiment Witness ran to check a reviewer's concern. If this change isn't intended, it's a bug. Witness tried 1 input taken from the code; this is the first that differs.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_child_table::diff::701db851",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1159,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__init__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__init__::eabbd037",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1243,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__getitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__getitem__::8e4551b9",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `OutOfOrderTableProxy.__init__: del_x`: __init__ only adds `self._parent = None`; the different item order comes from the new deletion path in _remove_table, and the rendered string is identical, with\n- `OutOfOrderTableProxy.__getitem__: parent_attr`: Setting `value._parent = self` lets a nested proxy's removals reach the parent's real tables, so in delete_nested the empty leftover '[tool.a.x]' header is no l\n- `OutOfOrderTableProxy._remove_table: s1_dict`: The rendered string and the parsed values are unchanged, and the removed table is now replaced in the parent's real body by a Null placeholder instead of the st\n\n**Also worth a look:**\n- `tomlkit/container.py:1307` **`OutOfOrderTableProxy._remove_table`**\n- `tomlkit/container.py:1313` **`OutOfOrderTableProxy._remove_child_table`**\n\n**Not verified by any test:** `OutOfOrderTableProxy.__init__`, `OutOfOrderTableProxy.__getitem__`, `OutOfOrderTableProxy._remove_table`, `OutOfOrderTableProxy._remove_child_table`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 1.0272,
+  "agreed": [
+   {
+    "path": "tomlkit/container.py",
+    "name": "OutOfOrderTableProxy.__init__",
+    "inputs": 39,
+    "raised_same": 17
+   }
+  ],
+  "diffs": [
+   {
+    "call": "OutOfOrderTableProxy.__init__: del_x",
+    "before": [
+     "returns",
+     "tuple['[other]\\nq = 1\\n\\n[tool.a.y]\\nr = 2\\n\\n[tool.b]\\ns = 3\\n\\n[tool.a.z]\\nt = 4\\n', list[tuple['tool', {'a': {\u2026: \u2026, \u2026: \u2026}, 'b': {\u2026: \u2026}}], tuple['other', {'q': 1}]], list['tool', 'other']]"
+    ],
+    "after": [
+     "returns",
+     "tuple['[other]\\nq = 1\\n\\n[tool.a.y]\\nr = 2\\n\\n[tool.b]\\ns = 3\\n\\n[tool.a.z]\\nt = 4\\n', list[tuple['other', {'q': 1}], tuple['tool', {'a': {\u2026: \u2026, \u2026: \u2026}, 'b': {\u2026: \u2026}}]], list['tool', 'other']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\nSRC = \"\"\"[tool.a.x]\np = 1\n\n[other]\nq = 1\n\n[tool.a.y]\nr = 2\n\n[tool.b]\ns = 3\n\n[tool.a.z]\nt = 4\n\"\"\"\n\nSRC2 = \"\"\"[tool.a.x]\np = 1\n\n[mid]\nm = 0\n\n[tool.a.y]\nr = 2\n\"\"\"\n\n\ndef _run(src, path, key, op=\"del\"):\n    doc = parse(src)\n    cur = doc\n    for k in path:\n        cur = cur[k]\n    try:\n        if op == \"del\":\n            del cur[key]\n        else:\n            cur.pop(key)\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n    return (doc.as_string(), list(doc.unwrap().items()), list(doc.keys()))\n\n\ndef case_del_x():\n    return _run(SRC, [\"tool\", \"a\"], \"x\")\n\ndef case_del_y():\n    return _run(SRC, [\"tool\", \"a\"], \"y\")\n\ndef case_del_z():\n    return _run(SRC, [\"tool\", \"a\"], \"z\")\n\ndef case_pop_x():\n    return _run(SRC, [\"tool\", \"a\"], \"x\", \"pop\")\n\ndef case_del_b():\n    return _run(SRC, [\"tool\"], \"b\")\n\ndef case_del_a():\n    return _run(SRC, [\"tool\"], \"a\")\n\ndef case_src2_del_x():\n    return _run(SRC2, [\"tool\", \"a\"], \"x\")\n\ndef case_src2_del_y():\n    return _run(SRC2, [\"tool\", \"a\"], \"y\")\n\ndef case_del_x_then_y():\n    doc = parse(SRC)\n    a = doc[\"tool\"][\"a\"]\n    try:\n        del a[\"x\"]\n        del doc[\"tool\"][\"a\"][\"y\"]\n    except Exception as e:\n        return (\"err\", type(e).__name__)\n    return (doc.as_string(), list(doc.unwrap().items()))\n\ndef case_del_then_reparse():\n    doc = parse(SRC)\n    del doc[\"tool\"][\"a\"][\"x\"]\n    s = doc.as_string()\n    return list(parse(s).unwrap().items())\n\n\nCASES = [\n    (\"del_x\", case_del_x),\n    (\"del_y\", case_del_y),\n    (\"del_z\", case_del_z),\n    (\"pop_x\", case_pop_x),\n    (\"del_b\", case_del_b),\n    (\"del_a\", case_del_a),\n    (\"src2_del_x\", case_src2_del_x),\n    (\"src2_del_y\", case_src2_del_y),\n    (\"del_x_then_y\", case_del_x_then_y),\n    (\"del_then_reparse\", case_del_then_reparse),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__init__: del_x",
+      [
+       "returns",
+       "tuple['[other]\\nq = 1\\n\\n[tool.a.y]\\nr = 2\\n\\n[tool.b]\\ns = 3\\n\\n[tool.a.z]\\nt = 4\\n', list[tuple['tool', {'a': {\u2026: \u2026, \u2026: \u2026}, 'b': {\u2026: \u2026}}], tuple['other', {'q': 1}]], list['tool', 'other']]"
+      ],
+      [
+       "returns",
+       "tuple['[other]\\nq = 1\\n\\n[tool.a.y]\\nr = 2\\n\\n[tool.b]\\ns = 3\\n\\n[tool.a.z]\\nt = 4\\n', list[tuple['other', {'q': 1}], tuple['tool', {'a': {\u2026: \u2026, \u2026: \u2026}, 'b': {\u2026: \u2026}}]], list['tool', 'other']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__init__: pop_x",
+      [
+       "returns",
+       "tuple['[other]\\nq = 1\\n\\n[tool.a.y]\\nr = 2\\n\\n[tool.b]\\ns = 3\\n\\n[tool.a.z]\\nt = 4\\n', list[tuple['tool', {'a': {\u2026: \u2026, \u2026: \u2026}, 'b': {\u2026: \u2026}}], tuple['other', {'q': 1}]], list['tool', 'other']]"
+      ],
+      [
+       "returns",
+       "tuple['[other]\\nq = 1\\n\\n[tool.a.y]\\nr = 2\\n\\n[tool.b]\\ns = 3\\n\\n[tool.a.z]\\nt = 4\\n', list[tuple['other', {'q': 1}], tuple['tool', {'a': {\u2026: \u2026, \u2026: \u2026}, 'b': {\u2026: \u2026}}]], list['tool', 'other']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__init__: src2_del_x",
+      [
+       "returns",
+       "tuple['[mid]\\nm = 0\\n\\n[tool.a.y]\\nr = 2\\n', list[tuple['tool', {'a': {\u2026: \u2026}}], tuple['mid', {'m': 0}]], list['tool', 'mid']]"
+      ],
+      [
+       "returns",
+       "tuple['[mid]\\nm = 0\\n\\n[tool.a.y]\\nr = 2\\n', list[tuple['mid', {'m': 0}], tuple['tool', {'a': {\u2026: \u2026}}]], list['tool', 'mid']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "__init__ only adds `self._parent = None`; the different item order comes from the new deletion path in _remove_table, and the rendered string is identical, with 'other' now listed first, which matches the order the document renders in."
+    },
+    "function": "OutOfOrderTableProxy.__init__",
+    "path": "tomlkit/container.py",
+    "line": 1159
+   },
+   {
+    "call": "OutOfOrderTableProxy.__getitem__: parent_attr",
+    "before": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', 'OutOfOrderTableProxy', 'OutOfOrderTableProxy', None]"
+    ],
+    "after": [
+     "returns",
+     "tuple['OutOfOrderTableProxy', 'OutOfOrderTableProxy', 'OutOfOrderTableProxy', True]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from tomlkit import parse, dumps\nfrom tomlkit.container import OutOfOrderTableProxy\nfrom tomlkit.exceptions import NonExistentKey\n\nOOO = \"\"\"[a.b]\nx = 1\n\n[c]\ny = 2\n\n[a.d]\nz = 3\n\n[a.b.e]\nw = 4\n\"\"\"\n\nNESTED = \"\"\"[tool.a.x]\nv = 1\n\n[other]\nk = 1\n\n[tool.a.y]\nv = 2\n\n[tool.b]\nq = 1\n\n[tool.a.x.deep]\nd = 5\n\n[other2]\nm = 1\n\n[tool.a.x.deep.deeper]\ne = 6\n\"\"\"\n\n\ndef _ooo():\n    doc = parse(OOO)\n    return doc, doc[\"a\"]\n\n\ndef c_type():\n    doc, a = _ooo()\n    return type(a).__name__\n\n\ndef c_basic():\n    doc, a = _ooo()\n    return (a[\"b\"][\"x\"], a[\"d\"][\"z\"])\n\n\ndef c_missing():\n    doc, a = _ooo()\n    try:\n        a[\"nope\"]\n    except NonExistentKey as e:\n        return (\"missing\", str(e))\n\n\ndef c_nested_proxy():\n    doc, a = _ooo()\n    b = a[\"b\"]\n    return (type(b).__name__, b[\"e\"][\"w\"], b[\"x\"])\n\n\ndef c_parent_attr():\n    doc = parse(NESTED)\n    t = doc[\"tool\"]\n    a = t[\"a\"]\n    x = a[\"x\"]\n    p = getattr(x, \"_parent\", None)\n    return (type(t).__name__, type(a).__name__, type(x).__name__,\n            p is a if p is not None else None)\n\n\ndef c_deep_chain():\n    doc = parse(NESTED)\n    x = doc[\"tool\"][\"a\"][\"x\"]\n    return (x[\"v\"], x[\"deep\"][\"d\"], x[\"deep\"][\"deeper\"][\"e\"])\n\n\ndef c_set_nested():\n    doc = parse(NESTED)\n    doc[\"tool\"][\"a\"][\"x\"][\"v\"] = 99\n    return doc.as_string()\n\n\ndef c_set_deep():\n    doc = parse(NESTED)\n    doc[\"tool\"][\"a\"][\"x\"][\"deep\"][\"deeper\"][\"e\"] = 60\n    return doc.as_string()\n\n\ndef c_add_key_nested():\n    doc = parse(NESTED)\n    doc[\"tool\"][\"a\"][\"x\"][\"new\"] = \"n\"\n    return doc.as_string()\n\n\ndef c_delete_nested():\n    doc = parse(NESTED)\n    x = doc[\"tool\"][\"a\"][\"x\"]\n    del x[\"v\"]\n    return doc.as_string()\n\n\ndef c_repeat_access():\n    doc = parse(NESTED)\n    a = doc[\"tool\"][\"a\"]\n    x1 = a[\"x\"]\n    x2 = a[\"x\"]\n    return (x1 == x2, dict(x1.items()) if hasattr(x1, \"items\") else None)\n\n\ndef c_unwrap():\n    doc = parse(NESTED)\n    return doc[\"tool\"][\"a\"].unwrap()\n\n\ndef c_iter_len():\n    doc = parse(NESTED)\n    a = doc[\"tool\"][\"a\"]\n    return (list(a), len(a), [type(a[k]).__name__ for k in a])\n\n\nCASES = [\n    (\"type\", c_type),\n    (\"basic\", c_basic),\n    (\"missing\", c_missing),\n    (\"nested_proxy\", c_nested_proxy),\n    (\"parent_attr\", c_parent_attr),\n    (\"deep_chain\", c_deep_chain),\n    (\"set_nested\", c_set_nested),\n    (\"set_deep\", c_set_deep),\n    (\"add_key_nested\", c_add_key_nested),\n    (\"delete_nested\", c_delete_nested),\n    (\"repeat_access\", c_repeat_access),\n    (\"unwrap\", c_unwrap),\n    (\"iter_len\", c_iter_len),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "OutOfOrderTableProxy.__getitem__: parent_attr",
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', 'OutOfOrderTableProxy', 'OutOfOrderTableProxy', None]"
+      ],
+      [
+       "returns",
+       "tuple['OutOfOrderTableProxy', 'OutOfOrderTableProxy', 'OutOfOrderTableProxy', True]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy.__getitem__: delete_nested",
+      [
+       "returns",
+       "'[tool.a.x]\\n\\n[other]\\nk = 1\\n\\n[tool.a.y]\\nv = 2\\n\\n[tool.b]\\nq = 1\\n\\n[tool.a.x.deep]\\nd = 5\\n\\n[other2]\\nm = 1\\n\\n[tool.a.x.deep.deeper]\\ne = 6\\n'"
+      ],
+      [
+       "returns",
+       "'[other]\\nk = 1\\n\\n[tool.a.y]\\nv = 2\\n\\n[tool.b]\\nq = 1\\n\\n[tool.a.x.deep]\\nd = 5\\n\\n[other2]\\nm = 1\\n\\n[tool.a.x.deep.deeper]\\ne = 6\\n'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Setting `value._parent = self` lets a nested proxy's removals reach the parent's real tables, so in delete_nested the empty leftover '[tool.a.x]' header is no longer rendered after its content is deleted, as the new comment says ('removing one must update both')."
+    },
+    "function": "OutOfOrderTableProxy.__getitem__",
+    "path": "tomlkit/container.py",
+    "line": 1243
+   },
+   {
+    "call": "OutOfOrderTableProxy._remove_table: s1_dict",
+    "before": [
+     "returns",
+     "{'str': '[a.b.c]\\nn = 1\\n[y]\\nv = 0\\n[q]\\nw = 1\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['a', 'Table'], tuple['q', 'Table']], 'unwrap': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'reparse': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'a_keys': list['b']}"
+    ],
+    "after": [
+     "returns",
+     "{'str': '[a.b.c]\\nn = 1\\n[y]\\nv = 0\\n[q]\\nw = 1\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['None', 'Null'], tuple['q', 'Table']], 'unwrap': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'reparse': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'a_keys': list['b']}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from tomlkit import parse\n\n\ndef run(f):\n    def g():\n        try:\n            return f()\n        except Exception as e:\n            return (\"EXC\", type(e).__name__, str(e))\n    return g\n\n\ndef mk(src, path, key, val, extra=None):\n    def f():\n        d = parse(src)\n        o = d\n        for k in path:\n            o = o[k]\n        o[key] = val\n        r = {\n            \"str\": d.as_string(),\n            \"body\": [(str(x[0]), type(x[1]).__name__) for x in d._body],\n            \"unwrap\": d.unwrap(),\n        }\n        if extra:\n            try:\n                extra(d)\n                r[\"after_extra_str\"] = d.as_string()\n                r[\"after_extra_body\"] = [(str(x[0]), type(x[1]).__name__) for x in d._body]\n            except Exception as e:\n                r[\"after_extra\"] = (\"EXC\", type(e).__name__, str(e))\n        try:\n            r[\"reparse\"] = parse(d.as_string()).unwrap()\n        except Exception as e:\n            r[\"reparse\"] = (\"EXC\", type(e).__name__)\n        try:\n            r[\"a_keys\"] = list(d[\"a\"].keys())\n        except Exception as e:\n            r[\"a_keys\"] = (\"EXC\", type(e).__name__)\n        return r\n    return f\n\n\nS1 = \"[a.b.c]\\nx = 1\\n[y]\\nv = 0\\n[a.b.c.e]\\nz = 2\\n[q]\\nw = 1\\n\"\nS2 = \"[a.b.c]\\nx = 1\\n[y]\\n[a.b.d]\\nm = 1\\n[z]\\n[a.b.c.e]\\nz = 2\\n\"\nS6 = \"[a.b]\\np = 1\\n[y]\\n[a.b.c]\\nx = 1\\n[z]\\n[a.b.c.e]\\nz = 2\\n\"\nS7 = \"[a]\\nk = 1\\n[a.b.c]\\nx = 1\\n[y]\\n[a.b.c.e]\\nz = 2\\n\"\nS8 = \"[a.b.c]\\nx = 1\\n[y]\\n[a.c]\\n[a.b.c.e]\\nz = 2\\n[a.b.d]\\nn=1\\n\"\n\n\ndef add_a(d):\n    d[\"a\"][\"new\"] = 7\n\n\ndef add_b(d):\n    d[\"a\"][\"b\"][\"g\"] = {\"h\": 1}\n\n\nCASES = [(n, run(f)) for n, f in [\n    (\"s1_dict\", mk(S1, [\"a\", \"b\"], \"c\", {\"n\": 1})),\n    (\"s1_int\", mk(S1, [\"a\", \"b\"], \"c\", 5)),\n    (\"s2_dict\", mk(S2, [\"a\", \"b\"], \"c\", {\"n\": 1})),\n    (\"s2_int\", mk(S2, [\"a\", \"b\"], \"c\", 5)),\n    (\"s6_dict\", mk(S6, [\"a\", \"b\"], \"c\", {\"n\": 1})),\n    (\"s6_int\", mk(S6, [\"a\", \"b\"], \"c\", 5)),\n    (\"s7_dict\", mk(S7, [\"a\", \"b\"], \"c\", {\"n\": 1})),\n    (\"s7_int\", mk(S7, [\"a\", \"b\"], \"c\", 5)),\n    (\"s8_dict\", mk(S8, [\"a\", \"b\"], \"c\", {\"n\": 1})),\n    (\"s1_then_add_a\", mk(S1, [\"a\", \"b\"], \"c\", {\"n\": 1}, add_a)),\n    (\"s2_then_add_b\", mk(S2, [\"a\", \"b\"], \"c\", 5, add_b)),\n    (\"s7_then_add_a\", mk(S7, [\"a\", \"b\"], \"c\", {}, add_a)),\n]]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "OutOfOrderTableProxy._remove_table: s1_dict",
+      [
+       "returns",
+       "{'str': '[a.b.c]\\nn = 1\\n[y]\\nv = 0\\n[q]\\nw = 1\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['a', 'Table'], tuple['q', 'Table']], 'unwrap': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'reparse': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'a_keys': list['b']}"
+      ],
+      [
+       "returns",
+       "{'str': '[a.b.c]\\nn = 1\\n[y]\\nv = 0\\n[q]\\nw = 1\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['None', 'Null'], tuple['q', 'Table']], 'unwrap': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'reparse': {'a': {'b': {'c': {\u2026: \u2026}}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'a_keys': list['b']}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy._remove_table: s1_int",
+      [
+       "returns",
+       "{'str': '[a.b]\\nc = 5\\n[y]\\nv = 0\\n[q]\\nw = 1\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['a', 'Table'], tuple['q', 'Table']], 'unwrap': {'a': {'b': {'c': 5}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'reparse': {'a': {'b': {'c': 5}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'a_keys': list['b']}"
+      ],
+      [
+       "returns",
+       "{'str': '[a.b]\\nc = 5\\n[y]\\nv = 0\\n[q]\\nw = 1\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['None', 'Null'], tuple['q', 'Table']], 'unwrap': {'a': {'b': {'c': 5}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'reparse': {'a': {'b': {'c': 5}}, 'y': {'v': 0}, 'q': {'w': 1}}, 'a_keys': list['b']}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "OutOfOrderTableProxy._remove_table: s2_dict",
+      [
+       "returns",
+       "{'str': '[a.b.c]\\nn = 1\\n[y]\\n[a.b.d]\\nm = 1\\n[z]\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['a', 'Table'], tuple['z', 'Table'], tuple['a', 'Table']], 'unwrap': {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}}, 'y': {}, 'z': {}}, 'reparse': {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}}, 'y': {}, 'z': {}}, 'a_keys': list['b']}"
+      ],
+      [
+       "returns",
+       "{'str': '[a.b.c]\\nn = 1\\n[y]\\n[a.b.d]\\nm = 1\\n[z]\\n', 'body': list[tuple['a', 'Table'], tuple['y', 'Table'], tuple['a', 'Table'], tuple['z', 'Table'], tuple['None', 'Null']], 'unwrap': {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}}, 'y': {}, 'z': {}}, 'reparse': {'a': {'b': {'c': {\u2026: \u2026}, 'd': {\u2026: \u2026}}}, 'y': {}, 'z': {}}, 'a_keys': list['b']}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The rendered string and the parsed values are unchanged, and the removed table is now replaced in the parent's real body by a Null placeholder instead of the stale 'a' Table staying there, which is what the docstring 'Remove table from the parent container' asks for."
+    },
+    "function": "OutOfOrderTableProxy._remove_table",
+    "path": "tomlkit/container.py",
+    "line": 1307
+   },
+   {
+    "call": "doc=tomlkit.parse('[a.b.c]\\nx = 1\\n[x]\\ny=2\\n[a.d]\\nz=3\\n[a.b.e]\\nw=4\\n'); a=doc['a']; del a['b']['c']; del a['b']",
+    "before": [
+     "returns",
+     "['returns', '[\\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n[a.b.e]\\\\nw=4\\\\n\\', \\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n\\', \\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=9\\\\n\\', \"{\\'x\\': {\\'y\\': 2}, \\'a\\': {\\'d\\': {\\'z\\': 9}}}\", \\'IndexError: list index out of range\\']']"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"['[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n[a.b.e]\\\\nw=4\\\\n', 'IndexError: list index out of range', 'IndexError: list index out of range']\"]"
+    ],
+    "examples": [
+     [
+      "doc=tomlkit.parse('[a.b.c]\\nx = 1\\n[x]\\ny=2\\n[a.d]\\nz=3\\n[a.b.e]\\nw=4\\n'); a=doc['a']; del a['b']['c']; del a['b']",
+      [
+       "returns",
+       "['returns', '[\\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n[a.b.e]\\\\nw=4\\\\n\\', \\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n\\', \\'[x]\\\\ny=2\\\\n[a.d]\\\\nz=9\\\\n\\', \"{\\'x\\': {\\'y\\': 2}, \\'a\\': {\\'d\\': {\\'z\\': 9}}}\", \\'IndexError: list index out of range\\']']"
+      ],
+      [
+       "returns",
+       "['returns', \"['[x]\\\\ny=2\\\\n[a.d]\\\\nz=3\\\\n[a.b.e]\\\\nw=4\\\\n', 'IndexError: list index out of range', 'IndexError: list index out of range']\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "how": "an experiment Witness ran to check a reviewer's concern",
+    "tried": 1,
+    "by": "prosecute",
+    "code": "def PROBE():\n    import tomlkit\n    src = '[a.b.c]\\nx = 1\\n[x]\\ny=2\\n[a.d]\\nz=3\\n[a.b.e]\\nw=4\\n'\n    out = []\n    try:\n        doc = tomlkit.parse(src)\n        a = doc['a']\n        del a['b']['c']\n        out.append(doc.as_string())\n        del a['b']\n        out.append(doc.as_string())\n        a['d']['z'] = 9\n        out.append(doc.as_string())\n        out.append(repr(doc.unwrap()))\n    except Exception as e:\n        out.append(type(e).__name__ + \": \" + str(e))\n    try:\n        doc = tomlkit.parse('[a.b]\\nx=1\\n[q]\\n[a.c]\\ny=2\\n')\n        a = doc['a']\n        del a['b']\n        a['c']['y'] = 5\n        del a['c']\n        out.append(doc.as_string()); out.append(repr(doc.unwrap()))\n    except Exception as e:\n        out.append(type(e).__name__ + \": \" + str(e))\n    return out\n",
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe parsed '[a.b.c]...[a.b.e]...', kept the `a` proxy, ran `del a['b']['c']` and then `del a['b']`; the old version finished and produced {'x':{'y':2},'a':{'d':{'z':9}}}, while the new version raised IndexError: list index out of range at `del a['b']`, so a result that used to be defined is no",
+     "prosecuted": "_remove_child_table removes the subtable's key from the parent's real part but never updates the parent's _tables_map. A later delete or set of that key through the parent proxy can still target this part, which no longer holds the key, and raise NonExistentKey.",
+     "checked": true
+    },
+    "function": "OutOfOrderTableProxy._remove_child_table",
+    "path": "tomlkit/container.py",
+    "line": 1313
+   }
+  ],
+  "seconds": 236.1,
+  "log": "able's key from the parent's real part but never updates the parent's _tables_map. A later delete or set of that key through the parent proxy can still target this \nwitness: lead on OutOfOrderTableProxy._remove_child_table: Calling _remove_table(part) here drops an entry from the parent proxy's self._tables without renumbering _tables_map, so other keys' indices now point at the wrong part (or past the end) on later oper\nwitness: lead on OutOfOrderTableProxy._remove_child_table: `_remove_child_table` removes the child table from the parent proxy's real part (and may drop that part via `_remove_table`) without updating the parent's `_tables_map`, so its key now points at a par\nwitness: judged OutOfOrderTableProxy.__init__: intended (__init__ only adds `self._parent = None`; the different item order comes from the new deletion path in _remove_table, and the rendered string is identical, with 'other' now listed first, which matches the order the document renders in.)\nwitness: judged OutOfOrderTableProxy.__getitem__: intended (Setting `value._parent = self` lets a nested proxy's removals reach the parent's real tables, so in delete_nested the empty leftover '[tool.a.x]' header is no longer rendered after its content is deleted, as the new comment says ('removing one must update both').)\nwitness: judged OutOfOrderTableProxy._remove_table: intended (The rendered string and the parsed values are unchanged, and the removed table is now replaced in the parent's real body by a Null placeholder instead of the stale 'a' Table staying there, which is what the docstring 'Remove table from the parent container' asks for.)\nwitness: judged OutOfOrderTableProxy._remove_child_table: bug (The probe parsed '[a.b.c]...[a.b.e]...', kept the `a` proxy, ran `del a['b']['c']` and then `del a['b']`; the old version finished and produced {'x':{'y':2},'a':{'d':{'z':9}}}, while the new version raised IndexError: list index out of range at `del a['b']`, so a result that used to be defined is no)\n"
+ }
+}

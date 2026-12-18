@@ -1,0 +1,176 @@
+{
+ "case": "httpie-4",
+ "fixed": "040d981f00c3f6830b2d0db3daf3c64c080e96e3",
+ "truth": [
+  "httpie/models.py::HTTPRequest.headers"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "httpie/models.py",
+    "line": 105,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `HTTPRequest.headers` (Witness ran both versions, no AI): for `HTTPRequest.headers: lower_host`, the old code returns `'GET / HTTP/1.1\\r\\nhost: x.org'` and this change returns `'GET / HTTP/1.1\\r\\nhost: x.org\\r\\nHost: example.com'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "httpie/models.py::HTTPRequest.headers::diff::30532330",
+    "risk": 8000
+   },
+   {
+    "path": "httpie/models.py",
+    "line": 105,
+    "side": "RIGHT",
+    "body": "**`HTTPRequest.headers`** \u00b7 Runs whenever the attribute is read.\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "httpie/models.py::HTTPRequest.headers::c478c306",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `HTTPRequest.headers`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "HTTPRequest.headers: lower_host",
+    "before": [
+     "returns",
+     "'GET / HTTP/1.1\\r\\nhost: x.org'"
+    ],
+    "after": [
+     "returns",
+     "'GET / HTTP/1.1\\r\\nhost: x.org\\r\\nHost: example.com'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import sys\nimport requests.compat as _rc\nif not hasattr(_rc, 'is_windows'):\n    _rc.is_windows = sys.platform.startswith('win')\nfor _n in ('is_py26', 'is_py27', 'is_py3', 'is_py2'):\n    if not hasattr(_rc, _n):\n        setattr(_rc, _n, _n == 'is_py3')\n\nimport requests\nfrom httpie.models import HTTPRequest\n\n\ndef _mk(url, hdrs, method='GET'):\n    return HTTPRequest(requests.Request(method, url, headers=hdrs).prepare()).headers\n\n\nCASES = [\n    ('no_headers', lambda: _mk('http://example.com/a?b=1', {})),\n    ('lower_host', lambda: _mk('http://example.com/', {'host': 'x.org'})),\n    ('upper_host', lambda: _mk('http://example.com/', {'HOST': 'x.org'})),\n    ('mixed_host', lambda: _mk('http://example.com:81/p', {'hOsT': 'y.org'})),\n    ('exact_host_auth', lambda: _mk('http://u:p@example.com:8080/', {'Host': 'x.org'})),\n    ('lower_host_auth_url', lambda: _mk('http://u:p@example.com:8080/', {'host': 'z.org'})),\n    ('empty_host_value', lambda: _mk('http://example.com/', {'host': ''})),\n    ('other_headers', lambda: _mk('http://example.com/x', {'X-A': '1', 'Accept': '*/*'})),\n    ('post_lower_host', lambda: _mk('http://example.com/q?z=%20', {'host': 'h', 'X-B': '\u00fc'}, 'POST')),\n    ('no_path_port', lambda: _mk('http://example.com:9000', {})),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "HTTPRequest.headers: lower_host",
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nhost: x.org'"
+      ],
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nhost: x.org\\r\\nHost: example.com'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "HTTPRequest.headers: upper_host",
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nHOST: x.org'"
+      ],
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nHOST: x.org\\r\\nHost: example.com'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "HTTPRequest.headers: mixed_host",
+      [
+       "returns",
+       "'GET /p HTTP/1.1\\r\\nhOsT: y.org'"
+      ],
+      [
+       "returns",
+       "'GET /p HTTP/1.1\\r\\nhOsT: y.org\\r\\nHost: example.com:81'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "requests' PreparedRequest.headers is a CaseInsensitiveDict, so the old check saw a user-supplied 'host', 'HOST' or 'hOsT' header; the new check runs on a plain dict and, in the lower_host, upper_host and mixed_host cases, adds a second 'Host: example.com' line that requests never sends, so the displ",
+     "checked": true
+    },
+    "function": "HTTPRequest.headers"
+   }
+  ],
+  "seconds": 69.1,
+  "log": "witness: headers: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: HTTPRequest.headers: probe\nwitness: explore: HTTPRequest.headers: 10 inputs, 6 differ\nwitness: judged HTTPRequest.headers: bug (requests' PreparedRequest.headers is a CaseInsensitiveDict, so the old check saw a user-supplied 'host', 'HOST' or 'hOsT' header; the new check runs on a plain dict and, in the lower_host, upper_host and mixed_host cases, adds a second 'Host: example.com' line that requests never sends, so the displ)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "httpie/models.py",
+    "line": 105,
+    "side": "RIGHT",
+    "body": "**`HTTPRequest.headers`** \u00b7 Runs whenever the attribute is read.\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "httpie/models.py::HTTPRequest.headers::c478c306",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `HTTPRequest.headers: lower_host`: requests' headers are a CaseInsensitiveDict, so checking `'Host' not in self._orig.headers` correctly detects a user-supplied 'host'/'HOST' header, whereas the \n\n**Not verified by any test:** `HTTPRequest.headers`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "HTTPRequest.headers: lower_host",
+    "before": [
+     "returns",
+     "'GET / HTTP/1.1\\r\\nhost: other.org\\r\\nHost: example.com'"
+    ],
+    "after": [
+     "returns",
+     "'GET / HTTP/1.1\\r\\nhost: other.org'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import sys\nimport requests, requests.compat\nif not hasattr(requests.compat, 'is_windows'):\n    requests.compat.is_windows = sys.platform.startswith('win')\nif not hasattr(requests.compat, 'is_py26'):\n    requests.compat.is_py26 = False\nfrom httpie.models import HTTPRequest\n\n\ndef mk(url, headers=None, method='GET'):\n    try:\n        p = requests.Request(method, url, headers=headers or {}).prepare()\n        return HTTPRequest(p).headers\n    except Exception as e:\n        return 'ERR %r' % e\n\n\nCASES = [\n    ('plain', lambda: mk('http://example.com/a?b=1')),\n    ('lower_host', lambda: mk('http://example.com/', {'host': 'other.org'})),\n    ('upper_host', lambda: mk('http://example.com/', {'HOST': 'x'})),\n    ('mixed_host', lambda: mk('http://example.com/p', {'hOsT': 'y.com:81'})),\n    ('exact_host', lambda: mk('http://example.com/', {'Host': 'z.org'})),\n    ('auth_port', lambda: mk('http://u:p@example.com:8080')),\n    ('empty_host_val', lambda: mk('http://example.com/', {'host': ''})),\n    ('post_lower_host', lambda: mk('http://example.com/x', {'host': 'h', 'X-A': '1'}, 'POST')),\n    ('no_path_query', lambda: mk('http://example.com?q=a&q=b')),\n    ('unicode_path_host', lambda: mk('http://example.com/caf\\u00e9', {'host': 'h\\u00e9.org'})),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "HTTPRequest.headers: lower_host",
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nhost: other.org\\r\\nHost: example.com'"
+      ],
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nhost: other.org'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "HTTPRequest.headers: upper_host",
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nHOST: x\\r\\nHost: example.com'"
+      ],
+      [
+       "returns",
+       "'GET / HTTP/1.1\\r\\nHOST: x'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "HTTPRequest.headers: mixed_host",
+      [
+       "returns",
+       "'GET /p HTTP/1.1\\r\\nhOsT: y.com:81\\r\\nHost: example.com'"
+      ],
+      [
+       "returns",
+       "'GET /p HTTP/1.1\\r\\nhOsT: y.com:81'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "requests' headers are a CaseInsensitiveDict, so checking `'Host' not in self._orig.headers` correctly detects a user-supplied 'host'/'HOST' header, whereas the old code checked a plain dict and emitted a duplicate 'Host: example.com' line alongside the user's own host header."
+    },
+    "function": "HTTPRequest.headers"
+   }
+  ],
+  "seconds": 59.9,
+  "log": "witness: headers: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: HTTPRequest.headers: probe\nwitness: explore: HTTPRequest.headers: 10 inputs, 6 differ\nwitness: judged HTTPRequest.headers: intended (requests' headers are a CaseInsensitiveDict, so checking `'Host' not in self._orig.headers` correctly detects a user-supplied 'host'/'HOST' header, whereas the old code checked a plain dict and emitted a duplicate 'Host: example.com' line alongside the user's own host header.)\n"
+ }
+}

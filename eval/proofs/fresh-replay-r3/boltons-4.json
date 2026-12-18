@@ -1,0 +1,93 @@
+{
+ "case": "boltons-4",
+ "fixed": "c1c25da365cf14878cf5317147e7a09b5d124df5",
+ "truth": [
+  "boltons/mathutils.py::Bits.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Bits.__init__` (Witness ran both versions, no AI): for `Bits.__init__(val=3, len_=2, with val=4)`, the old code raises `ValueError: value 4 cannot be represented with 2 bits` and this change returns `None`.\n\nThe input is a variant of a call recorded while running `tests/test_mathutils.py::test_bits` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 304 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/mathutils.py::Bits.__init__::diff::6c0de50c",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "**`Bits.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__init__(val, len_)`: `if val >= 2 ** len_ \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/mathutils.py::Bits.__init__::1b6e5a1b",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Bits.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Bits.__init__(val=3, len_=2, with val=4)",
+    "before": [
+     "raises",
+     "ValueError: value 4 cannot be represented with 2 bits"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_mathutils.py::test_bits` (one argument changed to an edge case)",
+    "tried": 304,
+    "by": "replay",
+    "variant": true,
+    "differing": 6,
+    "judge": {
+     "verdict": "bug",
+     "why": "The bounds check changed from `val >= 2 ** len_` to `val > 2 ** len_`, so val=4 with len_=2 (needs 3 bits) is now accepted, creating an invalid Bits object whose value doesn't fit its length."
+    },
+    "function": "Bits.__init__"
+   }
+  ],
+  "seconds": 5.7,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: Bits.__init__: 20 recorded calls\nwitness: judged Bits.__init__: bug (The bounds check changed from `val >= 2 ** len_` to `val > 2 ** len_`, so val=4 with len_=2 (needs 3 bits) is now accepted, creating an invalid Bits object whose value doesn't fit its length.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/mathutils.py",
+    "line": 164,
+    "side": "RIGHT",
+    "body": "**`Bits.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__init__(val, len_)`: `if val > 2 ** len_ \u2192 throw ValueError`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/mathutils.py::Bits.__init__::d411da29",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Bits.__init__(val=3, len_=2, with val=4)`: The old check `val > 2 ** len_` was an off-by-one that let val=4 through for 2 bits (max 3); the new `>=` correctly rejects values that need more than len_ bits\n\n**Not verified by any test:** `Bits.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "Bits.__init__(val=3, len_=2, with val=4)",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "raises",
+     "ValueError: value 4 cannot be represented with 2 bits"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_mathutils.py::test_bits` (one argument changed to an edge case)",
+    "tried": 304,
+    "by": "replay",
+    "variant": true,
+    "differing": 6,
+    "judge": {
+     "verdict": "intended",
+     "why": "The old check `val > 2 ** len_` was an off-by-one that let val=4 through for 2 bits (max 3); the new `>=` correctly rejects values that need more than len_ bits."
+    },
+    "function": "Bits.__init__"
+   }
+  ],
+  "seconds": 5.7,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: Bits.__init__: 20 recorded calls\nwitness: judged Bits.__init__: intended (The old check `val > 2 ** len_` was an off-by-one that let val=4 through for 2 bits (max 3); the new `>=` correctly rejects values that need more than len_ bits.)\n"
+ }
+}

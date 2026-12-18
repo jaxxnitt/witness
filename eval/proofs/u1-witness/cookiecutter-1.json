@@ -1,0 +1,176 @@
+{
+ "case": "cookiecutter-1",
+ "fixed": "7f6804c4953a18386809f11faf4d86898570debc",
+ "truth": [
+  "cookiecutter/generate.py::generate_context"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `generate_context` (Witness ran both versions, no AI): for `generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None)`, the old code raises `ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-zmca8m5z/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin` and this change raises `ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' `.\n\nThe input is recorded while running `tests/test_generate_context.py::test_generate_context_with_json_decoding_error`. If this change isn't intended, it's a bug. Witness tried 130 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "cookiecutter/generate.py::generate_context::diff::404f133d",
+    "risk": 8000
+   },
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "**`generate_context`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `cookiecutter/main.py:83` in `cookiecutter` \u00b7 `context = generate_context(`\n\n\u2705 Reached by tests: `test_replay.py`, `test_cookiecutter_local_no_input.py`, `test_cookiecutter_local_with_input.py`, `test_custom_extensions_in_hooks.py` and 6 more",
+    "key": "cookiecutter/generate.py::generate_context::c9b90951",
+    "risk": 51
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None)",
+    "before": [
+     "raises",
+     "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-zmca8m5z/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin"
+    ],
+    "after": [
+     "raises",
+     "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' "
+    ],
+    "how": "recorded while running `tests/test_generate_context.py::test_generate_context_with_json_decoding_error`",
+    "tried": 130,
+    "by": "replay",
+    "variant": false,
+    "differing": 8,
+    "examples": [
+     [
+      "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None)",
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-zmca8m5z/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin"
+      ],
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' "
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None, with context_file='TESTS/TEST-GENERATE-CONTEXT/INVALID-SYNTAX.JSON')",
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-zmca8m5z/TESTS/TEST-GENERATE-CONTEXT/INVALID-SYNTAX.JSON\".  Decoding error details: \"Expectin"
+      ],
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/TESTS/TEST-GENERATE-CONTEXT/INVALID-SYNTAX.JSON\".  Decoding error details: \"Expecting ':' "
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None, with default_context=1)",
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-zmca8m5z/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin"
+      ],
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' "
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With open() made to use a non-UTF-8 locale default (cp1252), the old code decoded a UTF-8 cookiecutter.json as 'Jos\u00e9 \u4e2d\u6587' while the new code returned mojibake 'Jos\u00c3\u00a9 \u00e4\u00b8\\xad\u00e6\u2013\u2021', because the edit dropped encoding='utf-8' from open(context_file); the recorded test diff itself is only a working-director",
+     "checked": true
+    },
+    "function": "generate_context"
+   }
+  ],
+  "seconds": 53.1,
+  "log": "witness: replay: generate_context: 7 recorded calls\nwitness: judged generate_context: bug (With open() made to use a non-UTF-8 locale default (cp1252), the old code decoded a UTF-8 cookiecutter.json as 'Jos\u00e9 \u4e2d\u6587' while the new code returned mojibake 'Jos\u00c3\u00a9 \u00e4\u00b8\\xad\u00e6\u2013\u2021', because the edit dropped encoding='utf-8' from open(context_file); the recorded test diff itself is only a working-director)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "**`generate_context`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `cookiecutter/main.py:83` in `cookiecutter` \u00b7 `context = generate_context(`\n\n\u2705 Reached by tests: `test_replay.py`, `test_cookiecutter_local_no_input.py`, `test_cookiecutter_local_with_input.py`, `test_custom_extensions_in_hooks.py` and 6 more",
+    "key": "cookiecutter/generate.py::generate_context::c9b90951",
+    "risk": 51
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=Non`: The only difference in the recorded outputs is the absolute working-directory prefix in the error message (witness-record temp dir vs. scratchpad work dir), an ",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None)",
+    "before": [
+     "raises",
+     "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-r0k4w4x9/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin"
+    ],
+    "after": [
+     "raises",
+     "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' "
+    ],
+    "how": "recorded while running `tests/test_generate_context.py::test_generate_context_with_json_decoding_error`",
+    "tried": 130,
+    "by": "replay",
+    "variant": false,
+    "differing": 8,
+    "examples": [
+     [
+      "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None)",
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-r0k4w4x9/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin"
+      ],
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' "
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None, with context_file='TESTS/TEST-GENERATE-CONTEXT/INVALID-SYNTAX.JSON')",
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-r0k4w4x9/TESTS/TEST-GENERATE-CONTEXT/INVALID-SYNTAX.JSON\".  Decoding error details: \"Expectin"
+      ],
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/TESTS/TEST-GENERATE-CONTEXT/INVALID-SYNTAX.JSON\".  Decoding error details: \"Expecting ':' "
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_context(context_file='tests/test-generate-context/invalid-syntax.json', default_context=None, extra_context=None, with default_context='utf-8')",
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<tmp>/witness-record-r0k4w4x9/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expectin"
+      ],
+      [
+       "raises",
+       "ContextDecodingException: JSON decoding error while loading \"<work>/cookiecutter/tests/test-generate-context/invalid-syntax.json\".  Decoding error details: \"Expecting ':' "
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The only difference in the recorded outputs is the absolute working-directory prefix in the error message (witness-record temp dir vs. scratchpad work dir), an environment artifact; the code change, opening the file with `encoding='utf-8'`, is a deliberate fix so JSON is decoded consistently regardl"
+    },
+    "function": "generate_context"
+   }
+  ],
+  "seconds": 30.8,
+  "log": "witness: replay: generate_context: 7 recorded calls\nwitness: judged generate_context: intended (The only difference in the recorded outputs is the absolute working-directory prefix in the error message (witness-record temp dir vs. scratchpad work dir), an environment artifact; the code change, opening the file with `encoding='utf-8'`, is a deliberate fix so JSON is decoded consistently regardl)\n"
+ }
+}

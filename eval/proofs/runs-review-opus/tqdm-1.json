@@ -1,0 +1,64 @@
+{
+ "case": "tqdm-1",
+ "fixed": "c0dcf39b046d1b4ff6de14ac99ad9a1b10487512",
+ "truth": [
+  "tqdm/contrib/__init__.py::tenumerate"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `tenumerate` \u00b7 list(tenumerate(['a','b'], start=1)): Indices start at 0 instead of 1, and start=1 is passed to tqdm as the desc argument, so the progress bar is labelled with the start value.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "tqdm/contrib/__init__.py",
+     "line": 41,
+     "trigger": "list(tenumerate(['a','b'], start=1))",
+     "consequence": "Indices start at 0 instead of 1, and start=1 is passed to tqdm as the desc argument, so the progress bar is labelled with the start value.",
+     "expect": "Return [(1,'a'),(2,'b')] with no description, i.e. enumerate(tqdm_class(iterable, **tqdm_kwargs), start).",
+     "symbols": [
+      "tenumerate",
+      "tqdm_class",
+      "enumerate",
+      "start"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tqdm/tests/tests_contrib_tenumerate_start.py",
+       "content": "\"\"\"\nTests for `tqdm.contrib.tenumerate` start handling.\n\"\"\"\nfrom io import StringIO\nfrom tqdm.contrib import tenumerate\n\n\ndef test_enumerate_start_keyword():\n    \"\"\"Test contrib.tenumerate honours start keyword\"\"\"\n    our_file = StringIO()\n    try:\n        res = list(tenumerate(['a', 'b'], start=1, file=our_file))\n        assert res == [(1, 'a'), (2, 'b')]\n    finally:\n        our_file.close()\n"
+      },
+      "output": "le else\n                           '{0:5.2f}'.format(rate))\n                          if rate else '?') + unit + '/s'\n        rate_inv_fmt = ((format_sizeof(inv_rate) if unit_scale else\n                         '{0:5.2f}'.format(inv_rate))\n                        if inv_rate else '?') + 's/' + unit\n        rate_fmt = rate_inv_fmt if inv_rate and inv_rate > 1 else rate_noinv_fmt\n    \n        if unit_scale:\n            n_fmt = format_sizeof(n, divisor=unit_divisor)\n            total_fmt = format_sizeof(total, divisor=unit_divisor) \\\n                if total is not None else '?'\n        else:\n            n_fmt = str(n)\n            total_fmt = str(total) if total is not None else '?'\n    \n        try:\n            postfix = ', ' + postfix if postfix else ''\n        except TypeError:\n            pass\n    \n        remaining = (total - n) / rate if rate and total else 0\n        remaining_str = tqdm.format_interval(remaining) if rate else '?'\n    \n        # format the stats displayed to the left and right sides of the bar\n        if prefix:\n            # old prefix setup work around\n>           bool_prefix_colon_already = (prefix[-2:] == \": \")\nE           TypeError: 'int' object is not subscriptable\n\ntqdm/std.py:423: TypeError\n=========================== short test summary info ============================\nFAILED tqdm/tests/tests_contrib_tenumerate_start.py::test_enumerate_start_keyword\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.05s\n",
+      "cost": 0.0183,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "tenumerate"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.041
+  },
+  "diffs": [],
+  "seconds": 5.7,
+  "log": "witness: tenumerate: no literal calls to start from\nwitness: tqdm/contrib/__init__.py:41 regression ()\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0172
+  },
+  "diffs": [],
+  "seconds": 0.7,
+  "log": "witness: tenumerate: no literal calls to start from\n"
+ }
+}

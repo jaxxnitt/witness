@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "witness-review"
-version = "0.4.0"
-description = "Shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system. Built for code written by AI coding agents."
+version = "0.5.0"
+description = "Reviews pull requests, especially ones written by AI coding agents, with evidence the diff does not show: callers it breaks, tests that reach it, and old versus new results."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
@@ -27,4 +27,13 @@ package-dir = { "" = "tools" }
 packages = ["witness_review"]
 
 [tool.setuptools.package-data]
-witness_review = ["*.html"]
+witness_review = ["*.html", "*.sh"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 160
+extend-exclude = ["eval", "demo", "examples", "intellij", "vscode", "src"]
+
+[tool.ruff.lint]
+# pyflakes (unused names, undefined names), pycodestyle errors, and catch-alls (the same line Witness's D-E1 draws)
+select = ["F", "E9", "BLE"]

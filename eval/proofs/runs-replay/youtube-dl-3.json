@@ -1,0 +1,90 @@
+{
+ "case": "youtube-dl-3",
+ "fixed": "95f3f7c20a05e7ac490e768b8470b20538ef8581",
+ "truth": [
+  "youtube_dl/utils.py::unescapeHTML"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unescapeHTML` (Witness ran both versions, no AI): for `unescapeHTML('&a&quot;')`, the old code returns `'&a\"'` and this change returns `'&a&quot;'`.\n\nThe input is called like this at test/test_utils.py:282. If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unescapeHTML::diff::0dc7c775",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "**`unescapeHTML`**\n\n**Used outside this pull request** by 62 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobepass.py:1523` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authn_token = unescapeHTML(xml_text(session, 'authnToken'))`\n- `youtube_dl/extractor/adobepass.py:1546` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authz_token = unescapeHTML(xml_text(authorize, 'authzToken'))`\n- `youtube_dl/extractor/adobepass.py:1388` in `AdobePassIE._extract_mvpd_auth.extract_redirect_url` \u00b7 `redirect_url = compat_urlparse.urljoin(url, unescapeHTML(redirect_url))`\n- `youtube_dl/extractor/aenetworks.py:217` in `HistoryTopicIE._real_extract` \u00b7 `release_url = unescapeHTML(release_url)`\n- `youtube_dl/extractor/atvat.py:30` in `ATVAtIE._real_extract` \u00b7 `video_data = self._parse_json(unescapeHTML(self._search_regex(`\n- \u2026 and 73 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unescapeHTML::5f44fe16",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "unescapeHTML('&a&quot;')",
+    "before": [
+     "ok",
+     "'&a\"'"
+    ],
+    "after": [
+     "ok",
+     "'&a&quot;'"
+    ],
+    "how": "called like this at test/test_utils.py:282",
+    "tried": 10,
+    "via": null,
+    "judge": {
+     "verdict": "bug",
+     "why": "The project's test at test/test_utils.py:282 asserts unescapeHTML('&a&quot;') == '&a\"', and the stdlib html.unescape agrees ('&a\"'). The old code returns '&a\"' but the new code returns '&a&quot;', because the regex `&([^;]+;)` now lets a match run across the stray '&'.",
+     "checked": true
+    },
+    "function": "unescapeHTML"
+   }
+  ],
+  "seconds": 294.4,
+  "log": "witness: replay: unescapeHTML: 24 recorded calls\nwitness: judged unescapeHTML: bug (The project's test at test/test_utils.py:282 asserts unescapeHTML('&a&quot;') == '&a\"', and the stdlib html.unescape agrees ('&a\"'). The old code returns '&a\"' but the new code returns '&a&quot;', because the regex `&([^;]+;)` now lets a match run across the stray '&'.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 599,
+    "side": "RIGHT",
+    "body": "**`unescapeHTML`**\n\n**Used outside this pull request** by 62 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobepass.py:1523` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authn_token = unescapeHTML(xml_text(session, 'authnToken'))`\n- `youtube_dl/extractor/adobepass.py:1546` in `AdobePassIE._extract_mvpd_auth` \u00b7 `authz_token = unescapeHTML(xml_text(authorize, 'authzToken'))`\n- `youtube_dl/extractor/adobepass.py:1388` in `AdobePassIE._extract_mvpd_auth.extract_redirect_url` \u00b7 `redirect_url = compat_urlparse.urljoin(url, unescapeHTML(redirect_url))`\n- `youtube_dl/extractor/aenetworks.py:217` in `HistoryTopicIE._real_extract` \u00b7 `release_url = unescapeHTML(release_url)`\n- `youtube_dl/extractor/atvat.py:30` in `ATVAtIE._real_extract` \u00b7 `video_data = self._parse_json(unescapeHTML(self._search_regex(`\n- \u2026 and 73 more\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unescapeHTML::5f44fe16",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `unescapeHTML('&a&quot;')`: The old regex `&([^;]+;)` greedily matched `a&quot;` starting at the first bare `&` and so failed to decode the valid `&quot;` entity, while the new `[^&;]` exc",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "unescapeHTML('&a&quot;')",
+    "before": [
+     "ok",
+     "'&a&quot;'"
+    ],
+    "after": [
+     "ok",
+     "'&a\"'"
+    ],
+    "how": "called like this at test/test_utils.py:282",
+    "tried": 10,
+    "via": null,
+    "judge": {
+     "verdict": "intended",
+     "why": "The old regex `&([^;]+;)` greedily matched `a&quot;` starting at the first bare `&` and so failed to decode the valid `&quot;` entity, while the new `[^&;]` excludes `&` so the real entity is unescaped to `\"`, which is the correct HTML-unescaping result that the test at test/test_utils.py:282 checks"
+    },
+    "function": "unescapeHTML"
+   }
+  ],
+  "seconds": 287.1,
+  "log": "witness: replay: unescapeHTML: 24 recorded calls\nwitness: judged unescapeHTML: intended (The old regex `&([^;]+;)` greedily matched `a&quot;` starting at the first bare `&` and so failed to decode the valid `&quot;` entity, while the new `[^&;]` excludes `&` so the real entity is unescaped to `\"`, which is the correct HTML-unescaping result that the test at test/test_utils.py:282 checks)\n"
+ }
+}

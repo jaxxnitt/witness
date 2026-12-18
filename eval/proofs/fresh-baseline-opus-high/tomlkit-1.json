@@ -1,0 +1,22 @@
+{
+ "case": "tomlkit-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tomlkit/_utils.py::escape_string"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/_utils.py",
+    "line": 151,
+    "issue": "Replacing `str.__str__(s)` with `str(s)` calls any overridden `__str__` on a str subclass (a custom wrapper, or an Enum mixin whose `__str__` returns e.g. 'Color.RED'), so strings with no escape sequences serialize the subclass's representation instead of their actual characters; the escaping path (`re.sub`) still uses the real characters, so behaviour is also inconsistent between the two paths.",
+    "function": "escape_string"
+   }
+  ],
+  "cost": 0.0275
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0225
+ }
+}

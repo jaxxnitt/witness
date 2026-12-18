@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-3",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::unescapeHTML"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 599,
+    "issue": "Removing '&' from the excluded characters lets a match start at an earlier stray '&' and run through a later entity. For example, in 'A & B &amp; C' the regex captures ' B &amp;' as one unknown entity, so it returns that text literally and '&amp;' is no longer decoded.",
+    "function": "unescapeHTML"
+   }
+  ],
+  "cost": 0.0245
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.017
+ }
+}

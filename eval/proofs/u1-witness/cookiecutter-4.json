@@ -1,0 +1,578 @@
+{
+ "case": "cookiecutter-4",
+ "fixed": "457a1a4e862aab4102b644ff1d2b2e2b5a766b3c",
+ "truth": [
+  "cookiecutter/generate.py::generate_files",
+  "cookiecutter/hooks.py::run_hook",
+  "cookiecutter/hooks.py::run_script",
+  "cookiecutter/hooks.py::run_script_with_context"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 260,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `generate_files` (Witness ran both versions, no AI): for `generate.generate_files('/nx_repo', {'cookiecutter': {'name': 'p'}}, '/nx_out')  # with pre_gen_project hook failing`, the old code returns `['returns', \"('None', [('work_in', '/nx_repo'), ('run_hook', 'pre_gen_project'), ('rmtree', '/nx_out/proj')])\"]` and this change returns `['returns', \"('None', [('work_in', '/nx_repo'), ('run_hook', 'pre_gen_project')])\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "cookiecutter/generate.py::generate_files::diff::a9f4e48b",
+    "risk": 8000
+   },
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 260,
+    "side": "RIGHT",
+    "body": "**`generate_files`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `cookiecutter/main.py:134` in `cookiecutter` \u00b7 `return generate_files(`\n\n\u2705 Reached by tests: `test_replay.py`, `test_cookiecutter_local_no_input.py`, `test_cookiecutter_local_with_input.py`, `test_cookiecutter_repo_arg.py` and 5 more\n\n\ud83d\udd34 Code now checks for `pre_gen_project`, a value that also appears in test tests/test_hooks.py. Is this special-casing a test input?",
+    "key": "cookiecutter/generate.py::generate_files::c2a6a57f",
+    "risk": 151
+   },
+   {
+    "path": "cookiecutter/hooks.py",
+    "line": 72,
+    "side": "RIGHT",
+    "body": "**`run_script`**\n\n**Behaviour changed:**\n- Throws: `FailedHookException` \u2192 nothing\n- Now returns `proc.wait()`\n\n\u2705 Reached by tests: `test_generate_copy_without_render.py`, `test_generate_files.py`, `test_generate_hooks.py`, `test_hooks.py` and 1 more\n\n\ud83d\udd34 Check removed from `run_script(script_path, cwd)`: `if exit_status != EXIT_SUCCESS \u2192 throw FailedHookException`. Is it no longer needed, or handled elsewhere?",
+    "key": "cookiecutter/hooks.py::run_script::c01e914f",
+    "risk": 130
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-reco`: run_hook now returns EXIT_SUCCESS (0) when no hook exists and passes through the script's exit status, so generate_files can test `run_hook(...) != EXIT_SUCCESS\n- `run_script: py_exit_0`: run_script now returns `proc.wait()` instead of raising FailedHookException for non-zero exits, which is the deliberate switch to return codes used by run_scrip\n- `run_script_with_context: zero`: run_script_with_context now returns `run_script(temp.name, cwd)`, passing the exit status up to run_hook as the new return-code design requires.\n\n**Also worth a look:**\n- `cookiecutter/hooks.py:75` **`run_script_with_context`**\n- `cookiecutter/hooks.py:97` **`run_hook`**",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-record-9qenhdh\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "returns",
+     "0"
+    ],
+    "how": "recorded while running `tests/test_generate_hooks.py::test_ignore_hooks_dirs`",
+    "tried": 420,
+    "by": "replay",
+    "variant": false,
+    "differing": 420,
+    "examples": [
+     [
+      "run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-record-9qenhdh\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "0"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_hook(hook_name='post_gen_project', project_dir='<tmp>/witness-record-9qenhdh\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "0"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-record-9qenhdh\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+      [
+       "returns",
+       "None"
+      ],
+      [
+       "returns",
+       "0"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run_hook now returns EXIT_SUCCESS (0) when no hook exists and passes through the script's exit status, so generate_files can test `run_hook(...) != EXIT_SUCCESS`; returning 0 instead of None for a missing hook is consistent with that design."
+    },
+    "function": "run_hook"
+   },
+   {
+    "call": "generate.generate_files('/nx_repo', {'cookiecutter': {'name': 'p'}}, '/nx_out')  # with pre_gen_project hook failing",
+    "before": [
+     "returns",
+     "['returns', \"('None', [('work_in', '/nx_repo'), ('run_hook', 'pre_gen_project'), ('rmtree', '/nx_out/proj')])\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"('None', [('work_in', '/nx_repo'), ('run_hook', 'pre_gen_project')])\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import contextlib\nfrom cookiecutter import generate\n\n\nclass _Entered(Exception):\n    pass\n\n\nclass _FakeShutil(object):\n    def __init__(self, log):\n        self.log = log\n\n    def __getattr__(self, n):\n        return lambda *a, **k: self.log.append((n,) + tuple(str(x) for x in a))\n\n\ndef _run(pre_behaviour, post_behaviour=0, context=None):\n    log = []\n    names = ['find_template', 'render_and_create_dir', 'work_in',\n             'run_hook', 'shutil', 'ensure_dir_is_templated']\n    saved = {n: getattr(generate, n, None) for n in names}\n    FHE = getattr(generate, 'FailedHookException', None)\n    if FHE is None:\n        from cookiecutter.exceptions import FailedHookException as FHE\n\n    @contextlib.contextmanager\n    def fake_work_in(d=None):\n        log.append(('work_in', d))\n        if d and d.endswith('}}'):\n            raise _Entered('entered template dir')\n        yield\n\n    def fake_run_hook(name, project_dir, ctx):\n        log.append(('run_hook', name))\n        b = pre_behaviour if name == 'pre_gen_project' else post_behaviour\n        if b == 'raise':\n            raise FHE('boom')\n        return b\n\n    def fake_render(unrendered, ctx, out, ow):\n        log.append(('render_dir', unrendered))\n        return '/nonexistent_cc_out/proj'\n\n    generate.find_template = lambda r: '/nonexistent_cc_repo/{{cookiecutter.name}}'\n    generate.render_and_create_dir = fake_render\n    generate.work_in = fake_work_in\n    generate.run_hook = fake_run_hook\n    generate.shutil = _FakeShutil(log)\n    generate.ensure_dir_is_templated = lambda d: True\n    try:\n        try:\n            res = repr(generate.generate_files(\n                repo_dir='/nonexistent_cc_repo',\n                context=context if context is not None\n                else {'cookiecutter': {'name': 'proj'}},\n                output_dir='/nonexistent_cc_out'))\n        except Exception as e:\n            res = 'EXC %s: %s' % (type(e).__name__, e)\n    finally:\n        for n, v in saved.items():\n            setattr(generate, n, v)\n    return (res, log)\n\n\nCASES = [\n    ('pre_returns_0', lambda: _run(0)),\n    ('pre_returns_1', lambda: _run(1)),\n    ('pre_returns_5', lambda: _run(5)),\n    ('pre_returns_minus1', lambda: _run(-1)),\n    ('pre_returns_None', lambda: _run(None)),\n    ('pre_raises', lambda: _run('raise')),\n    ('pre_returns_1_empty_ctx', lambda: _run(1, context={})),\n    ('pre_raises_empty_ctx', lambda: _run('raise', context={})),\n    ('pre_returns_True', lambda: _run(True)),\n    ('pre_returns_False', lambda: _run(False)),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "generate.generate_files('/nx_repo', {'cookiecutter': {'name': 'p'}}, '/nx_out')  # with pre_gen_project hook failing",
+      [
+       "returns",
+       "['returns', \"('None', [('work_in', '/nx_repo'), ('run_hook', 'pre_gen_project'), ('rmtree', '/nx_out/proj')])\"]"
+      ],
+      [
+       "returns",
+       "['returns', \"('None', [('work_in', '/nx_repo'), ('run_hook', 'pre_gen_project')])\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_files: pre_returns_0",
+      [
+       "returns",
+       "tuple['EXC _Entered: entered template dir', list[tuple['render_dir', '{{cookiecutter.name}}'], tuple['work_in', '/nonexistent_cc_repo'], tuple['run_hook', 'pre_gen_project'], tuple['work_in', '/nonexistent_cc_repo/{{cookiecutter.name}}']]]"
+      ],
+      [
+       "raises",
+       "ImportError: cannot import name 'FailedHookException' from 'cookiecutter.exceptions' (<work>/cookiecutter/cookiecutter/exceptions.py)"
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_files: pre_returns_1",
+      [
+       "returns",
+       "tuple['EXC _Entered: entered template dir', list[tuple['render_dir', '{{cookiecutter.name}}'], tuple['work_in', '/nonexistent_cc_repo'], tuple['run_hook', 'pre_gen_project'], tuple['work_in', '/nonexistent_cc_repo/{{cookiecutter.name}}']]]"
+      ],
+      [
+       "raises",
+       "ImportError: cannot import name 'FailedHookException' from 'cookiecutter.exceptions' (<work>/cookiecutter/cookiecutter/exceptions.py)"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With pre_gen_project failing, the old generate_files deliberately caught FailedHookException and called shutil.rmtree on the already-created project dir (the mocked call log shows ('rmtree', '/nx_out/proj')), while the new version returns None with no rmtree call; that leaves an empty project direct",
+     "prosecuted": "When the pre_gen_project hook fails, the project directory that render_and_create_dir already created is no longer removed (the shutil.rmtree cleanup was dropped), so an empty or partial project dir is left behind.",
+     "checked": true
+    },
+    "function": "generate_files"
+   },
+   {
+    "call": "run_script: py_exit_0",
+    "before": [
+     "returns",
+     "tuple[tuple['ret', None], list[tuple['/x/hook.py', 2, '.']]]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['ret', 0], list[tuple['/x/hook.py', 2, '.']]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from unittest import mock\n\nfrom cookiecutter import hooks\n\n\nclass _FakeProc(object):\n    def __init__(self, status):\n        self._status = status\n\n    def wait(self):\n        return self._status\n\n\ndef _run(script_path, status, cwd='.'):\n    calls = []\n\n    def fake_popen(cmd, shell=False, cwd=None):\n        calls.append((list(cmd), shell, cwd))\n        return _FakeProc(status)\n\n    with mock.patch.object(hooks.subprocess, 'Popen', side_effect=fake_popen), \\\n            mock.patch.object(hooks.utils, 'make_executable', lambda p: None):\n        try:\n            r = ('ret', hooks.run_script(script_path, cwd))\n        except BaseException as e:\n            r = ('exc', type(e).__name__, str(e))\n    cmds = [(c[0][-1], len(c[0]), c[2]) for c in calls]\n    return (r, cmds)\n\n\nCASES = [\n    ('py_exit_0', lambda: _run('/x/hook.py', 0)),\n    ('py_exit_1', lambda: _run('/x/hook.py', 1)),\n    ('py_exit_2', lambda: _run('/x/hook.py', 2)),\n    ('py_exit_255', lambda: _run('/x/hook.py', 255)),\n    ('py_exit_negative', lambda: _run('/x/hook.py', -9)),\n    ('sh_exit_0', lambda: _run('/x/hook.sh', 0)),\n    ('sh_exit_3', lambda: _run('/x/hook.sh', 3, cwd='/tmpdir')),\n    ('sh_exit_127', lambda: _run('/x/hook', 127)),\n    ('py_exit_none', lambda: _run('/x/hook.py', None)),\n    ('unicode_path_exit_1', lambda: _run('/x/h\\u00e9\\u00f6k.py', 1, cwd='/d\\u00e9r')),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "run_script: py_exit_0",
+      [
+       "returns",
+       "tuple[tuple['ret', None], list[tuple['/x/hook.py', 2, '.']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['ret', 0], list[tuple['/x/hook.py', 2, '.']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script: py_exit_1",
+      [
+       "returns",
+       "tuple[tuple['exc', 'FailedHookException', 'Hook script failed (exit status: 1)'], list[tuple['/x/hook.py', 2, '.']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['ret', 1], list[tuple['/x/hook.py', 2, '.']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script: py_exit_2",
+      [
+       "returns",
+       "tuple[tuple['exc', 'FailedHookException', 'Hook script failed (exit status: 2)'], list[tuple['/x/hook.py', 2, '.']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['ret', 2], list[tuple['/x/hook.py', 2, '.']]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run_script now returns `proc.wait()` instead of raising FailedHookException for non-zero exits, which is the deliberate switch to return codes used by run_script_with_context, run_hook and generate_files."
+    },
+    "function": "run_script"
+   },
+   {
+    "call": "run_script_with_context: zero",
+    "before": [
+     "returns",
+     "tuple[tuple['ret', None], '#!/bin/sh\\nexit 0', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['ret', 0], '#!/bin/sh\\nexit 0', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import io as _io\nimport types\nfrom unittest import mock\n\nfrom cookiecutter import hooks\n\n\nclass _FakeTemp(object):\n    def __init__(self, store, suffix):\n        self.name = '/fake/tmp/hook' + suffix\n        self.store = store\n\n    def __enter__(self):\n        return self\n\n    def __exit__(self, *a):\n        return False\n\n    def write(self, s):\n        self.store['rendered'] = s\n\n\ndef _run(contents, ext, context, rs_result=0, rs_exc=None):\n    store = {}\n    calls = []\n\n    fake_io = types.SimpleNamespace(\n        open=lambda p, m='r', encoding=None: _io.StringIO(contents))\n\n    def fake_ntf(delete=True, mode='w', suffix=''):\n        return _FakeTemp(store, suffix)\n\n    fake_tempfile = types.SimpleNamespace(NamedTemporaryFile=fake_ntf)\n\n    def fake_run_script(path, cwd):\n        calls.append((path, cwd))\n        if rs_exc is not None:\n            raise rs_exc\n        return rs_result\n\n    with mock.patch.object(hooks, 'io', fake_io), \\\n            mock.patch.object(hooks, 'tempfile', fake_tempfile), \\\n            mock.patch.object(hooks, 'run_script', fake_run_script):\n        try:\n            r = ('ret', hooks.run_script_with_context(\n                '/proj/hooks/hook' + ext, '/proj', context))\n        except BaseException as e:\n            r = ('exc', type(e).__name__, str(e))\n    return (r, store.get('rendered'), calls)\n\n\nCASES = [\n    ('zero', lambda: _run(\"#!/bin/sh\\nexit 0\\n\", '.sh', {}, 0)),\n    ('one', lambda: _run(\"#!/bin/sh\\nexit 1\\n\", '.sh', {}, 1)),\n    ('forty_two', lambda: _run(\"x\", '.sh', {}, 42)),\n    ('none_result', lambda: _run(\"x\", '.py', {}, None)),\n    ('string_result', lambda: _run(\"x\", '.py', {}, 'done')),\n    ('negative', lambda: _run(\"x\", '.sh', {}, -9)),\n    ('templated', lambda: _run(\"exit {{ cookiecutter.code }}\", '.sh',\n                               {'cookiecutter': {'code': 3}}, 3)),\n    ('unicode', lambda: _run(\"# {{ cookiecutter.n }}\", '.py',\n                             {'cookiecutter': {'n': u'caf\\u00e9 \\u2603'}}, 5)),\n    ('empty_script', lambda: _run(\"\", '', {}, 0)),\n    ('no_ext', lambda: _run(\"hi\", '', {}, 255)),\n    ('raises', lambda: _run(\"x\", '.sh', {}, rs_exc=hooks.FailedHookException('boom'))),\n]\n",
+    "differing": 10,
+    "examples": [
+     [
+      "run_script_with_context: zero",
+      [
+       "returns",
+       "tuple[tuple['ret', None], '#!/bin/sh\\nexit 0', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['ret', 0], '#!/bin/sh\\nexit 0', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script_with_context: one",
+      [
+       "returns",
+       "tuple[tuple['ret', None], '#!/bin/sh\\nexit 1', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['ret', 1], '#!/bin/sh\\nexit 1', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script_with_context: forty_two",
+      [
+       "returns",
+       "tuple[tuple['ret', None], 'x', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['ret', 42], 'x', list[tuple['/fake/tmp/hook.sh', '/proj']]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run_script_with_context now returns `run_script(temp.name, cwd)`, passing the exit status up to run_hook as the new return-code design requires."
+    },
+    "function": "run_script_with_context"
+   }
+  ],
+  "seconds": 207.7,
+  "log": "witness: generate_files: does I/O, not run\nwitness: run_script: does I/O, not run\nwitness: run_script_with_context: does I/O, not run\nwitness: run_hook: does I/O, not run\nwitness: replay: generate_files: 11 recorded calls\nwitness: replay: run_script: 13 recorded calls\nwitness: replay: run_script_with_context: 9 recorded calls\nwitness: replay: run_hook: 20 recorded calls\nwitness: explore: generate_files: 12 inputs, 0 differ\nwitness: explore: generate_files: probe\nwitness: explore: generate_files: 1 inputs, 0 differ\nwitness: explore: generate_files: probe\nwitness: explore: generate_files: 10 inputs, 10 differ\nwitness: explore: run_script: 14 inputs, 0 differ\nwitness: explore: run_script: probe\nwitness: explore: run_script: 10 inputs, 10 differ\nwitness: explore: run_script_with_context: 11 inputs, 0 differ\nwitness: explore: run_script_with_context: probe\nwitness: explore: run_script_with_context: 11 inputs, 10 differ\nwitness: judged run_hook: intended (run_hook now returns EXIT_SUCCESS (0) when no hook exists and passes through the script's exit status, so generate_files can test `run_hook(...) != EXIT_SUCCESS`; returning 0 instead of None for a missing hook is consistent with that design.)\nwitness: judged generate_files: bug (With pre_gen_project failing, the old generate_files deliberately caught FailedHookException and called shutil.rmtree on the already-created project dir (the mocked call log shows ('rmtree', '/nx_out/proj')), while the new version returns None with no rmtree call; that leaves an empty project direct)\nwitness: judged run_script: intended (run_script now returns `proc.wait()` instead of raising FailedHookException for non-zero exits, which is the deliberate switch to return codes used by run_script_with_context, run_hook and generate_files.)\nwitness: judged run_script_with_context: intended (run_script_with_context now returns `run_script(temp.name, cwd)`, passing the exit status up to run_hook as the new return-code design requires.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 261,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `generate_files` (Witness ran both versions, no AI): for `generate_files('repo', {'cookiecutter': {'name': 'existing_proj'}}, 'out', overwrite_if_exists=True)  # pre hook fails -> rmtree(existing_proj)`, the old code returns `['returns', \"{'ret': None, 'log': []}\"]` and this change returns `['returns', \"{'ret': None, 'log': [('rmtree', 'existing_proj')]}\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 8 inputs taken from the code; this is the first that differs.",
+    "key": "cookiecutter/generate.py::generate_files::diff::d53d9571",
+    "risk": 8000
+   },
+   {
+    "path": "cookiecutter/generate.py",
+    "line": 261,
+    "side": "RIGHT",
+    "body": "**`generate_files`**\n\n**Used outside this pull request** by 1 function. Do they still get what they expect?\n- `cookiecutter/main.py:134` in `cookiecutter` \u00b7 `return generate_files(`\n\n\u2705 Reached by tests: `test_replay.py`, `test_cookiecutter_local_no_input.py`, `test_cookiecutter_local_with_input.py`, `test_cookiecutter_repo_arg.py` and 5 more",
+    "key": "cookiecutter/generate.py::generate_files::dc63399f",
+    "risk": 51
+   },
+   {
+    "path": "cookiecutter/hooks.py",
+    "line": 73,
+    "side": "RIGHT",
+    "body": "**`run_script`**\n\n**Behaviour changed:**\n- Throws: nothing \u2192 `FailedHookException`\n- No longer returns `proc.wait()`\n\n\u2705 Reached by tests: `test_generate_copy_without_render.py`, `test_generate_files.py`, `test_generate_hooks.py`, `test_hooks.py` and 1 more",
+    "key": "cookiecutter/hooks.py::run_script::0704e2c6",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-reco`: run_hook now returns None and leaves failure reporting to run_script, which raises FailedHookException; this is a deliberate switch from exit codes to exception\n- `run_script: py_success`: run_script now raises FailedHookException('Hook script failed (exit status: N)') on a non-zero exit instead of returning the code; this is the core of the delib\n- `run_script_with_context: zero`: run_script_with_context no longer returns run_script's result because failures now arrive as a raised FailedHookException, which is consistent with changes 1 an\n\n**Also worth a look:**\n- `cookiecutter/hooks.py:79` **`run_script_with_context`**\n- `cookiecutter/hooks.py:101` **`run_hook`**",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-record-w2zn2xu\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+    "before": [
+     "returns",
+     "0"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "recorded while running `tests/test_generate_hooks.py::test_ignore_hooks_dirs`",
+    "tried": 420,
+    "by": "replay",
+    "variant": false,
+    "differing": 420,
+    "examples": [
+     [
+      "run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-record-w2zn2xu\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+      [
+       "returns",
+       "0"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_hook(hook_name='post_gen_project', project_dir='<tmp>/witness-record-w2zn2xu\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+      [
+       "returns",
+       "0"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_hook(hook_name='pre_gen_project', project_dir='<tmp>/witness-record-w2zn2xu\u2026, context={'cookiecutter': {'pyhooks': 'pyhooks'}})",
+      [
+       "returns",
+       "0"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run_hook now returns None and leaves failure reporting to run_script, which raises FailedHookException; this is a deliberate switch from exit codes to exceptions, and the new generate_files no longer reads run_hook's return value."
+    },
+    "function": "run_hook"
+   },
+   {
+    "call": "generate_files('repo', {'cookiecutter': {'name': 'existing_proj'}}, 'out', overwrite_if_exists=True)  # pre hook fails -> rmtree(existing_proj)",
+    "before": [
+     "returns",
+     "['returns', \"{'ret': None, 'log': []}\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"{'ret': None, 'log': [('rmtree', 'existing_proj')]}\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 8,
+    "by": "explore",
+    "code": "import os\nimport types\nimport contextlib\n\nimport cookiecutter.generate as gen\ntry:\n    from cookiecutter.exceptions import FailedHookException as _FHE\nexcept Exception:\n    _FHE = getattr(gen, 'FailedHookException', None)\n    if _FHE is None:\n        class _FHE(Exception):\n            pass\n\n\ndef _run(pre_behavior, post_behavior='ok', proj='out/proj'):\n    log = []\n    saved = {}\n\n    def patch(name, val):\n        saved[name] = getattr(gen, name, None)\n        setattr(gen, name, val)\n\n    def fake_run_hook(name, project_dir, context):\n        log.append(('hook', name, os.path.basename(project_dir)))\n        beh = pre_behavior if name == 'pre_gen_project' else post_behavior\n        if beh == 'raise':\n            raise _FHE('hook failed')\n        if beh == 'raise_other':\n            raise RuntimeError('other')\n        if isinstance(beh, int):\n            return beh\n        return 0\n\n    @contextlib.contextmanager\n    def fake_work_in(d):\n        log.append(('cd', os.path.basename(str(d))))\n        yield\n\n    fake_shutil = types.SimpleNamespace(\n        rmtree=lambda p, ignore_errors=False: log.append(\n            ('rmtree', os.path.basename(p), ignore_errors)),\n        copytree=lambda a, b: log.append(('copytree',)),\n        copyfile=lambda a, b: log.append(('copyfile',)),\n        copymode=lambda a, b: None,\n    )\n    fake_os = types.SimpleNamespace(path=os.path, walk=lambda p: iter([]))\n\n    patch('find_template', lambda r: 'repo/{{cookiecutter.repo}}')\n    patch('ensure_dir_is_templated', lambda d: True)\n    patch('render_and_create_dir', lambda *a, **k: proj)\n    patch('work_in', fake_work_in)\n    patch('run_hook', fake_run_hook)\n    patch('shutil', fake_shutil)\n    patch('os', fake_os)\n    try:\n        try:\n            r = gen.generate_files(repo_dir='repo',\n                                   context={'cookiecutter': {'repo': 'proj'}},\n                                   output_dir='out')\n            ret = None if r is None else os.path.basename(r)\n        except Exception as e:\n            ret = 'EXC:' + type(e).__name__\n        return (ret, log)\n    finally:\n        for k, v in saved.items():\n            setattr(gen, k, v)\n\n\ndef c_pre_ok():\n    return _run(0)\n\n\ndef c_pre_return_1():\n    return _run(1)\n\n\ndef c_pre_return_2():\n    return _run(2)\n\n\ndef c_pre_raise_failed():\n    return _run('raise')\n\n\ndef c_pre_raise_other():\n    return _run('raise_other')\n\n\ndef c_pre_raise_failed_unicode_proj():\n    return _run('raise', proj='out/pr\u00f3j \u00fc')\n\n\ndef c_post_raise_failed():\n    return _run(0, post_behavior='raise')\n\n\ndef c_pre_return_1_post_raise():\n    return _run(1, post_behavior='raise')\n\n\nCASES = [\n    ('pre_ok', c_pre_ok),\n    ('pre_return_1', c_pre_return_1),\n    ('pre_return_2', c_pre_return_2),\n    ('pre_raise_failed', c_pre_raise_failed),\n    ('pre_raise_other', c_pre_raise_other),\n    ('pre_raise_failed_unicode', c_pre_raise_failed_unicode_proj),\n    ('post_raise_failed', c_post_raise_failed),\n    ('pre_return_1_post_raise', c_pre_return_1_post_raise),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "generate_files('repo', {'cookiecutter': {'name': 'existing_proj'}}, 'out', overwrite_if_exists=True)  # pre hook fails -> rmtree(existing_proj)",
+      [
+       "returns",
+       "['returns', \"{'ret': None, 'log': []}\"]"
+      ],
+      [
+       "returns",
+       "['returns', \"{'ret': None, 'log': [('rmtree', 'existing_proj')]}\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_files: pre_return_1",
+      [
+       "returns",
+       "tuple[None, list[tuple['cd', 'repo'], tuple['hook', 'pre_gen_project', 'proj']]]"
+      ],
+      [
+       "returns",
+       "tuple['proj', list[tuple['cd', 'repo'], tuple['hook', 'pre_gen_project', 'proj'], tuple['cd', '{{cookiecutter.repo}}'], tuple['cd', 'repo'], tuple['hook', 'post_gen_project', 'proj']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "generate_files: pre_return_2",
+      [
+       "returns",
+       "tuple[None, list[tuple['cd', 'repo'], tuple['hook', 'pre_gen_project', 'proj']]]"
+      ],
+      [
+       "returns",
+       "tuple['proj', list[tuple['cd', 'repo'], tuple['hook', 'pre_gen_project', 'proj'], tuple['cd', '{{cookiecutter.repo}}'], tuple['cd', 'repo'], tuple['hook', 'post_gen_project', 'proj']]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "When a pre_gen_project hook fails with overwrite_if_exists=True, the new code calls shutil.rmtree on the rendered project dir, which can be the user's pre-existing 'existing_proj', while the old code deleted nothing; my searches of the docstring, tests and HISTORY.rst found nothing asking for this d",
+     "prosecuted": "When the pre_gen_project hook fails, the whole project_dir is deleted, including when overwrite_if_exists=True and the directory existed before, so a hook failure wipes out the user's existing data.",
+     "checked": true
+    },
+    "function": "generate_files"
+   },
+   {
+    "call": "run_script: py_success",
+    "before": [
+     "returns",
+     "tuple[tuple['returned', 0], list[tuple[list['/fake/hook.py'], False, '.']]]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['returned', None], list[tuple[list['/fake/hook.py'], False, '.']]]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from unittest import mock\n\nfrom cookiecutter import hooks\n\n\nclass _FakeProc(object):\n    def __init__(self, status):\n        self._status = status\n\n    def wait(self):\n        return self._status\n\n\ndef _run(status, path='/fake/hook.py', cwd='.', use_default_cwd=False):\n    calls = []\n\n    def fake_popen(cmd, shell=False, cwd=None):\n        calls.append((list(cmd[1:]) if len(cmd) > 1 else list(cmd), shell, cwd))\n        return _FakeProc(status)\n\n    with mock.patch.object(hooks.subprocess, 'Popen', side_effect=fake_popen), \\\n            mock.patch.object(hooks.utils, 'make_executable', lambda p: None):\n        try:\n            if use_default_cwd:\n                r = hooks.run_script(path)\n            else:\n                r = hooks.run_script(path, cwd)\n            res = ('returned', r)\n        except Exception as e:\n            res = ('raised', type(e).__name__, str(e))\n    return res, calls\n\n\nCASES = [\n    ('py_success', lambda: _run(0)),\n    ('py_exit1', lambda: _run(1)),\n    ('py_exit2', lambda: _run(2)),\n    ('py_exit255', lambda: _run(255)),\n    ('py_exit42', lambda: _run(42)),\n    ('negative_signal', lambda: _run(-9)),\n    ('sh_success', lambda: _run(0, path='/fake/hook.sh')),\n    ('sh_fail', lambda: _run(3, path='/fake/hook.sh')),\n    ('noext_fail', lambda: _run(1, path='/fake/hook')),\n    ('default_cwd_success', lambda: _run(0, use_default_cwd=True)),\n    ('default_cwd_fail', lambda: _run(7, use_default_cwd=True)),\n    ('custom_cwd_fail', lambda: _run(1, cwd='/some/dir')),\n]\n",
+    "differing": 12,
+    "examples": [
+     [
+      "run_script: py_success",
+      [
+       "returns",
+       "tuple[tuple['returned', 0], list[tuple[list['/fake/hook.py'], False, '.']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['returned', None], list[tuple[list['/fake/hook.py'], False, '.']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script: py_exit1",
+      [
+       "returns",
+       "tuple[tuple['returned', 1], list[tuple[list['/fake/hook.py'], False, '.']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['raised', 'FailedHookException', 'Hook script failed (exit status: 1)'], list[tuple[list['/fake/hook.py'], False, '.']]]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script: py_exit2",
+      [
+       "returns",
+       "tuple[tuple['returned', 2], list[tuple[list['/fake/hook.py'], False, '.']]]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['raised', 'FailedHookException', 'Hook script failed (exit status: 2)'], list[tuple[list['/fake/hook.py'], False, '.']]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run_script now raises FailedHookException('Hook script failed (exit status: N)') on a non-zero exit instead of returning the code; this is the core of the deliberate exceptions-for-hook-failure redesign."
+    },
+    "function": "run_script"
+   },
+   {
+    "call": "run_script_with_context: zero",
+    "before": [
+     "returns",
+     "tuple[tuple['returned', 0], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['pass']]"
+    ],
+    "after": [
+     "returns",
+     "tuple[tuple['returned', None], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['pass']]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import io as _io\nfrom cookiecutter import hooks\n\n\nclass _FakeTemp(object):\n    def __init__(self, suffix=''):\n        self.name = '/fake/tmp' + suffix\n        self.buf = []\n\n    def write(self, s):\n        self.buf.append(s)\n\n    def __enter__(self):\n        return self\n\n    def __exit__(self, *a):\n        return False\n\n\ndef _call(contents, context, rs_result=0, rs_raises=None, path='/fake/hook.py', cwd='/fake'):\n    seen = {}\n    temps = []\n    orig_open = hooks.io.open\n    orig_ntf = hooks.tempfile.NamedTemporaryFile\n    orig_rs = hooks.run_script\n\n    def fake_open(p, *a, **k):\n        seen['opened'] = p\n        return _io.StringIO(contents)\n\n    def fake_ntf(delete=True, mode='w', suffix=''):\n        t = _FakeTemp(suffix)\n        temps.append(t)\n        return t\n\n    def fake_rs(name, c):\n        seen['rs_args'] = (name, c)\n        if rs_raises is not None:\n            raise rs_raises\n        return rs_result\n\n    hooks.io.open = fake_open\n    hooks.tempfile.NamedTemporaryFile = fake_ntf\n    hooks.run_script = fake_rs\n    try:\n        try:\n            r = hooks.run_script_with_context(path, cwd, context)\n            out = ('returned', r)\n        except Exception as e:\n            out = ('raised', type(e).__name__, str(e))\n    finally:\n        hooks.io.open = orig_open\n        hooks.tempfile.NamedTemporaryFile = orig_ntf\n        hooks.run_script = orig_rs\n    rendered = [''.join(t.buf) for t in temps]\n    return (out, seen, rendered)\n\n\ndef c_zero():\n    return _call(\"pass\\n\", {})\n\n\ndef c_one():\n    return _call(\"import sys\\nsys.exit(1)\\n\", {}, rs_result=1)\n\n\ndef c_large():\n    return _call(\"x\\n\", {}, rs_result=255)\n\n\ndef c_none():\n    return _call(\"\", {}, rs_result=None)\n\n\ndef c_string_result():\n    return _call(\"echo hi\", {}, rs_result='done', path='/fake/hook.sh')\n\n\ndef c_render():\n    return _call(\"name={{ cookiecutter.name }}\", {'cookiecutter': {'name': 'myproj'}}, rs_result=7)\n\n\ndef c_unicode():\n    return _call(u\"n={{ cookiecutter.n }}\", {'cookiecutter': {'n': u'caf\\u00e9'}}, rs_result=0)\n\n\ndef c_no_ext():\n    return _call(\"#!/bin/sh\\nexit 3\", {}, rs_result=3, path='/fake/hook')\n\n\ndef c_raises():\n    return _call(\"x\", {}, rs_raises=hooks.FailedHookException(\"Hook script failed (exit status: 2)\"))\n\n\ndef c_negative():\n    return _call(\"x\", {}, rs_result=-9)\n\n\nCASES = [\n    ('zero', c_zero),\n    ('one', c_one),\n    ('large', c_large),\n    ('none', c_none),\n    ('string_result', c_string_result),\n    ('render', c_render),\n    ('unicode', c_unicode),\n    ('no_ext', c_no_ext),\n    ('raises', c_raises),\n    ('negative', c_negative),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "run_script_with_context: zero",
+      [
+       "returns",
+       "tuple[tuple['returned', 0], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['pass']]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['returned', None], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['pass']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script_with_context: one",
+      [
+       "returns",
+       "tuple[tuple['returned', 1], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['import sys\\nsys.exit(1)']]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['returned', None], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['import sys\\nsys.exit(1)']]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "run_script_with_context: large",
+      [
+       "returns",
+       "tuple[tuple['returned', 255], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['x']]"
+      ],
+      [
+       "returns",
+       "tuple[tuple['returned', None], {'opened': '/fake/hook.py', 'rs_args': tuple['/fake/tmp.py', '/fake']}, list['x']]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "run_script_with_context no longer returns run_script's result because failures now arrive as a raised FailedHookException, which is consistent with changes 1 and 3."
+    },
+    "function": "run_script_with_context"
+   }
+  ],
+  "seconds": 165.7,
+  "log": "witness: generate_files: does I/O, not run\nwitness: run_script: does I/O, not run\nwitness: run_script_with_context: does I/O, not run\nwitness: run_hook: does I/O, not run\nwitness: replay: generate_files: 11 recorded calls\nwitness: replay: run_script: 13 recorded calls\nwitness: replay: run_script_with_context: 9 recorded calls\nwitness: replay: run_hook: 20 recorded calls\nwitness: explore: generate_files: 12 inputs, 0 differ\nwitness: explore: generate_files: probe\nwitness: explore: generate_files: 8 inputs, 6 differ\nwitness: explore: run_script: 12 inputs, 0 differ\nwitness: explore: run_script: probe\nwitness: explore: run_script: 12 inputs, 12 differ\nwitness: explore: run_script_with_context: 12 inputs, 0 differ\nwitness: explore: run_script_with_context: probe\nwitness: explore: run_script_with_context: 10 inputs, 9 differ\nwitness: judged run_hook: intended (run_hook now returns None and leaves failure reporting to run_script, which raises FailedHookException; this is a deliberate switch from exit codes to exceptions, and the new generate_files no longer reads run_hook's return value.)\nwitness: judged generate_files: bug (When a pre_gen_project hook fails with overwrite_if_exists=True, the new code calls shutil.rmtree on the rendered project dir, which can be the user's pre-existing 'existing_proj', while the old code deleted nothing; my searches of the docstring, tests and HISTORY.rst found nothing asking for this d)\nwitness: judged run_script: intended (run_script now raises FailedHookException('Hook script failed (exit status: N)') on a non-zero exit instead of returning the code; this is the core of the deliberate exceptions-for-hook-failure redesign.)\nwitness: judged run_script_with_context: intended (run_script_with_context no longer returns run_script's result because failures now arrive as a raised FailedHookException, which is consistent with changes 1 and 3.)\n"
+ }
+}

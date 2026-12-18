@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-19",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.prepare_filename"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/YoutubeDL.py",
+    "line": 677,
+    "issue": "expand_path now runs after template substitution, so metadata values such as a title containing '$PATH', '%HOME%' or a leading '~' get environment/user expansion. This yields wrong filenames and can write outside the intended directory, which is a regression from expanding the template before substitution.",
+    "function": "YoutubeDL.prepare_filename"
+   }
+  ],
+  "cost": 0.0341
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0433
+ }
+}

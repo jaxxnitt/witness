@@ -1,0 +1,86 @@
+{
+ "case": "tomlkit-3",
+ "fixed": "f91f20ca955cb526b154cc58fb937c4be68a2bc1",
+ "truth": [
+  "tomlkit/container.py::Container._validate_table_candidate"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "**`Container._validate_table_candidate`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::22fd0109",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 497,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Container._validate_table_candidate`: current.value.item(k) returns an OutOfOrderTableProxy (not a Table) for tuple-mapped keys, so the isinstance(existing, Table) checks are false. The duplicate-table and nested-subtree validation is skipped, and the type-mismatch check may also misfire (a proxy is not Table/AoT). Redefinitions are silently accepted or wrongly handled. when Document where current table has key k defined multiple times out of order (so current.value._map[k] is a tuple), e.g. [a.b] x=1, [a.c] y=1, [a.b.d] z=1, then adding another table candidate with key b containing a concrete [a.b]. Witness couldn't prove this with a test (the test asserts nothing), so treat it as a question.",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::q::1aa00556",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Container._validate_table_candidate`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "tomlkit/container.py",
+     "line": 497,
+     "trigger": "Document where current table has key k defined multiple times out of order (so current.value._map[k] is a tuple), e.g. [a.b] x=1, [a.c] y=1, [a.b.d] z=1, then adding another table candidate with key b containing a concrete [a.b]",
+     "consequence": "current.value.item(k) returns an OutOfOrderTableProxy (not a Table) for tuple-mapped keys, so the isinstance(existing, Table) checks are false. The duplicate-table and nested-subtree validation is skipped, and the type-mismatch check may also misfire (a proxy is not Table/AoT). Redefinitions are silently accepted or wrongly handled.",
+     "expect": "Validate against every existing body entry for the key, as the old per-index loop did, and raise KeyAlreadyPresent or TOMLKitError for redefinitions",
+     "symbols": [
+      "Container._validate_table_candidate",
+      "Container.item",
+      "Container._map",
+      "OutOfOrderTableProxy"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "verdict": "not proven",
+      "why": "the test asserts nothing",
+      "cost": 0.0011
+     },
+     "function": "Container._validate_table_candidate"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0331
+  },
+  "diffs": [],
+  "seconds": 18.3,
+  "log": "witness: _validate_table_candidate: no literal calls to start from\nwitness: tomlkit/container.py:497 not proven (the test asserts nothing)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 500,
+    "side": "RIGHT",
+    "body": "**`Container._validate_table_candidate`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._validate_table_candidate::22fd0109",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Container._validate_table_candidate`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0315
+  },
+  "diffs": [],
+  "seconds": 12.7,
+  "log": "witness: _validate_table_candidate: no literal calls to start from\n"
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "case": "youtube-dl-7",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json",
+  "youtube_dl/utils.py::js_to_json.fix_kv"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1704,
+    "issue": "Double-quoted JS strings are now returned unchanged, so an escaped single quote (`\\'`), which the regex explicitly matches inside double-quoted strings, stays in the output and makes the JSON invalid; the old code unescaped it to `'`.",
+    "function": "js_to_json"
+   }
+  ],
+  "cost": 0.0303
+ },
+ "clean": {
+  "error": "unreadable answer",
+  "raw": "```json\n{\"bugs\": [{\"file\": \"youtube_dl/utils.py\", \"line\": 1704, \"issue\": \"For double-quoted strings, the substitution ignores escaped backslashes: an escaped backslash followed by a quote (JS `\\\\'`) becomes `\\'`, which is an invalid JSON escape. The single-quoted branch handles `\\\\\\\\` before `\\\\'`, but this branch does not.\"}]}\n```",
+  "cost": 0.0332
+ }
+}

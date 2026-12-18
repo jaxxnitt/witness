@@ -1,0 +1,121 @@
+{
+ "case": "tomlkit-5",
+ "fixed": "29c31d2d08f6e6070345e07c8e0a0b9bb8a2ed85",
+ "truth": [
+  "tomlkit/container.py::Container._raw_append"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 546,
+    "side": "RIGHT",
+    "body": "**`Container._raw_append`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._raw_append::ce6c3e9a",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `Container._raw_append` \u00b7 Appending an array of tables through _raw_append, e.g. parsing '[[a]]\\nx=1\\n' or doc.append('a', aot()): The old check was isinstance(item, (Table, AoT)). The new check is item.is_table(), which is True only for Table, so AoT items are no longer\n\n**Not verified by any test:** `Container._raw_append`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "tomlkit/container.py",
+     "line": 546,
+     "trigger": "Appending an array of tables through _raw_append, e.g. parsing '[[a]]\\nx=1\\n' or doc.append('a', aot())",
+     "consequence": "The old check was isinstance(item, (Table, AoT)). The new check is item.is_table(), which is True only for Table, so AoT items are no longer added to self._table_keys. Any code that relies on _table_keys to track tables and AoTs, such as ordering or validation, will now skip AoT keys.",
+     "expect": "AoT keys should still be appended to _table_keys, as before.",
+     "symbols": [
+      "Container._raw_append",
+      "_table_keys",
+      "Item.is_table",
+      "AoT",
+      "Table"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_container_aot_table_keys.py",
+       "content": "import tomlkit\n\n\ndef test_array_of_tables_key_is_tracked_in_table_keys():\n    doc = tomlkit.parse('[[a]]\\nx = 1\\n')\n    assert 'a' in [k.key for k in doc._table_keys]\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n______________ test_array_of_tables_key_is_tracked_in_table_keys _______________\n\n    def test_array_of_tables_key_is_tracked_in_table_keys():\n        doc = tomlkit.parse('[[a]]\\nx = 1\\n')\n>       assert 'a' in [k.key for k in doc._table_keys]\nE       AssertionError: assert 'a' in []\n\ntests/test_container_aot_table_keys.py:6: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_container_aot_table_keys.py::test_array_of_tables_key_is_tracked_in_table_keys\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0007,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "Container._raw_append"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0272
+  },
+  "diffs": [],
+  "seconds": 16.2,
+  "log": "witness: _raw_append: no literal calls to start from\nwitness: tomlkit/container.py:546 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 546,
+    "side": "RIGHT",
+    "body": "**`Container._raw_append`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "tomlkit/container.py::Container._raw_append::ce6c3e9a",
+    "risk": 20
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 546,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `Container._raw_append`: The check was changed from item.is_table() to isinstance(item, (Table, AoT)). AoT.is_table() is False, so AoT keys were not recorded in _table_keys before. They are now, which changes the behavior of anything that uses _table_keys to decide where plain values go or how keys are ordered. Plain keys can be placed relative to the AoT differently, and key order or output can change. This is a behavior change that no test reaches. when Parsing or building a document that has an array of tables, e.g. 'a = 1\\n[[t]]\\nx = 1\\n', and then calling a method that reads _table_keys (such as adding a plain key afterwards). Witness couldn't prove this with a test (the test passes on this change), so treat it as a question.",
+    "key": "tomlkit/container.py::Container._raw_append::q::01472eeb",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `Container._raw_append`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "tomlkit/container.py",
+     "line": 546,
+     "trigger": "Parsing or building a document that has an array of tables, e.g. 'a = 1\\n[[t]]\\nx = 1\\n', and then calling a method that reads _table_keys (such as adding a plain key afterwards)",
+     "consequence": "The check was changed from item.is_table() to isinstance(item, (Table, AoT)). AoT.is_table() is False, so AoT keys were not recorded in _table_keys before. They are now, which changes the behavior of anything that uses _table_keys to decide where plain values go or how keys are ordered. Plain keys can be placed relative to the AoT differently, and key order or output can change. This is a behavior change that no test reaches.",
+     "expect": "Keep the original is_table() condition, so only real tables are tracked in _table_keys and AoT handling is unchanged.",
+     "symbols": [
+      "Container._raw_append",
+      "_table_keys",
+      "AoT",
+      "Table",
+      "is_table"
+     ],
+     "reached_from": "none",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_aot_table_keys.py",
+       "content": "from tomlkit import parse\n\n\ndef test_plain_key_added_after_array_of_tables_stays_top_level():\n    doc = parse('a = 1\\n[[t]]\\nx = 1\\n')\n    doc.append('b', 2)\n    reparsed = parse(doc.as_string())\n    assert reparsed['b'] == 2\n    assert 'b' not in reparsed['t'][0]\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.02s\n",
+      "cost": 0.0009,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     },
+     "function": "Container._raw_append"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0295
+  },
+  "diffs": [],
+  "seconds": 19.3,
+  "log": "witness: _raw_append: no literal calls to start from\nwitness: tomlkit/container.py:546 not proven (the test passes on this change)\n"
+ }
+}

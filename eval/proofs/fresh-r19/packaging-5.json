@@ -1,0 +1,169 @@
+{
+ "case": "packaging-5",
+ "fixed": "fe18f139c5b3d73cd9fdd9b25f1eda1b6fd7ba15",
+ "code": "a866763a24",
+ "models": {},
+ "truth": [
+  "src/packaging/requirements.py::Requirement.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/requirements.py",
+    "line": 85,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `Requirement.__init__` (Witness ran both versions, no AI): for `Requirement.__init__: arbitrary_comma_bad`, the old code returns `tuple['exc', 'InvalidRequirement', True, False, \"Invalid specifier: 'b'\"]` and this change returns `tuple['exc', 'InvalidSpecifier', False, True, \"Invalid specifier: 'b'\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 12 inputs taken from the code; this is the first that differs.",
+    "key": "src/packaging/requirements.py::Requirement.__init__::diff::f6533f03",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Requirement.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.3887,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Requirement.__init__: arbitrary_comma_bad",
+    "before": [
+     "returns",
+     "tuple['exc', 'InvalidRequirement', True, False, \"Invalid specifier: 'b'\"]"
+    ],
+    "after": [
+     "returns",
+     "tuple['exc', 'InvalidSpecifier', False, True, \"Invalid specifier: 'b'\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 12,
+    "by": "explore",
+    "code": "from packaging.requirements import Requirement, InvalidRequirement\nfrom packaging.specifiers import InvalidSpecifier\n\n\ndef _obs(s):\n    try:\n        r = Requirement(s)\n    except Exception as e:\n        return (\"exc\", type(e).__name__, isinstance(e, InvalidRequirement), isinstance(e, InvalidSpecifier), str(e))\n    return (\n        \"ok\",\n        r.name,\n        r.url,\n        sorted(r.extras),\n        str(r.specifier),\n        str(r.marker) if r.marker is not None else None,\n        str(r),\n    )\n\n\nCASES = [\n    (\"simple_name\", lambda: _obs(\"requests\")),\n    (\"with_specifier\", lambda: _obs(\"requests>=2.0,<3\")),\n    (\"arbitrary_comma_bad\", lambda: _obs(\"pkg===a,b\")),\n    (\"arbitrary_comma_bad2\", lambda: _obs(\"pkg===1.0,x\")),\n    (\"arbitrary_comma_marker\", lambda: _obs(\"pkg===a,b; python_version>'3'\")),\n    (\"arbitrary_comma_extras\", lambda: _obs(\"pkg[foo]===a,b\")),\n    (\"arbitrary_comma_empty\", lambda: _obs(\"pkg===a,\")),\n    (\"arbitrary_three\", lambda: _obs(\"pkg===a,b,c\")),\n    (\"arbitrary_empty\", lambda: _obs(\"pkg===\")),\n    (\"arbitrary_ok\", lambda: _obs(\"pkg===1.*\")),\n    (\"parenthesized_bad\", lambda: _obs(\"pkg (===a,b)\")),\n    (\"empty_string\", lambda: _obs(\"\")),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "Requirement.__init__: arbitrary_comma_bad",
+      [
+       "returns",
+       "tuple['exc', 'InvalidRequirement', True, False, \"Invalid specifier: 'b'\"]"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'InvalidSpecifier', False, True, \"Invalid specifier: 'b'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Requirement.__init__: arbitrary_comma_bad2",
+      [
+       "returns",
+       "tuple['exc', 'InvalidRequirement', True, False, \"Invalid specifier: 'x'\"]"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'InvalidSpecifier', False, True, \"Invalid specifier: 'x'\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Requirement.__init__: arbitrary_comma_marker",
+      [
+       "returns",
+       "tuple['exc', 'InvalidRequirement', True, False, \"Invalid specifier: 'b'\"]"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'InvalidSpecifier', False, True, \"Invalid specifier: 'b'\"]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The Requirement docstring says 'Raises InvalidRequirement on a badly-formed requirement string', and the old code deliberately wrapped InvalidSpecifier. The new code leaks InvalidSpecifier for inputs like 'pkg===a,b', and the probe's MRO output shows InvalidSpecifier is not a subclass of InvalidRequ",
+     "checked": true
+    },
+    "function": "Requirement.__init__",
+    "path": "src/packaging/requirements.py",
+    "line": 85
+   }
+  ],
+  "seconds": 335.6,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 5688 passed in 264.17s (0:04:24))\nwitness: explore: Requirement.__init__: 15 inputs, 0 differ\nwitness: explore: Requirement.__init__: probe\nwitness: explore: Requirement.__init__: probe\nwitness: explore: Requirement.__init__: 12 inputs, 6 differ\nwitness: lead on Requirement.__init__: With the `try/except InvalidSpecifier` wrapper removed, a requirement whose specifier gets past the permissive tokenizer but fails `SpecifierSet` validation (e.g. `foo~=1`) now raises `InvalidSpecifie\nwitness: lead on Requirement.__init__: Removing the try/except means an InvalidSpecifier from SpecifierSet (for example `name~=1`, which the grammar accepts but the specifier rejects) now escapes `Requirement()` instead of being raised as \nwitness: judged Requirement.__init__: bug (The Requirement docstring says 'Raises InvalidRequirement on a badly-formed requirement string', and the old code deliberately wrapped InvalidSpecifier. The new code leaks InvalidSpecifier for inputs like 'pkg===a,b', and the probe's MRO output shows InvalidSpecifier is not a subclass of InvalidRequ)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `Requirement.__init__: bad_spec_ge_wildcard`: The new code deliberately wraps SpecifierSet's InvalidSpecifier in InvalidRequirement (chained with `from e`, keeping the same message), matching how ParserSynt\n\n**Not verified by any test:** `Requirement.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.6916,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "Requirement.__init__: bad_spec_ge_wildcard",
+    "before": [
+     "returns",
+     "tuple['exc', 'InvalidSpecifier', \"Invalid specifier: '>=1.*'\", None]"
+    ],
+    "after": [
+     "returns",
+     "tuple['exc', 'InvalidRequirement', \"Invalid specifier: '>=1.*'\", 'InvalidSpecifier']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from packaging import requirements as _rq\nfrom packaging.requirements import Requirement, InvalidRequirement\nfrom packaging._parser import parse_requirement as _real_parse\n\n\ndef _obs_req(s):\n    try:\n        r = Requirement(s)\n    except Exception as e:\n        return (\"exc\", type(e).__name__, str(e),\n                type(e.__cause__).__name__ if e.__cause__ is not None else None)\n    return (\"ok\", r.name, r.url, sorted(r.extras), str(r.specifier),\n            str(r.marker) if r.marker is not None else None, str(r))\n\n\ndef _with_spec(base, spec):\n    def f():\n        orig = _rq._parse_requirement\n\n        def fake(s):\n            p = _real_parse(s)\n            try:\n                return p._replace(specifier=spec)\n            except AttributeError:\n                p.specifier = spec\n                return p\n\n        _rq._parse_requirement = fake\n        try:\n            return _obs_req(base)\n        finally:\n            _rq._parse_requirement = orig\n    return f\n\n\ndef _catch_as_invalid_req(base, spec):\n    def f():\n        orig = _rq._parse_requirement\n        _rq._parse_requirement = lambda s: _real_parse(s)._replace(specifier=spec)\n        try:\n            Requirement(base)\n            return \"no error\"\n        except InvalidRequirement as e:\n            return (\"InvalidRequirement\", str(e))\n        except Exception as e:\n            return (\"other\", type(e).__name__, str(e))\n        finally:\n            _rq._parse_requirement = orig\n    return f\n\n\nCASES = [\n    (\"valid_simple\", lambda: _obs_req(\"foo>=1.0\")),\n    (\"valid_extras_marker\", lambda: _obs_req(\"foo[bar]>=1,<2; python_version>'3'\")),\n    (\"bad_spec_ge_wildcard\", _with_spec(\"foo\", \">=1.*\")),\n    (\"bad_spec_compat_single\", _with_spec(\"foo\", \"~=1\")),\n    (\"bad_spec_garbage\", _with_spec(\"foo\", \"!!nope\")),\n    (\"bad_spec_second\", _with_spec(\"foo>=1\", \">=1,<=2.*\")),\n    (\"bad_spec_local_lt\", _with_spec(\"foo\", \"<1.0+local\")),\n    (\"bad_spec_with_marker\", _with_spec(\"foo; os_name=='nt'\", \">=1.0.*\")),\n    (\"catch_invalid_req_1\", _catch_as_invalid_req(\"foo\", \">=1.*\")),\n    (\"catch_invalid_req_2\", _catch_as_invalid_req(\"foo[x]\", \"==1.0+a.*\")),\n    (\"good_spec_patched\", _with_spec(\"foo\", \">=2,<3\")),\n    (\"empty_spec_patched\", _with_spec(\"foo\", \"\")),\n    (\"syntax_error\", lambda: _obs_req(\"foo>>1\")),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "Requirement.__init__: bad_spec_ge_wildcard",
+      [
+       "returns",
+       "tuple['exc', 'InvalidSpecifier', \"Invalid specifier: '>=1.*'\", None]"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'InvalidRequirement', \"Invalid specifier: '>=1.*'\", 'InvalidSpecifier']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Requirement.__init__: bad_spec_compat_single",
+      [
+       "returns",
+       "tuple['exc', 'InvalidSpecifier', \"Invalid specifier: '~=1'\", None]"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'InvalidRequirement', \"Invalid specifier: '~=1'\", 'InvalidSpecifier']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "Requirement.__init__: bad_spec_garbage",
+      [
+       "returns",
+       "tuple['exc', 'InvalidSpecifier', \"Invalid specifier: '!!nope'\", None]"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'InvalidRequirement', \"Invalid specifier: '!!nope'\", 'InvalidSpecifier']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code deliberately wraps SpecifierSet's InvalidSpecifier in InvalidRequirement (chained with `from e`, keeping the same message), matching how ParserSyntaxError is already handled. Requirement() now raises its documented InvalidRequirement type for a requirement string it cannot parse, instea"
+    },
+    "function": "Requirement.__init__",
+    "path": "src/packaging/requirements.py",
+    "line": 85
+   }
+  ],
+  "seconds": 348.9,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 5688 passed in 258.39s (0:04:18))\nwitness: explore: Requirement.__init__: 14 inputs, 0 differ\nwitness: explore: Requirement.__init__: probe\nwitness: explore: Requirement.__init__: probe\nwitness: explore: Requirement.__init__: probe\nwitness: explore: Requirement.__init__: probe\nwitness: explore: Requirement.__init__: 13 inputs, 8 differ\nwitness: prosecuted Requirement.__init__: intended, probe same or none (Through the public API every realistic bad-specifier string (foo>=1.*, foo<1.0+local, foo==1.0+a.*, foo (>=1.*)) already raises InvalidRequirement from the parser on both old and new, so the probe sho)\nwitness: judged Requirement.__init__: intended (The new code deliberately wraps SpecifierSet's InvalidSpecifier in InvalidRequirement (chained with `from e`, keeping the same message), matching how ParserSyntaxError is already handled. Requirement() now raises its documented InvalidRequirement type for a requirement string it cannot parse, instea)\n"
+ }
+}

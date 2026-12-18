@@ -1,0 +1,41 @@
+{
+ "case": "youtube-dl-6",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "youtube_dl/utils.py::dfxp2srt",
+  "youtube_dl/utils.py::parse_dfxp_time_expr"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2023,
+    "issue": "Using para.attrib['begin'] raises KeyError for <p> elements without a 'begin' attribute; those paragraphs used to be skipped, and now the whole conversion crashes.",
+    "function": "dfxp2srt"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2023,
+    "issue": "The 'if begin_time is None: continue' guard was removed, so a begin value parse_dfxp_time_expr cannot parse (e.g. '00:00:01.000' with frames, or 'ms' units) returns None and causes a TypeError in the addition or in srt_subtitles_timecode.",
+    "function": "dfxp2srt"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 2026,
+    "issue": "When a paragraph has no usable 'end', para.attrib['dur'] raises KeyError if 'dur' is absent, and an unparseable dur returns None and causes a TypeError; such paragraphs were previously skipped.",
+    "function": "dfxp2srt"
+   },
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1979,
+    "issue": "parse_dfxp_time_expr now returns 0.0 instead of None for empty or missing input, so callers can no longer tell a missing time from a real zero.",
+    "function": "parse_dfxp_time_expr"
+   }
+  ],
+  "cost": 0.0487
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0342
+ }
+}

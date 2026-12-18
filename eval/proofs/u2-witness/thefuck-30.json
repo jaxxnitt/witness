@@ -1,0 +1,176 @@
+{
+ "case": "thefuck-30",
+ "fixed": "43fead02d3a24fef71534116c5550def0f56830c",
+ "truth": [
+  "thefuck/rules/fix_file.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 52,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `match` (Witness ran both versions, no AI): for `match: gcc_missing`, the old code returns `False` and this change returns `True`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/fix_file.py::match::diff::99c8fde3",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 52,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `m and os.path.isfile(m.group('file'))`\n- No longer returns `False` when `'EDITOR' not in os.environ`\n- Now returns `'EDITOR' in os.environ and _search(command.stderr)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `match(command, settings)`: `if 'EDITOR' not in os.environ \u2192 return False`. Is it no longer needed, or handled elsewhere?",
+    "key": "thefuck/rules/fix_file.py::match::ad8c956a",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `match`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: gcc_missing",
+    "before": [
+     "returns",
+     "False"
+    ],
+    "after": [
+     "returns",
+     "True"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "import builtins, io, sys, types\n\ndef _load():\n    if 'thefuck.rules.fix_file' in sys.modules:\n        return sys.modules['thefuck.rules.fix_file']\n    orig = builtins.open\n    builtins.open = lambda *a, **k: io.StringIO()\n    try:\n        import thefuck.rules.fix_file as ff\n    finally:\n        builtins.open = orig\n    return ff\n\ndef _run(stderr, env, existing):\n    ff = _load()\n    from tests.utils import Command\n    fake = types.SimpleNamespace(\n        environ=env,\n        path=types.SimpleNamespace(isfile=lambda p: p in existing),\n    )\n    orig = ff.os\n    ff.os = fake\n    try:\n        r = ff.match(Command(script='gcc a.c', stderr=stderr), None)\n        return bool(r)\n    except Exception as e:\n        return 'EXC ' + type(e).__name__\n    finally:\n        ff.os = orig\n\nGCC = \"a.c:3:1: error: expected expression\\n\"\nPERL = \"syntax error at a.pl line 3, at EOF\\n\"\nPY = '  File \"a.py\", line 2\\n'\n\nCASES = [\n    ('gcc_exists', lambda: _run(GCC, {'EDITOR': 'vim'}, {'a.c'})),\n    ('gcc_missing', lambda: _run(GCC, {'EDITOR': 'vim'}, set())),\n    ('gcc_noeditor', lambda: _run(GCC, {}, {'a.c'})),\n    ('perl_missing', lambda: _run(PERL, {'EDITOR': 'vim'}, set())),\n    ('perl_exists', lambda: _run(PERL, {'EDITOR': 'vim'}, {'a.pl'})),\n    ('py_missing', lambda: _run(PY, {'EDITOR': 'vim'}, set())),\n    ('nomatch', lambda: _run(\"hello\", {'EDITOR': 'vim'}, {'a.c'})),\n    ('empty', lambda: _run(\"\", {'EDITOR': 'vim'}, set())),\n    ('empty_editor_value_missing', lambda: _run(GCC, {'EDITOR': ''}, set())),\n    ('sh_missing', lambda: _run(\"a.sh: line 2: foo: command not found\\n\", {'EDITOR': 'vi'}, set())),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "match: gcc_missing",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: perl_missing",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: py_missing",
+      [
+       "returns",
+       "False"
+      ],
+      [
+       "returns",
+       "True"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old match deliberately checked `os.path.isfile(m.group('file'))` and returned False when the named file was missing; the new version drops that check and returns True for the gcc, perl and python cases. My probes of the project's tests and README found nothing saying the rule should fire for fil",
+     "checked": true
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 87.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 10 inputs, 5 differ\nwitness: lead on match: The `os.path.isfile(m.group('file'))` check was removed, so the rule now matches any stderr line that fits one of the loose patterns (e.g. 'foo:12:' or 'at X line N') even when no such file exists, pr\nwitness: lead on match: Dropping the `os.path.isfile(m.group('file'))` check means any stderr line that looks like `something:123:` matches, even when `something` is not a file (for example a tool name, URL or error prefix),\nwitness: judged match: bug (The old match deliberately checked `os.path.isfile(m.group('file'))` and returned False when the named file was missing; the new version drops that check and returns True for the gcc, perl and python cases. My probes of the project's tests and README found nothing saying the rule should fire for fil)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 52,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `'EDITOR' in os.environ and _search(command.stderr)`\n- Now returns `m and os.path.isfile(m.group('file'))`\n- Now returns `False` when `'EDITOR' not in os.environ`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Code now checks for `EDITOR`, a value that also appears in test tests/rules/test_fix_file.py. Is this special-casing a test input?",
+    "key": "thefuck/rules/fix_file.py::match::bf28b6d4",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `match: gcc_missing_file`: The new code deliberately adds `os.path.isfile(m.group('file'))`, so the fix_file rule (which opens the file in $EDITOR) no longer matches errors naming a file \n\n**Not verified by any test:** `match`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "match: gcc_missing_file",
+    "before": [
+     "returns",
+     "tuple[True, 'Match']"
+    ],
+    "after": [
+     "returns",
+     "tuple[False, 'bool']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os, sys\nfrom unittest import mock\n\ndef _load():\n    if 'thefuck.rules.fix_file' in sys.modules:\n        return sys.modules['thefuck.rules.fix_file']\n    real_open = builtins.open\n    def fake_open(f, *a, **k):\n        if f == os.devnull:\n            return io.StringIO()\n        return real_open(f, *a, **k)\n    with mock.patch('builtins.open', fake_open):\n        import thefuck.rules.fix_file as ff\n    return ff\n\ndef _run(stderr, editor=True, isfile=None):\n    ff = _load()\n    from tests.utils import Command\n    env = {'EDITOR': 'vim'} if editor else {}\n    try:\n        with mock.patch.dict('os.environ', env, clear=True):\n            if isfile is None:\n                r = ff.match(Command(script='x', stderr=stderr), None)\n            else:\n                with mock.patch('os.path.isfile', lambda p: p in isfile):\n                    r = ff.match(Command(script='x', stderr=stderr), None)\n    except Exception as e:\n        return 'EXC ' + type(e).__name__\n    return bool(r), type(r).__name__\n\nGCC = \"a.c:3:1: error: expected expression\\n\"\nPY = '  File \"a.py\", line 2\\n'\nSH = \"a.sh: line 2: foo: command not found\\n\"\n\nCASES = [\n    ('gcc_missing_file', lambda: _run(GCC, isfile=set())),\n    ('gcc_existing_file', lambda: _run(GCC, isfile={'a.c'})),\n    ('no_editor', lambda: _run(GCC, editor=False, isfile={'a.c'})),\n    ('empty_stderr', lambda: _run('', isfile=set())),\n    ('python_missing', lambda: _run(PY, isfile=set())),\n    ('python_existing', lambda: _run(PY, isfile={'a.py'})),\n    ('sh_missing', lambda: _run(SH, isfile=set())),\n    ('sh_other_file_exists', lambda: _run(SH, isfile={'b.sh'})),\n    ('cargo_path', lambda: _run(\"   src/lib.rs:3:5: 3:6 error: x\\n\", isfile={'src/lib.rs'})),\n    ('cargo_path_missing', lambda: _run(\"   src/lib.rs:3:5: 3:6 error: x\\n\", isfile=set())),\n    ('no_match_text', lambda: _run(\"hello world\\n\", isfile={'a.c'})),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "match: gcc_missing_file",
+      [
+       "returns",
+       "tuple[True, 'Match']"
+      ],
+      [
+       "returns",
+       "tuple[False, 'bool']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: gcc_existing_file",
+      [
+       "returns",
+       "tuple[True, 'Match']"
+      ],
+      [
+       "returns",
+       "tuple[True, 'bool']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "match: python_missing",
+      [
+       "returns",
+       "tuple[True, 'Match']"
+      ],
+      [
+       "returns",
+       "tuple[False, 'bool']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code deliberately adds `os.path.isfile(m.group('file'))`, so the fix_file rule (which opens the file in $EDITOR) no longer matches errors naming a file that doesn't exist (gcc_missing_file, python_missing \u2192 False) while still matching an existing file (gcc_existing_file \u2192 True); the bool-vs-"
+    },
+    "function": "match"
+   }
+  ],
+  "seconds": 89.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: probe\nwitness: explore: match: 11 inputs, 8 differ\nwitness: prosecuted match: intended, probe differs (The probe confirms the difference: for stderr naming missing.c and then exists.c, old match is True and new is False. But _search returns 'missing.c' in both versions, so the old rule would have opene)\nwitness: lead on match: `_search` returns only the first pattern match, so if that path is not an existing file (e.g. `<stdin>` or a string the loose `{file}` pattern happens to match), the rule returns False even when a lat\nwitness: judged match: intended (The new code deliberately adds `os.path.isfile(m.group('file'))`, so the fix_file rule (which opens the file in $EDITOR) no longer matches errors naming a file that doesn't exist (gcc_missing_file, python_missing \u2192 False) while still matching an existing file (gcc_existing_file \u2192 True); the bool-vs-)\n"
+ }
+}

@@ -26,7 +26,6 @@ import hmac
 import json
 import os
 import random
-import re
 import secrets
 import shutil
 import sys

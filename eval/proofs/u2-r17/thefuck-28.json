@@ -1,0 +1,186 @@
+{
+ "case": "thefuck-28",
+ "fixed": "9b30ae0424607a4e268bd26eaee8ccb91a5588f9",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "thefuck/rules/fix_file.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 59,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_new_command` (Witness ran both versions, no AI): for `get_new_command: gcc_colcmd`, the old code returns `'vim a.c:3:1 && gcc a.c'` and this change returns `'vim a.c +3 && gcc a.c'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 11 inputs taken from the code; this is the first that differs.",
+    "key": "thefuck/rules/fix_file.py::get_new_command::diff::3921ffdf",
+    "risk": 8000
+   },
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 59,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- New parameter `command`\n- New parameter `settings`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/fix_file.py::get_new_command::426b0c0b",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.6244,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "get_new_command: gcc_colcmd",
+    "before": [
+     "returns",
+     "'vim a.c:3:1 && gcc a.c'"
+    ],
+    "after": [
+     "returns",
+     "'vim a.c +3 && gcc a.c'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os, types\n\n_real_open = builtins.open\ndef _fake_open(f, *a, **k):\n    if f == os.devnull:\n        return io.StringIO()\n    return _real_open(f, *a, **k)\nbuiltins.open = _fake_open\ntry:\n    import thefuck.rules.fix_file as ff\nfinally:\n    builtins.open = _real_open\n\nfrom tests.utils import Command\nfrom thefuck.types import Settings\n\nff.os = types.SimpleNamespace(\n    environ={'EDITOR': 'vim'},\n    path=types.SimpleNamespace(isfile=lambda p: True))\nff.shells = types.SimpleNamespace(and_=lambda *a: ' && '.join(a))\n\n\ndef _run(script, stderr, settings, stdout='', editor='vim'):\n    ff.os.environ['EDITOR'] = editor\n    try:\n        return ff.get_new_command(\n            Command(script=script, stdout=stdout, stderr=stderr), Settings(settings))\n    except Exception as e:\n        return 'EXC ' + type(e).__name__ + ': ' + str(e)\n\n\nGCC = \"a.c:3:1: error: expected expression\\n}\\n^\\n\"\nCARGO = \"   Compiling x\\n   src/lib.rs:3:5: 3:6 error: unexpected token\\n\"\nPY = '  File \"a.py\", line 2\\n'\nSH = \"a.sh: line 2: foo: command not found\\n\"\n\nCASES = [\n    ('gcc_default', lambda: _run('gcc a.c', GCC, {})),\n    ('gcc_colcmd', lambda: _run('gcc a.c', GCC, {'fixcolcmd': '{editor} {file}:{line}:{col}'})),\n    ('gcc_linecmd', lambda: _run('gcc a.c', GCC, {'fixlinecmd': '{editor} --line {line} {file}'})),\n    ('cargo_colcmd', lambda: _run('cargo build', CARGO, {'fixcolcmd': '{editor} -c {col} {file} {line}'})),\n    ('python_colcmd_nocol', lambda: _run('python a.py', PY, {'fixcolcmd': '{editor} {file}:{line}:{col}'})),\n    ('python_linecmd', lambda: _run('python a.py', PY, {'fixlinecmd': '{editor} {file}#{line}'})),\n    ('sh_default', lambda: _run('sh a.sh', SH, {})),\n    ('stdout_linecmd', lambda: _run('sh a.sh', '', {'fixlinecmd': 'X {file} {line}'}, stdout=SH)),\n    ('emacs_editor', lambda: _run('gcc a.c', GCC, {}, editor='emacs -nw')),\n    ('colcmd_empty_string', lambda: _run('gcc a.c', GCC, {'fixcolcmd': ''})),\n    ('both_cmds', lambda: _run('gcc a.c', GCC, {'fixcolcmd': 'C {col}', 'fixlinecmd': 'L {line}'})),\n]\n",
+    "differing": 6,
+    "examples": [
+     [
+      "get_new_command: gcc_colcmd",
+      [
+       "returns",
+       "'vim a.c:3:1 && gcc a.c'"
+      ],
+      [
+       "returns",
+       "'vim a.c +3 && gcc a.c'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: gcc_linecmd",
+      [
+       "returns",
+       "'vim --line 3 a.c && gcc a.c'"
+      ],
+      [
+       "returns",
+       "'vim a.c +3 && gcc a.c'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: cargo_colcmd",
+      [
+       "returns",
+       "'vim -c 5 src/lib.rs 3 && cargo build'"
+      ],
+      [
+       "returns",
+       "'vim src/lib.rs +3 && cargo build'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On the new version, user-supplied `fixlinecmd` and `fixcolcmd` settings are silently ignored: `gcc_linecmd` gives 'vim a.c +3' instead of 'vim --line 3 a.c', and `cargo_colcmd` gives 'vim src/lib.rs +3' instead of 'vim -c 5 src/lib.rs 3'. The old code took these settings on purpose through `@wrap_se",
+     "checked": true
+    },
+    "function": "get_new_command",
+    "path": "thefuck/rules/fix_file.py",
+    "line": 59
+   }
+  ],
+  "seconds": 65.9,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 66 errors in 5.98s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 6 differ\nwitness: lead on get_new_command: Removing `wrap_settings` and hardcoding `'{} {} +{}'` silently drops support for the user-configurable `fixlinecmd`/`fixcolcmd` settings, so users who customised the editor invocation (e.g. to jump to\nwitness: lead on get_new_command: The editor command is now hardcoded as '{editor} {file} +{line}' and the 'fixlinecmd'/'fixcolcmd' settings are dropped, so users who configured them get an ignored setting and possibly the wrong comma\nwitness: judged get_new_command: bug (On the new version, user-supplied `fixlinecmd` and `fixcolcmd` settings are silently ignored: `gcc_linecmd` gives 'vim a.c +3' instead of 'vim --line 3 a.c', and `cargo_colcmd` gives 'vim src/lib.rs +3' instead of 'vim -c 5 src/lib.rs 3'. The old code took these settings on purpose through `@wrap_se)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/fix_file.py",
+    "line": 60,
+    "side": "RIGHT",
+    "body": "**`get_new_command`**\n\n**Behaviour changed:**\n- Parameter `command` removed\n- Parameter `settings` removed\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "thefuck/rules/fix_file.py::get_new_command::682a299f",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_new_command: gcc_colcmd`: Both versions raise AttributeError on these inputs because _search returned None (no match), and the only difference is the attribute name in the message (group\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.3068,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "get_new_command: gcc_colcmd",
+    "before": [
+     "returns",
+     "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'group\\'\")'"
+    ],
+    "after": [
+     "returns",
+     "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'groupdict\\'\")'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "import builtins, io, os\n\ndef _load():\n    real_open = builtins.open\n    def fake_open(path, *a, **k):\n        if path == os.devnull:\n            return io.StringIO()\n        return real_open(path, *a, **k)\n    builtins.open = fake_open\n    try:\n        from thefuck.rules.fix_file import get_new_command\n        from thefuck.types import Settings\n        from tests.utils import Command\n    finally:\n        builtins.open = real_open\n    return get_new_command, Settings, Command\n\ndef _run(script, stderr, stdout='', **settings):\n    try:\n        g, Settings, Command = _load()\n        old = os.environ.get('EDITOR')\n        os.environ['EDITOR'] = 'vim'\n        try:\n            return g(Command(script=script, stdout=stdout, stderr=stderr), Settings(settings))\n        finally:\n            if old is None:\n                del os.environ['EDITOR']\n            else:\n                os.environ['EDITOR'] = old\n    except Exception as e:\n        return 'EXC: ' + repr(e)\n\nGCC = \"a.c:3:1: error: expected expression before '}' token\\n\"\nPERL = \"syntax error at a.pl line 3, at EOF\\n\"\nRUST = \"a.rs:2:5: 2:6 error: unexpected token: `+`\\n\"\n\nCASES = [\n    ('gcc_default', lambda: _run('gcc a.c', GCC)),\n    ('perl_default', lambda: _run('perl a.pl', PERL)),\n    ('gcc_colcmd', lambda: _run('gcc a.c', GCC, fixcolcmd='{editor} {file}:{line}:{col}')),\n    ('perl_colcmd_no_col', lambda: _run('perl a.pl', PERL, fixcolcmd='{editor} {file}:{line}:{col}')),\n    ('rust_colcmd', lambda: _run('rustc a.rs', RUST, fixcolcmd='emacs +{line}:{col} {file}')),\n    ('gcc_linecmd', lambda: _run('gcc a.c', GCC, fixlinecmd='{editor} -l {line} {file}')),\n    ('perl_linecmd', lambda: _run('perl a.pl', PERL, fixlinecmd='edit {file}#{line}')),\n    ('colcmd_empty', lambda: _run('gcc a.c', GCC, fixcolcmd='')),\n    ('both_cmds', lambda: _run('gcc a.c', GCC, fixlinecmd='L {file}', fixcolcmd='C {col}')),\n    ('stdout_source', lambda: _run('zsh a.sh', '', stdout='a.sh:2: command not found: foo\\n',\n                                   fixcolcmd='{editor} {file}:{col}')),\n    ('sh_line', lambda: _run('sh a.sh', 'a.sh: line 2: foo: command not found\\n')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "get_new_command: gcc_colcmd",
+      [
+       "returns",
+       "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'group\\'\")'"
+      ],
+      [
+       "returns",
+       "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'groupdict\\'\")'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: perl_colcmd_no_col",
+      [
+       "returns",
+       "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'group\\'\")'"
+      ],
+      [
+       "returns",
+       "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'groupdict\\'\")'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_new_command: rust_colcmd",
+      [
+       "returns",
+       "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'group\\'\")'"
+      ],
+      [
+       "returns",
+       "'EXC: AttributeError(\"\\'NoneType\\' object has no attribute \\'groupdict\\'\")'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "Both versions raise AttributeError on these inputs because _search returned None (no match), and the only difference is the attribute name in the message (group vs groupdict), caused by the new fixcolcmd check calling m.groupdict() first, so the outcome is the same: no regression."
+    },
+    "function": "get_new_command",
+    "path": "thefuck/rules/fix_file.py",
+    "line": 60
+   }
+  ],
+  "seconds": 35.0,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests could not run here (2 warnings, 66 errors in 6.41s); set WITNESS_PYTHON to the project's environment, or run with --no-run\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: probe\nwitness: explore: get_new_command: 11 inputs, 5 differ\nwitness: prosecuted get_new_command: intended, probe same or none (Witness showed both versions raise AttributeError on gcc_colcmd because _search returned None, so this input has no match in either version; only the attribute name in the message differs (group vs gr)\nwitness: judged get_new_command: intended (Both versions raise AttributeError on these inputs because _search returned None (no match), and the only difference is the attribute name in the message (group vs groupdict), caused by the new fixcolcmd check calling m.groupdict() first, so the outcome is the same: no regression.)\n"
+ }
+}

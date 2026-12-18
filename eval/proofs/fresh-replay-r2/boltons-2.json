@@ -1,0 +1,203 @@
+{
+ "case": "boltons-2",
+ "fixed": "4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d",
+ "truth": [
+  "boltons/ioutils.py::SpooledBytesIO.write",
+  "boltons/ioutils.py::SpooledStringIO.seek",
+  "boltons/ioutils.py::SpooledStringIO.write"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 302,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledBytesIO.write` (Witness ran both versions, no AI): for `SpooledBytesIO.write(s=b'I am equal!')`, the old code returns `11` and this change returns `None`.\n\nThe input is recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`. If this change isn't intended, it's a bug. Witness tried 247 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledBytesIO.write::diff::342bd908",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 403,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.write` (Witness ran both versions, no AI): for `SpooledStringIO.write(s='I am equal!')`, the old code returns `11` and this change returns `None`.\n\nThe input is recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`. If this change isn't intended, it's a bug. Witness tried 308 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledStringIO.write::diff::50fdac4b",
+    "risk": 8000
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 444,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `SpooledStringIO.seek` (Witness ran both versions, no AI): for `SpooledStringIO.seek(pos=0, mode=0, with pos=-1)`, the old code raises `ValueError: negative seek position` and this change returns `-1`.\n\nThe input is a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledStringIO::test_truthy` (one argument changed to an edge case). If this change isn't intended, it's a bug. Witness tried 15 inputs recorded from this project's own tests; this is the first that differs.",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::diff::caa49408",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `boltons/ioutils.py:444` **`SpooledStringIO.seek`**\n- `boltons/ioutils.py:302` **`SpooledBytesIO.write`**\n- `boltons/ioutils.py:403` **`SpooledStringIO.write`**\n\n**Not verified by any test:** `SpooledBytesIO.write`, `SpooledStringIO.write`, `SpooledStringIO.seek`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SpooledBytesIO.write(s=b'I am equal!')",
+    "before": [
+     "returns",
+     "11"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 247,
+    "by": "replay",
+    "variant": false,
+    "differing": 178,
+    "judge": {
+     "verdict": "bug",
+     "why": "write() no longer returns the byte count, breaking the io.BufferedIOBase/RawIOBase contract that callers rely on (old returned 11, new returns None)."
+    },
+    "function": "SpooledBytesIO.write"
+   },
+   {
+    "call": "SpooledStringIO.write(s='I am equal!')",
+    "before": [
+     "returns",
+     "11"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 308,
+    "by": "replay",
+    "variant": false,
+    "differing": 239,
+    "judge": {
+     "verdict": "bug",
+     "why": "write() on a text file-like object should return the number of characters written, but now returns None, breaking the io.TextIOBase contract."
+    },
+    "function": "SpooledStringIO.write"
+   },
+   {
+    "call": "SpooledStringIO.seek(pos=0, mode=0, with pos=-1)",
+    "before": [
+     "raises",
+     "ValueError: negative seek position"
+    ],
+    "after": [
+     "returns",
+     "-1"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledStringIO::test_truthy` (one argument changed to an edge case)",
+    "tried": 15,
+    "by": "replay",
+    "variant": true,
+    "differing": 1,
+    "judge": {
+     "verdict": "bug",
+     "why": "seek(-1) with SEEK_SET used to raise ValueError as io objects do, but now silently accepts a negative position and sets _tell to -1, corrupting state."
+    },
+    "function": "SpooledStringIO.seek"
+   }
+  ],
+  "seconds": 18.0,
+  "log": "witness: write: no literal calls to start from\nwitness: write: no literal calls to start from\nwitness: seek: no literal calls to start from\nwitness: replay: SpooledBytesIO.write: 22 recorded calls\nwitness: replay: SpooledStringIO.write: 18 recorded calls\nwitness: replay: SpooledStringIO.seek: 36 recorded calls\nwitness: judged SpooledBytesIO.write: bug (write() no longer returns the byte count, breaking the io.BufferedIOBase/RawIOBase contract that callers rely on (old returned 11, new returns None).)\nwitness: judged SpooledStringIO.write: bug (write() on a text file-like object should return the number of characters written, but now returns None, breaking the io.TextIOBase contract.)\nwitness: judged SpooledStringIO.seek: bug (seek(-1) with SEEK_SET used to raise ValueError as io objects do, but now silently accepts a negative position and sets _tell to -1, corrupting state.)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/ioutils.py",
+    "line": 302,
+    "side": "RIGHT",
+    "body": "**`SpooledBytesIO.write`**\n\n**Behaviour changed:**\n- Throws: `TypeError` \u2192 nothing\n- Now returns `self.buffer.write(view)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `write(s)`: `if not isinstance(s, bytes) \u2192 throw TypeError`. Is it no longer needed, or handled elsewhere?",
+    "key": "boltons/ioutils.py::SpooledBytesIO.write::68bfc1e7",
+    "risk": 150
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 402,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.write`**\n\n**Behaviour changed:**\n- Now returns `len(s)`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/ioutils.py::SpooledStringIO.write::af41e32b",
+    "risk": 50
+   },
+   {
+    "path": "boltons/ioutils.py",
+    "line": 435,
+    "side": "RIGHT",
+    "body": "**`SpooledStringIO.seek`**\n\n**Behaviour changed:**\n- Now returns `self.seek(destination)` when `pos < 0`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/ioutils.py::SpooledStringIO.seek::a7e58f1d",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `SpooledBytesIO.write(s=b'I am equal!')`: Returning the number of bytes written matches the io.BufferedIOBase.write contract, and the old None return was non-conforming.\n- `SpooledStringIO.write(s='I am equal!')`: write now returns len(s), the character count, which matches the io.TextIOBase.write contract; the old code returned None.\n- `SpooledStringIO.seek(pos=0, mode=0, with pos=-1)`: A negative absolute seek now raises ValueError like standard io objects, replacing the old behavior of returning an invalid position of -1 and corrupting state.\n\n**Not verified by any test:** `SpooledBytesIO.write`, `SpooledStringIO.write`, `SpooledStringIO.seek`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "SpooledBytesIO.write(s=b'I am equal!')",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "returns",
+     "11"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 247,
+    "by": "replay",
+    "variant": false,
+    "differing": 178,
+    "judge": {
+     "verdict": "intended",
+     "why": "Returning the number of bytes written matches the io.BufferedIOBase.write contract, and the old None return was non-conforming."
+    },
+    "function": "SpooledBytesIO.write"
+   },
+   {
+    "call": "SpooledStringIO.write(s='I am equal!')",
+    "before": [
+     "returns",
+     "None"
+    ],
+    "after": [
+     "returns",
+     "11"
+    ],
+    "how": "recorded while running `tests/test_ioutils.py::TestSpooledBytesIO::test_compare_different_instances`",
+    "tried": 308,
+    "by": "replay",
+    "variant": false,
+    "differing": 239,
+    "judge": {
+     "verdict": "intended",
+     "why": "write now returns len(s), the character count, which matches the io.TextIOBase.write contract; the old code returned None."
+    },
+    "function": "SpooledStringIO.write"
+   },
+   {
+    "call": "SpooledStringIO.seek(pos=0, mode=0, with pos=-1)",
+    "before": [
+     "returns",
+     "-1"
+    ],
+    "after": [
+     "raises",
+     "ValueError: negative seek position"
+    ],
+    "how": "a variant of a call recorded while running `tests/test_ioutils.py::TestSpooledStringIO::test_truthy` (one argument changed to an edge case)",
+    "tried": 15,
+    "by": "replay",
+    "variant": true,
+    "differing": 1,
+    "judge": {
+     "verdict": "intended",
+     "why": "A negative absolute seek now raises ValueError like standard io objects, replacing the old behavior of returning an invalid position of -1 and corrupting state."
+    },
+    "function": "SpooledStringIO.seek"
+   }
+  ],
+  "seconds": 17.8,
+  "log": "witness: write: no literal calls to start from\nwitness: write: no literal calls to start from\nwitness: seek: no literal calls to start from\nwitness: replay: SpooledBytesIO.write: 22 recorded calls\nwitness: replay: SpooledStringIO.write: 18 recorded calls\nwitness: replay: SpooledStringIO.seek: 36 recorded calls\nwitness: judged SpooledBytesIO.write: intended (Returning the number of bytes written matches the io.BufferedIOBase.write contract, and the old None return was non-conforming.)\nwitness: judged SpooledStringIO.write: intended (write now returns len(s), the character count, which matches the io.TextIOBase.write contract; the old code returned None.)\nwitness: judged SpooledStringIO.seek: intended (A negative absolute seek now raises ValueError like standard io objects, replacing the old behavior of returning an invalid position of -1 and corrupting state.)\n"
+ }
+}

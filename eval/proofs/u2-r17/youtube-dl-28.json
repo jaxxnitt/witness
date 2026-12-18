@@ -1,0 +1,173 @@
+{
+ "case": "youtube-dl-28",
+ "fixed": "7aefc49c4013efb5056b2c1237e22c52cb5d3c49",
+ "code": "96e6596148",
+ "models": {},
+ "truth": [
+  "youtube_dl/utils.py::_htmlentity_transform"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 399,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `_htmlentity_transform` (Witness ran both versions, no AI): for `_htmlentity_transform: just_above_unicode`, the old code returns `tuple['ok', '&#1114112;']` and this change returns `tuple['exc', 'ValueError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::_htmlentity_transform::diff::56b09f92",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 399,
+    "side": "RIGHT",
+    "body": "**`_htmlentity_transform`**\n\n**Behaviour changed:**\n- No longer returns `compat_chr(int(numstr, base))`\n- Now returns `compat_chr(int(numstr, base))` when `mobj is not None`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::_htmlentity_transform::943be48e",
+    "risk": 30
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.1223,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "_htmlentity_transform: just_above_unicode",
+    "before": [
+     "returns",
+     "tuple['ok', '&#1114112;']"
+    ],
+    "after": [
+     "returns",
+     "tuple['exc', 'ValueError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unescapeHTML, _htmlentity_transform\n\n\ndef _wrap(f):\n    def run():\n        try:\n            return ('ok', f())\n        except BaseException as e:\n            return ('exc', type(e).__name__)\n    return run\n\n\nCASES = [\n    ('named', _wrap(lambda: unescapeHTML('a &amp; b &lt;c&gt;'))),\n    ('decimal', _wrap(lambda: unescapeHTML('&#65;&#66;'))),\n    ('hex', _wrap(lambda: unescapeHTML('&#x41;&#x3b1;'))),\n    ('unknown_name', _wrap(lambda: unescapeHTML('&foobar;'))),\n    ('huge_decimal', _wrap(lambda: unescapeHTML('&#99999999999;'))),\n    ('huge_hex', _wrap(lambda: unescapeHTML('&#xFFFFFFFFFF;'))),\n    ('just_above_unicode', _wrap(lambda: unescapeHTML('&#1114112;'))),\n    ('max_unicode', _wrap(lambda: unescapeHTML('&#1114111;'))),\n    ('zero', _wrap(lambda: unescapeHTML('&#0;'))),\n    ('surrogate', _wrap(lambda: unescapeHTML('&#xD800;'))),\n    ('direct_huge', _wrap(lambda: _htmlentity_transform('#9999999999'))),\n    ('direct_hex_huge', _wrap(lambda: _htmlentity_transform('#x110000'))),\n    ('bad_numeric', _wrap(lambda: unescapeHTML('&#xZZ; &#; &#x;'))),\n    ('mixed_huge', _wrap(lambda: unescapeHTML('ok &amp; &#99999999; end'))),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "_htmlentity_transform: just_above_unicode",
+      [
+       "returns",
+       "tuple['ok', '&#1114112;']"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'ValueError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_htmlentity_transform: direct_hex_huge",
+      [
+       "returns",
+       "tuple['ok', '&#x110000;']"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'ValueError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_htmlentity_transform: mixed_huge",
+      [
+       "returns",
+       "tuple['ok', 'ok & &#99999999; end']"
+      ],
+      [
+       "returns",
+       "tuple['exc', 'ValueError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code caught ValueError on purpose, with a comment pointing to issue #7518, so that out-of-range numeric entities come back as literal text (unescapeHTML('ok &amp; &#99999999; end') returned 'ok & &#99999999; end'). The new code removes that guard, and the only caller, unescapeHTML, does not ",
+     "checked": true
+    },
+    "function": "_htmlentity_transform",
+    "path": "youtube_dl/utils.py",
+    "line": 399
+   }
+  ],
+  "seconds": 311.0,
+  "log": "witness: replay: recording failed (timed out)\nwitness: explore: _htmlentity_transform: 14 inputs, 3 differ\nwitness: lead on _htmlentity_transform: Removing the try/except brings back issue #7518: a numeric HTML entity outside the valid Unicode range (e.g. `&#2013266066;`) makes `compat_chr` raise ValueError (OverflowError for huge values), so `u\nwitness: lead on _htmlentity_transform: Removing the try/except means a numeric entity outside the valid Unicode range (e.g. `&#2013266066;` or `&#x110000;`) makes compat_chr raise ValueError (OverflowError for very large values), so unesca\nwitness: judged _htmlentity_transform: bug (The old code caught ValueError on purpose, with a comment pointing to issue #7518, so that out-of-range numeric entities come back as literal text (unescapeHTML('ok &amp; &#99999999; end') returned 'ok & &#99999999; end'). The new code removes that guard, and the only caller, unescapeHTML, does not )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 399,
+    "side": "RIGHT",
+    "body": "**`_htmlentity_transform`**\n\n**Behaviour changed:**\n- No longer returns `compat_chr(int(numstr, base))` when `mobj is not None`\n- Now returns `compat_chr(int(numstr, base))`\n\n\u2705 Reached by tests: `test_utils.py`\n\n\ud83d\udfe1 New error handler in `_htmlentity_transform(entity)` ignores ValueError on purpose, says its comment. Is that still right for every error it can catch?",
+    "key": "youtube_dl/utils.py::_htmlentity_transform::41e4c547",
+    "risk": 130
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `_htmlentity_transform: just_above_unicode_decimal`: The new try/except, referencing issue #7518, makes out-of-range numeric entities (above U+10FFFF) fall through to the existing \"Unknown entity ... return its li",
+  "ai": null,
+  "cost": 0.1389,
+  "agreed": [],
+  "diffs": [
+   {
+    "call": "_htmlentity_transform: just_above_unicode_decimal",
+    "before": [
+     "returns",
+     "tuple['exc', 'ValueError']"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', '&#1114112;']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import unescapeHTML, _htmlentity_transform\n\n\ndef _safe(f):\n    def run():\n        try:\n            return ('ok', f())\n        except Exception as e:\n            return ('exc', type(e).__name__)\n    return run\n\n\nCASES = [\n    ('named_entity', _safe(lambda: unescapeHTML('a &amp; b'))),\n    ('decimal_entity', _safe(lambda: unescapeHTML('&#65;&#66;'))),\n    ('hex_entity', _safe(lambda: unescapeHTML('&#x41;&#x3b1;'))),\n    ('unknown_entity', _safe(lambda: unescapeHTML('&foo;'))),\n    ('huge_decimal', _safe(lambda: unescapeHTML('&#99999999999;'))),\n    ('huge_hex', _safe(lambda: unescapeHTML('&#xFFFFFFFFFFFF;'))),\n    ('just_above_unicode_decimal', _safe(lambda: unescapeHTML('&#1114112;'))),\n    ('just_above_unicode_hex', _safe(lambda: unescapeHTML('&#x110000;'))),\n    ('direct_huge', _safe(lambda: _htmlentity_transform('#9999999999999999'))),\n    ('direct_hex_huge', _safe(lambda: _htmlentity_transform('#xFFFFFFFFFFFFFFFF'))),\n    ('mixed_text_invalid', _safe(lambda: unescapeHTML('x &#99999999999; y &amp; &#65;'))),\n    ('bad_numeric_name', _safe(lambda: _htmlentity_transform('#xZZ'))),\n    ('hash_only', _safe(lambda: _htmlentity_transform('#'))),\n    ('max_valid', _safe(lambda: _htmlentity_transform('#x10FFFF'))),\n]\n",
+    "differing": 2,
+    "examples": [
+     [
+      "_htmlentity_transform: just_above_unicode_decimal",
+      [
+       "returns",
+       "tuple['exc', 'ValueError']"
+      ],
+      [
+       "returns",
+       "tuple['ok', '&#1114112;']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "_htmlentity_transform: just_above_unicode_hex",
+      [
+       "returns",
+       "tuple['exc', 'ValueError']"
+      ],
+      [
+       "returns",
+       "tuple['ok', '&#x110000;']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new try/except, referencing issue #7518, makes out-of-range numeric entities (above U+10FFFF) fall through to the existing \"Unknown entity ... return its literal representation\" path instead of crashing with ValueError, which matches the function's documented fallback."
+    },
+    "function": "_htmlentity_transform",
+    "path": "youtube_dl/utils.py",
+    "line": 399
+   }
+  ],
+  "seconds": 301.8,
+  "log": "witness: replay: the tests never called the changed functions (the test run ended with: 3 failed, 1395 passed, 412 warnings in 278.00s (0:04:37))\nwitness: explore: _htmlentity_transform: 14 inputs, 2 differ\nwitness: prosecuted _htmlentity_transform: intended, probe differs (The probe shows huge entities like '&#99999999999;' and '&#xFFFFFFFFFFFF;' raise the same OverflowError on both versions, so this is an unfixed pre-existing crash rather than a regression; the only ch)\nwitness: lead on _htmlentity_transform: Only ValueError is caught, but on Python 3 `chr()` raises OverflowError for values too large for a C int (e.g. `&#99999999999;` or a long hex entity), so unescapeHTML still crashes on those malformed \nwitness: judged _htmlentity_transform: intended (The new try/except, referencing issue #7518, makes out-of-range numeric entities (above U+10FFFF) fall through to the existing \"Unknown entity ... return its literal representation\" path instead of crashing with ValueError, which matches the function's documented fallback.)\n"
+ }
+}

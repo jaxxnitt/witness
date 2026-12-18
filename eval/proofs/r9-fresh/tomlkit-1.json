@@ -1,0 +1,176 @@
+{
+ "case": "tomlkit-1",
+ "fixed": "cb9cb4c4a434463891592479e1c01cabe5d68e06",
+ "truth": [
+  "tomlkit/_utils.py::escape_string"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `escape_string` (Witness ran both versions, no AI): for `escape_string: subclass_str`, the old code returns `tuple['hello', 'str']` and this change returns `tuple['CHANGED', 'str']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "tomlkit/_utils.py::escape_string::diff::c18a7843",
+    "risk": 8000
+   },
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`",
+    "key": "tomlkit/_utils.py::escape_string::47c0f3b8",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "escape_string: subclass_str",
+    "before": [
+     "returns",
+     "tuple['hello', 'str']"
+    ],
+    "after": [
+     "returns",
+     "tuple['CHANGED', 'str']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import enum\nfrom tomlkit import parse, document, table, item, string, key, dumps\nfrom tomlkit._utils import escape_string\nfrom tomlkit.items import SingleKey, KeyType, String, StringType\n\n\nclass Weird(str):\n    def __str__(self):\n        return \"CHANGED\"\n\n\nclass MyEnum(str, enum.Enum):\n    A = \"abc\"\n\n    def __str__(self):\n        return \"ENUMSTR\"\n\n\ndef c_plain():\n    r = escape_string(\"hello\")\n    return (r, type(r).__name__)\n\n\ndef c_subclass_str():\n    r = escape_string(Weird(\"hello\"))\n    return (r, type(r).__name__)\n\n\ndef c_enum():\n    r = escape_string(MyEnum.A)\n    return (r, type(r).__name__)\n\n\ndef c_escapes():\n    return escape_string('a\"b\\\\c\\nd\\te')\n\n\ndef c_empty():\n    r = escape_string(\"\")\n    return (r, type(r).__name__)\n\n\ndef c_key_weird():\n    k = SingleKey(Weird(\"name\"))\n    return (k.as_string(), k.key, type(k.key).__name__)\n\n\ndef c_key_enum():\n    k = SingleKey(MyEnum.A)\n    return (k.as_string(), k.key)\n\n\ndef c_doc_key_weird():\n    d = document()\n    d[Weird(\"foo\")] = 1\n    return dumps(d)\n\n\ndef c_key_escape():\n    d = document()\n    d['a\"b'] = 1\n    return dumps(d)\n\n\ndef c_string_add():\n    s = item(\"abc\")\n    r = s + \"x\\ny\"\n    return (str(r), type(r).__name__, r.as_string())\n\n\ndef c_string_add_weird():\n    s = string(\"ab\", escape=True)\n    r = s + Weird(\"cd\")\n    return (r.as_string(), str(r))\n\n\ndef c_string_add_quote():\n    s = string(\"ab\")\n    r = s + 'q\"r\\\\'\n    return r.as_string()\n\n\ndef c_unicode_key():\n    d = document()\n    d[\"\u4e2d\u56fd\"] = \"x\"\n    return dumps(d)\n\n\ndef c_custom_escapes():\n    return (escape_string(\"abc\", [\"b\"]) if False else escape_string(\"abc\", []),\n            escape_string(Weird(\"abc\"), []))\n\n\nCASES = [\n    (\"plain\", c_plain),\n    (\"subclass_str\", c_subclass_str),\n    (\"enum\", c_enum),\n    (\"escapes\", c_escapes),\n    (\"empty\", c_empty),\n    (\"key_weird\", c_key_weird),\n    (\"key_enum\", c_key_enum),\n    (\"doc_key_weird\", c_doc_key_weird),\n    (\"key_escape\", c_key_escape),\n    (\"string_add\", c_string_add),\n    (\"string_add_weird\", c_string_add_weird),\n    (\"string_add_quote\", c_string_add_quote),\n    (\"unicode_key\", c_unicode_key),\n    (\"custom_escapes\", c_custom_escapes),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "escape_string: subclass_str",
+      [
+       "returns",
+       "tuple['hello', 'str']"
+      ],
+      [
+       "returns",
+       "tuple['CHANGED', 'str']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: enum",
+      [
+       "returns",
+       "tuple['abc', 'str']"
+      ],
+      [
+       "returns",
+       "tuple['ENUMSTR', 'str']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: string_add_weird",
+      [
+       "returns",
+       "tuple['\"abcd\"', 'abcd']"
+      ],
+      [
+       "returns",
+       "tuple['\"abCHANGED\"', 'abcd']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe shows the new code is inconsistent within itself: escape_string(Weird('hello')) returns 'CHANGED' from the subclass's __str__, but escape_string(Weird('he\"llo')) still escapes the underlying characters. The old code returned the underlying characters in both cases, and its removed comment ",
+     "checked": true
+    },
+    "function": "escape_string"
+   }
+  ],
+  "seconds": 60.3,
+  "log": "witness: replay: escape_string: 40 recorded calls\nwitness: explore: escape_string: 14 inputs, 4 differ\nwitness: judged escape_string: bug (The probe shows the new code is inconsistent within itself: escape_string(Weird('hello')) returns 'CHANGED' from the subclass's __str__, but escape_string(Weird('he\"llo')) still escapes the underlying characters. The old code returned the underlying characters in both cases, and its removed comment )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`",
+    "key": "tomlkit/_utils.py::escape_string::47c0f3b8",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `escape_string: weird_str`: The new comment states that `str(s)` \"would dispatch to an overridden `__str__` on a str subclass (e.g. `enum.StrEnum` or a custom wrapper) and serialize that r",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "escape_string: weird_str",
+    "before": [
+     "returns",
+     "tuple['str', 'OVERRIDDEN']"
+    ],
+    "after": [
+     "returns",
+     "tuple['str', 'hello']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import enum\nfrom tomlkit import document, parse, item, key, string, dumps\nfrom tomlkit._utils import escape_string\nfrom tomlkit.items import SingleKey, String, StringType, KeyType\n\n\nclass WeirdStr(str):\n    def __str__(self):\n        return \"OVERRIDDEN\"\n\n\nclass MyEnum(str, enum.Enum):\n    A = \"abc\"\n\n\ndef _type_and_val(x):\n    return (type(x).__name__, x)\n\n\ndef c1():\n    return _type_and_val(escape_string(\"plain\"))\n\n\ndef c2():\n    return _type_and_val(escape_string(WeirdStr(\"hello\")))\n\n\ndef c3():\n    return _type_and_val(escape_string(WeirdStr(\"\")))\n\n\ndef c4():\n    return _type_and_val(escape_string(WeirdStr('he\"llo\\n')))\n\n\ndef c5():\n    return _type_and_val(escape_string(MyEnum.A))\n\n\ndef c6():\n    d = document()\n    d[WeirdStr(\"mykey\")] = 1\n    return dumps(d)\n\n\ndef c7():\n    d = document()\n    d[WeirdStr(\"my key\")] = WeirdStr(\"value\")\n    return dumps(d)\n\n\ndef c8():\n    k = SingleKey(WeirdStr(\"abc\"))\n    return (k.as_string(), k.key)\n\n\ndef c9():\n    s = String(StringType.SLB, \"a\", \"a\", None) if False else item(\"base\")\n    r = s + WeirdStr(\"tail\")\n    return (type(r).__name__, r.as_string(), str(r))\n\n\ndef c10():\n    s = item(\"base\")\n    r = s + WeirdStr('q\"uote')\n    return (type(r).__name__, r.as_string())\n\n\ndef c11():\n    return _type_and_val(escape_string(WeirdStr(\"abc\"), []))\n\n\ndef c12():\n    return _type_and_val(escape_string(WeirdStr(\"a\\\\b\"), [\"x\"]))\n\n\ndef c13():\n    d = document()\n    d.add(WeirdStr(\"k\"), WeirdStr(\"v\"))\n    return dumps(d)\n\n\ndef c14():\n    return _type_and_val(escape_string(\"\"))\n\n\nCASES = [\n    (\"plain\", c1),\n    (\"weird_str\", c2),\n    (\"weird_empty\", c3),\n    (\"weird_escapes\", c4),\n    (\"enum_str\", c5),\n    (\"doc_weird_key\", c6),\n    (\"doc_weird_key_value\", c7),\n    (\"single_key\", c8),\n    (\"string_add\", c9),\n    (\"string_add_quote\", c10),\n    (\"empty_seqs\", c11),\n    (\"unmatched_seq\", c12),\n    (\"doc_add\", c13),\n    (\"empty\", c14),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "escape_string: weird_str",
+      [
+       "returns",
+       "tuple['str', 'OVERRIDDEN']"
+      ],
+      [
+       "returns",
+       "tuple['str', 'hello']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: weird_empty",
+      [
+       "returns",
+       "tuple['str', 'OVERRIDDEN']"
+      ],
+      [
+       "returns",
+       "tuple['str', '']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "escape_string: enum_str",
+      [
+       "returns",
+       "tuple['str', 'MyEnum.A']"
+      ],
+      [
+       "returns",
+       "tuple['str', 'abc']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new comment states that `str(s)` \"would dispatch to an overridden `__str__` on a str subclass (e.g. `enum.StrEnum` or a custom wrapper) and serialize that representation instead of the underlying characters\"; the new results ('hello', '', 'abc') are the underlying characters rather than 'OVERRID"
+    },
+    "function": "escape_string"
+   }
+  ],
+  "seconds": 45.8,
+  "log": "witness: replay: escape_string: 40 recorded calls\nwitness: explore: escape_string: 14 inputs, 8 differ\nwitness: judged escape_string: intended (The new comment states that `str(s)` \"would dispatch to an overridden `__str__` on a str subclass (e.g. `enum.StrEnum` or a custom wrapper) and serialize that representation instead of the underlying characters\"; the new results ('hello', '', 'abc') are the underlying characters rather than 'OVERRID)\n"
+ }
+}

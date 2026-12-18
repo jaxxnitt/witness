@@ -1,0 +1,22 @@
+{
+ "case": "pygments-2",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "pygments/regexopt.py::regex_opt"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pygments/regexopt.py",
+    "line": 101,
+    "issue": "Removing `set()` means duplicate input strings are no longer collapsed, so regex_opt_inner sees repeated entries: duplicates bypass the single-string base case and produce redundant charsets like `[aa]`, and repeated empty strings produce redundant nested optional groups like `(?:(?:...)?)?`. The result is bloated and potentially backtracking-prone regexes for keyword lists that contain repeats.",
+    "function": "regex_opt"
+   }
+  ],
+  "cost": 0.041
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0177
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "case": "dateutil-1",
+ "fixed": "d23ff760f8448b51579016d96f39590018445724",
+ "truth": [
+  "src/dateutil/relativedelta.py::relativedelta.__init__"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "side": "RIGHT",
+    "body": "**`relativedelta.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/dateutil/relativedelta.py::relativedelta.__init__::e5e70aae",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `relativedelta.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 11.3,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: relativedelta.__init__: 21 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/dateutil/relativedelta.py",
+    "line": 211,
+    "side": "RIGHT",
+    "body": "**`relativedelta.__init__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Code now checks for `366`, a value that also appears in test tests/test_relativedelta.py. Is this special-casing a test input?",
+    "key": "src/dateutil/relativedelta.py::relativedelta.__init__::3e519795",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `relativedelta.__init__`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 11.3,
+  "log": "witness: __init__: no literal calls to start from\nwitness: replay: relativedelta.__init__: 21 recorded calls\n"
+ }
+}

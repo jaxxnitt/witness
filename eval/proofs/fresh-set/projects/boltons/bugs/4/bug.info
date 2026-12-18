@@ -1,0 +1,4 @@
+buggy_commit_id="c1c25da365cf14878cf5317147e7a09b5d124df5^"
+fixed_commit_id="c1c25da365cf14878cf5317147e7a09b5d124df5"
+test_file="tests/test_mathutils.py"
+subject="Fix off-by-one in Bits length check"

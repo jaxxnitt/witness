@@ -1,0 +1,82 @@
+{
+ "case": "youtube-dl-19",
+ "fixed": "15da37c7dc8cf14ba5ce880aa1805fceaa71fc44",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.prepare_filename"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 677,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `YoutubeDL.prepare_filename`: expand_path is applied after metadata substitution, so environment variables and ~ in video metadata get expanded into the filename (e.g. title becomes 'Hello /Users/x'), possibly writing to unintended paths\n\n**When:** outtmpl '%(title)s.%(ext)s' with title 'Hello $HOME' or '~foo'\n**Expected:** Expand env vars/~ only in the user's template before substituting metadata, keeping '$HOME' literal in the filename\n\n**A real input:** the code names `'%(title)s.%(ext)s'` itself, so it is meant to handle it.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>test/test_YoutubeDL_prepare_filename_env.py</code></summary>\n\n```python\n#!/usr/bin/env python\n# coding: utf-8\n\nfrom __future__ import unicode_literals\n\n# Allow direct execution\nimport os\nimport sys\nimport unittest\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\n\n\nclass TestPrepareFilenameEnvExpansion(unittest.TestCase):\n    def test_metadata_env_var_not_expanded(self):\n        ydl = FakeYDL()\n        ydl.params['outtmpl'] = '%(title)s.%(ext)s'\n        info = {\n            'id': 'testid',\n            'title': 'Hello $HOME',\n            'ext': 'mp4',\n            'extractor': 'testex',\n        }\n        self.assertEqual(ydl.prepare_filename(info), 'Hello $HOME.mp4')\n\n\nif __name__ == '__main__':\n    unittest.main()\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n   ydl = FakeYDL()\n        ydl.params['outtmpl'] = '%(title)s.%(ext)s'\n        info = {\n            'id': 'testid',\n            'title': 'Hello $HOME',\n            'ext': 'mp4',\n            'extractor': 'testex',\n        }\n>       self.assertEqual(ydl.prepare_filename(info), 'Hello $HOME.mp4')\nE       AssertionError: 'Hello <home>.mp4' != 'Hello $HOME.mp4'\nE       - Hello <home>.mp4\nE       + Hello $HOME.mp4\n\ntest/test_YoutubeDL_prepare_filename_env.py:25: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_YoutubeDL_prepare_filename_env.py::TestPrepareFilenameEnvExpansion::test_metadata_env_var_not_expanded\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 warning in 0.36s\n```\n\n</details>",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.prepare_filename::proof::79255f38",
+    "risk": 10000
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [
+    {
+     "file": "youtube_dl/YoutubeDL.py",
+     "line": 677,
+     "trigger": "outtmpl '%(title)s.%(ext)s' with title 'Hello $HOME' or '~foo'",
+     "consequence": "expand_path is applied after metadata substitution, so environment variables and ~ in video metadata get expanded into the filename (e.g. title becomes 'Hello /Users/x'), possibly writing to unintended paths",
+     "expect": "Expand env vars/~ only in the user's template before substituting metadata, keeping '$HOME' literal in the filename",
+     "symbols": [
+      "prepare_filename",
+      "expand_path",
+      "template_dict",
+      "outtmpl"
+     ],
+     "reached_from": "entry",
+     "reach": "named '%(title)s.%(ext)s'",
+     "proof": {
+      "test": {
+       "path": "test/test_YoutubeDL_prepare_filename_env.py",
+       "content": "#!/usr/bin/env python\n# coding: utf-8\n\nfrom __future__ import unicode_literals\n\n# Allow direct execution\nimport os\nimport sys\nimport unittest\nsys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom test.helper import FakeYDL\n\n\nclass TestPrepareFilenameEnvExpansion(unittest.TestCase):\n    def test_metadata_env_var_not_expanded(self):\n        ydl = FakeYDL()\n        ydl.params['outtmpl'] = '%(title)s.%(ext)s'\n        info = {\n            'id': 'testid',\n            'title': 'Hello $HOME',\n            'ext': 'mp4',\n            'extractor': 'testex',\n        }\n        self.assertEqual(ydl.prepare_filename(info), 'Hello $HOME.mp4')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "output": "================================\n______ TestPrepareFilenameEnvExpansion.test_metadata_env_var_not_expanded ______\n\nself = <test.test_YoutubeDL_prepare_filename_env.TestPrepareFilenameEnvExpansion testMethod=test_metadata_env_var_not_expanded>\n\n    def test_metadata_env_var_not_expanded(self):\n        ydl = FakeYDL()\n        ydl.params['outtmpl'] = '%(title)s.%(ext)s'\n        info = {\n            'id': 'testid',\n            'title': 'Hello $HOME',\n            'ext': 'mp4',\n            'extractor': 'testex',\n        }\n>       self.assertEqual(ydl.prepare_filename(info), 'Hello $HOME.mp4')\nE       AssertionError: 'Hello <home>.mp4' != 'Hello $HOME.mp4'\nE       - Hello <home>.mp4\nE       + Hello $HOME.mp4\n\ntest/test_YoutubeDL_prepare_filename_env.py:25: AssertionError\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <work>/youtube-dl/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED test/test_YoutubeDL_prepare_filename_env.py::TestPrepareFilenameEnvExpansion::test_metadata_env_var_not_expanded\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 warning in 0.36s\n",
+      "cost": 0.0018,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n=============================== warnings summary ===============================\nyoutube_dl/extractor/pandatv.py:39\n  <tmp>/witness-base-9_riyuk_/youtube_dl/extractor/pandatv.py:39: SyntaxWarning: \"is not\" with a literal. Did you mean \"!=\"?\n    if error_code is not 0:\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 1 warning in 0.33s\n"
+     },
+     "function": "YoutubeDL.prepare_filename"
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0327
+  },
+  "diffs": [],
+  "seconds": 9.1,
+  "log": "witness: prepare_filename: no literal calls to start from\nwitness: youtube_dl/YoutubeDL.py:677 regression ()\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 678,
+    "side": "RIGHT",
+    "body": "**`YoutubeDL.prepare_filename`**\n\n\u2705 Reached by tests: `test_YoutubeDL.py`\n\n\ud83d\udfe0 Placeholder left in: `# with boundary-alike separator hack.`. Is this finished?",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.prepare_filename::7b520f2b",
+    "risk": 100
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.03). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0312
+  },
+  "diffs": [],
+  "seconds": 8.0,
+  "log": "witness: prepare_filename: no literal calls to start from\n"
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "case": "thefuck-7",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "thefuck/rules/php_s.py::match"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/php_s.py",
+    "line": 6,
+    "issue": "The new check only matches when `-s` comes directly after `php`, so commands like `php -t public -s localhost:8000` that the old ` -s ` check matched are no longer corrected.",
+    "function": "match"
+   }
+  ],
+  "cost": 0.0199
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "thefuck/rules/php_s.py",
+    "line": 6,
+    "issue": "Matching ` -s ` anywhere in the script now also matches commands like `php script.php -s foo` (where `-s` is an argument to the PHP script) and wrongly rewrites it to `-S`; it also no longer matches `php -s` when nothing follows it.",
+    "function": "match"
+   },
+   {
+    "file": "thefuck/rules/php_s.py",
+    "line": 10,
+    "issue": "Removing `requires_output = False` makes the rule default to requiring output, so it never matches when no output is captured (e.g., `php -s` blocking on stdin or timing out), which is a regression.",
+    "function": "get_new_command"
+   }
+  ],
+  "cost": 0.025
+ }
+}

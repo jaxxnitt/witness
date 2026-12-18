@@ -1,0 +1,159 @@
+{
+ "case": "youtube-dl-20",
+ "fixed": "609ff8ca19f1c4c168a81121074b91cc0f0d4c47",
+ "truth": [
+  "youtube_dl/utils.py::get_elements_by_attribute"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 368,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `get_elements_by_attribute` (Witness ran both versions, no AI): for `get_elements_by_attribute: bool_before`, the old code returns `list['content']` and this change returns `list[]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::get_elements_by_attribute::diff::47efe6cf",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_elements_by_attribute: bool_before",
+    "before": [
+     "returns",
+     "list['content']"
+    ],
+    "after": [
+     "returns",
+     "list[]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import (\n    get_elements_by_attribute,\n    get_element_by_attribute,\n    get_elements_by_class,\n    get_element_by_class,\n)\n\n\ndef c1():\n    return get_elements_by_attribute('class', 'foo', '<div class=\"foo\">hi</div>')\n\n\ndef c2():\n    # boolean attribute (no value) before target\n    return get_elements_by_attribute('id', 'x', '<div hidden id=\"x\">content</div>')\n\n\ndef c3():\n    # boolean attribute after target\n    return get_elements_by_attribute('id', 'x', '<div id=\"x\" disabled>content</div>')\n\n\ndef c4():\n    # multiple boolean attrs both sides\n    return get_elements_by_attribute('id', 'x', '<input required id=\"x\" checked disabled>t</input>')\n\n\ndef c5():\n    return get_elements_by_attribute('class', 'a', '<p class=\"a\">1</p><span class=a>2</span><b class=\\'a\\'>3</b>')\n\n\ndef c6():\n    return get_element_by_attribute('data-x', 'v', '<div a=1 b=\"2\" c=\\'3\\' data-x=\"v\" d=4>zz</div>')\n\n\ndef c7():\n    return get_elements_by_class('foo', '<div class=\"foo bar\">A</div><div class=\"x foo\">B</div><div class=\"foobar\">C</div>')\n\n\ndef c8():\n    return get_elements_by_attribute('id', 'x', '<div id=\"x\" >sp</div>')\n\n\ndef c9():\n    return get_elements_by_attribute('id', 'x', '<div hidden>no</div><div id=\"x\" hidden>yes</div>')\n\n\ndef c10():\n    return get_elements_by_attribute('id', 'x', '<div id=\"x\"')\n\n\ndef c11():\n    return get_elements_by_attribute('id', 'a.b', '<div id=\"a.b\" data-q=\"1\">&amp;x</div>')\n\n\ndef c12():\n    return get_elements_by_attribute('id', 'x', '<div  hidden  id=\"x\"  hidden >multi\\nline</div>')\n\n\ndef c13():\n    return get_element_by_class('foo', '<div hidden class=\"foo\">K</div>')\n\n\ndef c14():\n    return get_elements_by_attribute('id', 'x', '<div id=\"x\" a= b>t</div>')\n\n\ndef c15():\n    return get_elements_by_attribute('id', 'x.*', '<div id=\"xyz\">t</div>', escape_value=False)\n\n\nCASES = [\n    ('basic', c1),\n    ('bool_before', c2),\n    ('bool_after', c3),\n    ('bool_both', c4),\n    ('quote_styles', c5),\n    ('mixed_attrs', c6),\n    ('by_class', c7),\n    ('trailing_space', c8),\n    ('bool_second', c9),\n    ('unterminated', c10),\n    ('escape_entity', c11),\n    ('multi_spaces', c12),\n    ('class_bool', c13),\n    ('empty_unquoted', c14),\n    ('noescape', c15),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "get_elements_by_attribute: bool_before",
+      [
+       "returns",
+       "list['content']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_elements_by_attribute: bool_after",
+      [
+       "returns",
+       "list['content']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_elements_by_attribute: bool_both",
+      [
+       "returns",
+       "list['t']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "With `<div itemscope itemprop=\"author\">x</div>`, get_element_by_attribute('itemprop','author',\u2026) returns 'x' on the old version but None on the new one. The project's own test_utils.py checks get_element_by_attribute('itemprop','author', html) == 'foo', which covers HTML with a valueless itemscope a",
+     "checked": true
+    },
+    "function": "get_elements_by_attribute"
+   }
+  ],
+  "seconds": 295.6,
+  "log": "witness: get_elements_by_attribute: no literal calls to start from\nwitness: replay: get_elements_by_attribute: 10 recorded calls\nwitness: explore: get_elements_by_attribute: 15 inputs, 7 differ\nwitness: judged get_elements_by_attribute: bug (With `<div itemscope itemprop=\"author\">x</div>`, get_element_by_attribute('itemprop','author',\u2026) returns 'x' on the old version but None on the new one. The project's own test_utils.py checks get_element_by_attribute('itemprop','author', html) == 'foo', which covers HTML with a valueless itemscope a)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `get_elements_by_attribute: boolean_attr_before`: The new empty alternative lets valueless (boolean) HTML attributes like `<div hidden class=\"x\">` match, so the docstring's promise to \"Return the content of the",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "get_elements_by_attribute: boolean_attr_before",
+    "before": [
+     "returns",
+     "list[]"
+    ],
+    "after": [
+     "returns",
+     "list['content']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import (\n    get_elements_by_attribute,\n    get_element_by_attribute,\n    get_elements_by_class,\n    get_element_by_class,\n)\n\n\nCASES = [\n    (\"boolean_attr_before\",\n     lambda: get_elements_by_attribute('id', 'x', '<div hidden id=\"x\">content</div>')),\n    (\"boolean_attr_after\",\n     lambda: get_elements_by_attribute('id', 'x', '<div id=\"x\" hidden>content</div>')),\n    (\"boolean_attr_both_sides\",\n     lambda: get_elements_by_attribute('id', 'x', '<div async id=\"x\" defer>content</div>')),\n    (\"multiple_boolean_attrs\",\n     lambda: get_elements_by_attribute('data-a', 'v', '<span a b c data-a=\"v\" d e>text</span>')),\n    (\"boolean_with_valued_attrs_mixed\",\n     lambda: get_elements_by_attribute('id', 'x', '<div class=\"a\" hidden title=\\'t\\' id=\"x\" disabled foo=bar>hi</div>')),\n    (\"no_boolean_baseline\",\n     lambda: get_elements_by_attribute('id', 'x', '<div class=\"a\" id=\"x\">hi</div>')),\n    (\"no_match\",\n     lambda: get_elements_by_attribute('id', 'y', '<div hidden id=\"x\">content</div>')),\n    (\"element_by_attribute_boolean\",\n     lambda: get_element_by_attribute('id', 'x', '<p hidden id=\"x\">one</p><p id=\"x\">two</p>')),\n    (\"class_with_boolean_attr\",\n     lambda: get_elements_by_class('foo', '<div hidden class=\"foo bar\">A</div><div class=\"baz\" disabled>B</div>')),\n    (\"element_by_class_boolean_after\",\n     lambda: get_element_by_class('foo', '<div class=\"foo\" hidden>A</div>')),\n    (\"multiple_elements_boolean\",\n     lambda: get_elements_by_attribute('k', 'v', '<a x k=\"v\" y>1</a><a k=v z>2</a><a k=\\'v\\'>3</a>')),\n    (\"unquoted_attr_value_then_boolean\",\n     lambda: get_elements_by_attribute('id', 'x', '<div foo=bar id=x baz>content</div>')),\n    (\"newline_separated_boolean\",\n     lambda: get_elements_by_attribute('id', 'x', '<div\\n hidden\\n id=\"x\"\\n disabled\\n>multi\\nline</div>')),\n    (\"regex_value_unescaped_boolean\",\n     lambda: get_elements_by_attribute('id', 'a|b', '<div hidden id=\"b\">B</div>', escape_value=False)),\n]\n",
+    "differing": 11,
+    "examples": [
+     [
+      "get_elements_by_attribute: boolean_attr_before",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "list['content']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_elements_by_attribute: boolean_attr_after",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "list['content']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "get_elements_by_attribute: boolean_attr_both_sides",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "list['content']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new empty alternative lets valueless (boolean) HTML attributes like `<div hidden class=\"x\">` match, so the docstring's promise to \"Return the content of the tag with the specified attribute\" now holds for tags that also carry boolean attributes, where the old regex wrongly returned []."
+    },
+    "function": "get_elements_by_attribute"
+   }
+  ],
+  "seconds": 284.6,
+  "log": "witness: get_elements_by_attribute: no literal calls to start from\nwitness: replay: get_elements_by_attribute: 10 recorded calls\nwitness: explore: get_elements_by_attribute: 14 inputs, 11 differ\nwitness: judged get_elements_by_attribute: intended (The new empty alternative lets valueless (boolean) HTML attributes like `<div hidden class=\"x\">` match, so the docstring's promise to \"Return the content of the tag with the specified attribute\" now holds for tags that also carry boolean attributes, where the old regex wrongly returned [].)\n"
+ }
+}

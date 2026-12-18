@@ -1,0 +1,132 @@
+{
+ "case": "PySnooper-1",
+ "fixed": "56f22f8ffe1c6b2be4d2cf3ad1987fdb66113da2",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::get_source_from_frame",
+  "tests/utils.py::assert_output",
+  "tests/utils.py::assert_sample_output"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 87,
+    "side": "RIGHT",
+    "body": "**`get_source_from_frame`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::get_source_from_frame::510caa22",
+    "risk": 20
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 132,
+    "side": "RIGHT",
+    "body": "**`FileWriter.write`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::FileWriter.write::30342d65",
+    "risk": 20
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 133,
+    "side": "RIGHT",
+    "body": "\u2753 **Possible bug, not proven** in `FileWriter.write`: open() without encoding uses the locale encoding, so writing non-encodable characters raises UnicodeEncodeError and the trace is lost. Traced source containing non-ASCII text can also be written in the wrong encoding. when FileWriter(path).write(u'\u4e2d\u6587') on a system whose default locale encoding is not UTF-8, such as Windows with cp1252.. Witness couldn't prove this with a test (the test fails on the base branch too), so treat it as a question.",
+    "key": "pysnooper/tracer.py::FileWriter.write::q::5fec3a37",
+    "risk": 5
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `get_source_from_frame`, `FileWriter.write`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "FileWriter.write",
+     "line": 133,
+     "trigger": "FileWriter(path).write(u'\u4e2d\u6587') on a system whose default locale encoding is not UTF-8, such as Windows with cp1252.",
+     "consequence": "open() without encoding uses the locale encoding, so writing non-encodable characters raises UnicodeEncodeError and the trace is lost. Traced source containing non-ASCII text can also be written in the wrong encoding.",
+     "expect": "The file is written as UTF-8 regardless of locale, as the old encoding='utf-8' guaranteed, so the write succeeds.",
+     "symbols": [
+      "FileWriter",
+      "write",
+      "open",
+      "overwrite"
+     ],
+     "reached_from": "entry",
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_filewriter_encoding.py",
+       "content": "import os\nimport subprocess\nimport sys\n\nfrom pysnooper.tracer import FileWriter\n\nROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n\n\ndef test_filewriter_writes_utf8_under_non_utf8_locale(tmp_path):\n    path = tmp_path / 'out.txt'\n    code = (\n        'from pysnooper.tracer import FileWriter\\n'\n        'FileWriter(%r).write(chr(0x4e2d) + chr(0x6587))\\n' % str(path)\n    )\n    env = dict(os.environ, LC_ALL='C', LANG='C', PYTHONUTF8='0', PYTHONCOERCECLOCALE='0')\n    env.pop('PYTHONIOENCODING', None)\n    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env=env, capture_output=True)\n    assert result.returncode == 0, result.stderr.decode(errors='replace')\n    assert path.read_bytes() == '\u4e2d\u6587'.encode('utf-8')\n"
+      },
+      "output": "n([sys.executable, '-c', code], cwd=ROOT, env=env, capture_output=True)\n>       assert result.returncode == 0, result.stderr.decode(errors='replace')\nE       AssertionError: Traceback (most recent call last):\nE           File \"<string>\", line 2, in <module>\nE         TypeError: __init__() missing 1 required positional argument: 'overwrite'\nE         \nE       assert 1 == 0\nE        +  where 1 = CompletedProcess(args=['<home>/Projects/witness/.venv/bin/python', '-c', \"from pysnooper.tracer import ...  File \"<string>\", line 2, in <module>\\nTypeError: __init__() missing 1 required positional argument: \\'overwrite\\'\\n').returncode\n\ntests/test_filewriter_encoding.py:19: AssertionError\n=============================== warnings summary ===============================\npysnooper/variables.py:3\npysnooper/variables.py:3\n  <work>/PySnooper/pysnooper/variables.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working\n    from collections import Mapping, Sequence\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_filewriter_encoding.py::test_filewriter_writes_utf8_under_non_utf8_locale\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.05s\n",
+      "cost": 0.0016,
+      "verdict": "not proven",
+      "why": "the test fails on the base branch too",
+      "baseOutput": "cutable, '-c', code], cwd=ROOT, env=env, capture_output=True)\n>       assert result.returncode == 0, result.stderr.decode(errors='replace')\nE       AssertionError: Traceback (most recent call last):\nE           File \"<string>\", line 2, in <module>\nE         TypeError: __init__() missing 1 required positional argument: 'overwrite'\nE         \nE       assert 1 == 0\nE        +  where 1 = CompletedProcess(args=['<home>/Projects/witness/.venv/bin/python', '-c', \"from pysnooper.tracer import ...  File \"<string>\", line 2, in <module>\\nTypeError: __init__() missing 1 required positional argument: \\'overwrite\\'\\n').returncode\n\ntests/test_filewriter_encoding.py:19: AssertionError\n=============================== warnings summary ===============================\npysnooper/variables.py:3\npysnooper/variables.py:3\n  <tmp>/witness-base-8ff9ld4w/pysnooper/variables.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working\n    from collections import Mapping, Sequence\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_filewriter_encoding.py::test_filewriter_writes_utf8_under_non_utf8_locale\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.05s\n"
+     }
+    },
+    {
+     "function": "get_source_from_frame",
+     "line": 87,
+     "trigger": "A Python file with no PEP-263 coding declaration that contains non-ASCII text, e.g. a UTF-8 comment like `# caf\u00e9` or a string `'\u4e2d\u6587'`, is traced via the file-read fallback (loader has no get_source, or it raises ImportError).",
+     "consequence": "The default encoding is now 'ascii' with errors='replace', so every non-ASCII character in the traced source is replaced with U+FFFD in the displayed source lines. The trace output shows mangled source.",
+     "expect": "Source without a coding declaration is UTF-8 by default (PEP 3120), so the lines should decode as UTF-8 and show the original characters, as the old 'utf-8' default did.",
+     "symbols": [
+      "get_source_from_frame",
+      "encoding",
+      "source"
+     ],
+     "reached_from": "entry",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_source_encoding.py",
+       "content": "from pysnooper.tracer import get_source_from_frame\n\n\ndef test_non_ascii_source_without_coding_declaration_is_utf8(tmp_path):\n    path = tmp_path / 'sample_mod.py'\n    path.write_bytes('import sys\\nframe = sys._getframe()\\ngreeting = \"\\\\u4e2d\\\\u6587\"  # caf\\\\u00e9\\n'.encode('utf-8'))\n    globs = {'__name__': 'sample_mod', '__loader__': None}\n    exec(compile(path.read_bytes(), str(path), 'exec'), globs)\n    lines = get_source_from_frame(globs['frame'])\n    assert lines[2] == 'greeting = \"\\u4e2d\\u6587\"  # caf\\u00e9'\n"
+      },
+      "output": "scii_source_without_coding_declaration_is_utf8(tmp_path):\n        path = tmp_path / 'sample_mod.py'\n        path.write_bytes('import sys\\nframe = sys._getframe()\\ngreeting = \"\\\\u4e2d\\\\u6587\"  # caf\\\\u00e9\\n'.encode('utf-8'))\n        globs = {'__name__': 'sample_mod', '__loader__': None}\n        exec(compile(path.read_bytes(), str(path), 'exec'), globs)\n        lines = get_source_from_frame(globs['frame'])\n>       assert lines[2] == 'greeting = \"\\u4e2d\\u6587\"  # caf\\u00e9'\nE       assert 'greeting = \"... # caf\\\\u00e9' == 'greeting = \"\u4e2d\u6587\"  # caf\u00e9'\nE         \nE         - greeting = \"\u4e2d\u6587\"  # caf\u00e9\nE         + greeting = \"\\u4e2d\\u6587\"  # caf\\u00e9\n\ntests/test_source_encoding.py:10: AssertionError\n=============================== warnings summary ===============================\npysnooper/variables.py:3\npysnooper/variables.py:3\n  <work>/PySnooper/pysnooper/variables.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working\n    from collections import Mapping, Sequence\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_source_encoding.py::test_non_ascii_source_without_coding_declaration_is_utf8\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.02s\n",
+      "cost": 0.0015,
+      "verdict": "not proven",
+      "why": "the test fails on the base branch too",
+      "baseOutput": "e_without_coding_declaration_is_utf8(tmp_path):\n        path = tmp_path / 'sample_mod.py'\n        path.write_bytes('import sys\\nframe = sys._getframe()\\ngreeting = \"\\\\u4e2d\\\\u6587\"  # caf\\\\u00e9\\n'.encode('utf-8'))\n        globs = {'__name__': 'sample_mod', '__loader__': None}\n        exec(compile(path.read_bytes(), str(path), 'exec'), globs)\n        lines = get_source_from_frame(globs['frame'])\n>       assert lines[2] == 'greeting = \"\\u4e2d\\u6587\"  # caf\\u00e9'\nE       assert 'greeting = \"... # caf\\\\u00e9' == 'greeting = \"\u4e2d\u6587\"  # caf\u00e9'\nE         \nE         - greeting = \"\u4e2d\u6587\"  # caf\u00e9\nE         + greeting = \"\\u4e2d\\u6587\"  # caf\\u00e9\n\ntests/test_source_encoding.py:10: AssertionError\n=============================== warnings summary ===============================\npysnooper/variables.py:3\npysnooper/variables.py:3\n  <tmp>/witness-base-of46b9qx/pysnooper/variables.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working\n    from collections import Mapping, Sequence\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_source_encoding.py::test_non_ascii_source_without_coding_declaration_is_utf8\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 warnings in 0.02s\n"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0045
+  },
+  "diffs": [],
+  "seconds": 30.7,
+  "log": "witness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: pysnooper/tracer.py:133 not proven (the test fails on the base branch too)\nwitness: pysnooper/tracer.py:87 not proven (the test fails on the base branch too)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 89,
+    "side": "RIGHT",
+    "body": "**`get_source_from_frame`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::get_source_from_frame::510caa22",
+    "risk": 20
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 134,
+    "side": "RIGHT",
+    "body": "**`FileWriter.write`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::FileWriter.write::30342d65",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `get_source_from_frame`, `FileWriter.write`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0009
+  },
+  "diffs": [],
+  "seconds": 5.4,
+  "log": "witness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\n"
+ }
+}

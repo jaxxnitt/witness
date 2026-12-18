@@ -1,0 +1,135 @@
+{
+ "case": "youtube-dl-5",
+ "fixed": "7dc2a74e0ac9cfa74cc9de6f586ffd5cc8bac0d9",
+ "truth": [
+  "youtube_dl/utils.py::unified_timestamp"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unified_timestamp` (Witness ran both versions, no AI): for `unified_timestamp('May 16, 2016 11:15 PM')`, the old code returns `1463440500` and this change raises `AttributeError`.\n\nThe input is called like this at test/test_utils.py:311. If this change isn't intended, it's a bug. Witness tried 26 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unified_timestamp::diff::65bcc25a",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "**`unified_timestamp`**\n\n**Used outside this pull request** by 4 functions. Do they still get what they expect?\n- `youtube_dl/extractor/common.py:860` in `InfoExtractor._json_ld` \u00b7 `'timestamp': unified_timestamp(json_ld.get('uploadDate')),`\n- `youtube_dl/extractor/flipagram.py:96` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(comment.get('created')),`\n- `youtube_dl/extractor/flipagram.py:105` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(flipagram.get('iso8601Created')),`\n- `youtube_dl/extractor/polskieradio.py:68` in `PolskieRadioIE._real_extract` \u00b7 `timestamp = unified_timestamp(self._html_search_regex(`\n- `youtube_dl/extractor/theplatform.py:221` in `ThePlatformIE._extract_mvpd_auth` \u00b7 `token_expires = unified_timestamp(xml_text(authn_token, 'simpleTokenExpires').replace('_GMT', ''))`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unified_timestamp::7c89baa0",
+    "risk": 54
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `youtube_dl/utils.py:1123` \u00b7 parsedate_tz returns a tuple; calling timetuple.timetuple() raises AttributeError, crashing extractors instead of returning a timestamp. The PM offset and timez",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [
+    {
+     "file": "youtube_dl/utils.py",
+     "line": 1123,
+     "trigger": "unified_timestamp('May 16, 2016 11:15 PM') (any string not matching date_formats but parsed by email.utils.parsedate_tz)",
+     "consequence": "parsedate_tz returns a tuple; calling timetuple.timetuple() raises AttributeError, crashing extractors instead of returning a timestamp. The PM offset and timezone are also dropped on this path.",
+     "expect": "Return calendar.timegm(timetuple) + PM adjustment, e.g. 1463440500",
+     "symbols": [
+      "unified_timestamp",
+      "email.utils.parsedate_tz",
+      "calendar.timegm",
+      "pm_delta"
+     ],
+     "reached_from": "youtube_dl/extractor/common.py:860",
+     "pass": 1
+    }
+   ],
+   "cost": 0.0534
+  },
+  "diffs": [
+   {
+    "call": "unified_timestamp('May 16, 2016 11:15 PM')",
+    "before": [
+     "ok",
+     "1463440500"
+    ],
+    "after": [
+     "raises",
+     "AttributeError"
+    ],
+    "how": "called like this at test/test_utils.py:311",
+    "tried": 26,
+    "via": null,
+    "function": "unified_timestamp"
+   }
+  ],
+  "seconds": 16.5,
+  "log": ""
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `unified_timestamp` (Witness ran both versions, no AI): for `unified_timestamp('May 16, 2016 11:15 PM')`, the old code raises `AttributeError` and this change returns `1463440500`.\n\nThe input is called like this at test/test_utils.py:311. If this change isn't intended, it's a bug. Witness tried 26 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::unified_timestamp::diff::b5f91cb6",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1104,
+    "side": "RIGHT",
+    "body": "**`unified_timestamp`**\n\n**Used outside this pull request** by 4 functions. Do they still get what they expect?\n- `youtube_dl/extractor/common.py:860` in `InfoExtractor._json_ld` \u00b7 `'timestamp': unified_timestamp(json_ld.get('uploadDate')),`\n- `youtube_dl/extractor/flipagram.py:96` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(comment.get('created')),`\n- `youtube_dl/extractor/flipagram.py:105` in `FlipagramIE._real_extract` \u00b7 `'timestamp': unified_timestamp(flipagram.get('iso8601Created')),`\n- `youtube_dl/extractor/polskieradio.py:68` in `PolskieRadioIE._real_extract` \u00b7 `timestamp = unified_timestamp(self._html_search_regex(`\n- `youtube_dl/extractor/theplatform.py:221` in `ThePlatformIE._extract_mvpd_auth` \u00b7 `token_expires = unified_timestamp(xml_text(authn_token, 'simpleTokenExpires').replace('_GMT', ''))`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::unified_timestamp::7c89baa0",
+    "risk": 54
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.08). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running code; check them yourself):\n- `youtube_dl/utils.py:1119` \u00b7 The fallback now adds pm_delta * 3600 unconditionally. 12:15 PM (noon) becomes 00:15 on the next day, 12 hours too late. This path used to raise an error; it no",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [
+    {
+     "file": "youtube_dl/utils.py",
+     "line": 1119,
+     "trigger": "unified_timestamp('Mon 16 May 2016 12:15:00 PM'). No strptime format in date_formats matches this string, so it reaches the parsedate_tz fallback after 'PM' has been stripped.",
+     "consequence": "The fallback now adds pm_delta * 3600 unconditionally. 12:15 PM (noon) becomes 00:15 on the next day, 12 hours too late. This path used to raise an error; it now returns a wrong timestamp.",
+     "expect": "Add 12 hours only for PM hours 1\u201311 (and subtract 12 for 12 AM), giving 2016-05-16 12:15 UTC = 1463400900.",
+     "symbols": [
+      "unified_timestamp",
+      "pm_delta",
+      "email.utils.parsedate_tz",
+      "calendar.timegm"
+     ],
+     "reached_from": "youtube_dl/extractor/common.py:860",
+     "pass": 2
+    }
+   ],
+   "cost": 0.0797
+  },
+  "diffs": [
+   {
+    "call": "unified_timestamp('May 16, 2016 11:15 PM')",
+    "before": [
+     "raises",
+     "AttributeError"
+    ],
+    "after": [
+     "ok",
+     "1463440500"
+    ],
+    "how": "called like this at test/test_utils.py:311",
+    "tried": 26,
+    "via": null,
+    "function": "unified_timestamp"
+   }
+  ],
+  "seconds": 27.7,
+  "log": ""
+ }
+}

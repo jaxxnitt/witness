@@ -1,0 +1,22 @@
+{
+ "case": "PySnooper-3",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "pysnooper/pysnooper.py::get_write_function"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "pysnooper/pysnooper.py",
+    "line": 27,
+    "issue": "`output_path` is never defined, so every write to a file output raises NameError; it should be `output`.",
+    "function": "get_write_function"
+   }
+  ],
+  "cost": 0.0153
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0138
+ }
+}

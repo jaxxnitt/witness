@@ -1,0 +1,176 @@
+{
+ "case": "youtube-dl-21",
+ "fixed": "4b5de77bdb7765df4797bf068592926285ba709a",
+ "truth": [
+  "youtube_dl/utils.py::urljoin"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1750,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `urljoin` (Witness ran both versions, no AI): for `urljoin: bytes_path_relative`, the old code returns `'http://foo.de/a/c.txt'` and this change returns `None`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::urljoin::diff::e1b23cc0",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1750,
+    "side": "RIGHT",
+    "body": "**`urljoin`**\n\n**Used outside this pull request** by 12 functions. Do they still get what they expect?\n- `youtube_dl/extractor/azmedien.py:164` in `AZMedienPlaylistIE._real_extract` \u00b7 `self.url_result(urljoin(url, m.group('url')))`\n- `youtube_dl/extractor/azmedien.py:209` in `AZMedienShowPlaylistIE._real_extract` \u00b7 `urljoin(url, m.group('url'))) for m in re.finditer(`\n- `youtube_dl/extractor/common.py:1899` in `InfoExtractor._parse_mpd_formats` \u00b7 `fragment['url'] = urljoin(base_url, fragment['url'])`\n- `youtube_dl/extractor/common.py:2212` in `InfoExtractor._parse_jwplayer_data` \u00b7 `track_url = urljoin(base_url, track.get('file'))`\n- `youtube_dl/extractor/laola1tv.py:167` in `Laola1TvIE._real_extract` \u00b7 `iframe_url = urljoin(url, self._search_regex(`\n- \u2026 and 9 more\n\n**Behaviour changed:**\n- No longer returns `None`\n- Now returns `None` when `not isinstance(base, compat_str) or not re.match(r'^(?:https?:)?//', base)`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/utils.py::urljoin::f9c760c9",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `urljoin`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "urljoin: bytes_path_relative",
+    "before": [
+     "returns",
+     "'http://foo.de/a/c.txt'"
+    ],
+    "after": [
+     "returns",
+     "None"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import urljoin\n\nCASES = [\n    (\"bytes_path_relative\", lambda: urljoin('http://foo.de/a/b', b'c.txt')),\n    (\"bytes_path_absolute\", lambda: urljoin('http://foo.de/', b'http://bar.de/x')),\n    (\"bytes_base_str_path\", lambda: urljoin(b'http://foo.de/a/', 'c.txt')),\n    (\"bytes_both\", lambda: urljoin(b'http://foo.de/a/', b'c.txt')),\n    (\"bytes_path_utf8\", lambda: urljoin('http://foo.de/', u'\u00e9'.encode('utf-8'))),\n    (\"bytes_empty_path\", lambda: urljoin('http://foo.de/', b'')),\n    (\"str_relative\", lambda: urljoin('https://foo.de/a/b', '../c')),\n    (\"str_absolute_path\", lambda: urljoin('foo', 'http://bar.de/')),\n    (\"protocol_relative_path\", lambda: urljoin(None, '//bar.de/x')),\n    (\"invalid_base\", lambda: urljoin('ftp://foo.de/', 'x')),\n    (\"none_base\", lambda: urljoin(None, 'x')),\n    (\"none_path\", lambda: urljoin('http://foo.de/', None)),\n    (\"empty_path\", lambda: urljoin('http://foo.de/', '')),\n    (\"protocol_relative_base\", lambda: urljoin('//foo.de/a/', 'b')),\n    (\"bytes_invalid_base\", lambda: urljoin(b'foo', 'x')),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "urljoin: bytes_path_relative",
+      [
+       "returns",
+       "'http://foo.de/a/c.txt'"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "urljoin: bytes_path_absolute",
+      [
+       "returns",
+       "'http://bar.de/x'"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ],
+     [
+      "urljoin: bytes_base_str_path",
+      [
+       "returns",
+       "'http://foo.de/a/c.txt'"
+      ],
+      [
+       "returns",
+       "None"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old urljoin decoded bytes `path` and `base` on purpose with `.decode('utf-8')`, and the new version removes this without any project test or doc asking for it (my probe found no bytes urljoin tests in test_utils.py on either version), so valid bytes input such as urljoin('http://foo.de/a/b', b'c",
+     "checked": true
+    },
+    "function": "urljoin"
+   }
+  ],
+  "seconds": 304.5,
+  "log": "witness: urljoin: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: urljoin: 15 inputs, 5 differ\nwitness: lead on urljoin: Removing the bytes-to-str decoding of `path` means bytes paths (e.g. from raw HTML or regex matches on bytes) now fail the `compat_str` check, so `urljoin` returns None instead of a joined URL; this i\nwitness: lead on urljoin: Removing the bytes decoding of `base` means a bytes base URL now fails the `compat_str` check, so `urljoin` returns None for inputs that previously worked.\nwitness: lead on urljoin: Removing the bytes-to-text decoding of `path` is a regression: `urljoin` now returns None for bytes paths, and on Python 2 that includes every native `str`, because `compat_str` is `unicode` there.\nwitness: lead on urljoin: Removing the bytes-to-text decoding of `base` means a bytes base URL (or any native `str` on Python 2) now fails the `compat_str` check, so `urljoin` returns None instead of the joined URL.\nwitness: judged urljoin: bug (The old urljoin decoded bytes `path` and `base` on purpose with `.decode('utf-8')`, and the new version removes this without any project test or doc asking for it (my probe found no bytes urljoin tests in test_utils.py on either version), so valid bytes input such as urljoin('http://foo.de/a/b', b'c)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1750,
+    "side": "RIGHT",
+    "body": "**`urljoin`**\n\n**Used outside this pull request** by 12 functions. Do they still get what they expect?\n- `youtube_dl/extractor/azmedien.py:164` in `AZMedienPlaylistIE._real_extract` \u00b7 `self.url_result(urljoin(url, m.group('url')))`\n- `youtube_dl/extractor/azmedien.py:209` in `AZMedienShowPlaylistIE._real_extract` \u00b7 `urljoin(url, m.group('url'))) for m in re.finditer(`\n- `youtube_dl/extractor/common.py:1899` in `InfoExtractor._parse_mpd_formats` \u00b7 `fragment['url'] = urljoin(base_url, fragment['url'])`\n- `youtube_dl/extractor/common.py:2212` in `InfoExtractor._parse_jwplayer_data` \u00b7 `track_url = urljoin(base_url, track.get('file'))`\n- `youtube_dl/extractor/laola1tv.py:167` in `Laola1TvIE._real_extract` \u00b7 `iframe_url = urljoin(url, self._search_regex(`\n- \u2026 and 9 more\n\n**Behaviour changed:**\n- No longer returns `None` when `not isinstance(base, compat_str) or not re.match(r'^(?:https?:)?//', base)`\n- Now returns `None`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/utils.py::urljoin::10f84e5d",
+    "risk": 112
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `urljoin: bytes_path`: The new code explicitly adds `if isinstance(path, bytes): path = path.decode('utf-8')` and the same for base, a deliberate addition of bytes support, so returni\n\n**Not verified by any test:** `urljoin`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "urljoin: bytes_path",
+    "before": [
+     "returns",
+     "tuple['ok', None]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ok', 'http://foo.de/a/b/d.txt']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import urljoin\n\n\ndef _safe(f):\n    def run():\n        try:\n            return ('ok', f())\n        except Exception as e:\n            return ('exc', type(e).__name__)\n    return run\n\n\nCASES = [\n    ('str_both', _safe(lambda: urljoin('http://foo.de/a/b/c.txt', 'd.txt'))),\n    ('bytes_path', _safe(lambda: urljoin('http://foo.de/a/b/c.txt', b'd.txt'))),\n    ('bytes_base', _safe(lambda: urljoin(b'http://foo.de/a/b/c.txt', 'd.txt'))),\n    ('bytes_both', _safe(lambda: urljoin(b'http://foo.de/a/b/c.txt', b'../x.txt'))),\n    ('bytes_abs_path', _safe(lambda: urljoin('http://foo.de/', b'https://bar.de/y'))),\n    ('bytes_protocol_relative', _safe(lambda: urljoin(None, b'//cdn.de/z'))),\n    ('empty_bytes_path', _safe(lambda: urljoin('http://foo.de/', b''))),\n    ('bytes_base_invalid', _safe(lambda: urljoin(b'foo/bar', 'x'))),\n    ('bytes_utf8_path', _safe(lambda: urljoin('http://foo.de/a/', u'\u00e9.txt'.encode('utf-8')))),\n    ('bytes_utf8_base', _safe(lambda: urljoin(u'http://foo.de/\u00e9/'.encode('utf-8'), 'x.txt'))),\n    ('invalid_utf8_path', _safe(lambda: urljoin('http://foo.de/', b'\\xff\\xfe'))),\n    ('invalid_utf8_base', _safe(lambda: urljoin(b'http://foo.de/\\xff', 'x'))),\n    ('none_base', _safe(lambda: urljoin(None, 'x'))),\n    ('int_path', _safe(lambda: urljoin('http://foo.de/', 5))),\n]\n",
+    "differing": 9,
+    "examples": [
+     [
+      "urljoin: bytes_path",
+      [
+       "returns",
+       "tuple['ok', None]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'http://foo.de/a/b/d.txt']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "urljoin: bytes_base",
+      [
+       "returns",
+       "tuple['ok', None]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'http://foo.de/a/b/d.txt']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "urljoin: bytes_both",
+      [
+       "returns",
+       "tuple['ok', None]"
+      ],
+      [
+       "returns",
+       "tuple['ok', 'http://foo.de/a/x.txt']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code explicitly adds `if isinstance(path, bytes): path = path.decode('utf-8')` and the same for base, a deliberate addition of bytes support, so returning joined URLs instead of None for bytes inputs is the new feature working."
+    },
+    "function": "urljoin"
+   }
+  ],
+  "seconds": 291.8,
+  "log": "witness: urljoin: no literal calls to start from\nwitness: replay: the tests never called the changed functions\nwitness: explore: urljoin: 14 inputs, 9 differ\nwitness: judged urljoin: intended (The new code explicitly adds `if isinstance(path, bytes): path = path.decode('utf-8')` and the same for base, a deliberate addition of bytes support, so returning joined URLs instead of None for bytes inputs is the new feature working.)\n"
+ }
+}

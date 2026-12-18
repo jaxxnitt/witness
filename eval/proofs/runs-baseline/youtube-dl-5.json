@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-5",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/utils.py::unified_timestamp"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/utils.py",
+    "line": 1103,
+    "issue": "email.utils.parsedate_tz returns a plain tuple, which has no .timetuple() method, so this raises AttributeError; it also drops the timezone offset handling and the PM delta that were previously applied.",
+    "function": "unified_timestamp"
+   }
+  ],
+  "cost": 0.0102
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0118
+ }
+}

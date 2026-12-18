@@ -1,0 +1,4 @@
+buggy_commit_id="d885f05e98bc327230cbc95f4ac676ee73668b89^"
+fixed_commit_id="d885f05e98bc327230cbc95f4ac676ee73668b89"
+test_file="tests/test_ioutils.py"
+subject="ioutils: fix SpooledStringIO len/seek/rollover positions, truncate cursor, readline(0), MultiFileReader.read(0) (#591, #545, #543, #542, #527, #512, #555)"

@@ -1,0 +1,22 @@
+{
+ "case": "tomlkit-6",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__setitem__"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tomlkit/container.py",
+    "line": 1230,
+    "issue": "When overwriting a key that appears in several out-of-order tables, the change now removes each later table whole instead of only deleting that key from it, so any other keys in those tables are silently lost.",
+    "function": "OutOfOrderTableProxy.__setitem__"
+   }
+  ],
+  "cost": 0.0271
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0614
+ }
+}

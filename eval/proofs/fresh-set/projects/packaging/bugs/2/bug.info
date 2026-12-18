@@ -1,0 +1,4 @@
+buggy_commit_id="2d873eb6002021a8c007c933fbdab58b37a5079b^"
+fixed_commit_id="2d873eb6002021a8c007c933fbdab58b37a5079b"
+test_file="tests/test_metadata.py"
+subject="fix(metadata): fold every line boundary when writing headers (#1356)"

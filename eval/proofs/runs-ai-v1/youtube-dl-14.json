@@ -1,0 +1,95 @@
+{
+ "case": "youtube-dl-14",
+ "fixed": "84213ea8d41d5fe1608333a16ac578dccdf9a915",
+ "truth": [
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_description",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time",
+  "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters`**\n\n**Behaviour changed:**\n- Parameter `video_id` removed\n- Parameter `webpage` removed\n- No longer returns `(self._extract_chapters_from_json(webpage, video_id, duration)`\n- Now returns `None` when `not chapter_lines`\n- Now returns `None` when `not description`\n- Now returns `chapters`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::3dece094",
+    "risk": 50
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1690,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._real_extract`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._real_extract::7ce2bc99",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Not verified by any test:** `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [
+    {
+     "function": "YoutubeIE._extract_chapters",
+     "line": 1670,
+     "trigger": "_extract_chapters('0:00 <a onclick=\"yt.www.watch.player.seekTo(0)\">0:00</a> Intro', None), reached when the caller's video_duration is None because length_seconds, videoDetails.lengthSeconds and the duration meta tag are all missing",
+     "consequence": "The comparison `start_time > duration` raises TypeError on Python 3 because duration is None, so the whole video extraction fails instead of simply skipping chapters.",
+     "expect": "With no known duration, return chapters without the duration clamping, or return None, instead of raising an exception.",
+     "symbols": [
+      "_extract_chapters",
+      "parse_duration"
+     ],
+     "reached_from": "youtube_dl/extractor/youtube.py:2327",
+     "why": "line 1670 is not near the change"
+    }
+   ],
+   "cost": 0.0075
+  },
+  "diffs": [],
+  "seconds": 20.9,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1745,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters`**\n\n**Behaviour changed:**\n- New parameter `webpage`\n- New parameter `video_id`\n- No longer returns `None` when `not chapter_lines`\n- No longer returns `None` when `not description`\n- No longer returns `chapters`\n- Now returns `(self._extract_chapters_from_json(webpage, video_id, duration)`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_extract_chapters(webpage, description,\u2026`: `if not description \u2192 return None`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters::4dd6e233",
+    "risk": 150
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1655,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters_from_json`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json::c87eeb73",
+    "risk": 20
+   },
+   {
+    "path": "youtube_dl/extractor/youtube.py",
+    "line": 1684,
+    "side": "RIGHT",
+    "body": "**`YoutubeIE._extract_chapters_from_json.chapter_time`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "youtube_dl/extractor/youtube.py::YoutubeIE._extract_chapters_from_json.chapter_time::219688b8",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.01). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `youtube_dl/extractor/youtube.py:1749` **`YoutubeIE._real_extract`**\n\n**Not verified by any test:** `YoutubeIE._extract_chapters_from_json`, `YoutubeIE._extract_chapters_from_json.chapter_time`, `YoutubeIE._extract_chapters`, `YoutubeIE._real_extract`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "cost": 0.0078
+  },
+  "diffs": [],
+  "seconds": 19.3,
+  "log": "witness: _extract_chapters: no literal calls to start from\nwitness: _real_extract: no literal calls to start from\n"
+ }
+}

@@ -1,0 +1,160 @@
+{
+ "case": "youtube-dl-18",
+ "fixed": "0396806f671e5828c2abdeb8048acf8b654507b6",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 863,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.process_ie_result` (Witness ran both versions, no AI): for `y._make_archive_id(y.process_ie_result({'_type':'url_transparent','url':'inner:realvid','ie_key':'Inner','id':'embedpage','extractor':'embedder','extractor_key':'Embedder'}, download=False))`, the old code returns `['returns', \"{'id': 'realvid', 'extractor': 'inner', 'extractor_key': 'Inner', 'title': 'Outer', 'archive_id': 'inner realvid', 'filename': 'realvid.mp4'}\"]` and this change returns `['returns', \"{'id': 'embedpage', 'extractor': 'embedder', 'extractor_key': 'Embedder', 'title': 'Outer', 'archive_id': 'embedder embedpage', 'filename': 'embedpage.mp4'}\"]`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 10 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.process_ie_result::diff::8fed0e7c",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "y._make_archive_id(y.process_ie_result({'_type':'url_transparent','url':'inner:realvid','ie_key':'Inner','id':'embedpage','extractor':'embedder','extractor_key':'Embedder'}, download=False))",
+    "before": [
+     "returns",
+     "['returns', \"{'id': 'realvid', 'extractor': 'inner', 'extractor_key': 'Inner', 'title': 'Outer', 'archive_id': 'inner realvid', 'filename': 'realvid.mp4'}\"]"
+    ],
+    "after": [
+     "returns",
+     "['returns', \"{'id': 'embedpage', 'extractor': 'embedder', 'extractor_key': 'Embedder', 'title': 'Outer', 'archive_id': 'embedder embedpage', 'filename': 'embedpage.mp4'}\"]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 10,
+    "by": "explore",
+    "code": "from youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass InnerIE(InfoExtractor):\n    IE_NAME = 'inner'\n    _VALID_URL = r'inner:(?P<id>\\w+)'\n\n    def _real_extract(self, url):\n        vid = self._match_id(url)\n        if vid == 'nest':\n            return {'_type': 'url', 'url': 'inner:deep', 'ie_key': 'Inner',\n                    'id': 'nestid', 'title': 'Nest'}\n        return {'id': vid, 'title': 'Inner ' + vid,\n                'url': 'http://example.com/%s.mp4' % vid, 'ext': 'mp4',\n                'description': 'inner desc'}\n\n\nclass YDL(YoutubeDL):\n    def process_video_result(self, info_dict, download=True):\n        return dict(info_dict)\n\n    def to_screen(self, *a, **k):\n        pass\n\n    def report_warning(self, *a, **k):\n        pass\n\n\nKEYS = ('_type', 'id', 'title', 'extractor', 'extractor_key', 'webpage_url',\n        'url', 'ext', 'description', 'playlist_index', 'playlist', 'ie_key')\n\n\ndef _pick(d):\n    if not isinstance(d, dict):\n        return d\n    return dict((k, d.get(k)) for k in KEYS if k in d)\n\n\ndef _tr(**kw):\n    d = {'_type': 'url_transparent', 'url': 'inner:abc', 'ie_key': 'Inner'}\n    d.update(kw)\n    return d\n\n\ndef _run(ie_result):\n    try:\n        y = YDL({'quiet': True, 'skip_download': True, 'no_warnings': True})\n        y.add_info_extractor(InnerIE(y))\n        return _pick(y.process_ie_result(ie_result, download=False))\n    except Exception as e:\n        return 'EXC %r' % e\n\n\ndef _playlist():\n    try:\n        y = YDL({'quiet': True, 'skip_download': True, 'no_warnings': True})\n        y.add_info_extractor(InnerIE(y))\n        pl = {'_type': 'playlist', 'id': 'pl1', 'title': 'PL',\n              'extractor': 'plex', 'extractor_key': 'PlEx',\n              'webpage_url': 'http://example.com/pl',\n              'entries': [_tr(url='inner:a', id='ea', extractor='E1', extractor_key='E1Key'),\n                          _tr(url='inner:b', title='B outer')]}\n        r = y.process_ie_result(pl, download=False)\n        return [_pick(e) for e in r['entries']]\n    except Exception as e:\n        return 'EXC %r' % e\n\n\nCASES = [\n    ('plain', lambda: _run(_tr())),\n    ('outer_id', lambda: _run(_tr(id='outer_id'))),\n    ('outer_extractor', lambda: _run(_tr(extractor='outerex', extractor_key='OuterEx'))),\n    ('only_key', lambda: _run(_tr(extractor_key='K'))),\n    ('all_outer', lambda: _run(_tr(id='oid', extractor='outerex', extractor_key='OuterEx',\n                                    title='Outer Title', description='outer desc'))),\n    ('none_values', lambda: _run(_tr(id=None, extractor=None, extractor_key=None))),\n    ('empty_id', lambda: _run(_tr(id='', extractor=''))),\n    ('nested', lambda: _run(_tr(url='inner:nest', id='outerN', extractor='X',\n                                 extractor_key='XKey', title='OuterNest'))),\n    ('playlist', _playlist),\n    ('unicode', lambda: _run(_tr(id=u'id\\u00e9', extractor=u'\\u00e9x',\n                                  extractor_key=u'\\u00c9x', title=u'T\\u2603'))),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "y._make_archive_id(y.process_ie_result({'_type':'url_transparent','url':'inner:realvid','ie_key':'Inner','id':'embedpage','extractor':'embedder','extractor_key':'Embedder'}, download=False))",
+      [
+       "returns",
+       "['returns', \"{'id': 'realvid', 'extractor': 'inner', 'extractor_key': 'Inner', 'title': 'Outer', 'archive_id': 'inner realvid', 'filename': 'realvid.mp4'}\"]"
+      ],
+      [
+       "returns",
+       "['returns', \"{'id': 'embedpage', 'extractor': 'embedder', 'extractor_key': 'Embedder', 'title': 'Outer', 'archive_id': 'embedder embedpage', 'filename': 'embedpage.mp4'}\"]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.process_ie_result: outer_id",
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner abc', 'extractor': 'inner', 'extractor_key': 'Inner', 'webpage_url': 'inner:abc', 'url': 'http://example.com/abc.mp4', 'ext': 'mp4', 'description': 'inner desc'}"
+      ],
+      [
+       "returns",
+       "{'id': 'outer_id', 'title': 'Inner abc', 'extractor': 'inner', 'extractor_key': 'Inner', 'webpage_url': 'inner:abc', 'url': 'http://example.com/abc.mp4', 'ext': 'mp4', 'description': 'inner desc'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.process_ie_result: outer_extractor",
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner abc', 'extractor': 'inner', 'extractor_key': 'Inner', 'webpage_url': 'inner:abc', 'url': 'http://example.com/abc.mp4', 'ext': 'mp4', 'description': 'inner desc'}"
+      ],
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner abc', 'extractor': 'outerex', 'extractor_key': 'OuterEx', 'webpage_url': 'inner:abc', 'url': 'http://example.com/abc.mp4', 'ext': 'mp4', 'description': 'inner desc'}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately removed 'id', 'extractor' and 'extractor_key' from the properties a url_transparent result forces onto the inner result. The new code lets the embedding page overwrite the real video's identity: the probe showed id 'realvid'\u2192'embedpage', extractor 'inner'\u2192'embedder', and ar",
+     "prosecuted": "Dropping 'id', 'extractor' and 'extractor_key' from the excluded keys lets the outer url_transparent result overwrite the inner extractor's id and extractor identity, which gives wrong video ids, filenames and download-archive entries, and reports the wrong extractor.",
+     "checked": true
+    },
+    "function": "YoutubeDL.process_ie_result"
+   }
+  ],
+  "seconds": 402.9,
+  "log": "witness: process_ie_result: does I/O, not run\nwitness: replay: recording failed (timed out)\nwitness: explore: YoutubeDL.process_ie_result: 11 inputs, 0 differ\nwitness: explore: YoutubeDL.process_ie_result: probe\nwitness: explore: YoutubeDL.process_ie_result: 10 inputs, 8 differ\nwitness: judged YoutubeDL.process_ie_result: bug (The old code deliberately removed 'id', 'extractor' and 'extractor_key' from the properties a url_transparent result forces onto the inner result. The new code lets the embedding page overwrite the real video's identity: the probe showed id 'realvid'\u2192'embedpage', extractor 'inner'\u2192'embedder', and ar)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `YoutubeDL.process_ie_result: outer_id`: In the url_transparent branch the new code adds 'id', 'extractor' and 'extractor_key' to the excluded list ('_type', 'url', 'id', 'extractor', 'extractor_key', ",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.process_ie_result: outer_id",
+    "before": [
+     "returns",
+     "{'id': 'outerid', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'outerid'}"
+    ],
+    "after": [
+     "returns",
+     "{'id': 'abc', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'abc'}"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 11,
+    "by": "explore",
+    "code": "from youtube_dl import YoutubeDL\nfrom youtube_dl.extractor.common import InfoExtractor\n\n\nclass InnerIE(InfoExtractor):\n    IE_NAME = 'inner'\n    _VALID_URL = r'inner:(?P<id>\\w+)'\n\n    def _real_extract(self, url):\n        vid = self._match_id(url)\n        return {\n            'id': vid,\n            'title': 'Inner title ' + vid,\n            'description': 'inner desc',\n            'url': 'http://example.com/%s.mp4' % vid,\n            'ext': 'mp4',\n        }\n\n\ndef _ydl(**kw):\n    p = {'quiet': True, 'skip_download': True, 'simulate': True, 'format': 'best'}\n    p.update(kw)\n    y = YoutubeDL(p)\n    y.add_info_extractor(InnerIE(y))\n    return y\n\n\nKEYS = ('id', 'title', 'description', 'extractor', 'extractor_key', 'url',\n        'uploader', 'webpage_url', 'playlist_index', 'playlist', 'ext', '_type',\n        'display_id')\n\n\ndef _view(r):\n    if r is None:\n        return None\n    return dict((k, r.get(k)) for k in KEYS)\n\n\ndef _run(outer, **kw):\n    try:\n        y = _ydl(**kw)\n        base = {'_type': 'url_transparent', 'url': 'inner:abc', 'ie_key': 'Inner'}\n        base.update(outer)\n        return _view(y.process_ie_result(base, download=False))\n    except Exception as e:\n        return 'EXC: %r' % (e,)\n\n\ndef c_plain():\n    return _run({})\n\n\ndef c_id():\n    return _run({'id': 'outerid'})\n\n\ndef c_extractor():\n    return _run({'extractor': 'outerex'})\n\n\ndef c_extractor_key():\n    return _run({'extractor_key': 'OuterKey'})\n\n\ndef c_all_three():\n    return _run({'id': 'oid', 'extractor': 'oex', 'extractor_key': 'OKey',\n                 'title': 'Outer title', 'uploader': 'up'})\n\n\ndef c_none_values():\n    return _run({'id': None, 'title': None, 'description': 'outer desc'})\n\n\ndef c_empty_id():\n    return _run({'id': ''})\n\n\ndef c_numeric_id():\n    return _run({'id': 12345, 'uploader': 'u'})\n\n\ndef c_unicode_id():\n    return _run({'id': '\u0438\u0434/\u00e9 ?', 'extractor': '\u0451'})\n\n\ndef c_playlist():\n    try:\n        y = _ydl()\n        pl = {\n            '_type': 'playlist', 'id': 'pl', 'title': 'PL',\n            'extractor': 'plex', 'extractor_key': 'PlEx',\n            'webpage_url': 'http://example.com/pl',\n            'entries': [\n                {'_type': 'url_transparent', 'url': 'inner:a', 'ie_key': 'Inner',\n                 'id': 'oa', 'extractor': 'oe', 'extractor_key': 'OK',\n                 'title': 'A'},\n                {'_type': 'url_transparent', 'url': 'inner:b', 'ie_key': 'Inner',\n                 'title': 'B'},\n            ],\n        }\n        r = y.process_ie_result(pl, download=False)\n        return [_view(e) for e in r['entries']]\n    except Exception as e:\n        return 'EXC: %r' % (e,)\n\n\ndef c_extract_flat():\n    y = _ydl(extract_flat=True)\n    r = y.process_ie_result({'_type': 'url_transparent', 'url': 'inner:a',\n                             'ie_key': 'Inner', 'id': 'o'}, download=False)\n    return dict(r)\n\n\nCASES = [\n    ('plain', c_plain),\n    ('outer_id', c_id),\n    ('outer_extractor', c_extractor),\n    ('outer_extractor_key', c_extractor_key),\n    ('all_three', c_all_three),\n    ('none_values', c_none_values),\n    ('empty_id', c_empty_id),\n    ('numeric_id', c_numeric_id),\n    ('unicode_id', c_unicode_id),\n    ('playlist', c_playlist),\n    ('extract_flat', c_extract_flat),\n]\n",
+    "differing": 8,
+    "examples": [
+     [
+      "YoutubeDL.process_ie_result: outer_id",
+      [
+       "returns",
+       "{'id': 'outerid', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'outerid'}"
+      ],
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'abc'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.process_ie_result: outer_extractor",
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'outerex', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'abc'}"
+      ],
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'abc'}"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.process_ie_result: outer_extractor_key",
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'OuterKey', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'abc'}"
+      ],
+      [
+       "returns",
+       "{'id': 'abc', 'title': 'Inner title abc', 'description': 'inner desc', 'extractor': 'inner', 'extractor_key': 'Inner', 'url': 'http://example.com/abc.mp4', 'uploader': None, 'webpage_url': 'inner:abc', 'playlist_index': None, 'playlist': None, 'ext': 'mp4', '_type': None, 'display_id': 'abc'}"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "In the url_transparent branch the new code adds 'id', 'extractor' and 'extractor_key' to the excluded list ('_type', 'url', 'id', 'extractor', 'extractor_key', 'ie_key'), so the inner extractor's own identity fields are no longer overwritten by the embedding page; this is a deliberate, consistent ch"
+    },
+    "function": "YoutubeDL.process_ie_result"
+   }
+  ],
+  "seconds": 357.8,
+  "log": "witness: process_ie_result: does I/O, not run\nwitness: replay: recording failed (timed out)\nwitness: explore: YoutubeDL.process_ie_result: 12 inputs, 0 differ\nwitness: explore: YoutubeDL.process_ie_result: probe\nwitness: explore: YoutubeDL.process_ie_result: 11 inputs, 8 differ\nwitness: judged YoutubeDL.process_ie_result: intended (In the url_transparent branch the new code adds 'id', 'extractor' and 'extractor_key' to the excluded list ('_type', 'url', 'id', 'extractor', 'extractor_key', 'ie_key'), so the inner extractor's own identity fields are no longer overwritten by the embedding page; this is a deliberate, consistent ch)\n"
+ }
+}

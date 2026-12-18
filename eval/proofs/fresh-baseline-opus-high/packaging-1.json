@@ -1,0 +1,29 @@
+{
+ "case": "packaging-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "src/packaging/pylock.py",
+    "line": 841,
+    "issue": "Changing `is not None` to a truthiness check means an explicitly specified but empty `environments` list now skips the check and passes, when before it raised PylockSelectError because no environment marker could be satisfied, which the spec requires.",
+    "function": "Pylock.select"
+   }
+  ],
+  "cost": 0.0217
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "src/packaging/pylock.py",
+    "line": 839,
+    "issue": "Changing the truthiness check to `is not None` means a lock file with an empty `environments` list now always raises PylockSelectError, because the for/else runs the else branch for an empty iterable; previously an empty list skipped the check.",
+    "function": "Pylock.select"
+   }
+  ],
+  "cost": 0.0276
+ }
+}

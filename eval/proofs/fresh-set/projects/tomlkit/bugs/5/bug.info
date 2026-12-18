@@ -1,0 +1,4 @@
+buggy_commit_id="29c31d2d08f6e6070345e07c8e0a0b9bb8a2ed85^"
+fixed_commit_id="29c31d2d08f6e6070345e07c8e0a0b9bb8a2ed85"
+test_file="tests/test_toml_document.py"
+subject="Fix out-of-order super-table ordering when separated by AoT (#702)"

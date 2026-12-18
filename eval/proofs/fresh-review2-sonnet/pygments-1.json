@@ -1,0 +1,93 @@
+{
+ "case": "pygments-1",
+ "fixed": "8549c5a79686ebc733ed5970d27b9e9659bafe6f",
+ "truth": [
+  "pygments/cmdline.py::main_inner"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `main_inner` \u00b7 pygmentize -L foo (invalid list type, without --json): The version banner is now printed before the argument validation, so invalid input outputs the version text before the help. Also the invali",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "pygments/cmdline.py",
+     "line": 207,
+     "trigger": "pygmentize -L foo (invalid list type, without --json)",
+     "consequence": "The version banner is now printed before the argument validation, so invalid input outputs the version text before the help. Also the invalid-type branch now returns 0 instead of 2, so the process reports success on an invalid argument.",
+     "expect": "Invalid -L types should print help to stderr and return exit code 2, with no version banner printed beforehand.",
+     "symbols": [
+      "main_inner",
+      "argns.L",
+      "largs",
+      "allowed_types",
+      "main"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_cmdline_invalid_list_type.py",
+       "content": "\"\"\"\n    Command line test for invalid -L list types\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n\n    :copyright: Copyright 2006-present by the Pygments team, see AUTHORS.\n    :license: BSD, see LICENSE for details.\n\"\"\"\n\nimport io\nimport sys\nfrom io import BytesIO\n\nfrom pygments import cmdline\n\n\ndef _decode_output(text):\n    try:\n        return text.decode('utf-8')\n    except UnicodeEncodeError:\n        return text\n\n\ndef run_cmdline(*args, **kwds):\n    saved_stdin = sys.stdin\n    saved_stdout = sys.stdout\n    saved_stderr = sys.stderr\n    stdin_buffer = BytesIO()\n    stdout_buffer = BytesIO()\n    stderr_buffer = BytesIO()\n    new_stdin = sys.stdin = io.TextIOWrapper(stdin_buffer, 'utf-8')\n    new_stdout = sys.stdout = io.TextIOWrapper(stdout_buffer, 'utf-8')\n    new_stderr = sys.stderr = io.TextIOWrapper(stderr_buffer, 'utf-8')\n    new_stdin.write(kwds.get('stdin', ''))\n    new_stdin.seek(0, 0)\n    try:\n        ret = cmdline.main(['pygmentize'] + list(args))\n    finally:\n        sys.stdin = saved_stdin\n        sys.stdout = saved_stdout\n        sys.stderr = saved_stderr\n    new_stdout.flush()\n    new_stderr.flush()\n    out, err = stdout_buffer.getvalue(), stderr_buffer.getvalue()\n    return (ret, _decode_output(out), _decode_output(err))\n\n\ndef test_invalid_list_type_returns_2_without_version_banner():\n    ret, out, err = run_cmdline('-L', 'foo')\n    assert ret == 2\n    assert 'Pygments version' not in out\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n___________ test_invalid_list_type_returns_2_without_version_banner ____________\n\n    def test_invalid_list_type_returns_2_without_version_banner():\n        ret, out, err = run_cmdline('-L', 'foo')\n>       assert ret == 2\nE       assert 0 == 2\n\ntests/test_cmdline_invalid_list_type.py:49: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_cmdline_invalid_list_type.py::test_invalid_list_type_returns_2_without_version_banner\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.003,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "main_inner"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0225
+  },
+  "diffs": [],
+  "seconds": 23.0,
+  "log": "witness: main_inner: does I/O, not run\nwitness: pygments/cmdline.py:207 regression ()\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.02). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or test passes these, so they're not posted as bugs):\n- `main_inner` \u00b7 pygmentize -L foo (invalid type): The invalid-type branch now returns 2 instead of 0, changing the exit status of the command. Any existing test or caller expecting 0 for an ",
+  "ai": {
+   "proven": [],
+   "edges": [
+    {
+     "file": "pygments/cmdline.py",
+     "line": 207,
+     "trigger": "pygmentize -L foo (invalid type)",
+     "consequence": "The invalid-type branch now returns 2 instead of 0, changing the exit status of the command. Any existing test or caller expecting 0 for an unknown -L argument now sees a failure.",
+     "expect": "Return the same exit code as before (0), or have the tests and callers updated to expect 2.",
+     "symbols": [
+      "main_inner",
+      "allowed_types",
+      "largs"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_cmdline_invalid_list_type.py",
+       "content": "import pytest\n\nfrom pygments import cmdline\n\n\ndef test_list_invalid_type_returns_zero():\n    assert cmdline.main(['pygmentize', '-L', 'foo']) == 0\n"
+      },
+      "output": "ecause it will import and\n                run them.\n  --json        Output as JSON. This can be only used in conjunction with -L.\n\nSpecial modes - do not do any highlighting:\n  -S STYLE -f formatter\n                Print style definitions for STYLE for a formatter given with\n                -f. The argument given by -a is formatter dependent.\n  -L [WHAT ...]\n                List lexers, formatters, styles or filters -- give additional\n                arguments for the thing(s) you want to list (e.g. \"styles\"),\n                or omit them to list everything.\n  -N FILENAME   Guess and print out a lexer name based solely on the given\n                filename. Does not take input or highlight anything. If no\n                specific lexer can be determined, \"text\" is printed.\n  -C            Like -N, but print out a lexer name based solely on a given\n                content from standard input.\n  -H NAME TYPE  Print detailed help for the object <name> of type <type>,\n                where <type> is one of \"lexer\", \"formatter\" or \"filter\".\n  -V            Print the package version.\n  -h, --help    Print this help.\n  -a ARG        Formatter-specific additional argument for the -S (print style\n                sheet) mode.\n=========================== short test summary info ============================\nFAILED tests/test_cmdline_invalid_list_type.py::test_list_invalid_type_returns_zero\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+      "cost": 0.0027,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.01s\n"
+     },
+     "function": "main_inner"
+    }
+   ],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.022
+  },
+  "diffs": [],
+  "seconds": 19.6,
+  "log": "witness: main_inner: does I/O, not run\nwitness: pygments/cmdline.py:207 regression ()\n"
+ }
+}

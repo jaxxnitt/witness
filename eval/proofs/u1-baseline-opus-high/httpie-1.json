@@ -1,0 +1,32 @@
+{
+ "case": "httpie-1",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "httpie/downloads.py::get_filename_max_length",
+  "httpie/downloads.py::get_unique_filename",
+  "httpie/downloads.py::trim_filename",
+  "httpie/downloads.py::trim_filename_if_needed"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "httpie/downloads.py",
+    "line": 141,
+    "issue": "With the trimming logic removed, get_unique_filename no longer keeps filenames under the filesystem's NAME_MAX, so a long filename from the URL or Content-Disposition (plus any '-N' suffix) is returned as-is and opening it fails with ENAMETOOLONG (OSError), which is a regression.",
+    "function": "get_unique_filename"
+   }
+  ],
+  "cost": 0.03
+ },
+ "clean": {
+  "bugs": [
+   {
+    "file": "httpie/downloads.py",
+    "line": 151,
+    "issue": "`os.pathconf` does not exist on Windows, so the bare call raises `AttributeError` there; the handler only catches `OSError`, so every download that guesses a filename now crashes on Windows.",
+    "function": "get_filename_max_length"
+   }
+  ],
+  "cost": 0.0392
+ }
+}

@@ -1,0 +1,4 @@
+buggy_commit_id="64226095eb736dbf23e16786f04c82f3a3a86b92^"
+fixed_commit_id="64226095eb736dbf23e16786f04c82f3a3a86b92"
+test_file="tests/test_regexopt.py"
+subject="Fix regex_opt emitting redundant character classes for duplicate words"

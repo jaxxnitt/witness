@@ -1,0 +1,29 @@
+{
+ "case": "packaging-3",
+ "fixed": "826426fc88773515fab149a5f6bde85761e57fbb",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "src/packaging/pylock.py::Pylock.select"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 20.6,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests could not run here (1 error in 12.95s); set WITNESS_PYTHON to the project's environment, or run with --no-run\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 19.7,
+  "log": "witness: select: no literal calls to start from\nwitness: replay: the tests could not run here (1 error in 12.78s); set WITNESS_PYTHON to the project's environment, or run with --no-run\n"
+ }
+}

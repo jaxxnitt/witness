@@ -1,0 +1,42 @@
+{
+ "case": "boltons-6",
+ "fixed": "eb659013fbe4f355561fbead2116868366ba6e26",
+ "truth": [
+  "boltons/tableutils.py::Table._set_width",
+  "boltons/tableutils.py::Table.to_text"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/tableutils.py::Table._set_width::f2b33bb7",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Table._set_width`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 4.5,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: replay: Table._set_width: 4 recorded calls\nwitness: replay: Table.to_text: 1 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "boltons/tableutils.py",
+    "line": 293,
+    "side": "RIGHT",
+    "body": "**`Table._set_width`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "boltons/tableutils.py::Table._set_width::f2b33bb7",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Table._set_width`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 4.5,
+  "log": "witness: _set_width: no literal calls to start from\nwitness: to_text: no literal calls to start from\nwitness: replay: Table._set_width: 4 recorded calls\nwitness: replay: Table.to_text: 1 recorded calls\n"
+ }
+}

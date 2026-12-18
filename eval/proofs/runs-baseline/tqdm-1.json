@@ -1,0 +1,22 @@
+{
+ "case": "tqdm-1",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "tqdm/contrib/__init__.py::tenumerate"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "tqdm/contrib/__init__.py",
+    "line": 36,
+    "issue": "`start` is now passed as the second positional argument to `tqdm_class` (its `total` parameter) instead of to `enumerate`, so the enumeration no longer starts at `start` and the progress bar gets a wrong total.",
+    "function": "tenumerate"
+   }
+  ],
+  "cost": 0.0086
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0082
+ }
+}

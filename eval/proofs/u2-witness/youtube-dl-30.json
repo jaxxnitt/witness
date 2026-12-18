@@ -1,0 +1,293 @@
+{
+ "case": "youtube-dl-30",
+ "fixed": "bb8e55366289e0c129ef85abb8c1ac1cbae86a66",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector",
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._build_selector_function"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 1005,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector: best_empty`, the old code returns `list[]` and this change returns `tuple['ERR', 'IndexError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector::diff::3423a099",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/YoutubeDL.py",
+    "line": 1005,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `YoutubeDL.build_format_selector._build_selector_function` (Witness ran both versions, no AI): for `YoutubeDL.build_format_selector._build_selector_function: best_empty`, the old code returns `list[]` and this change returns `'ERR IndexError list index out of range'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._build_selector_function::diff::93bfd07b",
+    "risk": 8000
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.build_format_selector: best_empty",
+    "before": [
+     "returns",
+     "list[]"
+    ],
+    "after": [
+     "returns",
+     "tuple['ERR', 'IndexError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydl_mod\nfrom youtube_dl import YoutubeDL\n\n\ndef _fmts():\n    return [\n        {'format_id': 'a1', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'height': None},\n        {'format_id': 'v1', 'ext': 'mp4', 'vcodec': 'avc', 'acodec': 'none', 'height': 240},\n        {'format_id': 'v2', 'ext': 'webm', 'vcodec': 'vp9', 'acodec': 'none', 'height': 720},\n        {'format_id': 'av1', 'ext': 'mp4', 'vcodec': 'avc', 'acodec': 'aac', 'height': 360},\n        {'format_id': 'av2', 'ext': 'flv', 'vcodec': 'h264', 'acodec': 'mp3', 'height': 480},\n    ]\n\n\ndef _run(spec, formats, as_gen=False, params=None):\n    p = {'quiet': True}\n    if params:\n        p.update(params)\n    y = YoutubeDL(p)\n    try:\n        sel = y.build_format_selector(spec)\n        inp = (f for f in formats) if as_gen else formats\n        res = sel(inp)\n        out = list(res)\n        return [o.get('format_id') for o in out]\n    except Exception as e:\n        return ('ERR', type(e).__name__)\n\n\ndef _mk(spec, formats, **kw):\n    return lambda: _run(spec, formats, **kw)\n\n\nCASES = [\n    ('best_empty', _mk('best', [])),\n    ('worst_empty', _mk('worst', [])),\n    ('all_empty', _mk('all', [])),\n    ('bestaudio_empty', _mk('bestaudio', [])),\n    ('format_id_empty', _mk('av1', [])),\n    ('ext_empty', _mk('mp4', [])),\n    ('best_generator', _mk('best', _fmts(), as_gen=True)),\n    ('all_generator', _mk('all', _fmts(), as_gen=True)),\n    ('bestvideo_generator', _mk('bestvideo', _fmts(), as_gen=True)),\n    ('filter_eliminates_all_best', _mk('best[height>1000]', _fmts())),\n    ('filter_eliminates_all_all', _mk('all[height>1000]', _fmts())),\n    ('merge_empty', _mk('bestvideo+bestaudio', [])),\n    ('merge_generator', _mk('bestvideo+bestaudio', _fmts(), as_gen=True)),\n    ('pickfirst_empty', _mk('best/bestaudio', [])),\n    ('group_filter_generator', _mk('(mp4,flv)[height<400]', _fmts(), as_gen=True)),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector: best_empty",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'IndexError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: worst_empty",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'IndexError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: filter_eliminates_all_best",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "tuple['ERR', 'IndexError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "Via the real caller process_video_result, 'best[height>1000]' and 'worst[height>1000]' on a single 360p format gave ExtractorError('requested format not available') on the old version but an uncaught IndexError on the new one, because the dropped `if not formats: return` guard lets the vacuous all()",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector"
+   },
+   {
+    "call": "YoutubeDL.build_format_selector._build_selector_function: best_empty",
+    "before": [
+     "returns",
+     "list[]"
+    ],
+    "after": [
+     "returns",
+     "'ERR IndexError list index out of range'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydlmod\nfrom youtube_dl import YoutubeDL\n\n\ndef F(fid, ext='mp4', v='avc', a='aac', **kw):\n    d = {'format_id': fid, 'ext': ext, 'vcodec': v, 'acodec': a, 'format': fid}\n    d.update(kw)\n    return d\n\n\nMIX = [\n    F('a1', 'm4a', 'none', 'aac'),\n    F('v1', 'mp4', 'avc', 'none'),\n    F('av1', 'flv'),\n    F('v2', 'webm', 'vp9', 'none'),\n    F('av2', 'mp4'),\n]\n\n\ndef run(spec, formats, params=None, as_iter=False):\n    p = {'quiet': True, 'format': spec}\n    if params:\n        p.update(params)\n    try:\n        y = YoutubeDL(p)\n        sel = y.build_format_selector(spec)\n        inp = iter(formats) if as_iter else formats\n        res = list(sel(inp))\n        return [r.get('format_id') for r in res]\n    except Exception as e:\n        return 'ERR %s %s' % (type(e).__name__, e)\n\n\ndef mk(spec, formats, **kw):\n    return lambda: run(spec, formats, **kw)\n\n\nCASES = [\n    ('best_empty', mk('best', [])),\n    ('worst_empty', mk('worst', [])),\n    ('all_empty', mk('all', [])),\n    ('bestaudio_empty', mk('bestaudio', [])),\n    ('ext_empty', mk('mp4', [])),\n    ('merge_empty', mk('bestvideo+bestaudio', [])),\n    ('pickfirst_empty', mk('bestvideo/best', [])),\n    ('best_iter', mk('best', MIX, as_iter=True)),\n    ('all_iter', mk('all', MIX, as_iter=True)),\n    ('bestaudio_iter', mk('bestaudio', MIX, as_iter=True)),\n    ('merge_normal', mk('bestvideo+bestaudio', MIX)),\n    ('filter_to_empty_best', mk('best[height>5000]', [F('x', height=10)])),\n    ('format_id_iter', mk('v1', MIX, as_iter=True)),\n    ('default_none_empty', mk('best/worst', [])),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector._build_selector_function: best_empty",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "'ERR IndexError list index out of range'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._build_selector_function: worst_empty",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "'ERR IndexError list index out of range'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._build_selector_function: pickfirst_empty",
+      [
+       "returns",
+       "list[]"
+      ],
+      [
+       "returns",
+       "'ERR IndexError list index out of range'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "I ran the full process_ie_result path with a filter that matches no format ('best[height>5000]', 'worst[height>5000]', and the PICKFIRST 'bestvideo[height>5000]/best[height>5000]'). The old version raised the user-facing ExtractorError 'requested format not available'. The new version raises IndexEr",
+     "checked": true
+    },
+    "function": "YoutubeDL.build_format_selector._build_selector_function"
+   }
+  ],
+  "seconds": 383.0,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _build_selector_function: no literal calls to start from\nwitness: replay: recording failed (timed out)\nwitness: explore: YoutubeDL.build_format_selector: 15 inputs, 4 differ\nwitness: explore: YoutubeDL.build_format_selector._build_selector_function: 14 inputs, 5 differ\nwitness: lead on YoutubeDL.build_format_selector: Removing the empty-list guard means that when `formats` is empty (for example, after filters remove every format), `all()` on the empty sequence returns True and `formats[format_idx]` raises IndexErro\nwitness: lead on YoutubeDL.build_format_selector: With the `list(formats)` conversion and empty-check removed, an empty format list makes both `all()` calls vacuously True, so `formats[format_idx]` raises IndexError; and if `formats` is passed as an \nwitness: judged YoutubeDL.build_format_selector: bug (Via the real caller process_video_result, 'best[height>1000]' and 'worst[height>1000]' on a single 360p format gave ExtractorError('requested format not available') on the old version but an uncaught IndexError on the new one, because the dropped `if not formats: return` guard lets the vacuous all())\nwitness: judged YoutubeDL.build_format_selector._build_selector_function: bug (I ran the full process_ie_result path with a filter that matches no format ('best[height>5000]', 'worst[height>5000]', and the PICKFIRST 'bestvideo[height>5000]/best[height>5000]'). The old version raised the user-facing ExtractorError 'requested format not available'. The new version raises IndexEr)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `YoutubeDL.build_format_selector: best_empty`: With an empty format list the old SINGLE selector fell through to `yield formats[format_idx]`, because `all(...)` over an empty list is True, and that raised In\n- `YoutubeDL.build_format_selector._build_selector_function: empty_best`: This is the same guard inside `_build_selector_function`: when filters or input leave no formats, 'best'/'worst' now yield an empty result instead of crashing o",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "YoutubeDL.build_format_selector: best_empty",
+    "before": [
+     "returns",
+     "tuple['EXC', 'IndexError']"
+    ],
+    "after": [
+     "returns",
+     "list[]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "import youtube_dl.YoutubeDL as ydl_mod\nfrom youtube_dl import YoutubeDL\n\n\ndef _formats():\n    return [\n        {'format_id': '140', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': '140 - audio'},\n        {'format_id': '160', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none', 'format': '160 - video', 'height': 144},\n        {'format_id': '18', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'aac', 'format': '18 - av', 'height': 360},\n        {'format_id': '22', 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'aac', 'format': '22 - av', 'height': 720},\n    ]\n\n\ndef _run(spec, formats, gen=False):\n    y = YoutubeDL({'quiet': True})\n    y.report_error = lambda *a, **k: None\n    sel = y.build_format_selector(spec)\n    inp = (f for f in formats) if gen else formats\n    try:\n        res = sel(inp)\n        out = list(res)\n    except Exception as e:\n        return ('EXC', type(e).__name__)\n    return [f.get('format_id') for f in out]\n\n\ndef _mk(spec, fmts, gen=False):\n    return lambda: _run(spec, fmts, gen)\n\n\nCASES = [\n    ('best_empty', _mk('best', [])),\n    ('worst_empty', _mk('worst', [])),\n    ('all_empty', _mk('all', [])),\n    ('bestaudio_empty', _mk('bestaudio', [])),\n    ('id_empty', _mk('22', [])),\n    ('ext_empty', _mk('mp4', [])),\n    ('merge_empty', _mk('bestvideo+bestaudio', [])),\n    ('pickfirst_empty', _mk('22/best', [])),\n    ('best_generator', _mk('best', _formats(), True)),\n    ('all_generator', _mk('all', _formats(), True)),\n    ('bestaudio_generator', _mk('bestaudio', _formats(), True)),\n    ('merge_normal', _mk('bestvideo+bestaudio', _formats())),\n    ('pickfirst_fallback', _mk('99/18', _formats())),\n    ('filter_removes_all', _mk('best[height>1000]', _formats())),\n    ('comma_group', _mk('(140,160)/best,22', _formats())),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector: best_empty",
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: worst_empty",
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector: pickfirst_empty",
+      [
+       "returns",
+       "tuple['EXC', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "With an empty format list the old SINGLE selector fell through to `yield formats[format_idx]`, because `all(...)` over an empty list is True, and that raised IndexError; the new `if not formats: return` yields nothing, which matches how the other branches already handle no match (`if audio_formats: "
+    },
+    "function": "YoutubeDL.build_format_selector"
+   },
+   {
+    "call": "YoutubeDL.build_format_selector._build_selector_function: empty_best",
+    "before": [
+     "returns",
+     "tuple['exc', 'IndexError']"
+    ],
+    "after": [
+     "returns",
+     "list[]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 16,
+    "by": "explore",
+    "code": "import youtube_dl\nfrom youtube_dl import YoutubeDL\n\n\ndef _fmts():\n    return [\n        {'format_id': 'a1', 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'aac', 'format': 'a1 - audio'},\n        {'format_id': 'a2', 'ext': 'webm', 'vcodec': 'none', 'acodec': 'opus', 'format': 'a2 - audio'},\n        {'format_id': 'v1', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': 'v1 - video', 'height': 360},\n        {'format_id': 'v2', 'ext': 'mp4', 'vcodec': 'h264', 'acodec': 'none', 'format': 'v2 - video', 'height': 720},\n        {'format_id': 'av1', 'ext': 'flv', 'vcodec': 'x', 'acodec': 'y', 'format': 'av1', 'height': 240},\n        {'format_id': 'av2', 'ext': 'mp4', 'vcodec': 'x', 'acodec': 'y', 'format': 'av2', 'height': 480},\n    ]\n\n\ndef _run(spec, formats, params=None):\n    p = {'quiet': True, 'logger': None}\n    if params:\n        p.update(params)\n    ydl = YoutubeDL(p)\n    sel = ydl.build_format_selector(spec)\n    try:\n        res = list(sel(formats))\n    except Exception as e:\n        return ('exc', type(e).__name__)\n    out = []\n    for r in res:\n        if isinstance(r, dict):\n            out.append({k: v for k, v in r.items() if k != 'requested_formats'}\n                       | {'req': [f.get('format_id') for f in r.get('requested_formats', [])]}\n                       if False else\n                       dict((k, v) for k, v in r.items() if k != 'requested_formats'))\n            out[-1]['req'] = [f.get('format_id') for f in r.get('requested_formats', [])]\n        else:\n            out.append(r)\n    return out\n\n\ndef _mk(spec, formats_fn=_fmts):\n    return lambda: _run(spec, formats_fn())\n\n\nCASES = [\n    ('best', _mk('best')),\n    ('worst', _mk('worst')),\n    ('all', _mk('all')),\n    ('bestaudio', _mk('bestaudio')),\n    ('worstvideo', _mk('worstvideo')),\n    ('ext', _mk('mp4')),\n    ('id', _mk('v1')),\n    ('missing_id', _mk('nonexistent')),\n    ('merge', _mk('bestvideo+bestaudio')),\n    ('pickfirst', _mk('nonexistent/best')),\n    ('empty_best', lambda: _run('best', [])),\n    ('empty_all', lambda: _run('all', [])),\n    ('empty_merge', lambda: _run('bestvideo+bestaudio', [])),\n    ('empty_id_pickfirst', lambda: _run('v1/best', [])),\n    ('filter_empties', _mk('best[height>10000]')),\n    ('generator_input', lambda: _run('best', iter(_fmts()))),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "YoutubeDL.build_format_selector._build_selector_function: empty_best",
+      [
+       "returns",
+       "tuple['exc', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._build_selector_function: empty_id_pickfirst",
+      [
+       "returns",
+       "tuple['exc', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "YoutubeDL.build_format_selector._build_selector_function: filter_empties",
+      [
+       "returns",
+       "tuple['exc', 'IndexError']"
+      ],
+      [
+       "returns",
+       "list[]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "This is the same guard inside `_build_selector_function`: when filters or input leave no formats, 'best'/'worst' now yield an empty result instead of crashing on `formats[-1]`/`formats[0]`, and callers already treat an empty result as \"no format matched\"."
+    },
+    "function": "YoutubeDL.build_format_selector._build_selector_function"
+   }
+  ],
+  "seconds": 334.8,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _build_selector_function: no literal calls to start from\nwitness: replay: recording failed (timed out)\nwitness: explore: YoutubeDL.build_format_selector: 15 inputs, 4 differ\nwitness: explore: YoutubeDL.build_format_selector._build_selector_function: 16 inputs, 3 differ\nwitness: judged YoutubeDL.build_format_selector: intended (With an empty format list the old SINGLE selector fell through to `yield formats[format_idx]`, because `all(...)` over an empty list is True, and that raised IndexError; the new `if not formats: return` yields nothing, which matches how the other branches already handle no match (`if audio_formats: )\nwitness: judged YoutubeDL.build_format_selector._build_selector_function: intended (This is the same guard inside `_build_selector_function`: when filters or input leave no formats, 'best'/'worst' now yield an empty result instead of crashing on `formats[-1]`/`formats[0]`, and callers already treat an empty result as \"no format matched\".)\n"
+ }
+}

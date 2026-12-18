@@ -1,0 +1,329 @@
+{
+ "case": "youtube-dl-7",
+ "fixed": "d01949dc89feb2441f251e42e8a6bfa4711b9715",
+ "truth": [
+  "youtube_dl/utils.py::js_to_json",
+  "youtube_dl/utils.py::js_to_json.fix_kv"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1704,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `js_to_json: double_escaped_single`, the old code returns `'{\"a\": \"it\\'s\"}'` and this change returns `'{\"a\": \"it\\\\\\'s\"}'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::52dbf862",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1704,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json.fix_kv` (Witness ran both versions, no AI): for `js_to_json.fix_kv: dq_escaped_single`, the old code returns `'{\"a\": \"it\\'s\"}'` and this change returns `'{\"a\": \"it\\\\\\'s\"}'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json.fix_kv::diff::f064e888",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1704,
+    "side": "RIGHT",
+    "body": "**`js_to_json`**\n\n**Used outside this pull request** by 10 functions. Do they still get what they expect?\n- `youtube_dl/extractor/clipfish.py:36` in `ClipfishIE._real_extract` \u00b7 `js_to_json(self._html_search_regex(`\n- `youtube_dl/extractor/krasview.py:38` in `KrasViewIE._real_extract` \u00b7 `flashvars = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/muenchentv.py:41` in `MuenchenTVIE._real_extract` \u00b7 `data_json = js_to_json(data_js)`\n- `youtube_dl/extractor/pornhd.py:48` in `PornHdIE._real_extract` \u00b7 `sources = json.loads(js_to_json(self._search_regex(`\n- `youtube_dl/extractor/r7.py:50` in `R7IE._real_extract` \u00b7 `item = self._parse_json(js_to_json(self._search_regex(`\n- \u2026 and 6 more\n\n**Behaviour changed:**\n- Now returns `v` when `v.startswith('\"')`\n\n\u2705 Reached by tests: `test_utils.py`",
+    "key": "youtube_dl/utils.py::js_to_json::27d22197",
+    "risk": 90
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `youtube_dl/utils.py:1704` **`js_to_json.fix_kv`**\n\n**Not verified by any test:** `js_to_json.fix_kv`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "js_to_json: double_escaped_single",
+    "before": [
+     "returns",
+     "'{\"a\": \"it\\'s\"}'"
+    ],
+    "after": [
+     "returns",
+     "'{\"a\": \"it\\\\\\'s\"}'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\ndef _c(s):\n    def f():\n        return js_to_json(s)\n    return f\n\n\nCASES = [\n    (\"double_plain\", _c('{\"a\": \"b\"}')),\n    (\"double_escaped_single\", _c('{\"a\": \"it\\\\\\'s\"}')),\n    (\"double_escaped_quote\", _c('{\"a\": \"say \\\\\"hi\\\\\"\"}')),\n    (\"double_with_single_inside\", _c('{\"a\": \"it\\'s\"}')),\n    (\"single_plain\", _c(\"{'a': 'b'}\")),\n    (\"single_with_double_quote\", _c(\"{'a': 'say \\\"hi\\\"'}\")),\n    (\"single_escaped_single\", _c(\"{'a': 'it\\\\'s'}\")),\n    (\"single_escaped_backslash\", _c(\"{'a': 'x\\\\\\\\y'}\")),\n    (\"unquoted_keys_literals\", _c('{a: true, b: false, c: null, d.e: x}')),\n    (\"trailing_commas\", _c('{\"a\": [1, 2, ], \"b\": \"c\\\\\\'d\", }')),\n    (\"empty_strings\", _c('[\"\", \\'\\']')),\n    (\"double_escaped_single_end\", _c('[\"a\\\\\\'\", \"\\\\\\'\"]')),\n    (\"double_backslash_then_quote\", _c('{\"a\": \"x\\\\\\\\\\\\\\'y\"}')),\n    (\"empty_input\", _c('')),\n]\n",
+    "differing": 4,
+    "examples": [
+     [
+      "js_to_json: double_escaped_single",
+      [
+       "returns",
+       "'{\"a\": \"it\\'s\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"it\\\\\\'s\"}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: trailing_commas",
+      [
+       "returns",
+       "'{\"a\": [1, 2 ], \"b\": \"c\\'d\" }'"
+      ],
+      [
+       "returns",
+       "'{\"a\": [1, 2 ], \"b\": \"c\\\\\\'d\" }'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: double_escaped_single_end",
+      [
+       "returns",
+       "'[\"a\\'\", \"\\'\"]'"
+      ],
+      [
+       "returns",
+       "'[\"a\\\\\\'\", \"\\\\\\'\"]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The probe ran json.loads on both outputs: for '{\"a\": \"it\\'s\"}' and '[\"a\\'\", \"\\'\"]' the old output parses (giving \"it's\") but the new output raises JSONDecodeError 'Invalid \\escape', because double-quoted strings are now returned unchanged with the JS-only \\' escape left in; plain double-quoted input",
+     "checked": true
+    },
+    "function": "js_to_json"
+   },
+   {
+    "call": "js_to_json.fix_kv: dq_escaped_single",
+    "before": [
+     "returns",
+     "'{\"a\": \"it\\'s\"}'"
+    ],
+    "after": [
+     "returns",
+     "'{\"a\": \"it\\\\\\'s\"}'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\ndef mk(s):\n    def f():\n        try:\n            return js_to_json(s)\n        except Exception as e:\n            return ('EXC', type(e).__name__, str(e))\n    return f\n\n\nCASES = [\n    (\"dq_simple\", mk('{\"a\": \"b\"}')),\n    (\"dq_escaped_single\", mk('{\"a\": \"it\\\\\\'s\"}')),\n    (\"dq_escaped_dq\", mk('{\"a\": \"say \\\\\"hi\\\\\"\"}')),\n    (\"dq_backslash\", mk('{\"a\": \"x\\\\\\\\y\"}')),\n    (\"dq_empty\", mk('{\"a\": \"\"}')),\n    (\"sq_simple\", mk(\"{'a': 'b'}\")),\n    (\"sq_with_dq\", mk(\"{'a': 'say \\\"hi\\\"'}\")),\n    (\"sq_escaped_single\", mk(\"{'a': 'it\\\\'s'}\")),\n    (\"sq_backslash\", mk(\"{'a': 'x\\\\\\\\y'}\")),\n    (\"bare_keys_and_literals\", mk('{a: true, b: false, c: null}')),\n    (\"dq_key_with_escaped_single\", mk('{\"it\\\\\\'s\": 1}')),\n    (\"mixed_array\", mk(\"\"\"[\"a\\\\'b\", 'c\\\\'d', \"e\"]\"\"\")),\n    (\"numbers\", mk('[1, 2.5, \"3\"]')),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "js_to_json.fix_kv: dq_escaped_single",
+      [
+       "returns",
+       "'{\"a\": \"it\\'s\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"it\\\\\\'s\"}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: dq_key_with_escaped_single",
+      [
+       "returns",
+       "'{\"it\\'s\": 1}'"
+      ],
+      [
+       "returns",
+       "'{\"it\\\\\\'s\": 1}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: mixed_array",
+      [
+       "returns",
+       "'[\"a\\'b\", \"c\\'d\", \"e\"]'"
+      ],
+      [
+       "returns",
+       "'[\"a\\\\\\'b\", \"c\\'d\", \"e\"]'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "On input '{\"a\": \"it\\'s\"}', the old js_to_json output parsed with json.loads to {'a': \"it's\"}. The new output keeps the \\' escape, so json.loads raises 'Invalid \\escape'. The same happens for a double-quoted key: the new early return for double-quoted strings drops the old unescaping and turns valid ",
+     "checked": true
+    },
+    "function": "js_to_json.fix_kv"
+   }
+  ],
+  "seconds": 282.0,
+  "log": "witness: fix_kv: no literal calls to start from\nwitness: replay: js_to_json: 8 recorded calls\nwitness: replay: js_to_json.fix_kv: LookupError: no function js_to_json.fix_kv near line 1699\nwitness: explore: js_to_json: 14 inputs, 4 differ\nwitness: explore: js_to_json.fix_kv: 13 inputs, 3 differ\nwitness: judged js_to_json: bug (The probe ran json.loads on both outputs: for '{\"a\": \"it\\'s\"}' and '[\"a\\'\", \"\\'\"]' the old output parses (giving \"it's\") but the new output raises JSONDecodeError 'Invalid \\escape', because double-quoted strings are now returned unchanged with the JS-only \\' escape left in; plain double-quoted input)\nwitness: judged js_to_json.fix_kv: bug (On input '{\"a\": \"it\\'s\"}', the old js_to_json output parsed with json.loads to {'a': \"it's\"}. The new output keeps the \\' escape, so json.loads raises 'Invalid \\escape'. The same happens for a double-quoted key: the new early return for double-quoted strings drops the old unescaping and turns valid )\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1704,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json` (Witness ran both versions, no AI): for `json.loads(js_to_json('{\"a\": \"a\\\\\\\\\\'\"}'))`, the old code returns `['returns', '(\\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', \\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', {\\'a\\': \"a\\\\\\\\\\'\"})']` and this change returns `['returns', '(\\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', \\'{\"a\": \"a\\\\\\\\\\\\\\'\"}\\', \\'ERR: JSONDecodeError: Invalid \\\\\\\\escape: line 1 column 9 (char 8)\\')']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 13 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json::diff::f3f76d3d",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1704,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `js_to_json.fix_kv` (Witness ran both versions, no AI): for `js_to_json.fix_kv: dq_escaped_single`, the old code returns `'{\"a\": \"it\\\\\\'s\"}'` and this change returns `'{\"a\": \"it\\'s\"}'`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 14 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::js_to_json.fix_kv::diff::3a02d414",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 1704,
+    "side": "RIGHT",
+    "body": "**`js_to_json.fix_kv`**\n\n**Behaviour changed:**\n- No longer returns `v` when `v.startswith('\"')`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `fix_kv(m)`: `if v.startswith('\"') \u2192 return v`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::js_to_json.fix_kv::de83d738",
+    "risk": 150
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `youtube_dl/utils.py:1704` **`js_to_json`**\n\n**Not verified by any test:** `js_to_json.fix_kv`. Witness's silence about them is not approval.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "json.loads(js_to_json('{\"a\": \"a\\\\\\\\\\'\"}'))",
+    "before": [
+     "returns",
+     "['returns', '(\\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', \\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', {\\'a\\': \"a\\\\\\\\\\'\"})']"
+    ],
+    "after": [
+     "returns",
+     "['returns', '(\\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', \\'{\"a\": \"a\\\\\\\\\\\\\\'\"}\\', \\'ERR: JSONDecodeError: Invalid \\\\\\\\escape: line 1 column 9 (char 8)\\')']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 13,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\nimport json\n\n\ndef _run(s):\n    out = js_to_json(s)\n    try:\n        parsed = json.loads(out)\n    except Exception as e:\n        parsed = 'ERR: %s' % type(e).__name__\n    return (out, parsed)\n\n\nCASES = [\n    (\"double_plain\", lambda: _run('{\"a\": \"b\"}')),\n    (\"double_escaped_single\", lambda: _run('{\"a\": \"it\\\\\\'s\"}')),\n    (\"double_empty\", lambda: _run('{\"a\": \"\"}')),\n    (\"double_only_escaped_quote\", lambda: _run('[\"\\\\\\'\"]')),\n    (\"double_with_escaped_dquote\", lambda: _run('{\"a\": \"x\\\\\"y\"}')),\n    (\"double_multiple_escaped_single\", lambda: _run('{\"a\": \"\\\\\\'a\\\\\\' and \\\\\\'b\\\\\\'\"}')),\n    (\"single_plain\", lambda: _run(\"{'a': 'b'}\")),\n    (\"single_escaped_single\", lambda: _run(\"{'a': 'it\\\\'s'}\")),\n    (\"single_with_dquote\", lambda: _run(\"{'a': 'say \\\"hi\\\"'}\")),\n    (\"mixed_keys_unquoted\", lambda: _run('{a: \"x\\\\\\'y\", b: \\'z\\', c: true, d: null}')),\n    (\"trailing_comma\", lambda: _run('{\"a\": [\"it\\\\\\'s\", 1,],}')),\n    (\"backslash_and_escaped_single\", lambda: _run('{\"a\": \"p\\\\\\\\\\\\\\'q\"}')),\n    (\"double_newline_escape\", lambda: _run('{\"a\": \"l1\\\\nl2\\\\\\'\"}')),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "json.loads(js_to_json('{\"a\": \"a\\\\\\\\\\'\"}'))",
+      [
+       "returns",
+       "['returns', '(\\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', \\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', {\\'a\\': \"a\\\\\\\\\\'\"})']"
+      ],
+      [
+       "returns",
+       "['returns', '(\\'{\"a\": \"a\\\\\\\\\\\\\\\\\\\\\\'\"}\\', \\'{\"a\": \"a\\\\\\\\\\\\\\'\"}\\', \\'ERR: JSONDecodeError: Invalid \\\\\\\\escape: line 1 column 9 (char 8)\\')']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: double_escaped_single",
+      [
+       "returns",
+       "tuple['{\"a\": \"it\\\\\\'s\"}', 'ERR: JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['{\"a\": \"it\\'s\"}', {'a': \"it's\"}]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json: double_only_escaped_quote",
+      [
+       "returns",
+       "tuple['[\"\\\\\\'\"]', 'ERR: JSONDecodeError']"
+      ],
+      [
+       "returns",
+       "tuple['[\"\\'\"]', list[\"'\"]]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The new double-quoted branch replaces every \\' with ' without handling a preceding escaped backslash. So the JS string \"a\\\\'\" (an escaped backslash, then a literal quote) becomes \"a\\'\", and json.loads raises 'Invalid \\escape', where the old output parsed to {'a': \"a\\\\'\"}. The single-quoted branch in",
+     "prosecuted": "The unconditional `re.sub(r\"\\\\'\", \"'\", ...)` on double-quoted strings ignores escaped backslashes, so a valid string like `\"a\\\\'\"` (escaped backslash followed by a quote) becomes `\"a\\'\"`, which is invalid JSON. Previously such strings passed through unchanged and were valid.",
+     "checked": true
+    },
+    "function": "js_to_json"
+   },
+   {
+    "call": "js_to_json.fix_kv: dq_escaped_single",
+    "before": [
+     "returns",
+     "'{\"a\": \"it\\\\\\'s\"}'"
+    ],
+    "after": [
+     "returns",
+     "'{\"a\": \"it\\'s\"}'"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 14,
+    "by": "explore",
+    "code": "from youtube_dl.utils import js_to_json\n\n\nCASES = [\n    (\"dq_plain\", lambda: js_to_json('{\"a\": \"b\"}')),\n    (\"dq_escaped_single\", lambda: js_to_json('{\"a\": \"it\\\\\\'s\"}')),\n    (\"dq_only_escaped_single\", lambda: js_to_json('{\"a\": \"\\\\\\'\"}')),\n    (\"dq_empty\", lambda: js_to_json('{\"a\": \"\"}')),\n    (\"dq_escaped_double\", lambda: js_to_json('{\"a\": \"x\\\\\"y\"}')),\n    (\"dq_escaped_backslash_then_quote\", lambda: js_to_json('{\"a\": \"x\\\\\\\\\\'y\"}')),\n    (\"dq_key_and_value_escaped\", lambda: js_to_json('{\"k\\\\\\'x\": \"v\\\\\\'y\"}')),\n    (\"sq_plain\", lambda: js_to_json(\"{'a': 'b'}\")),\n    (\"sq_escaped_single\", lambda: js_to_json(\"{'a': 'it\\\\'s'}\")),\n    (\"sq_contains_double\", lambda: js_to_json(\"{'a': 'say \\\"hi\\\"'}\")),\n    (\"literals\", lambda: js_to_json('{\"a\": true, \"b\": false, \"c\": null}')),\n    (\"unquoted_key\", lambda: js_to_json('{abc: \"d\\\\\\'e\"}')),\n    (\"array_mixed\", lambda: js_to_json('[\"a\\\\\\'b\", \\'c\\\\\\'d\\', \"e\"]')),\n    (\"dq_multiple_escaped\", lambda: js_to_json('{\"a\": \"\\\\\\'a\\\\\\'b\\\\\\'\"}')),\n]\n",
+    "differing": 7,
+    "examples": [
+     [
+      "js_to_json.fix_kv: dq_escaped_single",
+      [
+       "returns",
+       "'{\"a\": \"it\\\\\\'s\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"it\\'s\"}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: dq_only_escaped_single",
+      [
+       "returns",
+       "'{\"a\": \"\\\\\\'\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"\\'\"}'"
+      ],
+      "",
+      ""
+     ],
+     [
+      "js_to_json.fix_kv: dq_escaped_backslash_then_quote",
+      [
+       "returns",
+       "'{\"a\": \"x\\\\\\\\\\'y\"}'"
+      ],
+      [
+       "returns",
+       "'{\"a\": \"x\\\\\\'y\"}'"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "For the JS string \"x\\\\'y\" (an escaped backslash followed by a quote), the probe showed the old output parses with json.loads to the correct value x\\'y, while the new output \"x\\'y\" raises JSONDecodeError 'Invalid \\escape'. The new regex \\\\' consumes the second half of an escaped backslash pair, which",
+     "checked": true
+    },
+    "function": "js_to_json.fix_kv"
+   }
+  ],
+  "seconds": 308.1,
+  "log": "witness: fix_kv: no literal calls to start from\nwitness: replay: js_to_json: 8 recorded calls\nwitness: replay: js_to_json.fix_kv: LookupError: no function js_to_json.fix_kv near line 1699\nwitness: explore: js_to_json: 13 inputs, 7 differ\nwitness: explore: js_to_json.fix_kv: 14 inputs, 7 differ\nwitness: judged js_to_json: bug (The new double-quoted branch replaces every \\' with ' without handling a preceding escaped backslash. So the JS string \"a\\\\'\" (an escaped backslash, then a literal quote) becomes \"a\\'\", and json.loads raises 'Invalid \\escape', where the old output parsed to {'a': \"a\\\\'\"}. The single-quoted branch in)\nwitness: judged js_to_json.fix_kv: bug (For the JS string \"x\\\\'y\" (an escaped backslash followed by a quote), the probe showed the old output parses with json.loads to the correct value x\\'y, while the new output \"x\\'y\" raises JSONDecodeError 'Invalid \\escape'. The new regex \\\\' consumes the second half of an escaped backslash pair, which)\n"
+ }
+}

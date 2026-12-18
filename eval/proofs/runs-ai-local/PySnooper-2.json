@@ -1,0 +1,199 @@
+{
+ "case": "PySnooper-2",
+ "fixed": "814abc34a098c1b98cb327105ac396f985d2413e",
+ "truth": [
+  "pysnooper/tracer.py::FileWriter.write",
+  "pysnooper/tracer.py::Tracer.__call__",
+  "pysnooper/tracer.py::Tracer.__enter__",
+  "pysnooper/tracer.py::Tracer.__exit__",
+  "pysnooper/tracer.py::Tracer.__init__",
+  "pysnooper/tracer.py::Tracer.trace",
+  "pysnooper/tracer.py::get_local_reprs",
+  "pysnooper/tracer.py::get_source_from_frame"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 209,
+    "side": "RIGHT",
+    "body": "**`Tracer.__call__`**\n\n**Behaviour changed:**\n- No longer returns `function` when `DISABLED`\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__call__(function)`: `if DISABLED \u2192 return function`. Is it no longer needed, or handled elsewhere?",
+    "key": "pysnooper/tracer.py::Tracer.__call__::145c638d",
+    "risk": 150
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 244,
+    "side": "RIGHT",
+    "body": "**`Tracer.__enter__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__enter__()`: `if DISABLED \u2192 return`. Is it no longer needed, or handled elsewhere?",
+    "key": "pysnooper/tracer.py::Tracer.__enter__::a417e9c3",
+    "risk": 120
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 254,
+    "side": "RIGHT",
+    "body": "**`Tracer.__exit__`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `__exit__(exc_type, exc_value, exc_trace\u2026`: `if DISABLED \u2192 return`. Is it no longer needed, or handled elsewhere?",
+    "key": "pysnooper/tracer.py::Tracer.__exit__::bf984574",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `pysnooper/tracer.py:22` **`get_local_reprs`**\n- `pysnooper/tracer.py:180` **`Tracer.__init__`**\n- `pysnooper/tracer.py:87` **`get_source_from_frame`**\n- `pysnooper/tracer.py:132` **`FileWriter.write`**\n- `pysnooper/tracer.py:271` **`Tracer.trace`**\n- `pysnooper/tracer.py:86` \u2753 **Possible bug, not proven** in `get_source_from_frame`: The default encoding is now 'ascii' instead of 'utf-8', so every non-ASCII byte decodes to U+FFFD wit\n\n**Not verified by any test:** `get_local_reprs`, `get_source_from_frame`, `FileWriter.write`, `Tracer.__init__`, `Tracer.__call__`, `Tracer.__enter__`, `Tracer.__exit__`, `Tracer.trace`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "get_source_from_frame",
+     "line": 86,
+     "trigger": "A traced module whose source file is UTF-8 with no PEP-263 coding line and contains non-ASCII text, e.g. a comment or string containing '\u00e9', read through the open(file_name, 'rb') branch because the loader has no get_source",
+     "consequence": "The default encoding is now 'ascii' instead of 'utf-8', so every non-ASCII byte decodes to U+FFFD with errors='replace'. The traced source lines shown in the snoop output are corrupted for any such file.",
+     "expect": "Undeclared source files are decoded as UTF-8, the Python 3 default, so non-ASCII source text is displayed correctly.",
+     "symbols": [
+      "get_source_from_frame",
+      "pycompat.text_type",
+      "source_cache"
+     ],
+     "reached_from": "none",
+     "reach": "named 'rb'",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    },
+    {
+     "function": "Tracer.__init__",
+     "line": 192,
+     "trigger": "Tracer(output=None, watch=(), watch_explode=(), depth=1, prefix='', overwrite=False, thread_info=False)",
+     "consequence": "The function call fails because `Tracer.__init__` no longer accepts the `custom_repr` parameter that was removed from its signature.",
+     "expect": "The function should accept the same parameters as before, but without `custom_repr`.",
+     "symbols": [
+      "Tracer",
+      "__init__"
+     ],
+     "reached_from": "none",
+     "by": "local",
+     "reach": "named None",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0.0007
+     }
+    },
+    {
+     "function": "get_local_reprs",
+     "line": 26,
+     "trigger": "get_local_reprs(frame, watch=())",
+     "consequence": "The function call fails because `utils.get_shortish_repr` is called without the `custom_repr` parameter that was removed, but the function no longer accepts this parameter.",
+     "expect": "The function should work correctly with the default behavior of `utils.get_shortish_repr` when `custom_repr` is not provided.",
+     "symbols": [
+      "get_local_reprs",
+      "utils.get_shortish_repr"
+     ],
+     "reached_from": "none",
+     "by": "local",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_tracer.py",
+       "content": "import collections\nfrom pysnooper import tracer\n\ndef test_get_local_reprs_without_custom_repr():\n    frame = collections.namedtuple('Frame', ['f_code', 'f_locals'])(\n        collections.namedtuple('Code', ['co_varnames', 'co_cellvars', 'co_freevars'])((), (), ()),\n        {'x': 1, 'y': 2}\n    )\n    result = tracer.get_local_reprs(frame, watch=())\n    assert isinstance(result, collections.OrderedDict)\n    assert 'x' in result\n    assert 'y' in result\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0009,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0034
+  },
+  "diffs": [],
+  "seconds": 33.5,
+  "log": "witness: get_local_reprs: no literal calls to start from\nwitness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: __init__: no literal calls to start from\nwitness: __call__: no literal calls to start from\nwitness: __enter__: no literal calls to start from\nwitness: __exit__: no literal calls to start from\nwitness: trace: does I/O, not run\nwitness: pysnooper/tracer.py:86 not proven (no test written)\nwitness: pysnooper/tracer.py:192 not proven (no test written)\nwitness: pysnooper/tracer.py:26 not proven (the test passes on this change)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 25,
+    "side": "RIGHT",
+    "body": "**`get_local_reprs`**\n\n**Behaviour changed:**\n- New parameter `custom_repr` (optional)\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::get_local_reprs::929f0dd8",
+    "risk": 50
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 188,
+    "side": "RIGHT",
+    "body": "**`Tracer.__init__`**\n\n**Behaviour changed:**\n- New parameter `custom_repr` (optional)\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::Tracer.__init__::762ce17c",
+    "risk": 50
+   },
+   {
+    "path": "pysnooper/tracer.py",
+    "line": 222,
+    "side": "RIGHT",
+    "body": "**`Tracer.__call__`**\n\n**Behaviour changed:**\n- Now returns `function` when `DISABLED`\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "pysnooper/tracer.py::Tracer.__call__::c50f933d",
+    "risk": 50
+   }
+  ],
+  "summary": "**Witness** proved 0 bugs with a test (AI cost $0.00). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `pysnooper/tracer.py:90` **`get_source_from_frame`**\n- `pysnooper/tracer.py:135` **`FileWriter.write`**\n- `pysnooper/tracer.py:259` **`Tracer.__enter__`**\n- `pysnooper/tracer.py:273` **`Tracer.__exit__`**\n- `pysnooper/tracer.py:291` **`Tracer.trace`**\n- `pysnooper/tracer.py:217` \u2753 **Possible bug, not proven** in `Tracer.__init__`: The code incorrectly handles the case where custom_repr is a tuple of length 2 with non-iterable elements, \n\n**Not verified by any test:** `get_local_reprs`, `get_source_from_frame`, `FileWriter.write`, `Tracer.__init__`, `Tracer.__call__`, `Tracer.__enter__`, `Tracer.__exit__`, `Tracer.trace`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [],
+   "edges": [],
+   "unproven": [
+    {
+     "function": "Tracer.__init__",
+     "line": 217,
+     "trigger": "Tracer(output=None, watch=(), watch_explode=(), depth=1, prefix='', overwrite=False, thread_info=False, custom_repr=(1, 2))",
+     "consequence": "The code incorrectly handles the case where custom_repr is a tuple of length 2 with non-iterable elements, causing it to be wrapped in another tuple instead of being left as-is",
+     "expect": "Should not wrap custom_repr in another tuple when it's already properly formatted",
+     "symbols": [
+      "Tracer",
+      "utils.ensure_tuple"
+     ],
+     "reached_from": "none",
+     "by": "local",
+     "reach": "named None",
+     "proof": {
+      "verdict": "not proven",
+      "why": "no test written",
+      "cost": 0
+     }
+    },
+    {
+     "function": "get_local_reprs",
+     "line": 29,
+     "trigger": "get_local_reprs(frame, watch=(), custom_repr=(1, 2))",
+     "consequence": "The code tries to access frame.f_locals.items() but fails because the custom_repr parameter is not passed through correctly to utils.get_shortish_repr in line 29",
+     "expect": "Should properly pass custom_repr to utils.get_shortish_repr",
+     "symbols": [
+      "get_local_reprs",
+      "utils.get_shortish_repr"
+     ],
+     "reached_from": "none",
+     "by": "local",
+     "reach": "edge",
+     "proof": {
+      "test": {
+       "path": "tests/test_get_local_reprs_custom_repr.py",
+       "content": "import sys\nfrom pysnooper.tracer import get_local_reprs\n\ndef test_get_local_reprs_passes_custom_repr():\n    def inner():\n        x = 1\n        return get_local_reprs(sys._getframe(), custom_repr=((int, lambda value: 'CUSTOM'),))\n    result = inner()\n    assert result['x'] == 'CUSTOM'\n"
+      },
+      "output": ".                                                                        [100%]\n1 passed in 0.01s\n",
+      "cost": 0.0013,
+      "verdict": "not proven",
+      "why": "the test passes on this change"
+     }
+    }
+   ],
+   "dropped": [],
+   "cost": 0.0028
+  },
+  "diffs": [],
+  "seconds": 29.6,
+  "log": "witness: get_local_reprs: no literal calls to start from\nwitness: get_source_from_frame: does I/O, not run\nwitness: write: does I/O, not run\nwitness: __init__: no literal calls to start from\nwitness: __call__: no literal calls to start from\nwitness: __enter__: no literal calls to start from\nwitness: __exit__: no literal calls to start from\nwitness: trace: does I/O, not run\nwitness: pysnooper/tracer.py:217 not proven (no test written)\nwitness: pysnooper/tracer.py:29 not proven (the test passes on this change)\n"
+ }
+}

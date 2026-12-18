@@ -1,0 +1,41 @@
+{
+ "case": "tomlkit-1",
+ "fixed": "cb9cb4c4a434463891592479e1c01cabe5d68e06",
+ "truth": [
+  "tomlkit/_utils.py::escape_string"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`, `test_utils.py`",
+    "key": "tomlkit/_utils.py::escape_string::7f232f76",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 24.0,
+  "log": "witness: replay: escape_string: 40 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/_utils.py",
+    "line": 150,
+    "side": "RIGHT",
+    "body": "**`escape_string`**\n\n**Used outside this pull request** by 3 functions. Do they still get what they expect?\n- `tomlkit/items.py:600` in `SingleKey.__init__` \u00b7 `key_str = escape_string(k) if t == KeyType.Basic else k`\n- `tomlkit/items.py:2484` in `String.__add__` \u00b7 `escape_string(other, escaped) if escaped else other`\n- `tomlkit/items.py:2509` in `String.from_raw` \u00b7 `string_value = escape_string(string_value, type_.escaped_sequences)`\n\n\u2705 Reached by tests: `test_encoder_dispatch.py`, `test_utils.py`",
+    "key": "tomlkit/_utils.py::escape_string::7f232f76",
+    "risk": 53
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [],
+  "seconds": 24.1,
+  "log": "witness: replay: escape_string: 40 recorded calls\n"
+ }
+}

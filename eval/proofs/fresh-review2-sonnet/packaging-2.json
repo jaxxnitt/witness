@@ -1,0 +1,188 @@
+{
+ "case": "packaging-2",
+ "fixed": "2d873eb6002021a8c007c933fbdab58b37a5079b",
+ "truth": [
+  "src/packaging/metadata.py::RFC822Policy.header_store_parse",
+  "src/packaging/metadata.py::_Validator._process_summary"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `RFC822Policy.header_store_parse`: Only '\\n' is folded now. A bare '\\r' makes the email generator raise HeaderWriteError. On CPython versions without the CVE-2024-6923 fix, other boundaries end the header line, allowing header injection or corrupted output.\n\n**When:** Writing metadata via RFC822Message with a field value containing a bare '\\r' (e.g. summary or description 'a\\rb') or other splitlines boundary like '\\x85' or '\\u2028'\n**Expected:** All line boundaries (\\r\\n, \\r, \\v, \\f, \\x1c-\\x1e, \\x85, \\u2028, \\u2029) are folded into continuation lines with indentation, as before the change.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_rfc822_header_boundaries.py</code></summary>\n\n```python\nimport pytest\n\nfrom packaging.metadata import RFC822Policy\n\n\n@pytest.mark.parametrize(\n    \"separator\",\n    [\"\\r\\n\", \"\\r\", \"\\v\", \"\\f\", \"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x85\", \"\\u2028\", \"\\u2029\"],\n)\ndef test_header_store_parse_folds_all_line_boundaries(separator):\n    policy = RFC822Policy()\n    name = \"Summary\"\n    value = f\"a{separator}b\"\n\n    _, folded = policy.header_store_parse(name, value)\n\n    assert folded == \"a\\n\" + \" \" * (len(name) + 2) + \"b\"\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n_line_boundaries[\\r\\n] ____________\n\nseparator = '\\r\\n'\n\n    @pytest.mark.parametrize(\n        \"separator\",\n        [\"\\r\\n\", \"\\r\", \"\\v\", \"\\f\", \"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x85\", \"\\u2028\", \"\\u2029\"],\n    )\n    def test_header_store_parse_folds_all_line_boundaries(separator):\n        policy = RFC822Policy()\n        name = \"Summary\"\n        value = f\"a{separator}b\"\n    \n        _, folded = policy.header_store_parse(name, value)\n    \n>       assert folded == \"a\\n\" + \" \" * (len(name) + 2) + \"b\"\nE       AssertionError: assert 'a\\r\\n         b' == 'a\\n         b'\nE         \nE         - a\nE         + a\nE         ?  +\nE                    b\n\n_          = 'Summary'\nfolded     = 'a\\r\\n         b'\nname       = 'Summary'\npolicy     = RFC822Policy(header_factory=<email.headerregistry.HeaderRegistry object at 0x10a5f7ee0>)\nseparator  = '\\r\\n'\nvalue      = 'a\\r\\nb'\n\ntests/test_rfc822_header_boundaries.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_rfc822_header_boundaries.py::test_header_store_parse_folds_all_line_boundaries[\\r\\n]\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n```\n\n</details>",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::proof::00b488c3",
+    "risk": 10000
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 644,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_process_summary(value)`: `if _LINE_BOUNDARY_RE.search(value) \u2192 throw an error`. Is it no longer needed, or handled elsewhere?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::d3a4fab4",
+    "risk": 120
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 323,
+    "side": "RIGHT",
+    "body": "**`RFC822Policy.header_store_parse`**\n\n\u26a0\ufe0f **No test reaches this function.**",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::b0c19ae0",
+    "risk": 20
+   }
+  ],
+  "summary": "**Witness** proved 1 bug with a test (AI cost $0.04). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `src/packaging/metadata.py:644` \u2753 **Possible bug, not proven** in `_Validator._process_summary`: The single-line check only looks for '\\n', so summaries with other line breaks pass validation.\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "src/packaging/metadata.py",
+     "line": 323,
+     "trigger": "Writing metadata via RFC822Message with a field value containing a bare '\\r' (e.g. summary or description 'a\\rb') or other splitlines boundary like '\\x85' or '\\u2028'",
+     "consequence": "Only '\\n' is folded now. A bare '\\r' makes the email generator raise HeaderWriteError. On CPython versions without the CVE-2024-6923 fix, other boundaries end the header line, allowing header injection or corrupted output.",
+     "expect": "All line boundaries (\\r\\n, \\r, \\v, \\f, \\x1c-\\x1e, \\x85, \\u2028, \\u2029) are folded into continuation lines with indentation, as before the change.",
+     "symbols": [
+      "RFC822Policy.header_store_parse",
+      "_LINE_BOUNDARY_RE"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_rfc822_header_boundaries.py",
+       "content": "import pytest\n\nfrom packaging.metadata import RFC822Policy\n\n\n@pytest.mark.parametrize(\n    \"separator\",\n    [\"\\r\\n\", \"\\r\", \"\\v\", \"\\f\", \"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x85\", \"\\u2028\", \"\\u2029\"],\n)\ndef test_header_store_parse_folds_all_line_boundaries(separator):\n    policy = RFC822Policy()\n    name = \"Summary\"\n    value = f\"a{separator}b\"\n\n    _, folded = policy.header_store_parse(name, value)\n\n    assert folded == \"a\\n\" + \" \" * (len(name) + 2) + \"b\"\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n___________ test_header_store_parse_folds_all_line_boundaries[\\r\\n] ____________\n\nseparator = '\\r\\n'\n\n    @pytest.mark.parametrize(\n        \"separator\",\n        [\"\\r\\n\", \"\\r\", \"\\v\", \"\\f\", \"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x85\", \"\\u2028\", \"\\u2029\"],\n    )\n    def test_header_store_parse_folds_all_line_boundaries(separator):\n        policy = RFC822Policy()\n        name = \"Summary\"\n        value = f\"a{separator}b\"\n    \n        _, folded = policy.header_store_parse(name, value)\n    \n>       assert folded == \"a\\n\" + \" \" * (len(name) + 2) + \"b\"\nE       AssertionError: assert 'a\\r\\n         b' == 'a\\n         b'\nE         \nE         - a\nE         + a\nE         ?  +\nE                    b\n\n_          = 'Summary'\nfolded     = 'a\\r\\n         b'\nname       = 'Summary'\npolicy     = RFC822Policy(header_factory=<email.headerregistry.HeaderRegistry object at 0x10a5f7ee0>)\nseparator  = '\\r\\n'\nvalue      = 'a\\r\\nb'\n\ntests/test_rfc822_header_boundaries.py:17: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_rfc822_header_boundaries.py::test_header_store_parse_folds_all_line_boundaries[\\r\\n]\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.001,
+      "verdict": "regression",
+      "baseOutput": "..........                                                               [100%]\n10 passed in 0.03s\n"
+     },
+     "function": "RFC822Policy.header_store_parse"
+    }
+   ],
+   "edges": [],
+   "unproven": [
+    {
+     "file": "src/packaging/metadata.py",
+     "line": 644,
+     "trigger": "Metadata summary containing '\\r' or '\\u2028', e.g. 'Summary\\rInjected: x'",
+     "consequence": "The single-line check only looks for '\\n', so summaries with other line breaks pass validation. They are then written as multiple lines or raise an error when serialized.",
+     "expect": "_process_summary raises InvalidMetadata for any line boundary character in the summary.",
+     "symbols": [
+      "_Validator._process_summary",
+      "_LINE_BOUNDARY_RE"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "verdict": "not proven",
+      "why": "the test asserts nothing",
+      "cost": 0.0007
+     },
+     "function": "_Validator._process_summary"
+    }
+   ],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0416
+  },
+  "diffs": [],
+  "seconds": 23.2,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: src/packaging/metadata.py:323 regression ()\nwitness: src/packaging/metadata.py:644 not proven (the test asserts nothing)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 651,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `_Validator._process_summary`: The email parser splits header lines only on \\r, \\n and \\r\\n, so the Summary is read as one line and keeps \\x0c. The new `_LINE_BOUNDARY_RE.search` check treats \\x0c, \\x85, \\u2028 and similar characters as line breaks, so validation raises InvalidMetadata ('must be a single line') for a summary that is single-line on disk.\n\n**When:** Metadata.from_email(b\"Metadata-Version: 2.1\\nName: x\\nVersion: 1\\nSummary: foo\\x0cbar\\n\") or a Summary containing \\u2028 or \\x85\n**Expected:** Reject only real header line breaks (\\n and \\r) when validating parsed metadata, and accept a summary that has other Unicode separators.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_metadata_summary_line_boundary.py</code></summary>\n\n```python\nfrom packaging.metadata import Metadata\n\n\ndef test_summary_with_form_feed_is_accepted():\n    metadata = Metadata.from_email(b\"Metadata-Version: 2.1\\nName: x\\nVersion: 1\\nSummary: foo\\x0cbar\\n\")\n    assert metadata.summary == \"foo\\x0cbar\"\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n   value      = None\nsrc/packaging/errors.py:72: in on_exit\n    self.finalize(msg)\n        msg        = 'invalid or unparsed metadata'\n        self       = _ErrorCollector(errors=[InvalidMetadata(\"'summary' must be a single line\")])\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = _ErrorCollector(errors=[InvalidMetadata(\"'summary' must be a single line\")])\nmsg = 'invalid or unparsed metadata'\n\n    def finalize(self, msg: str) -> None:\n        \"\"\"Raise a group exception if there are any errors.\"\"\"\n        if self.errors:\n>           raise ExceptionGroup(msg, self.errors)\nE           packaging.errors.ExceptionGroup: ('invalid or unparsed metadata', [InvalidMetadata(\"'summary' must be a single line\")])\n\nmsg        = 'invalid or unparsed metadata'\nself       = _ErrorCollector(errors=[InvalidMetadata(\"'summary' must be a single line\")])\n\nsrc/packaging/errors.py:62: ExceptionGroup\n=========================== short test summary info ============================\nFAILED tests/test_metadata_summary_line_boundary.py::test_summary_with_form_feed_is_accepted\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.04s\n```\n\n</details>",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::proof::0e89a984",
+    "risk": 10000
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 330,
+    "side": "RIGHT",
+    "body": "\ud83d\udd34 **Proven bug** in `RFC822Policy.header_store_parse`: The substitution now rewrites every str.splitlines boundary as '\\n' plus indentation. The email parser only splits headers on \\r, \\n and \\r\\n, so these characters are legitimate content in a header value. The serialized METADATA gets a folded line where none existed, and parsing it back gives 'Terms\\n          second part' instead of the original value. The round trip is lossy for ordinary Unicode text such as U+2028 or form feeds.\n\n**When:** RFC822Policy.header_store_parse('License', 'Terms\\u2028second part') or a value containing \\x0c, \\x85 or \\x1c\n**Expected:** Only \\r\\n, \\n and bare \\r should be folded, since those are the only characters that break the generator or the parser. Other characters should be preserved unchanged.\n\n**Reached from:** outside input; this function receives it directly.\n\nWitness had this test written and ran it. It passes on the base branch and fails on this pull request.\n\n<details><summary>Test: <code>tests/test_rfc822_policy_header_store_parse.py</code></summary>\n\n```python\nfrom packaging.metadata import RFC822Policy\n\n\ndef test_header_store_parse_preserves_non_linebreak_separators():\n    policy = RFC822Policy()\n    for char in [\"\\u2028\", \"\\x0c\", \"\\x85\", \"\\x1c\"]:\n        value = \"Terms\" + char + \"second part\"\n        assert policy.header_store_parse(\"License\", value) == (\"License\", value)\n```\n\n</details>\n\n<details><summary>Output</summary>\n\n```\n============== FAILURES ===================================\n__________ test_header_store_parse_preserves_non_linebreak_separators __________\n\n    def test_header_store_parse_preserves_non_linebreak_separators():\n        policy = RFC822Policy()\n        for char in [\"\\u2028\", \"\\x0c\", \"\\x85\", \"\\x1c\"]:\n            value = \"Terms\" + char + \"second part\"\n>           assert policy.header_store_parse(\"License\", value) == (\"License\", value)\nE           AssertionError: assert ('License', '... second part') == ('License', '...8second part')\nE             \nE             At index 1 diff: 'Terms\\n         second part' != 'Terms\\u2028second part'\nE             Use -v to get more diff\n\nchar       = '\\u2028'\npolicy     = RFC822Policy(header_factory=<email.headerregistry.HeaderRegistry object at 0x10686fc70>)\nvalue      = 'Terms\\u2028second part'\n\ntests/test_rfc822_policy_header_store_parse.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_rfc822_policy_header_store_parse.py::test_header_store_parse_preserves_non_linebreak_separators\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n```\n\n</details>",
+    "key": "src/packaging/metadata.py::RFC822Policy.header_store_parse::proof::f3282fc8",
+    "risk": 10000
+   },
+   {
+    "path": "src/packaging/metadata.py",
+    "line": 651,
+    "side": "RIGHT",
+    "body": "**`_Validator._process_summary`**\n\n\u26a0\ufe0f **No test reaches this function.**\n\n\ud83d\udd34 Check removed from `_process_summary(value)`: `if \"\\n\" in value \u2192 throw an error`. Is it no longer needed, or handled elsewhere?",
+    "key": "src/packaging/metadata.py::_Validator._process_summary::f0b64c3c",
+    "risk": 120
+   }
+  ],
+  "summary": "**Witness** proved 2 bugs with a test (AI cost $0.05). Facts are read from the code; bugs are proposed by AI and posted only when a test Witness ran proves them.\n\n**Also worth a look:**\n- `src/packaging/metadata.py:330` **`RFC822Policy.header_store_parse`**\n\n**Not verified by any test:** `RFC822Policy.header_store_parse`, `_Validator._process_summary`. Witness's silence about them is not approval.",
+  "ai": {
+   "proven": [
+    {
+     "file": "src/packaging/metadata.py",
+     "line": 651,
+     "trigger": "Metadata.from_email(b\"Metadata-Version: 2.1\\nName: x\\nVersion: 1\\nSummary: foo\\x0cbar\\n\") or a Summary containing \\u2028 or \\x85",
+     "consequence": "The email parser splits header lines only on \\r, \\n and \\r\\n, so the Summary is read as one line and keeps \\x0c. The new `_LINE_BOUNDARY_RE.search` check treats \\x0c, \\x85, \\u2028 and similar characters as line breaks, so validation raises InvalidMetadata ('must be a single line') for a summary that is single-line on disk.",
+     "expect": "Reject only real header line breaks (\\n and \\r) when validating parsed metadata, and accept a summary that has other Unicode separators.",
+     "symbols": [
+      "_Validator._process_summary",
+      "_LINE_BOUNDARY_RE",
+      "parse_email",
+      "Metadata.from_email"
+     ],
+     "reached_from": "entry",
+     "pass": 1,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_metadata_summary_line_boundary.py",
+       "content": "from packaging.metadata import Metadata\n\n\ndef test_summary_with_form_feed_is_accepted():\n    metadata = Metadata.from_email(b\"Metadata-Version: 2.1\\nName: x\\nVersion: 1\\nSummary: foo\\x0cbar\\n\")\n    assert metadata.summary == \"foo\\x0cbar\"\n"
+      },
+      "output": "e   = True\n/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/contextlib.py:124: in __exit__\n    next(self.gen)\n        self       = <contextlib._GeneratorContextManager object at 0x1061dc1f0>\n        traceback  = None\n        type       = None\n        value      = None\nsrc/packaging/errors.py:72: in on_exit\n    self.finalize(msg)\n        msg        = 'invalid or unparsed metadata'\n        self       = _ErrorCollector(errors=[InvalidMetadata(\"'summary' must be a single line\")])\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = _ErrorCollector(errors=[InvalidMetadata(\"'summary' must be a single line\")])\nmsg = 'invalid or unparsed metadata'\n\n    def finalize(self, msg: str) -> None:\n        \"\"\"Raise a group exception if there are any errors.\"\"\"\n        if self.errors:\n>           raise ExceptionGroup(msg, self.errors)\nE           packaging.errors.ExceptionGroup: ('invalid or unparsed metadata', [InvalidMetadata(\"'summary' must be a single line\")])\n\nmsg        = 'invalid or unparsed metadata'\nself       = _ErrorCollector(errors=[InvalidMetadata(\"'summary' must be a single line\")])\n\nsrc/packaging/errors.py:62: ExceptionGroup\n=========================== short test summary info ============================\nFAILED tests/test_metadata_summary_line_boundary.py::test_summary_with_form_feed_is_accepted\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.04s\n",
+      "cost": 0.0007,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "_Validator._process_summary"
+    },
+    {
+     "file": "src/packaging/metadata.py",
+     "line": 330,
+     "trigger": "RFC822Policy.header_store_parse('License', 'Terms\\u2028second part') or a value containing \\x0c, \\x85 or \\x1c",
+     "consequence": "The substitution now rewrites every str.splitlines boundary as '\\n' plus indentation. The email parser only splits headers on \\r, \\n and \\r\\n, so these characters are legitimate content in a header value. The serialized METADATA gets a folded line where none existed, and parsing it back gives 'Terms\\n          second part' instead of the original value. The round trip is lossy for ordinary Unicode text such as U+2028 or form feeds.",
+     "expect": "Only \\r\\n, \\n and bare \\r should be folded, since those are the only characters that break the generator or the parser. Other characters should be preserved unchanged.",
+     "symbols": [
+      "RFC822Policy.header_store_parse",
+      "_LINE_BOUNDARY_RE"
+     ],
+     "reached_from": "entry",
+     "pass": 2,
+     "reach": "entry",
+     "proof": {
+      "test": {
+       "path": "tests/test_rfc822_policy_header_store_parse.py",
+       "content": "from packaging.metadata import RFC822Policy\n\n\ndef test_header_store_parse_preserves_non_linebreak_separators():\n    policy = RFC822Policy()\n    for char in [\"\\u2028\", \"\\x0c\", \"\\x85\", \"\\x1c\"]:\n        value = \"Terms\" + char + \"second part\"\n        assert policy.header_store_parse(\"License\", value) == (\"License\", value)\n"
+      },
+      "output": "F\n=================================== FAILURES ===================================\n__________ test_header_store_parse_preserves_non_linebreak_separators __________\n\n    def test_header_store_parse_preserves_non_linebreak_separators():\n        policy = RFC822Policy()\n        for char in [\"\\u2028\", \"\\x0c\", \"\\x85\", \"\\x1c\"]:\n            value = \"Terms\" + char + \"second part\"\n>           assert policy.header_store_parse(\"License\", value) == (\"License\", value)\nE           AssertionError: assert ('License', '... second part') == ('License', '...8second part')\nE             \nE             At index 1 diff: 'Terms\\n         second part' != 'Terms\\u2028second part'\nE             Use -v to get more diff\n\nchar       = '\\u2028'\npolicy     = RFC822Policy(header_factory=<email.headerregistry.HeaderRegistry object at 0x10686fc70>)\nvalue      = 'Terms\\u2028second part'\n\ntests/test_rfc822_policy_header_store_parse.py:8: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_rfc822_policy_header_store_parse.py::test_header_store_parse_preserves_non_linebreak_separators\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+      "cost": 0.0007,
+      "verdict": "regression",
+      "baseOutput": ".                                                                        [100%]\n1 passed in 0.02s\n"
+     },
+     "function": "RFC822Policy.header_store_parse"
+    }
+   ],
+   "edges": [],
+   "unproven": [],
+   "dropped": [],
+   "loose": [],
+   "cost": 0.0518
+  },
+  "diffs": [],
+  "seconds": 30.5,
+  "log": "witness: header_store_parse: no literal calls to start from\nwitness: _process_summary: no literal calls to start from\nwitness: src/packaging/metadata.py:651 regression ()\nwitness: src/packaging/metadata.py:330 regression ()\n"
+ }
+}

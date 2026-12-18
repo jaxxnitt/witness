@@ -1,0 +1,22 @@
+{
+ "case": "boltons-3",
+ "model": "claude-opus-5-5",
+ "truth": [
+  "boltons/statsutils.py::Stats._calc_pearson_type"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "boltons/statsutils.py",
+    "line": 469,
+    "issue": "Removing the `c0 == 0` guard means that when `4*beta2 == 3*beta1` (and `c1`/`c2` are nonzero), `k = c1 ** 2 / (4 * c0 * c2)` divides by zero and raises ZeroDivisionError instead of returning the limiting Type I/VI result.",
+    "function": "Stats._calc_pearson_type"
+   }
+  ],
+  "cost": 0.0252
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0286
+ }
+}

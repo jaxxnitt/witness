@@ -1,0 +1,22 @@
+{
+ "case": "youtube-dl-19",
+ "model": "claude-sonnet-5-5",
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.prepare_filename"
+ ],
+ "bug": {
+  "bugs": [
+   {
+    "file": "youtube_dl/YoutubeDL.py",
+    "line": 674,
+    "issue": "expand_path is now applied after template substitution, so env vars or ~ in metadata values (e.g. title 'Hello $PATH') get expanded, and '%%' is already collapsed by the template step so any literal '$$'/'%' handling changes; this reverts the intended fix of expanding the template before substitution.",
+    "function": "YoutubeDL.prepare_filename"
+   }
+  ],
+  "cost": 0.0133
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0193
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "case": "packaging-6",
+ "model": "claude-sonnet-5-5",
+ "truth": [],
+ "bug": {
+  "bugs": [
+   {
+    "file": "src/packaging/utils.py",
+    "line": 58,
+    "issue": "Changing `\\Z` to `$` lets a name with a trailing newline (e.g. \"foo\\n\") match when used with match/search, so invalid wheel names containing a trailing newline are now accepted.",
+    "function": null
+   }
+  ],
+  "cost": 0.0087
+ },
+ "clean": {
+  "bugs": [],
+  "cost": 0.0077
+ }
+}

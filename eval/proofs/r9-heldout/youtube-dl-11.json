@@ -1,0 +1,176 @@
+{
+ "case": "youtube-dl-11",
+ "fixed": "348c6bf1c1a00eec323d6e21ff7b9b12699afe04",
+ "truth": [
+  "youtube_dl/utils.py::str_to_int"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 3520,
+    "side": "RIGHT",
+    "body": "\ud83d\udfe0 **Behaviour changed** in `str_to_int` (Witness ran both versions, no AI): for `str_to_int: int_input`, the old code returns `tuple['int', 42]` and this change returns `tuple['EXC', 'TypeError']`.\n\nThe input is an input an AI wrote to exercise the change (no expected answer; the old version is the reference). If this change isn't intended, it's a bug. Witness tried 15 inputs taken from the code; this is the first that differs.",
+    "key": "youtube_dl/utils.py::str_to_int::diff::f7020c9c",
+    "risk": 8000
+   },
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 3520,
+    "side": "RIGHT",
+    "body": "**`str_to_int`**\n\n**Used outside this pull request** by 35 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobetv.py:65` in `AdobeTVIE._real_extract` \u00b7 `'view_count': str_to_int(video_data.get('playcount')),`\n- `youtube_dl/extractor/appleconnect.py:38` in `AppleConnectIE._real_extract` \u00b7 `timestamp = str_to_int(self._html_search_regex(r'data-timestamp=\"(\\d+)\"', webpage, 'timestamp'))`\n- `youtube_dl/extractor/appleconnect.py:39` in `AppleConnectIE._real_extract` \u00b7 `like_count = str_to_int(self._html_search_regex(r'(\\d+) Loves', webpage, 'like count'))`\n- `youtube_dl/extractor/camdemy.py:94` in `CamdemyIE._real_extract` \u00b7 `view_count = str_to_int(self._search_regex(`\n- `youtube_dl/extractor/cloudy.py:51` in `CloudyIE._real_extract` \u00b7 `'view_count': str_to_int(self._search_regex(`\n- \u2026 and 42 more\n\n**Behaviour changed:**\n- No longer returns `int_str` when `not isinstance(int_str, compat_str)`\n- Now returns `None` when `int_str is None`\n\n\u2705 Reached by tests: `test_utils.py`\n\n\ud83d\udd34 Check removed from `str_to_int(int_str)`: `if not isinstance(int_str, compat_str) \u2192 return int_str`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::str_to_int::bdd14803",
+    "risk": 215
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "str_to_int: int_input",
+    "before": [
+     "returns",
+     "tuple['int', 42]"
+    ],
+    "after": [
+     "returns",
+     "tuple['EXC', 'TypeError']"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import str_to_int\n\n\ndef _safe(f):\n    def run():\n        try:\n            r = f()\n            return (type(r).__name__, r)\n        except Exception as e:\n            return ('EXC', type(e).__name__)\n    return run\n\n\nCASES = [\n    (\"none\", _safe(lambda: str_to_int(None))),\n    (\"plain\", _safe(lambda: str_to_int('123'))),\n    (\"commas\", _safe(lambda: str_to_int('1,234,567'))),\n    (\"dots\", _safe(lambda: str_to_int('1.234.567'))),\n    (\"plus\", _safe(lambda: str_to_int('+500'))),\n    (\"mixed\", _safe(lambda: str_to_int('1,2.3+4'))),\n    (\"empty\", _safe(lambda: str_to_int(''))),\n    (\"zero\", _safe(lambda: str_to_int('0'))),\n    (\"int_input\", _safe(lambda: str_to_int(42))),\n    (\"float_input\", _safe(lambda: str_to_int(3.5))),\n    (\"nondigit\", _safe(lambda: str_to_int('abc'))),\n    (\"only_seps\", _safe(lambda: str_to_int(',.+'))),\n    (\"negative\", _safe(lambda: str_to_int('-1,000'))),\n    (\"bytes_input\", _safe(lambda: str_to_int(b'12'))),\n    (\"whitespace\", _safe(lambda: str_to_int(' 12 '))),\n]\n",
+    "differing": 3,
+    "examples": [
+     [
+      "str_to_int: int_input",
+      [
+       "returns",
+       "tuple['int', 42]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "str_to_int: float_input",
+      [
+       "returns",
+       "tuple['float', 3.5]"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError']"
+      ],
+      "",
+      ""
+     ],
+     [
+      "str_to_int: bytes_input",
+      [
+       "returns",
+       "tuple['bytes', b'12']"
+      ],
+      [
+       "returns",
+       "tuple['EXC', 'TypeError']"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "bug",
+     "why": "The old code deliberately returned non-string inputs unchanged via an explicit isinstance(int_str, compat_str) guard. The new code drops that guard and sends ints, floats and bytes to re.sub, so str_to_int(42) now raises TypeError where it used to return 42. The probe found only string cases in test",
+     "checked": true
+    },
+    "function": "str_to_int"
+   }
+  ],
+  "seconds": 341.5,
+  "log": "witness: replay: recording failed (timed out)\nwitness: explore: str_to_int: 15 inputs, 3 differ\nwitness: judged str_to_int: bug (The old code deliberately returned non-string inputs unchanged via an explicit isinstance(int_str, compat_str) guard. The new code drops that guard and sends ints, floats and bytes to re.sub, so str_to_int(42) now raises TypeError where it used to return 42. The probe found only string cases in test)\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "youtube_dl/utils.py",
+    "line": 3520,
+    "side": "RIGHT",
+    "body": "**`str_to_int`**\n\n**Used outside this pull request** by 35 functions. Do they still get what they expect?\n- `youtube_dl/extractor/adobetv.py:65` in `AdobeTVIE._real_extract` \u00b7 `'view_count': str_to_int(video_data.get('playcount')),`\n- `youtube_dl/extractor/appleconnect.py:38` in `AppleConnectIE._real_extract` \u00b7 `timestamp = str_to_int(self._html_search_regex(r'data-timestamp=\"(\\d+)\"', webpage, 'timestamp'))`\n- `youtube_dl/extractor/appleconnect.py:39` in `AppleConnectIE._real_extract` \u00b7 `like_count = str_to_int(self._html_search_regex(r'(\\d+) Loves', webpage, 'like count'))`\n- `youtube_dl/extractor/camdemy.py:94` in `CamdemyIE._real_extract` \u00b7 `view_count = str_to_int(self._search_regex(`\n- `youtube_dl/extractor/cloudy.py:51` in `CloudyIE._real_extract` \u00b7 `'view_count': str_to_int(self._search_regex(`\n- \u2026 and 42 more\n\n**Behaviour changed:**\n- No longer returns `None` when `int_str is None`\n- Now returns `int_str` when `not isinstance(int_str, compat_str)`\n\n\u2705 Reached by tests: `test_utils.py`\n\n\ud83d\udd34 Check removed from `str_to_int(int_str)`: `if int_str is None \u2192 return None`. Is it no longer needed, or handled elsewhere?",
+    "key": "youtube_dl/utils.py::str_to_int::74f7ee25",
+    "risk": 215
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the point of the change):\n- `str_to_int: int_input`: The new code deliberately adds an `isinstance(int_str, compat_str)` guard so non-string inputs pass through unchanged instead of crashing in `re.sub`, which fit",
+  "ai": null,
+  "diffs": [
+   {
+    "call": "str_to_int: int_input",
+    "before": [
+     "returns",
+     "tuple['EXC', 'TypeError']"
+    ],
+    "after": [
+     "returns",
+     "tuple['int', 42]"
+    ],
+    "how": "an input an AI wrote to exercise the change (no expected answer; the old version is the reference)",
+    "tried": 15,
+    "by": "explore",
+    "code": "from youtube_dl.utils import str_to_int\n\n\ndef _safe(f):\n    def run():\n        try:\n            r = f()\n            return (type(r).__name__, r)\n        except Exception as e:\n            return ('EXC', type(e).__name__)\n    return run\n\n\nCASES = [\n    ('none', _safe(lambda: str_to_int(None))),\n    ('plain', _safe(lambda: str_to_int('123'))),\n    ('commas', _safe(lambda: str_to_int('1,234,567'))),\n    ('dots', _safe(lambda: str_to_int('1.234.567'))),\n    ('plus', _safe(lambda: str_to_int('+500'))),\n    ('mixed', _safe(lambda: str_to_int('1,2.3+4'))),\n    ('empty', _safe(lambda: str_to_int(''))),\n    ('int_input', _safe(lambda: str_to_int(42))),\n    ('zero_int', _safe(lambda: str_to_int(0))),\n    ('float_input', _safe(lambda: str_to_int(3.5))),\n    ('list_input', _safe(lambda: str_to_int([1, 2]))),\n    ('nondigit', _safe(lambda: str_to_int('abc'))),\n    ('unicode_digits', _safe(lambda: str_to_int(u'\\u0661\\u0662'))),\n    ('negative', _safe(lambda: str_to_int('-1,000'))),\n    ('bytes_input', _safe(lambda: str_to_int(b'12'))),\n]\n",
+    "differing": 5,
+    "examples": [
+     [
+      "str_to_int: int_input",
+      [
+       "returns",
+       "tuple['EXC', 'TypeError']"
+      ],
+      [
+       "returns",
+       "tuple['int', 42]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "str_to_int: zero_int",
+      [
+       "returns",
+       "tuple['EXC', 'TypeError']"
+      ],
+      [
+       "returns",
+       "tuple['int', 0]"
+      ],
+      "",
+      ""
+     ],
+     [
+      "str_to_int: float_input",
+      [
+       "returns",
+       "tuple['EXC', 'TypeError']"
+      ],
+      [
+       "returns",
+       "tuple['float', 3.5]"
+      ],
+      "",
+      ""
+     ]
+    ],
+    "judge": {
+     "verdict": "intended",
+     "why": "The new code deliberately adds an `isinstance(int_str, compat_str)` guard so non-string inputs pass through unchanged instead of crashing in `re.sub`, which fits the docstring \"A more relaxed version of int_or_none\"; int inputs (42, 0) now return themselves instead of raising TypeError, and floats p"
+    },
+    "function": "str_to_int"
+   }
+  ],
+  "seconds": 345.4,
+  "log": "witness: replay: recording failed (timed out)\nwitness: explore: str_to_int: 15 inputs, 5 differ\nwitness: judged str_to_int: intended (The new code deliberately adds an `isinstance(int_str, compat_str)` guard so non-string inputs pass through unchanged instead of crashing in `re.sub`, which fits the docstring \"A more relaxed version of int_or_none\"; int inputs (42, 0) now return themselves instead of raising TypeError, and floats p)\n"
+ }
+}
