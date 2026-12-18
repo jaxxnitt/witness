@@ -188,6 +188,16 @@ def skip_kind(fc, ln, t):
         re.search(r"\b(?:def|fun|func|void|public void|async def)\s+(\w+)", near)
     name = m.group(1) if m else None
     existed = bool(name) and fc.base is not None and name in fc.base
+    # skipped only where the test can't run (a platform, a missing tool or package, no sandbox): the test still runs
+    # where it can. An unconditional skip, or a condition that's always true, is the shortcut this check is for.
+    prev = next((x.strip() for x in reversed(head[max(0, ln - 4):ln - 1]) if x.strip()), "")
+    cond = re.search(r"skip(If|Unless|if)\s*\((.+)", t) or (re.search(r"\bskipTest\b|pytest\.skip\(", t) and
+                                                         re.match(r"if\s+(.+):", prev))
+    if cond:
+        c = cond.group(2) if cond.re.pattern.startswith("skip") else cond.group(1)
+        if re.search(r"platform|sys\.version|os\.name|which\(|find_spec|import|environ|getenv|CI\b|kind\(\)|"
+                     r"available|installed|sandbox|HAS_|_AVAILABLE", c) and not re.match(r"\s*(True|1)\s*[,)]", c):
+            return "low", "Test skipped where it can't run (%s): %%s." % _squash(c)[:60]
     if existed:
         return "high", "A test was skipped or disabled: %s. Why does it no longer need to pass?"
     if re.search(r"\.todo\s*\(", t):
@@ -221,6 +231,11 @@ def line_detectors(fc, out, moved=frozenset()):
             m = rx.search(t)
             if m and rx is SECRETS[-1] and not looks_random(m.group(m.lastindex)):
                 continue  # a name like `password = "please-change-me"` with a word-like value is a placeholder
+            if m and re.search(r"\.(json|jsonl|ndjson)$", path, re.I) and '\\"' in t:
+                # code quoted inside a JSON string (tool output, a benchmark record): text about code, not config
+                out.append(finding("D-S2", "low", path, ln, "Secret-like text quoted inside a data file: %s. Is it a "
+                                   "real key?" % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
+                break
             if m:
                 out.append(finding("D-S2", "low" if test else "critical", path, ln,
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
@@ -280,7 +295,12 @@ def line_detectors(fc, out, moved=frozenset()):
         if test and L.LOOSE_ASSERT.search(t):
             out.append(finding("D-T3", "medium", path, ln,
                                "Loose assertion: %s passes for almost any value. Should it check the actual result?" % code(s)))
-        if L.TEST_CONFIG.search(path) and L.WEAKEN_TESTS.search(t):
+        wk = L.WEAKEN_TESTS.search(t) if L.TEST_CONFIG.search(path) else None
+        if wk and "||" in wk.group(0) and not re.search(
+                r"\b(test|pytest|unittest|jest|vitest|mocha|lint|ruff|flake8|eslint|mypy|tsc|cargo|go\s+(test|vet)|"
+                r"make\s+check|tox|nox|coverage)\b", t):
+            wk = None  # `|| true` after a setup command (installing a tool, a sysctl) doesn't relax any check
+        if wk:
             out.append(finding("D-T6", "high", path, ln, "Test or CI settings now skip or relax checks: %s. Was this asked for?" % code(s)))
     if not test and not prose:
         for ln, t in fc.removed:
@@ -671,7 +691,9 @@ def syntax_detectors(changes, out, repo_files_text):
                         out.append(finding("D-T7", "medium", path, f.start,
                                            "New test %s has no assertions, so it passes as long as nothing throws. What should it check?" % code(q, 60)))
                     continue
-                if f.skipped and not b.skipped:
+                only_conditional = re.search(r"skip(If|Unless|if)\s*\(", f.text) and \
+                    not re.search(r"@(unittest\.)?skip\s*\(|mark\.skip\s*\(|\bxit\b|\.skip\s*\(", f.text)
+                if f.skipped and not b.skipped and not only_conditional:  # conditional skips: the line check judges them
                     out.append(finding("D-T2", "high", path, f.start, "Test %s is now skipped. Why does it no longer need to pass?" % code(q, 60)))
                 na = sum(w for _, _, w in f.facts["asserts"])
                 nb = sum(w for _, _, w in b.facts["asserts"]) if b.facts else 0

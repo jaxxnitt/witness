@@ -559,6 +559,14 @@ def main(argv=None):
     weakened = {(f["file"], f["line"]) for f in findings if f["detector"] == "D-T3" and f["severity"] == "high"}
     findings[:] = [f for f in findings if not (f["detector"] == "D-T3" and f["severity"] == "medium"
                                                and (f["file"], f["line"]) in weakened)]
+    # a skip the line check found conditional (platform, missing tool, no sandbox) isn't also "now skipped" by the
+    # structural check, which can't see the condition
+    cond = [(f["file"], f["line"]) for f in findings if f["detector"] == "D-T2" and f["text"].startswith("Test skipped where")]
+    hard = [(f["file"], f["line"]) for f in findings if f["detector"] == "D-T2" and f["text"].startswith("A test was skipped")]
+    findings[:] = [f for f in findings if not (
+        f["detector"] == "D-T2" and f["text"].startswith("Test `") and "is now skipped" in f["text"]
+        and any(p == f["file"] and 0 <= ln - f["line"] <= 40 for p, ln in cond)
+        and not any(p == f["file"] and 0 <= ln - f["line"] <= 40 for p, ln in hard))]
     timings["layer_S"] = time.perf_counter() - t
     t = time.perf_counter()
     detectors.dependency_detectors(changes, findings, check_registry=a.registry)

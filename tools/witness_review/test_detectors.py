@@ -700,6 +700,29 @@ class SelfFalseAlarmTest(unittest.TestCase):
         self.assertNotIn("D-T2", self.dets({"tests/test_a.py": "def test_a():\n    assert 1\n"},
                                            {"tests/test_a.py": "def test_a():\n    src = \"it.skip('x', () => {})\"\n    assert src\n"}))
 
+    def test_conditional_skips_are_low_and_real_skips_high(self):
+        T = "import shutil, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        assert 1\n"
+        def sev(a, b):
+            return [f["severity"] for f in review({"tests/test_a.py": T}, {"tests/test_a.py": T.replace(a, b)})["findings"]
+                    if f["detector"] == "D-T2"]
+        self.assertEqual(sev("        assert 1", "        if not shutil.which('bwrap'):\n            self.skipTest('x')\n        assert 1"), ["low"])
+        self.assertEqual(sev("    def test_a", "    @unittest.skipUnless(sys.platform == 'darwin', 'mac')\n    def test_a"), ["low"])
+        self.assertEqual(sev("    def test_a", "    @unittest.skipIf(True, 'x')\n    def test_a"), ["high"])
+        self.assertEqual(sev("    def test_a", "    @unittest.skip('x')\n    def test_a"), ["high"])
+        self.assertEqual(sev("        assert 1", "        self.skipTest('later')\n        assert 1"), ["high"])
+
+    def test_or_true_after_setup_is_not_relaxing_ci(self):
+        W = "on: push\njobs:\n  t:\n    steps:\n      - run: pytest\n"
+        d = lambda h: [f["detector"] for f in review({".github/workflows/ci.yml": W}, {".github/workflows/ci.yml": h})["findings"]]
+        self.assertNotIn("D-T6", d(W + "      - run: sudo sysctl -w x=0 || true\n"))
+        self.assertIn("D-T6", d(W.replace("run: pytest", "run: pytest || true")))
+
+    def test_key_quoted_inside_json_string_is_low_but_json_config_critical(self):
+        k = "sk_live_" + "aB3xYz9QwErTy7uIoP2"
+        sev = lambda p, t: [f["severity"] for f in review({p: "[]\n"}, {p: t})["findings"] if f["detector"] == "D-S2"]
+        self.assertEqual(sev("r.json", '["API_KEY = \\"%s\\""]\n' % k), ["low"])
+        self.assertEqual(sev("c.json", '{"key": "%s"}\n' % k), ["critical"])
+
     def test_fixture_is_not_a_test_without_assertions(self):
         head = "import pytest\n\n\n@pytest.fixture\ndef db_url():\n    return 'sqlite://'\n"
         self.assertNotIn("D-T7", self.dets({"tests/conftest.py": "import pytest\n"}, {"tests/conftest.py": head}))
