@@ -218,7 +218,10 @@ def behaviour_check(a, root, base, changes, findings):
         return None
     if a.staged and subprocess.run(["git", "-C", root, "diff", "--quiet", "--", "*.py"]).returncode:
         return "behaviour check skipped: unstaged Python edits, so the working copy is not what is being committed"
-    from . import runenv as RE
+    from . import runenv as RE, sandbox as SB
+    if os.environ.get("WITNESS_REQUIRE_SANDBOX") and SB.kind() == "guard":
+        return ("behaviour check skipped: no OS sandbox here (bubblewrap missing or not allowed), and it runs the "
+                "change's code; set run: force (or unset WITNESS_REQUIRE_SANDBOX) to run it with only the in-process guard")
     python, source = RE.resolve(root, a.python)
     ok, why = RE.verify(python, root)
     a.runenv = {"python": python, "source": source, "verified": ok, "problem": why}

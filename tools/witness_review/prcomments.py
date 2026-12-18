@@ -529,6 +529,12 @@ def main(argv):
     ctx = {}
     allc = comments(root, a.base, a.slug, sha, ctx)
     ai, diffs, spent, costs = None, None, 0.0, {}
+    if a.run and os.environ.get("WITNESS_REQUIRE_SANDBOX"):
+        from . import sandbox as SB
+        if SB.kind() == "guard":  # don't run the pull request's code with only the in-process guard unless asked
+            print("witness: behaviour check skipped: no OS sandbox here (bubblewrap missing or not allowed)",
+                  file=sys.stderr)
+            a.run = False
     if (a.run or a.ai) and ctx.get("facts") is not None:
         from . import diffexec as D
         diffs, notes = D.check(ctx)

@@ -130,7 +130,7 @@ Once the comment is on your base branch, the finding stays in the review and on 
 
 ### On every pull request
 
-Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary.
+Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. For the behaviour check, install your project's dependencies (and pytest) in an earlier step; Witness runs in its own environment and uses the job's `python3`, or the `python` input, for your code. It runs the pull request's code only under an OS sandbox: default Ubuntu runners usually don't allow one, so expect "behaviour check skipped" there unless you set `run: force`. Findings appear as annotations on the changed lines and as a table in the job summary.
 
 Witness also posts review comments on the changed functions, with what the diff doesn't show. (The review comments and the `ai`, `comments` and `test-command` inputs came after the v0.4.0 release: use `@main` until the next release is tagged.)
 

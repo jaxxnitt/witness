@@ -27,11 +27,14 @@ inputs:
     description: With ai, how to run one test file, with {file} for its path. Default, worked out from the project (pytest, Maven, Gradle, go test, vitest/jest).
     default: ""
   run:
-    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped automatically on pull requests from forks. "false" turns it off.
+    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped on pull requests from forks, and skipped (with a note) when no OS sandbox is available, which on default Ubuntu runners is usual. "force" runs it with only the in-process guard; "false" turns it off.
     default: "true"
+  python:
+    description: The project's Python for the behaviour check (a path or command), with the project's dependencies and pytest installed, for example after your own setup-python and pip install steps. Default, the python3 on PATH when this action starts.
+    default: ""
   python-version:
-    description: Python used to run Witness.
-    default: "3.12"
+    description: Python used to run Witness itself. Empty (default) uses the runner's python3 and leaves your job's Python alone; set a version to install one with actions/setup-python, which changes the Python of later steps.
+    default: ""
 
 outputs:
   findings:
@@ -47,13 +50,31 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - name: Find the project's Python
+      id: project
+      shell: bash
+      env:
+        PYTHON_INPUT: ${{ inputs.python }}
+      run: |
+        p="$PYTHON_INPUT"
+        [ -z "$p" ] && p="$(command -v python3 || command -v python || true)"
+        echo "python=$p" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.python-version != ''
+      uses: actions/setup-python@v5
       with:
         python-version: ${{ inputs.python-version }}
 
-    - name: Install Witness
+    - name: Install Witness in its own environment
       shell: bash
-      run: python -m pip install --quiet "${{ github.action_path }}"
+      run: |
+        python3 -m venv "$RUNNER_TEMP/witness-venv"
+        "$RUNNER_TEMP/witness-venv/bin/python" -m pip install --quiet "${{ github.action_path }}"
+        echo "$RUNNER_TEMP/witness-venv/bin" >> "$GITHUB_PATH"
+        # OS isolation for the behaviour check, where the runner allows it (Witness checks it actually works)
+        if [ "${{ runner.os }}" = "Linux" ] && ! command -v bwrap >/dev/null; then
+          sudo apt-get install -y -qq bubblewrap >/dev/null 2>&1 || true
+        fi
 
     - name: Review the change
       id: review
@@ -63,6 +84,7 @@ runs:
         BASE: ${{ inputs.base }}
         REGISTRY: ${{ inputs.registry }}
         RUN: ${{ inputs.run }}
+        PROJECT_PYTHON: ${{ steps.project.outputs.python }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         BASE_REPO: ${{ github.repository }}
         PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -93,8 +115,12 @@ runs:
         fi
         args=(--base "$mb" --session none --github --fail-on "$fail_on" --out "$RUNNER_TEMP/witness/review.json")
         # the behaviour check runs the pull request's code: never for a fork's pull request, or when turned off
-        if [ "$RUN" != "true" ] || { [ -n "$HEAD_REPO" ] && [ "$HEAD_REPO" != "$BASE_REPO" ]; }; then
+        if [ "$RUN" = "false" ] || { [ -n "$HEAD_REPO" ] && [ "$HEAD_REPO" != "$BASE_REPO" ]; }; then
           args+=(--no-run)
+        else
+          [ -n "$PROJECT_PYTHON" ] && args+=(--python "$PROJECT_PYTHON")
+          # never run the pull request's code with only the in-process guard unless asked to
+          [ "$RUN" != "force" ] && export WITNESS_REQUIRE_SANDBOX=1
         fi
         [ "$REGISTRY" = "true" ] && args+=(--registry)
         [ -n "$note" ] && args+=(--note "$note")
@@ -121,14 +147,17 @@ runs:
         SLUG: ${{ github.repository }}
         AI: ${{ inputs.ai }}
         RUN: ${{ inputs.run }}
+        PROJECT_PYTHON: ${{ steps.project.outputs.python }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         BASE_REPO: ${{ github.repository }}
         WITNESS_TEST_CMD: ${{ inputs.test-command }}
       run: |
         mb="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || echo "$PR_BASE")"
         extra=()
-        if [ "$RUN" = "true" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
+        if [ "$RUN" != "false" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
           extra+=(--run)  # comments show behaviour changes too, except on a fork's pull request
+          [ -n "$PROJECT_PYTHON" ] && export WITNESS_PYTHON="$PROJECT_PYTHON"
+          [ "$RUN" != "force" ] && export WITNESS_REQUIRE_SANDBOX=1
         fi
         if [ "$AI" = "true" ]; then
           python -m pip install --quiet anthropic
