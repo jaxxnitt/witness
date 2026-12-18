@@ -122,9 +122,9 @@ def _behaviour_change(g, root, base, n):
         gone = sorted(ra - rb, key=str)[:3]
         new = sorted(rb - ra, key=str)[:3]
         for e, cond in gone:
-            out.append("- No longer returns `%s`%s" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
+            out.append("- The path returning `%s`%s is gone" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
         for e, cond in new:
-            out.append("- Now returns `%s`%s" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
+            out.append("- New path returns `%s`%s" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
     return out
 
 
@@ -320,7 +320,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                 if sig_changed:  # already said, with the callers
                     ch = [x for x in ch if "arameter" not in x]
                 if ch:
-                    L.append("\n**Behaviour changed:**")
+                    L.append("\n**Return and error paths changed in the code** (read from the code, not run; a "
+                             "rewrite can keep the same results):")
                     L += ch
                     risk += 30
             tests = sorted({g.nodes[t]["path"] for t in n.get("reachedBy") or []})
@@ -469,8 +470,16 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
                      len(ai["proven"]), "" if len(ai["proven"]) == 1 else "s",
                      " (AI cost $%.2f)" % ai["cost"] if ai.get("cost") else ""))
     elif diffs is not None:
-        S.append("**Witness** read these from the code and ran the changed functions' old and new versions on "
-                 "inputs taken from the code, without AI.")
+        led = (ctx or {}).get("ledger") or []
+        ran = sorted({x["name"] for x in led if x.get("outcome") in ("same", "differs")})
+        if ran:
+            S.append("**Witness** read these from the code, without AI, and ran the old and new versions of %d changed "
+                     "function%s (%s) on real inputs." % (len(ran), "" if len(ran) == 1 else "s",
+                                                          ", ".join("`%s`" % x for x in ran[:5])))
+        else:
+            why = sorted({x.get("reason", "")[:80] for x in led if x.get("reason")})[:2]
+            S.append("**Witness** read these from the code, without AI. It tried to run the changed functions but "
+                     "ran none%s." % (" (%s)" % "; ".join(why) if why else ""))
     else:
         S.append("**Witness** read these from the code, without AI.")
     if ai and ai.get("edges"):

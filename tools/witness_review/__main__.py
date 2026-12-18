@@ -711,6 +711,9 @@ def main(argv=None):
 def cli(argv=None):
     """Console entry point: exit 2 when the gate fails, so git and CI stop."""
     argv = sys.argv[1:] if argv is None else argv
+    # code runs from temporary worktrees, so a relative interpreter path would point nowhere there
+    if os.environ.get("WITNESS_PYTHON") and not os.path.isabs(os.environ["WITNESS_PYTHON"]):
+        os.environ["WITNESS_PYTHON"] = os.path.abspath(os.environ["WITNESS_PYTHON"])
     if argv[:1] == ["map"]:
         from . import behaviour
         behaviour.main(argv[1:])
