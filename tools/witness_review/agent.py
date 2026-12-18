@@ -33,10 +33,12 @@ def _root(cwd):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def _params(lines, start):
-    """The parameter list as written, from the line a definition starts on: '(a, b=2)'. None if not found."""
+def _params(lines, start, name=None):
+    """The parameter list as written, from the line a definition starts on: '(a, b=2)'. None if not found.
+    Decorators above the definition are skipped: `@app.route("/x")` is not the signature."""
     text = "\n".join(lines[start - 1:start + 29])
-    i = text.find("(")
+    m = re.search(r"\b%s\s*(<[^>()]*>)?\s*\(" % re.escape(name), text) if name else None
+    i = m.end() - 1 if m else text.find("(")
     if i < 0:
         return None
     depth = 0
@@ -128,6 +130,52 @@ def _still_called(g, n, changed_files):
     return out
 
 
+def _applied_decorators(root, g):
+    out = set()
+    for f in g.files:
+        for ln in C._lines(root, f):
+            m = re.match(r"\s*@([A-Za-z_]\w*)", ln)
+            if m:
+                out.add(m.group(1))
+    return out
+
+
+def _unfollowed(root, g, i, changed_files, sites):
+    """Uses of the function's name the call graph did not turn into a call: alias imports (`import f as g`), the
+    function stored or passed as a value, getattr by name. [(path, line, text)]."""
+    n = g.nodes[i]
+    name, path = n["name"], n["path"]
+    stem = os.path.splitext(os.path.basename(path))[0]
+    known = {(g.nodes[c]["path"], ln) for c, ln in sites}
+    fam = C.family(C.L.language_of(path) or "")
+    rx = re.compile(r"\b%s\b" % re.escape(name))
+    call = re.compile(r"(?<![\w.])(?:\w+\.)?%s\s*\(" % re.escape(name))
+    out = []
+    for f, info in g.files.items():
+        if f in changed_files or C.family(info["lang"]) != fam or C.L.is_test_path(f):
+            continue
+        if not (path in g.imported.get(f, ()) or any(stem in t for t in info.get("all_imports", ()))):
+            continue
+        for k, ln in enumerate(C._lines(root, f), 1):
+            if (f, k) in known or not rx.search(ln) or call.search(ln) or ln.strip().startswith(("#", "//")):
+                continue
+            t = ln.strip()
+            plain_import = re.match(r"(from\s+\S+\s+)?import\b", t) and not re.search(r"\b%s\s+as\b" % re.escape(name), t)
+            if plain_import or re.match(r"(async\s+)?(def|class|function|fn|func)\b", t):
+                continue
+            out.append((f, k, t[:100]))
+    return out
+
+
+def _unfollowed_lines(items):
+    if not items:
+        return []
+    out = ["    and %d use%s Witness cannot follow (another name or a stored reference; check by hand):" % (
+        len(items), "" if len(items) == 1 else "s")]
+    out += ["      %s:%d  %s" % x for x in items[:3]]
+    return out
+
+
 def brief(root, base="HEAD"):
     """(text, facts). text is None when there is nothing outside the edited files worth saying."""
     C.load_scan_cache(root)
@@ -156,8 +204,8 @@ def brief(root, base="HEAD"):
         if not outside:
             continue
         before = C._show(root, "%s:%s" % (base, n["path"])) or ""
-        old = _params(before.splitlines(), _base_line(before, n)) if before else None
-        new = _params(C._lines(root, n["path"]), n["line"])
+        old = _params(before.splitlines(), _base_line(before, n), n["name"]) if before else None
+        new = _params(C._lines(root, n["path"]), n["line"], n["name"])
         if old and new and old != new and not compatible(old, new):
             sig.append((i, old, new, outside))
         else:
@@ -165,7 +213,13 @@ def brief(root, base="HEAD"):
                          if old and new and old != new else None))
     xs = _cross(root, g, base, changed, changed_files)
     tests = sorted({g.nodes[t]["path"] for i in changed for t in g.nodes[i].get("reachedBy") or []})
-    untested = [i for i in changed if g.nodes[i]["status"] in ("A", "M") and not g.nodes[i].get("reachedBy")]
+    # a decorator runs wherever it is applied, which the call graph doesn't see as a call: never "untested" on that basis
+    applied = _applied_decorators(root, g) if any(g.nodes[i]["status"] in ("A", "M") and not g.nodes[i].get("reachedBy")
+                                                  for i in changed) else set()
+    untested = [i for i in changed if g.nodes[i]["status"] in ("A", "M") and not g.nodes[i].get("reachedBy")
+                and g.nodes[i]["name"] not in applied]
+    unfollowed = {i: _unfollowed(root, g, i, changed_files, outside_sites)
+                  for i, outside_sites in [(x[0], x[3]) for x in sig] + [(x[0], x[1]) for x in body]}
     facts = {"changed": len(changed), "removedStillCalled": len(removed), "signatureChanged": len(sig),
              "bodyChangedCalledElsewhere": len(body), "tests": len(tests), "untested": len(untested),
              "otherServicesCalling": len(xs["callers"]), "routesGoneButCalled": len(xs["gone"]),
@@ -173,8 +227,9 @@ def brief(root, base="HEAD"):
     if not (removed or sig or body or xs["callers"] or xs["gone"] or xs["broken"]):
         return None, facts
 
-    L = ["Witness checked your uncommitted change against the call graph of the whole repository. "
-         "These are facts about code you did not edit; please check them before you finish."]
+    L = ["Witness read your uncommitted change against the call graph of the whole repository (static: nothing was "
+         "run). The call graph can miss calls made through other names; where it saw such uses, they are listed. "
+         "Please check these before you finish."]
     if removed:
         L.append("\nREMOVED BUT STILL CALLED (these calls will fail):")
         for i, calls in removed:
@@ -189,13 +244,16 @@ def brief(root, base="HEAD"):
             L += ["    " + _site(g, c, ln) for c, ln in outside[:MAX_PER_FN]]
             if len(outside) > MAX_PER_FN:
                 L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
+            L += _unfollowed_lines(unfollowed.get(i))
     if body:
-        L.append("\nBEHAVIOUR CHANGED, ALSO USED HERE (files you did not edit; do they still get what they expect?):")
+        L.append("\nBODY CHANGED, ALSO CALLED HERE (files you did not edit; not run, so check they still get what they "
+                 "expect):")
         for i, outside, note in body:
             L.append("- %s%s, called from:" % (C._where(g, i), " (%s)" % note[:200] if note else ""))
             L += ["    " + _site(g, c, ln) for c, ln in outside[:MAX_PER_FN]]
             if len(outside) > MAX_PER_FN:
                 L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
+            L += _unfollowed_lines(unfollowed.get(i))
     if xs["gone"]:
         L.append("\nROUTE REMOVED OR CHANGED, OTHER SERVICES STILL CALL THE OLD ONE (these calls will fail):")
         for what, sites in xs["gone"]:
@@ -218,7 +276,7 @@ def brief(root, base="HEAD"):
         L.append("\nTESTS THAT REACH YOUR CHANGE (run them): " + ", ".join(tests[:15]) +
                  (" and %d more" % (len(tests) - 15) if len(tests) > 15 else ""))
     if untested:
-        L.append("NO TEST REACHES: " + ", ".join(C._where(g, i) for i in untested[:10]) +
+        L.append("NO TEST REACHES (by the call graph): " + ", ".join(C._where(g, i) for i in untested[:10]) +
                  (" and %d more" % (len(untested) - 10) if len(untested) > 10 else ""))
     L.append("\nIf you have checked these and all is well, say so briefly and finish. Witness will not repeat this.")
     text = "\n".join(L)

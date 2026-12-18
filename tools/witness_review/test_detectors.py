@@ -1722,8 +1722,8 @@ class AgentCheckTest(unittest.TestCase):
         self.edit(d, "app/pay.py", "def charge(amount, currency):\n    return amount\n\n"
                                    "def fee(amount):\n    return amount * 0.02\n")
         text, _ = agent.brief(d)
-        self.assertIn("BEHAVIOUR CHANGED", text)
-        self.assertIn("NO TEST REACHES: app/pay.py::fee", text)
+        self.assertIn("BODY CHANGED", text)
+        self.assertIn("NO TEST REACHES (by the call graph): app/pay.py::fee", text)
         first = agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"}))
         self.assertEqual(first["decision"], "block")
         self.assertIsNone(agent.hook(json.dumps({"cwd": d, "stop_hook_active": True})))  # given once only
@@ -2017,6 +2017,82 @@ class DesignTest(unittest.TestCase):
                       q("findByEmailIgnoreCaseAndActiveTrue", "User", False))
         self.assertIsNone(q("findAll", "Owner", False))
         self.assertIsNone(q("save", "Owner", False))
+
+
+class AgentCheckTruthTest(AgentCheckTest):
+    """agent-check must not state false things (round 6: a decorator's argument read as the signature; a decorator
+    called untested though its wrapper runs in every test; aliased callers silently missing from a 'facts' list)."""
+    SVC = {
+        "svc.py": """\
+            import functools
+
+            def audited(f):
+                @functools.wraps(f)
+                def w(*a, **k):
+                    return f(*a, **k)
+                return w
+
+            @audited
+            def pay(user, amount):
+                return amount
+            """,
+        "api.py": """\
+            import svc
+            from svc import pay as p2
+
+            def checkout(u):
+                return svc.pay(u, 3)
+
+            def later(u):
+                return p2(u, 3)
+
+            HANDLERS = {"pay": svc.pay}
+            """,
+        "tests/test_svc.py": """\
+            from svc import pay
+
+            def test_pay():
+                assert pay("u", 2) == 2
+            """,
+    }
+
+    def test_decorated_signature_is_read_from_the_def(self):
+        from witness_review import agent
+        d = self.repo(self.SVC)
+        self.edit(d, "svc.py", self.SVC["svc.py"].replace("def pay(user, amount):", "def pay(user, amount, currency):"))
+        text, _ = agent.brief(d)
+        self.assertIn("(user, amount) -> (user, amount, currency)", text)
+        self.assertIn("api.py:5", text)
+
+    def test_decorator_arguments_are_never_the_signature(self):
+        from witness_review import agent
+        lines = ['@require_role("finance")', '@app.route("/users/<id>", methods=["GET"])', "def void(user, invoice):", "    pass"]
+        self.assertEqual(agent._params(lines, 1, "void"), "(user, invoice)")
+
+    def test_uses_it_cannot_follow_are_listed(self):
+        from witness_review import agent
+        d = self.repo(self.SVC)
+        self.edit(d, "svc.py", self.SVC["svc.py"].replace("def pay(user, amount):", "def pay(user, amount, currency):"))
+        text, _ = agent.brief(d)
+        self.assertIn("cannot follow", text)
+        self.assertIn("api.py:2", text)   # from svc import pay as p2
+        self.assertIn("api.py:10", text)  # stored in a dict
+        self.assertNotIn("These are facts", text)
+
+    def test_a_decorator_is_not_called_untested(self):
+        from witness_review import agent
+        d = self.repo(self.SVC)
+        self.edit(d, "svc.py", self.SVC["svc.py"].replace("return f(*a, **k)", "return f(*a, **k)  # audited"))
+        text, facts = agent.brief(d)
+        self.assertNotIn("svc.py::audited", (text or "").split("NO TEST REACHES", 1)[-1] if text and "NO TEST REACHES" in text else "")
+
+    def test_body_change_is_not_called_a_behaviour_change(self):
+        from witness_review import agent
+        d = self.repo(self.SVC)
+        self.edit(d, "svc.py", self.SVC["svc.py"].replace("return amount", "return amount + 0"))
+        text, _ = agent.brief(d)
+        self.assertNotIn("BEHAVIOUR CHANGED", text or "")
+        self.assertIn("BODY CHANGED", text)
 
 
 class PRCommentsTest(AgentCheckTest):

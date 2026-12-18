@@ -299,8 +299,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                        for ln in C._call_sites(g, c, i)[:2]]
             if st == "M" and outside:
                 before = C._show(root, "%s:%s" % (base, path)) or ""
-                old = A._params(before.splitlines(), A._base_line(before, n)) if before else None
-                new = A._params(C._lines(root, path), n["line"])
+                old = A._params(before.splitlines(), A._base_line(before, n), n["name"]) if before else None
+                new = A._params(C._lines(root, path), n["line"], n["name"])
                 if old and new and old != new and not A.compatible(old, new):
                     sig_changed = True
                     L.append("\n⚠️ **Parameters changed** `%s` → `%s`, but these callers outside this pull request "
