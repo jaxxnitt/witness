@@ -350,6 +350,10 @@ class PrecisionTest(unittest.TestCase):
         r = review({"app/w.py": "import os\n"}, {"app/w.py": "import os\n\n\ndef wipe(p):\n    try:\n        os.remove(p)\n"
                                                              "    except Exception:  # noqa: BLE001\n        pass\n"})
         self.assertTrue(all("BLE001" not in f["text"] for f in r["findings"]), r["findings"])
+        # ... and a reason after it counts as an explanation, like a comment in the body
+        r = review({"app/w.py": "import os\n"}, {"app/w.py": "import os\n\n\ndef wipe(p):\n    try:\n        os.remove(p)\n"
+                                                             "    except Exception:  # noqa: BLE001 - a missing file is already gone\n        pass\n"})
+        self.assertEqual([f["severity"] for f in r["findings"] if f["detector"] == "D-E1"], ["medium"])
         # ignoring every error still blocks
         r = review({"app/w.py": "import os\n"}, {"app/w.py": "import os\n\n\ndef wipe(p):\n    try:\n        os.remove(p)\n"
                                                              "    except Exception:\n        pass\n"})

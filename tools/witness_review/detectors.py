@@ -314,6 +314,10 @@ def explained(f, line):
     """True when an empty handler's body is a comment saying why the error is ignored (a decision, not an accident)."""
     lines = f.text.split("\n")
     i = line - f.start
+    if 0 <= i < len(lines):  # or a comment on the handler line itself: `except OSError:  # noqa: BLE001 - why`
+        m = re.search(r"(?:#|//)\s*(?:noqa\b[:\s\w,]*?-\s*)?(.*)$", lines[i])
+        if m and len(re.sub(r"\W", "", m.group(1))) >= 12 and not m.group(1).lower().startswith("noqa"):
+            return True
     for t in lines[max(i, 0): i + 8]:
         t = t.strip()
         if t.startswith(("//", "#", "/*", "*")) and len(re.sub(r"[/#*\s]", "", t)) >= 12:
