@@ -6,7 +6,9 @@ network. Elsewhere, or with WITNESS_SANDBOX=off, nothing is wrapped and only the
 replaces open, os and socket functions, which code can get around); `kind()` says which one is in use.
 """
 import os
+import functools
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -19,10 +21,21 @@ def _tmp_dirs():
 def kind():
     if os.environ.get("WITNESS_SANDBOX", "").lower() in ("off", "0", "no"):
         return "guard"
-    if sys.platform == "darwin" and shutil.which("sandbox-exec"):
-        return "sandbox-exec"
-    if sys.platform.startswith("linux") and shutil.which("bwrap"):
-        return "bwrap"
+    return _detect()
+
+
+@functools.lru_cache(maxsize=1)
+def _detect():
+    # installed is not enough: some systems (Ubuntu 24.04, GitHub's runners) stop bwrap from creating namespaces,
+    # so try it once and fall back to the guard rather than break the behaviour check
+    for k, tool in (("sandbox-exec", "sandbox-exec"), ("bwrap", "bwrap")):
+        if (k == "sandbox-exec") != (sys.platform == "darwin") or not shutil.which(tool):
+            continue
+        try:
+            if subprocess.run(_wrap_as(k, ["true"]), capture_output=True, timeout=20).returncode == 0:
+                return k
+        except (OSError, subprocess.SubprocessError):
+            pass
     return "guard"
 
 
@@ -40,7 +53,10 @@ def profile():
 
 def wrap(cmd):
     """The command to run instead of cmd so that it can write only to temporary folders and has no network."""
-    k = kind()
+    return _wrap_as(kind(), cmd)
+
+
+def _wrap_as(k, cmd):
     if k == "sandbox-exec":
         return ["sandbox-exec", "-p", profile()] + list(cmd)
     if k == "bwrap":
