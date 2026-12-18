@@ -299,6 +299,22 @@ def behaviour_check(a, root, base, changes, findings):
     return None
 
 
+def version():
+    """The installed package's version, plus the commit when running from a git clone."""
+    try:
+        from importlib.metadata import version as v
+        out = v("witness-review")
+    except Exception:  # noqa: BLE001 - not installed (running from a clone): read pyproject.toml
+        out = "unknown"
+        pp = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "pyproject.toml")
+        if os.path.exists(pp):
+            m = re.search(r'^version\s*=\s*"([^"]+)"', open(pp).read(), re.M)
+            out = m.group(1) if m else out
+    here = os.path.dirname(os.path.abspath(__file__))
+    sha = subprocess.run(["git", "-C", here, "describe", "--always", "--dirty"], capture_output=True, text=True)
+    return out + (" (%s)" % sha.stdout.strip() if sha.returncode == 0 and sha.stdout.strip() else "")
+
+
 def coverage_findings(root, base, ledger, findings):
     """A function the check could run on the base but not on this change: the change itself stopped the check, so
     that is reported, with the reason, instead of silently comparing less."""
@@ -629,7 +645,8 @@ def main(argv=None):
         env_ = getattr(a, "runenv", {}) or {}
         review["behaviour"] = dict(env_, functions=led,
                                    summary=RE.summary(led, env_.get("python"), env_.get("source"),
-                                                      env_.get("verified", True)) if led else None)
+                                                      env_.get("verified", True), env_.get("problem", ""))
+                                   if led else None)
     review["gate"] = ci.gate(review, a.fail_on)
     if a.require_run and not (a.no_run or a.base_dir):
         led = (review.get("behaviour") or {}).get("functions") or []
@@ -689,6 +706,14 @@ def cli(argv=None):
         from . import behaviour
         behaviour.main(argv[1:])
         return
+    if argv[:1] in (["--version"], ["version"]):
+        print("witness-review %s" % version())
+        return
+    if argv[:1] == ["demo"]:
+        here = os.path.dirname(os.path.abspath(__file__))
+        env = dict(os.environ, WITNESS_DEMO_PYTHON=sys.executable, PYTHONPATH=os.path.dirname(here) + os.pathsep +
+                   os.environ.get("PYTHONPATH", ""))
+        sys.exit(subprocess.call(["sh", os.path.join(here, "demo.sh")], env=env))
     if argv[:1] == ["approve"]:
         from . import lock
         lock.main_approve(argv[1:])

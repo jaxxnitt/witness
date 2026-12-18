@@ -60,7 +60,7 @@ def verify(python, root):
         return False, "could not start %s: %s" % (python, e)
     if r.returncode:
         last = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["exit %d" % r.returncode]
-        return False, "pytest does not import in %s (%s)" % (python, last[0][:120])
+        return False, "pytest is not installed in this Python (%s)" % last[0][:80]
     return True, ""
 
 
@@ -74,7 +74,11 @@ def merge(ledger):
     return list(out.values())
 
 
-def summary(entries, python=None, source=None, verified=True):
+def summary(entries, python=None, source=None, verified=True, problem=""):
+    if not verified:  # one clear reason instead of each test run's traceback
+        entries = [dict(e, reason="this Python can't run the tests") if e["outcome"] == "not run" and
+                   re.search(r"recording|tests could not run|No module named '?pytest", e["reason"]) else e
+                   for e in entries]
     n = len(entries)
     compared = [e for e in entries if e["outcome"] in ORDER]
     other = [e for e in entries if e["outcome"] not in ORDER]
@@ -87,7 +91,10 @@ def summary(entries, python=None, source=None, verified=True):
         line += "; " + "; ".join("%s: %s" % (", ".join(v[:4]) + (" and %d more" % (len(v) - 4) if len(v) > 4 else ""), k)
                                  for k, v in why.items())
     if python:
-        line += ". Python: %s (%s%s)" % (python, source, "" if verified else ", unverified")
+        line += ". Python: %s (%s)" % (python, source)
+    if not verified:
+        line += ". %s: install pytest and the project's packages there, or point --python (or WITNESS_PYTHON) at " \
+                "the project's environment; with pipx: pipx inject witness-review pytest" % (problem or "it can't run the tests")
     return line + "."
 
 

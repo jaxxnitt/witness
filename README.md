@@ -35,11 +35,13 @@ This installs the `witness-review` command. To run Witness from a clone instead,
 
 ## Quick start
 
-To see it first, run the demo from a clone. It builds a small shop project, makes the kind of change a hurried agent might, and reviews it in a few seconds. It needs no AI and no network:
+To see it first, run the demo. It builds a small shop project in a temporary folder, makes the kind of change a hurried agent might, and reviews it in a few seconds. It needs no AI and no network:
 
 ```bash
-sh examples/demo/run.sh
+witness-review demo
 ```
+
+The behaviour check runs your code's tests, so it needs pytest in the Python it uses. If you installed Witness with pipx, add it with `pipx inject witness-review pytest`; for your own projects, Witness uses your project's virtualenv when it finds one (see `--python`).
 
 Run these from inside a git repository.
 
