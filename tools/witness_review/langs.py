@@ -50,6 +50,11 @@ def parser_for(lang):
                 err = err or e
     except ImportError:
         p = None
+        if not _parsers.get("_warned"):  # without the parser package every file gets line-level checks only
+            _parsers["_warned"] = True
+            print("witness: tree-sitter-language-pack is not installed in this Python (%s), so no file is parsed: "
+                  "no functions, callers or behaviour diff. Install Witness's requirements or run the Python it is "
+                  "installed in." % sys.executable, file=sys.stderr)
     if p is None and err is not None and lang in GRAMMARS_EXPECTED:
         # a grammar that should be there and isn't: say so, or the file quietly gets weaker checks
         print("witness: no %s parser (%s); %s files get line-level checks only" % (lang, err, lang), file=sys.stderr)
