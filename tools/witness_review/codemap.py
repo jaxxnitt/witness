@@ -1101,7 +1101,7 @@ def attach_findings(g, base):
             target = best["id"]
         g.nodes[target].setdefault("findings", []).append(
             {"severity": f.get("severity"), "text": B.short(f.get("text") or "", 400), "line": line,
-             "detector": f.get("detector")})
+             "detector": f.get("detector"), "allowed": f.get("allowed")})
         n += 1
     return n
 

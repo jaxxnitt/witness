@@ -264,6 +264,46 @@ def behaviour_check(a, root, base, changes, findings):
     return None
 
 
+ALLOW = re.compile(r"witness:\s*allow\s+(D-[A-Z]+\d+)\b[\s:,-]*(.*?)\s*(?:\*/|-->)?\s*$", re.I)
+
+
+def apply_allows(root, findings):
+    """A `witness: allow D-XX <reason>` comment within two lines of the finding (a removed check is reported on its
+    function's first line, so the comment usually sits just below it, where the check was) marks the
+    finding as allowed: it stays in the review with the reason, and no longer fails the gate. A reason is required,
+    so the choice is recorded where the next reviewer reads the code."""
+    cache = {}
+    for x in findings:
+        path = x.get("file")
+        if not path:
+            continue
+        if path not in cache:
+            try:
+                with open(os.path.join(root, path), encoding="utf-8", errors="replace") as fh:
+                    cache[path] = fh.read().split("\n")
+            except OSError:
+                cache[path] = []
+        lines = cache[path]
+        for ln in range(max(1, x["line"] - 2), x["line"] + 3):
+            m = ALLOW.search(lines[ln - 1]) if ln <= len(lines) else None
+            if m and m.group(1).upper() == x["detector"] and len(m.group(2).split()) >= 2:
+                x["allowed"] = m.group(2)
+                break
+
+
+def corroborate_expected_values(findings):
+    """An edited expected value is how both a fixed requirement and a test bent to match wrong code look. Alone it
+    is a question (medium), not a block; it blocks when the same test was also weakened or skipped."""
+    for x in findings:
+        if x["detector"] != "D-T4" or x["severity"] != "high":
+            continue
+        m = re.search(r"in test `([^`]+)`", x["text"])
+        name = m.group(1) if m else None
+        if not (name and any(y is not x and y["file"] == x["file"] and y["detector"] in ("D-T2", "D-T3") and
+                             "`%s`" % name in y["text"] for y in findings)):
+            x["severity"] = "medium"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo")
@@ -379,6 +419,8 @@ def main(argv=None):
                 continue
             s3.add((x["file"], x["line"]))
         out.append(x)
+    corroborate_expected_values(out)
+    apply_allows(root, out)
     findings = sorted(out, key=lambda x: (SEVINT[x["severity"]], x["file"] or "", x["line"]))
 
     files = []
@@ -430,7 +472,7 @@ def main(argv=None):
         print("Witness: %d files changed, %d findings%s in %.0f ms → %s" % (
             len(changes), len(findings), " (%s)" % sev_txt if sev_txt else "", timings["total"] * 1000, out), file=sys.stderr)
         for x in findings[:15]:
-            print("  [%s] %s %s%s" % (x["severity"], x["detector"], (x["file"] + ":" + str(x["line"]) + "  ") if x["file"] else "", x["text"]),
+            print("  [%s%s] %s %s%s" % (x["severity"], ", allowed: " + x["allowed"] if x.get("allowed") else "", x["detector"], (x["file"] + ":" + str(x["line"]) + "  ") if x["file"] else "", x["text"]),
                   file=sys.stderr)
         if len(findings) > 15:
             print("  … %d more in %s" % (len(findings) - 15, out), file=sys.stderr)

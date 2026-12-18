@@ -19,8 +19,9 @@ def gate(review, fail_on):
     if not fail_on or fail_on == "none":
         return dict(failOn="none", failed=False, blocking=0)
     limit = SEV[fail_on]
-    blocking = [f for f in review["findings"] if SEV[f["severity"]] <= limit]
-    return dict(failOn=fail_on, failed=bool(blocking), blocking=len(blocking))
+    blocking = [f for f in review["findings"] if SEV[f["severity"]] <= limit and not f.get("allowed")]
+    return dict(failOn=fail_on, failed=bool(blocking), blocking=len(blocking),
+                allowed=sum(1 for f in review["findings"] if f.get("allowed")))
 
 
 def _esc(s, prop=False):

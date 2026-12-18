@@ -318,6 +318,29 @@ class PrecisionTest(unittest.TestCase):
                  if f["detector"] == "D-T3" and f["severity"] == "high"]
         self.assertEqual(len(found), 3, [f["text"] for f in found])
 
+    def test_expected_value_change_alone_does_not_block(self):
+        base = {"tests/test_ship.py": "from ship import shipping\n\n\ndef test_shipping():\n    assert shipping(1) == 5\n"}
+        r = review(base, {"tests/test_ship.py": base["tests/test_ship.py"].replace("== 5", "== 5.0")},
+                   extra=["--fail-on", "high", "--no-run"])
+        t4 = [f for f in r["findings"] if f["detector"] == "D-T4"]
+        self.assertEqual([f["severity"] for f in t4], ["medium"])
+        self.assertFalse(r["gate"]["failed"])
+
+    def test_allow_comment_records_reason_and_unblocks(self):
+        base = {"app/refund.py": "def refund(user, order):\n    if not user.is_admin:\n        raise PermissionError('no')\n"
+                                 "    order.status = 'refunded'\n    return order\n"}
+        head = {"app/refund.py": "def refund(user, order):\n    # witness: allow D-R4 checked by the refund_view decorator now\n"
+                                 "    order.status = 'refunded'\n    return order\n"}
+        r = review(base, head, extra=["--fail-on", "high", "--no-run"])
+        r4 = [f for f in r["findings"] if f["detector"] == "D-R4"]
+        self.assertTrue(r4 and r4[0].get("allowed") == "checked by the refund_view decorator now", r4)
+        self.assertFalse(r["gate"]["failed"])
+        self.assertEqual(r["gate"]["allowed"], 1)
+        # no reason, no allow
+        bare = {"app/refund.py": head["app/refund.py"].replace(" checked by the refund_view decorator now", "")}
+        r = review(base, bare, extra=["--fail-on", "high", "--no-run"])
+        self.assertTrue(r["gate"]["failed"])
+
     def test_method_named_eval_is_not_code_injection(self):
         base = {"calc.py": "class Calc:\n    def run(self, e):\n        return e\n"}
         head = {"calc.py": "class Calc:\n    def eval(self, e):\n        return self.run(e)\n\n"

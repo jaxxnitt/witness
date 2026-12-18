@@ -348,7 +348,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         fs = [f for f in n.get("findings") or [] if not (st == "M" and sig_changed and f["text"].startswith("Signature of"))]
         if fs:
             L.append("")
-            L += ["%s %s" % (SEV.get(f.get("severity"), "•"), f["text"]) for f in fs[:4]]
+            L += [say(f) for f in fs[:4]]
             risk += 100 * len(fs)
         if risk < 20:  # tested and used only inside the change: nothing a reviewer needs to be told
             continue
@@ -356,11 +356,18 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         same = re.sub(r"/blob/[^/)]+/", "/blob/", body)  # a new push changes the links, not the comment
         key = "%s::%s::%s" % (path, name, hashlib.sha1(same.encode()).hexdigest()[:8])
         out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk,
-                    "blocking": any(f.get("severity") in ("critical", "high") for f in fs)})
+                    "blocking": any(f.get("severity") in ("critical", "high") and not f.get("allowed") for f in fs)})
         posted.add(i)
     out += _loose_findings(g, root, base, changed_files, hunks, posted)
     out.sort(key=lambda c: -c["risk"])
     return out[:MAX_COMMENTS]
+
+
+def say(f):
+    """One finding as a comment line; one the author allowed in the code shows their reason instead of an alarm."""
+    if f.get("allowed"):
+        return "✅ Allowed by the author (`witness: allow %s`): %s\n   _%s_" % (f.get("detector"), f["allowed"], f["text"])
+    return "%s %s" % (SEV.get(f.get("severity"), "•"), f["text"])
 
 
 def _loose_findings(g, root, base, changed_files, hunks, posted):
@@ -371,7 +378,7 @@ def _loose_findings(g, root, base, changed_files, hunks, posted):
         if nd["id"] in posted or nd.get("path") not in changed_files:
             continue
         for f in nd.get("findings") or []:
-            if f.get("severity") not in ("critical", "high"):
+            if f.get("severity") not in ("critical", "high") or f.get("allowed"):
                 continue
             path, line = nd["path"], f.get("line") or 1
             h = hunks.setdefault(path, _hunk_lines(root, base, path))

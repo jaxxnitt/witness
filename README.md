@@ -107,6 +107,17 @@ Installs a git pre-commit hook that checks exactly what is staged and blocks the
 
 If you use [pre-commit](https://pre-commit.com), add the `witness` hook from this repository instead.
 
+### When a finding is intended
+
+Put a comment with the detector and your reason within two lines of the finding:
+
+```python
+def refund(user, order):
+    # witness: allow D-R4 admin check moved to the refund_view decorator
+```
+
+The finding stays in the review and on the pull request, marked as allowed with your reason, and no longer blocks. A comment without a reason is ignored. An edited expected value in a test (D-T4) is a question on its own and only blocks when the same test was also weakened or skipped, so an intended change of behaviour with its test updated doesn't need a comment.
+
 ### On every pull request
 
 Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. Findings appear as annotations on the changed lines and as a table in the job summary.
