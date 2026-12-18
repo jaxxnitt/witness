@@ -1,0 +1,102 @@
+{
+ "case": "tomlkit-2",
+ "fixed": "87fc86a8d1b4d920a7ed277eaea947c6228729ed",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "tomlkit/container.py::OutOfOrderTableProxy.__getitem__",
+  "tomlkit/container.py::OutOfOrderTableProxy.__init__",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_child_table",
+  "tomlkit/container.py::OutOfOrderTableProxy._remove_table"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1156,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__init__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__init__::eabbd037",
+    "risk": 20,
+    "blocking": false
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1239,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__getitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__getitem__::8e4551b9",
+    "risk": 20,
+    "blocking": false
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1297,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy._remove_table`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_table::5592b2c7",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `OutOfOrderTableProxy.__init__`, `OutOfOrderTableProxy.__getitem__`, `OutOfOrderTableProxy._remove_table`, `OutOfOrderTableProxy._remove_child_table`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [
+   {
+    "path": "tomlkit/container.py",
+    "name": "OutOfOrderTableProxy.__init__",
+    "inputs": 39,
+    "raised_same": 17
+   }
+  ],
+  "diffs": [],
+  "seconds": 45.4,
+  "log": "witness: __init__: no literal calls to start from\nwitness: __getitem__: no literal calls to start from\nwitness: _remove_table: no literal calls to start from\nwitness: replay: OutOfOrderTableProxy.__init__: 5 recorded calls\nwitness: replay: OutOfOrderTableProxy.__getitem__: 0 recorded calls\nwitness: replay: OutOfOrderTableProxy._remove_table: 0 recorded calls\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "tomlkit/container.py",
+    "line": 1159,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__init__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__init__::eabbd037",
+    "risk": 20,
+    "blocking": false
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1243,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy.__getitem__`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy.__getitem__::8e4551b9",
+    "risk": 20,
+    "blocking": false
+   },
+   {
+    "path": "tomlkit/container.py",
+    "line": 1307,
+    "side": "RIGHT",
+    "body": "**`OutOfOrderTableProxy._remove_table`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "tomlkit/container.py::OutOfOrderTableProxy._remove_table::5592b2c7",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Also worth a look:**\n- `tomlkit/container.py:1313` **`OutOfOrderTableProxy._remove_child_table`**\n\n**Not verified by any test:** `OutOfOrderTableProxy.__init__`, `OutOfOrderTableProxy.__getitem__`, `OutOfOrderTableProxy._remove_table`, `OutOfOrderTableProxy._remove_child_table`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [
+   {
+    "path": "tomlkit/container.py",
+    "name": "OutOfOrderTableProxy.__init__",
+    "inputs": 39,
+    "raised_same": 17
+   }
+  ],
+  "diffs": [],
+  "seconds": 43.1,
+  "log": "witness: __init__: no literal calls to start from\nwitness: __getitem__: no literal calls to start from\nwitness: _remove_table: no literal calls to start from\nwitness: replay: OutOfOrderTableProxy.__init__: 5 recorded calls\nwitness: replay: OutOfOrderTableProxy.__getitem__: 0 recorded calls\nwitness: replay: OutOfOrderTableProxy._remove_table: 0 recorded calls\n"
+ }
+}

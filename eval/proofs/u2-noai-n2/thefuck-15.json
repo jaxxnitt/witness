@@ -1,0 +1,30 @@
+{
+ "case": "thefuck-15",
+ "fixed": "41707b80c61acadb7c87b0efcbf10f4186dc5937",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "thefuck/rules/git_add.py::get_new_command",
+  "thefuck/rules/git_add.py::match"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `match`, `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 20.6,
+  "log": "witness: match: no literal calls to start from\nwitness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 1 warning in 1.10s)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `match`, `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 18.8,
+  "log": "witness: match: no literal calls to start from\nwitness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 1 warning in 1.04s)\n"
+ }
+}

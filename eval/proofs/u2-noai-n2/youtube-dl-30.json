@@ -1,0 +1,30 @@
+{
+ "case": "youtube-dl-30",
+ "fixed": "bb8e55366289e0c129ef85abb8c1ac1cbae86a66",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector",
+  "youtube_dl/YoutubeDL.py::YoutubeDL.build_format_selector._build_selector_function"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 305.8,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _build_selector_function: no literal calls to start from\nwitness: replay: recording failed (timed out)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 304.9,
+  "log": "witness: build_format_selector: no literal calls to start from\nwitness: _build_selector_function: no literal calls to start from\nwitness: replay: recording failed (timed out)\n"
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "case": "thefuck-16",
+ "fixed": "bb5f6bb705a3b217eb682f3357ec6bbb709555c1",
+ "code": "1a864f6016",
+ "models": {},
+ "truth": [
+  "thefuck/shells/bash.py::Bash.app_alias",
+  "thefuck/shells/fish.py::Fish.app_alias",
+  "thefuck/shells/zsh.py::Zsh.app_alias",
+  "thefuck/types.py::CorrectedCommand.run"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 285,
+    "side": "RIGHT",
+    "body": "**`CorrectedCommand.run`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "thefuck/types.py::CorrectedCommand.run::63cac981",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Bash.app_alias`, `Fish.app_alias`, `Zsh.app_alias`, `CorrectedCommand.run`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 24.5,
+  "log": "witness: app_alias: no literal calls to start from\nwitness: app_alias: no literal calls to start from\nwitness: app_alias: no literal calls to start from\nwitness: run: no literal calls to start from\nwitness: replay: Bash.app_alias: RuntimeError: witness: side effect blocked\nwitness: replay: Fish.app_alias: RuntimeError: witness: side effect blocked\nwitness: replay: Zsh.app_alias: RuntimeError: witness: side effect blocked\nwitness: replay: CorrectedCommand.run: RuntimeError: witness: side effect blocked\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/types.py",
+    "line": 285,
+    "side": "RIGHT",
+    "body": "**`CorrectedCommand.run`**\n\n\u26a0\ufe0f Witness found no test that calls this function, directly or through up to 8 calls.",
+    "key": "thefuck/types.py::CorrectedCommand.run::63cac981",
+    "risk": 20,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `Bash.app_alias`, `Fish.app_alias`, `Zsh.app_alias`, `CorrectedCommand.run`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 25.3,
+  "log": "witness: app_alias: no literal calls to start from\nwitness: app_alias: no literal calls to start from\nwitness: app_alias: no literal calls to start from\nwitness: run: no literal calls to start from\nwitness: replay: Bash.app_alias: RuntimeError: witness: side effect blocked\nwitness: replay: Fish.app_alias: RuntimeError: witness: side effect blocked\nwitness: replay: Zsh.app_alias: RuntimeError: witness: side effect blocked\nwitness: replay: CorrectedCommand.run: RuntimeError: witness: side effect blocked\n"
+ }
+}

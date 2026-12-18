@@ -1,0 +1,31 @@
+{
+ "case": "thefuck-31",
+ "fixed": "1285303363bc420bd7606bd5f808e3f2b4f0e83f",
+ "code": "1a864f6016",
+ "models": {},
+ "truth": [
+  "thefuck/rules/git_diff_staged.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 21.4,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 4 passed in 0.53 seconds)\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 18.4,
+  "log": "witness: get_new_command: no literal calls to start from\nwitness: replay: the tests never called the changed functions (the test run ended with: 4 passed in 0.48 seconds)\n"
+ }
+}

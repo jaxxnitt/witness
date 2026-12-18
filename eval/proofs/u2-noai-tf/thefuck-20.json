@@ -1,0 +1,32 @@
+{
+ "case": "thefuck-20",
+ "fixed": "280751b36e715b006c631ba6c08de99ccc74f6d2",
+ "code": "1a864f6016",
+ "models": {},
+ "truth": [
+  "thefuck/rules/dirty_unzip.py::_zip_file",
+  "thefuck/rules/dirty_unzip.py::get_new_command"
+ ],
+ "bug": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 26.0,
+  "log": "witness: _zip_file: no literal calls to start from\nwitness: get_new_command: no literal calls to start from\nwitness: replay: _zip_file: RuntimeError: witness: side effect blocked\nwitness: replay: get_new_command: RuntimeError: witness: side effect blocked\n"
+ },
+ "clean": {
+  "inline": [],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.\n\n**Not verified by any test:** `get_new_command`. Witness's silence about them is not approval.",
+  "ai": null,
+  "cost": 0.0,
+  "costs": {},
+  "agreed": [],
+  "diffs": [],
+  "seconds": 24.2,
+  "log": "witness: _zip_file: no literal calls to start from\nwitness: get_new_command: no literal calls to start from\nwitness: replay: _zip_file: RuntimeError: witness: side effect blocked\nwitness: replay: get_new_command: RuntimeError: witness: side effect blocked\n"
+ }
+}

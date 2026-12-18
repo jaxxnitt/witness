@@ -1,0 +1,49 @@
+{
+ "case": "thefuck-21",
+ "fixed": "213791d3c2af379ffa37a140735998736b41912e",
+ "code": "06d8251521",
+ "models": {},
+ "truth": [
+  "thefuck/rules/git_fix_stash.py::match"
+ ],
+ "bug": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_fix_stash.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `(splited_script[1] == 'stash'` when `len(splited_script) > 1`\n- No longer returns `False`\n- Now returns `(command.script.split()[1] == 'stash'`\n\n\u2705 Reached by tests: `test_git_fix_stash.py`",
+    "key": "thefuck/rules/git_fix_stash.py::match::5a06338e",
+    "risk": 30,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 21.0,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 6 errors in 14.08s); set WITNESS_PYTHON to the project's environment, or run with --no-run\n"
+ },
+ "clean": {
+  "inline": [
+   {
+    "path": "thefuck/rules/git_fix_stash.py",
+    "line": 6,
+    "side": "RIGHT",
+    "body": "**`match`**\n\n**Behaviour changed:**\n- No longer returns `(command.script.split()[1] == 'stash'`\n- Now returns `(splited_script[1] == 'stash'` when `len(splited_script) > 1`\n- Now returns `False`\n\n\u2705 Reached by tests: `test_git_fix_stash.py`",
+    "key": "thefuck/rules/git_fix_stash.py::match::0fa51f21",
+    "risk": 30,
+    "blocking": false
+   }
+  ],
+  "summary": "**Witness** read these from the code and ran the changed functions' old and new versions on inputs taken from the code, without AI.",
+  "ai": null,
+  "cost": 0.0,
+  "agreed": [],
+  "diffs": [],
+  "seconds": 21.2,
+  "log": "witness: match: no literal calls to start from\nwitness: replay: the tests could not run here (1 warning, 6 errors in 14.45s); set WITNESS_PYTHON to the project's environment, or run with --no-run\n"
+ }
+}
