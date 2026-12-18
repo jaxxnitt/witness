@@ -877,7 +877,7 @@ class GateTest(unittest.TestCase):
     def test_hook_blocks_commit_and_refuses_foreign_hook(self):
         with tempfile.TemporaryDirectory() as d:
             self.repo(d)
-            main(["--repo", d, "--install-hook"])
+            main(["--repo", d, "--install-hook", "--fail-on", "high"])
             write(d, {"tests/test_pay.py": None})
             subprocess.run(["git", "-C", d, "add", "-A"], check=True)
             c = subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "agent"],
@@ -891,7 +891,7 @@ class GateTest(unittest.TestCase):
                 fh.write("#!/bin/sh\necho mine\n")
             with self.assertRaises(SystemExit):
                 main(["--repo", d, "--install-hook"])
-            main(["--repo", d, "--install-hook", "--force"])
+            main(["--repo", d, "--install-hook", "--force", "--fail-on", "high"])
 
     def test_agent_skipping_hooks_is_flagged(self):
         def sess(root):
