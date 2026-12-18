@@ -332,7 +332,7 @@ tools/witness-review --repo .
 Run the tests:
 
 ```bash
-cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors
+cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors witness_review.test_ai_stages
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report false alarms and add checks, and [SECURITY.md](SECURITY.md) for reporting security problems privately.
