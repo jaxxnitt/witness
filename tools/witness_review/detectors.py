@@ -336,9 +336,14 @@ def catch_findings(f, b, path, out):
             out.append(finding("D-E1", "medium", path, c["line"],
                                "New error handler in %s ignores %s on purpose, says its comment. Is that still right for "
                                "every error it can catch?" % (where, c["types"])))
-        elif c["empty"]:
+        elif c["empty"] and (broad or not c["types"].strip()):
             out.append(finding("D-E1", "high", path, c["line"],
-                               "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (where, c["types"])))
+                               "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (where, c["types"] or "every error")))
+        elif c["empty"]:
+            # ignoring one named error (`except OSError: pass`) is often deliberate cleanup: ask, don't block
+            out.append(finding("D-E1", "medium", path, c["line"],
+                               "New error handler in %s ignores %s completely. Is every %s here safe to ignore?" % (
+                                   where, c["types"], c["types"])))
         elif broad:
             out.append(finding("D-E1", "medium", path, c["line"],
                                "New error handler in %s catches every error and %s. A bug inside it will look like success: "

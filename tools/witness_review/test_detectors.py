@@ -345,7 +345,11 @@ class PrecisionTest(unittest.TestCase):
         e1 = {(f["line"], f["severity"]) for f in review(base, head)["findings"] if f["detector"] == "D-E1"}
         self.assertEqual(e1, {(6, "medium"),    # existing function now hides every error behind 0
                               (18, "medium"),   # new function, bare except that logs and returns None
-                              (25, "high")})    # new function, handler that does nothing
+                              (25, "medium")})  # new function, ignores one named error: asked, not blocking
+        # ignoring every error still blocks
+        r = review({"app/w.py": "import os\n"}, {"app/w.py": "import os\n\n\ndef wipe(p):\n    try:\n        os.remove(p)\n"
+                                                             "    except Exception:\n        pass\n"})
+        self.assertEqual([f["severity"] for f in r["findings"] if f["detector"] == "D-E1"], ["high"])
         # not flagged: except KeyError: return None (narrow, ordinary), and a catch-all that rethrows
 
     def test_secrets_sql_and_tls_the_critic_planted(self):
