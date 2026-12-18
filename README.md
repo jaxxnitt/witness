@@ -1,14 +1,13 @@
 # Witness
 
-**Witness shows what a code change really does: what it breaks, which tests prove it, and how it connects to the rest of the system.**
+**Witness tells an AI coding agent, and you, what its change actually does: which callers it broke, which tests reach it, and how the changed functions now behave on real inputs.**
 
-It is built for code written by AI coding agents, and it works in three ways:
+Two things, both deterministic, free and local:
 
-- **It checks every change** for the mistakes agents make: deleted or weakened tests, removed safety checks, swallowed errors, invented dependencies, leaked secrets, and "all tests pass" claims that the agent's session log doesn't back up. For Python it also runs the old and new version of each changed function on inputs from your own tests, and shows where the results differ.
-- **It tells the agent what its edit breaks** before the agent finishes, including callers in files the agent never opened and other services that call the code it changed.
-- **It maps the codebase** so a person can understand it: how it is built, where requests come in, what each function does, and the parts of each language that are easy to misread.
+- **`agent-check`, inside the agent's loop.** Before the agent finishes, Witness reads the change against the call graph of the whole repository and gives the agent a short brief: functions it deleted or renamed that are still called, parameters it changed whose callers it didn't update (including files it never opened), the tests that reach its change, and uses of the changed function that the call graph can't follow, so it never claims a list is complete when it isn't. It takes well under a second on most repositories.
+- **The behaviour diff.** For Python, Witness runs the old and new version of each changed function on inputs recorded from your own tests and code, in a sandbox, and shows where the results differ: `page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`. It awaits async functions, steps aside when decorators changed, says when it is comparing a function's body without its decorators, and prints one line saying which functions it compared and why the others weren't.
 
-The checks are deterministic and run on your machine: the same change always gives the same findings, and no code leaves your machine or CI runner. Witness is not an AI reviewer and doesn't judge whether new logic is right; use it next to one. AI features (explaining code in the map, an experimental bug-proving mode) run only when you ask for them.
+Witness also has static checks for agent shortcuts (deleted or weakened tests, removed checks, swallowed errors, secrets). They are **advisory**: on 100 real agent pull requests they wrongly blocked 23 and correctly blocked none, so nothing blocks by default. Witness is not an AI reviewer and doesn't judge whether new logic is right; use it next to one. A code map and multi-repository tools are included as prototypes.
 
 ## Contents
 
@@ -35,32 +34,24 @@ This installs the `witness-review` command. To run Witness from a clone instead,
 
 ## Quick start
 
-To see it first, run the demo. It builds a small shop project in a temporary folder, makes the kind of change a hurried agent might, and reviews it in a few seconds. It needs no AI and no network:
+See it on a small project first. The demo builds a shop project in a temporary folder, makes the kind of change a hurried agent might, and runs Witness on it in a few seconds, with no AI and no network:
 
 ```bash
 witness-review demo
 ```
 
-The behaviour check runs your code's tests, so it needs pytest in the Python it uses. If you installed Witness with pipx, add it with `pipx inject witness-review pytest`; for your own projects, Witness uses your project's virtualenv when it finds one (see `--python`).
+The behaviour diff runs your code's tests, so it needs pytest in the Python it uses. With pipx: `pipx inject witness-review pytest`. In your own projects Witness uses your project's virtualenv when it finds one (see `--python`).
 
-Run these from inside a git repository.
+In your repository, give your agent the in-loop check (Claude Code; other agents can run `witness-review agent-check` themselves):
 
-Check your uncommitted changes, or your branch if everything is committed:
+```bash
+witness-review agent-check --install
+```
+
+Check your uncommitted change, or your branch if everything is committed (behaviour diff plus advisory checks):
 
 ```bash
 witness-review --repo .
-```
-
-Open the code map in your browser:
-
-```bash
-witness-review codemap
-```
-
-Check every commit before it is made, whether an agent or a person makes it:
-
-```bash
-witness-review --install-hook
 ```
 
 ## Checking changes
@@ -115,7 +106,7 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 witness-review --install-hook
 ```
 
-Installs a git pre-commit hook that checks exactly what is staged and blocks the commit on high-severity findings. In the hook the behaviour check gives up after 20 seconds, so a commit never waits longer than that for it. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
+Installs a git pre-commit hook that checks exactly what is staged and prints what it finds. It doesn't block by default; reinstall with `--fail-on high` to block once you trust its findings on your code. In the hook the behaviour check gives up after 20 seconds, so a commit never waits longer than that for it. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
 
 If you use [pre-commit](https://pre-commit.com), add the `witness` hook from this repository instead.
 
@@ -132,7 +123,7 @@ Once the comment is on your base branch, the finding stays in the review and on 
 
 ### On every pull request
 
-Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`, then make the `witness` check required in your branch protection settings. For the behaviour check, install your project's dependencies (and pytest) in an earlier step; Witness runs in its own environment and uses the job's `python3`, or the `python` input, for your code. It runs the pull request's code only under an OS sandbox: default Ubuntu runners usually don't allow one, so expect "behaviour check skipped" there unless you set `run: force`. Findings appear as annotations on the changed lines and as a table in the job summary.
+Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`. The check is advisory by default (`fail-on: none`): it reports and comments but doesn't fail; set `fail-on: high` and make it required only after you've seen its findings on your own pull requests. For the behaviour check, install your project's dependencies (and pytest) in an earlier step; Witness runs in its own environment and uses the job's `python3`, or the `python` input, for your code. It runs the pull request's code only under an OS sandbox: default Ubuntu runners usually don't allow one, so expect "behaviour check skipped" there unless you set `run: force`. Findings appear as annotations on the changed lines and as a table in the job summary.
 
 Witness also posts review comments on the changed functions, with what the diff doesn't show. (The review comments and the `ai`, `comments` and `test-command` inputs came after the v0.4.0 release: use `@main` until the next release is tagged.)
 
@@ -199,9 +190,9 @@ This is real output from adding a required parameter to a function in Django. Th
 
 - deleted or renamed functions that are still called;
 - parameter changes whose callers weren't updated (an added optional parameter is reported as safe);
-- changed behaviour that other files rely on;
+- changed function bodies that other files call (static: not run; the behaviour diff is what runs them);
 - routes and calls between services that the change breaks (see [Across services and repositories](#across-services-and-repositories));
-- the tests that reach the change, and changed functions that no test reaches.
+- the tests that reach the change, changed functions that no test reaches by the call graph, and uses of a changed function the call graph can't follow (`import … as`, stored references).
 
 Each brief is given only once, so the agent can't get stuck in a loop. On Django (469k lines) the check takes about 5 seconds. The first run takes about 11 seconds while Witness builds its cache. Other agents can run `witness-review agent-check` directly and read the same brief.
 
@@ -315,7 +306,7 @@ We publish what we measure, including where Witness doesn't come out ahead.
 
 So, without AI, Witness is not a logic-bug finder: it catches a bug only when the project's tests or code happen to call the changed function with an input where old and new code differ. Its job is catching an agent's shortcuts (deleted or loosened tests, removed checks, swallowed errors, secrets, broken callers) and telling you which tests now fail. With AI it catches about as many bugs as Opus alone, at roughly ten times the cost. Witness was tuned on both sets, so these numbers say little about bugs it has never seen; a new set is next. To reproduce: [`eval/proofs/compare.py`](eval/proofs/compare.py), results in `eval/proofs/` (`fresh-noai-n2`, `u2-noai-n2`, `fresh-r19`, `u2-r17`, `*-baseline-*`), with Bugbot's comments and our labels in [`eval/head_to_head/market/`](eval/head_to_head/market/).
 
-- **On pull requests written by AI agents.** We pre-registered a test on 100 merged pull requests from public Python repositories (Claude Code, Codex, Copilot's coding agent, Devin and others) and published the first number as measured: Witness blocked 33, and 23 of those blocks rested on something false, according to both of two independent labellers. Neither labeller judged any blocking finding clearly correct. On real agent pull requests that humans accepted, the blocking line is drawn far too low today. Every finding, with both labels: [`eval/agent_prs/results.md`](eval/agent_prs/results.md).
+- **On pull requests written by AI agents.** We pre-registered a test on 100 merged pull requests from public Python repositories (Claude Code, Codex, Copilot's coding agent, Devin and others) and published the first number as measured: Witness blocked 33, and 23 of those blocks rested on something false, according to both of two labellers (Witness's builder and a separate model; no outside person has labelled them yet). Neither labeller judged any blocking finding clearly correct. On real agent pull requests that humans accepted, the blocking line is drawn far too low today. Every finding, with both labels: [`eval/agent_prs/results.md`](eval/agent_prs/results.md).
 - **False alarms.** On the 50 most recent commits to Django, Nest, Spring PetClinic, Gin and Tokio (17 December, default options), Witness first raised 5 findings and all 5 were wrong or inaccurate, 3 of them blocking. Each was fixed with a test; the same commits now give one medium and one low finding, both fair questions, and nothing blocks. These are the commits the fixes were made on, so a fresh sample is still owed. Every finding is labelled in [`eval/results/perf-findings.md`](eval/results/perf-findings.md). Median time per commit: 0.1–0.2 s for Java, Go and Rust, 1.5 s for Nest, 2.8 s for Django (up to 27 s when the behaviour check tries Django's own tests). Details: [`eval/results/perf.md`](eval/results/perf.md). Replayed over Witness's own last 40 commits, it blocks 4 at `fail-on: high`: a `pickle.loads`, fake keys in a results file, a test skipped when no sandbox is available, and a string the code compares that also appears in a test. Each is listed in [`eval/results/self-check.md`](eval/results/self-check.md), produced by `eval/results/self_check.py`.
 - **Planted mistakes.** Witness caught 22 of 22 mistakes planted in small changes, and 12 of 12 hidden in real 640–700-line changes to Django and Nest. Every planted mistake had a matching check by construction, so this shows the checks fire where they should, not how many real-world mistakes they find.
 - **Compared with an AI code review.** A Claude review (Opus 5.5) caught the same planted mistakes and found other real bugs as well. Free static tools (ruff, semgrep, detect-secrets) on the same cases caught the security case and two undefined names Witness missed, and none of the other planted mistakes: [`eval/head_to_head/tools-results.md`](eval/head_to_head/tools-results.md). So use Witness alongside an AI reviewer and a linter, not instead of them. What it adds: facts a reviewer reading the diff can't see (callers outside the diff, which tests reach the change, results of running old and new code), checks that give the same answer every time and that the agent can't argue with, no cost, and code that stays on your machine. The static checks take under a second; the behaviour check adds a few seconds on a small project and up to a minute on a large change (it gives up after `--run-budget`, 60 s by default). Details: [`eval/head_to_head/results.md`](eval/head_to_head/results.md) and [`eval/head_to_head/large-results.md`](eval/head_to_head/large-results.md).
@@ -333,7 +324,7 @@ So, without AI, Witness is not a logic-bug finder: it catches a bug only when th
 
 Witness is early-stage software.
 
-- **Tested and in use:** the change checks, the pre-commit hook and the GitHub Action.
+- **Tested (by its own test suite and the measurements above; no outside users yet):** agent-check, the behaviour diff, the advisory checks, the pre-commit hook and the GitHub Action.
 - **New:** review comments on pull requests, the agent check, the code map with its design view, and the map across services. They work on the codebases above but have had less use.
 - **Prototypes:** the editor extensions.
 
