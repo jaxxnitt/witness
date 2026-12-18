@@ -27,7 +27,7 @@ inputs:
     description: With ai, how to run one test file, with {file} for its path. Default, worked out from the project (pytest, Maven, Gradle, go test, vitest/jest).
     default: ""
   run:
-    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped on pull requests from forks, and skipped (with a note) when no OS sandbox is available, which on default Ubuntu runners is usual. "force" runs it with only the in-process guard; "false" turns it off.
+    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped on pull requests from forks, and skipped (with a note) when no OS sandbox works (the Action sets up bubblewrap on Ubuntu runners). "force" runs it with only the in-process guard; "false" turns it off.
     default: "true"
   python:
     description: The project's Python for the behaviour check (a path or command), with the project's dependencies and pytest installed, for example after your own setup-python and pip install steps. Default, the python3 on PATH when this action starts.
