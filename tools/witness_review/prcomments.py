@@ -344,6 +344,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         if st != "D":
             facts.append({"id": i, "path": path, "name": name, "status": st, "line": line,
                           "behaviour": ch if st == "M" else [], "outside": outside, "tests": tests,
+                          "outsideAt": ["%s:%s" % (g.nodes[c]["path"], ln) for c, ln in outside[:3]],
                           "routeTests": hits, "sigChanged": sig_changed})
         fs = [f for f in n.get("findings") or [] if not (st == "M" and sig_changed and f["text"].startswith("Signature of"))]
         if fs:
@@ -491,13 +492,41 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     if rest:
         S.append("\n**Also worth a look:**")
         S += ["- `%s:%d` %s" % (c["path"], c["line"], c["body"].split("\n")[0][:160]) for c in rest]
-    if ctx:
-        untested = [f["name"] for f in ctx.get("facts", []) if not f["tests"] and not f["routeTests"]]
-        if untested:
-            S.append("\n**Not verified by any test:** " + ", ".join("`%s`" % x for x in untested[:10]) +
-                     (" and %d more" % (len(untested) - 10) if len(untested) > 10 else "") +
-                     ". Witness's silence about them is not approval.")
+    G = guidance(ctx, diffs)
+    if G:
+        S.append("\n**To make this pull request easier to trust:**")
+        S += ["- " + g for g in G]
     return inline, "\n".join(S)
+
+
+def guidance(ctx, diffs=None):
+    """Concrete steps for the author, each from a fact Witness has (never a style opinion): callers to update,
+    behaviour changes to state or pin with a test, changed code no test reaches."""
+    if not ctx:
+        return []
+    facts = ctx.get("facts", [])
+    out = []
+    for f in facts:
+        if f.get("sigChanged") and f.get("outside"):
+            out.append("Update the %d call%s to `%s` outside this pull request, or keep the old parameters working "
+                       "(first: `%s`)." % (len(f["outside"]), "" if len(f["outside"]) == 1 else "s", f["name"],
+                                          (f.get("outsideAt") or ["?"])[0]))
+    changed = []
+    for d in diffs or []:
+        name = (d.get("fn") or {}).get("name")
+        if (d.get("judge") or {}).get("verdict") == "intended" or name in changed:
+            continue
+        changed.append(name)
+        out.append("`%s` now behaves differently (for `%s`). If that's intended, say so in the description and add a "
+                   "test that pins the new result; if not, it's a bug." % (name, str(d.get("call", ""))[:80]))
+    untested = [f for f in facts if f.get("status") in ("A", "M") and not f["tests"] and not f["routeTests"]
+                and f.get("name") not in changed]
+    for f in untested[:5]:
+        out.append("No test reaches `%s` (`%s:%s`), so nothing here checks it; a test would let reviewers%s trust "
+                   "it." % (f["name"], f["path"], f["line"], " and Witness's behaviour diff" if f["path"].endswith(".py") else ""))
+    if len(untested) > 5:
+        out.append("…and %d more changed functions no test reaches." % (len(untested) - 5))
+    return out[:10]
 
 
 def main(argv):

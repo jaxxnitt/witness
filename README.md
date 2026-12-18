@@ -1,13 +1,13 @@
 # Witness
 
-**Witness tells an AI coding agent, and you, what its change actually does: which callers it broke, which tests reach it, and how the changed functions now behave on real inputs.**
+**Witness reviews pull requests, especially ones written by AI coding agents, and backs what it says with evidence the diff doesn't show: who else calls the changed code, which tests reach it, and what the old and new code actually return.**
 
-Two things, both deterministic, free and local:
+- **Review with evidence.** On a pull request (or before a commit), Witness comments on each changed function with facts from the whole repository: callers outside the pull request that weren't updated, functions deleted but still called, the tests that reach the change, and, for Python, the result of running the old and new version on inputs from your own tests (`page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`). Every behaviour statement comes from a run in a sandbox; when Witness couldn't run something, it says so and why.
+- **Help to improve the pull request.** Besides problems, Witness points at what would make the change easier to trust: callers to update, changed code no test reaches, behaviour changes worth stating in the description.
+- **Inside the agent's loop.** `agent-check` gives a coding agent the same facts before it finishes, so it fixes broken callers before a pull request exists.
+- **A map of the codebase.** An interactive map shows how the code is built, where requests come in, what each function does and how a change connects to the rest.
 
-- **`agent-check`, inside the agent's loop.** Before the agent finishes, Witness reads the change against the call graph of the whole repository and gives the agent a short brief: functions it deleted or renamed that are still called, parameters it changed whose callers it didn't update (including files it never opened), the tests that reach its change, and uses of the changed function that the call graph can't follow, so it never claims a list is complete when it isn't. It takes well under a second on most repositories.
-- **The behaviour diff.** For Python, Witness runs the old and new version of each changed function on inputs recorded from your own tests and code, in a sandbox, and shows where the results differ: `page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`. It awaits async functions, steps aside when decorators changed, says when it is comparing a function's body without its decorators, and prints one line saying which functions it compared and why the others weren't.
-
-Witness also has static checks for agent shortcuts (deleted or weakened tests, removed checks, swallowed errors, secrets). They are **advisory**: on 100 real agent pull requests they wrongly blocked 23 and correctly blocked none, so nothing blocks by default. Witness is not an AI reviewer and doesn't judge whether new logic is right; use it next to one. A code map and multi-repository tools are included as prototypes.
+The evidence is deterministic and computed on your machine or CI runner; no code leaves it unless you turn on the optional AI review (`--judge`, experimental). Witness also has static checks for agent shortcuts (deleted or weakened tests, removed checks, swallowed errors, secrets); they are **advisory**, because on 100 real agent pull requests they wrongly blocked 23 and correctly blocked none, so nothing blocks by default.
 
 ## Contents
 

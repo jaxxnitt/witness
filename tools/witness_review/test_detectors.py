@@ -604,6 +604,25 @@ print(json.dumps(r))
         self.assertEqual({k: v for k, v in got.items() if v != "denied"}, {}, got)
 
 
+class GuidanceTest(unittest.TestCase):
+    def test_guidance_comes_from_facts(self):
+        from witness_review import prcomments as PC
+        ctx = {"facts": [
+            {"name": "charge", "path": "app/pay.py", "line": 1, "status": "M", "sigChanged": True,
+             "outside": [(1, 4)], "outsideAt": ["app/shop.py:4"], "tests": ["t"], "routeTests": []},
+            {"name": "fee", "path": "app/pay.py", "line": 4, "status": "M", "sigChanged": False, "outside": [],
+             "tests": [], "routeTests": []},
+            {"name": "page", "path": "app/o.py", "line": 9, "status": "M", "sigChanged": False, "outside": [],
+             "tests": [], "routeTests": []}]}
+        diffs = [{"fn": {"name": "page"}, "call": "page([1], 2)"}]
+        g = PC.guidance(ctx, diffs)
+        self.assertTrue(any("`charge`" in x and "app/shop.py:4" in x for x in g), g)
+        self.assertTrue(any("`page` now behaves differently" in x for x in g), g)
+        self.assertTrue(any("No test reaches `fee`" in x for x in g), g)
+        self.assertFalse(any("No test reaches `page`" in x for x in g), g)  # said once, as the behaviour change
+        self.assertEqual(PC.guidance({"facts": []}), [])
+
+
 class SelfFalseAlarmTest(unittest.TestCase):
     """Round 6: false alarms both critics found on Witness's own commits and on ordinary pytest code."""
 
