@@ -74,6 +74,10 @@ def main():
     version = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                               "from witness_review.__main__ import version; print(version())", tools],
                              capture_output=True, text=True).stdout.strip()
+    try:  # the parser must load, or every review is silently empty (Witness's own Python, not the system one)
+        import tree_sitter_language_pack  # noqa: F401
+    except ImportError:
+        raise SystemExit("run this with the Python Witness is installed in (tree-sitter-language-pack missing)")
     for i, pr in enumerate(prs):
         if pr["url"] in done:
             continue
@@ -82,7 +86,7 @@ def main():
         try:
             d, mb = fetch(work, pr)
             py, rec["env"] = env_python(work, d, i)
-            env = dict(os.environ, PYTHONPATH=tools)
+            env = dict(os.environ, PYTHONPATH=tools, WITNESS_CACHE_DIR=os.path.join(work, "cache"))
             if py:
                 env["WITNESS_PYTHON"] = py
             p = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--repo", d, "--base", mb,
