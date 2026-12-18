@@ -515,6 +515,8 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
             S.append("**Witness** read these from the code, without AI, and ran the old and new versions of %d changed "
                      "function%s (%s) on real inputs." % (len(ran), "" if len(ran) == 1 else "s",
                                                           ", ".join("`%s`" % x for x in ran[:5])))
+        elif not led:
+            S.append("**Witness** read these from the code, without AI. No changed Python function to run.")
         else:
             why = sorted({x.get("reason", "")[:80] for x in led if x.get("reason")})[:2]
             S.append("**Witness** read these from the code, without AI. It tried to run the changed functions but "
