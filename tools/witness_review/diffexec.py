@@ -6,8 +6,9 @@ and the same calls with one argument swapped for a value the function's own code
 against, a number it checks, None if it tests for None). So every input is one the code already uses or is
 written to handle, and the old version tells us what the answer used to be: no AI-written oracle.
 
-Only functions whose code (and what it calls, three steps deep) does no I/O are run, and the run happens in a
-separate process with network, file writes, deletes and new processes blocked.
+Only functions whose code (and what it calls, three steps deep) does no I/O are run, in a separate process that
+the operating system stops from using the network or writing outside temporary folders (see sandbox.py), with
+file writes, deletes and new processes also blocked inside the process.
 
 Python only, module-level functions, for now.
 """
@@ -20,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import codemap as C
+from . import codemap as C, sandbox as SB
 
 MAX_CASES = 60
 TIMEOUT = 60
@@ -206,8 +207,8 @@ def _top_level_io(root, path):
 
 def _run(cwd, spec, python=None):
     try:
-        r = subprocess.run([python or os.environ.get("WITNESS_PYTHON") or sys.executable, "-I", "-c", RUNNER,
-                            json.dumps(spec)], cwd=cwd,
+        r = subprocess.run(SB.wrap([python or os.environ.get("WITNESS_PYTHON") or sys.executable, "-I", "-c", RUNNER,
+                                    json.dumps(spec)]), cwd=cwd,
                            capture_output=True, text=True, timeout=TIMEOUT,
                            env={k: v for k, v in os.environ.items() if not k.startswith(("AWS_", "GITHUB_TOKEN",
                                                                                          "ANTHROPIC_"))})

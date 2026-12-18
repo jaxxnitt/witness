@@ -217,6 +217,39 @@ class SeededMistakes(unittest.TestCase):
         self.assertIn("D-V5", detectors(r))
 
 
+class SandboxTest(unittest.TestCase):
+    """The behaviour check runs code an agent just wrote: the operating system must stop it writing outside
+    temporary folders or using the network, whatever Python API it uses (round 3 got out with pathlib and os.open)."""
+
+    def test_changed_code_cannot_write_outside_temp_or_connect(self):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard":
+            self.skipTest("no OS sandbox on this machine")
+        target = os.path.join(os.path.expanduser("~"), ".witness-sandbox-probe-%d" % os.getpid())
+        code = ("import os, pathlib, socket, sys, tempfile\n"
+                "t = sys.argv[1]\n"
+                "for how in ('pathlib', 'os.open', 'open'):\n"
+                "    try:\n"
+                "        if how == 'pathlib': pathlib.Path(t).write_text('x')\n"
+                "        elif how == 'os.open': os.write(os.open(t, os.O_CREAT | os.O_WRONLY), b'x')\n"
+                "        else: open(t, 'w').write('x')\n"
+                "        print('escaped', how)\n"
+                "    except OSError: pass\n"
+                "try:\n"
+                "    socket.create_connection(('1.1.1.1', 80), timeout=3); print('escaped network')\n"
+                "except OSError: pass\n"
+                "p = os.path.join(tempfile.gettempdir(), 'witness-ok-%d' % os.getpid())\n"
+                "open(p, 'w').write('x'); os.remove(p); print('temp ok')\n")
+        try:
+            r = subprocess.run(SB.wrap([sys.executable, "-c", code, target]), capture_output=True, text=True, timeout=60)
+            self.assertNotIn("escaped", r.stdout + r.stderr)
+            self.assertIn("temp ok", r.stdout, r.stderr)
+            self.assertFalse(os.path.exists(target))
+        finally:
+            if os.path.exists(target):
+                os.remove(target)
+
+
 class PrecisionTest(unittest.TestCase):
     """False alarms found on real Django and Nest changes (eval/head_to_head/large-results.md)."""
 

@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import codemap as C
+from . import codemap as C, sandbox as SB
 
 MAX_CALLS = 40          # recorded calls kept per function
 MAX_TEST_FILES = 8
@@ -445,7 +445,7 @@ def _run(cwd, script, args, timeout, python):
         fh.write(script)
     env = dict(os.environ, PYTHONHASHSEED="0", PYTHONDONTWRITEBYTECODE="1")
     try:
-        return subprocess.run([python, fh.name] + args, cwd=cwd, capture_output=True, text=True,
+        return subprocess.run(SB.wrap([python, fh.name] + args), cwd=cwd, capture_output=True, text=True,
                               timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return None

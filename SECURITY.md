@@ -23,7 +23,10 @@ the release notes unless you'd rather not be named.
 - A change that makes Witness skip or silence its own findings.
 
 Running the repository's tests is by design: the behaviour check executes the code under review, as `pytest` would.
-`--no-run` turns it off. In CI, don't run it on pull requests from forks you don't trust.
+That code runs under operating-system isolation where available: `sandbox-exec` on macOS, and `bubblewrap` (`bwrap`)
+on Linux when it is installed. Both deny network access and file writes outside the temporary folder. Without either,
+only an in-process guard applies, which replaces Python's `open`, `os` and `socket` functions and which code can get
+around. `--no-run` turns the behaviour check off. In CI, don't run it on pull requests from forks you don't trust.
 
 ## Supported versions
 
