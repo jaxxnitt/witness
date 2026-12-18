@@ -23,14 +23,17 @@ the release notes unless you'd rather not be named.
 - A change that makes Witness skip or silence its own findings.
 
 Running the repository's tests is by design: the behaviour check executes the code under review, as `pytest` would.
-That code runs under operating-system isolation where available: `sandbox-exec` on macOS, and `bubblewrap` (`bwrap`)
-on Linux when it is installed and allowed to create namespaces (default Ubuntu 24.04 and GitHub's runners usually
-refuse). Both deny network access, file writes outside the temporary folder, and reading files under your home folder
-other than the repository, Witness and the Python installation running the code. The code also gets an environment
-built from an allowlist (PATH, locale, temporary-folder and Python settings, HOME pointed at an empty folder), so
-tokens and keys in your shell or CI job are not passed on; `WITNESS_PASS_ENV` names extra variables a test suite needs. Without either,
-only an in-process guard applies, which replaces Python's `open`, `os` and `socket` functions and which code can get
-around. `--no-run` turns the behaviour check off. In CI, don't run it on pull requests from forks you don't trust.
+That code runs under operating-system isolation: `sandbox-exec` on macOS with a deny-by-default profile, and
+`bubblewrap` (`bwrap`) on Linux when it is installed and allowed to create namespaces. The code may write only into a
+private folder made for that run (its `TMPDIR` and `HOME`), has no network of any kind (including Unix sockets and DNS
+on macOS), and can't read files under your home folder other than the repository, Witness and the Python
+installation running it. It gets an environment built from an allowlist, so tokens and keys in your shell or CI job
+are not passed on; `WITNESS_PASS_ENV` names extra variables a test suite needs. It may start other programs, which
+inherit the same limits. The escape tests are `SandboxEscapeTest` in `tools/witness_review/test_detectors.py`.
+
+Without an OS sandbox (Linux without a working bubblewrap, which includes GitHub's default Ubuntu runners), Witness
+skips the behaviour check and says so. `--allow-unsandboxed` (`run: force` in the Action) runs it anyway with only an
+in-process guard, which code can get around; use it only on code you trust.
 
 ## Supported versions
 

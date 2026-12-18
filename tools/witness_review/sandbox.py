@@ -28,9 +28,20 @@ PASS = ("PATH", "LANG", "LANGUAGE", "TZ", "TERM", "TMPDIR", "TEMP", "TMP", "SYST
         "WITNESS_REPLAY_TESTS_FROM")
 
 
+@functools.lru_cache(maxsize=1)
+def scratch():
+    """This run's private folder: the only place executed code may write (its TMPDIR and HOME live here). Shared
+    temporary folders (/tmp, other programs' files in the user's temp folder) are not writable."""
+    import atexit
+    d = os.path.realpath(tempfile.mkdtemp(prefix="witness-run-"))
+    for sub in ("tmp", "home"):
+        os.makedirs(os.path.join(d, sub))
+    atexit.register(shutil.rmtree, d, True)
+    return d
+
+
 def _tmp_dirs():
-    dirs = {os.path.realpath(tempfile.gettempdir()), "/private/tmp" if sys.platform == "darwin" else "/tmp"}
-    return sorted(d for d in dirs if os.path.isdir(d))
+    return [scratch()]
 
 
 def kind():
@@ -59,16 +70,14 @@ def env(extra=None):
     names = set(PASS) | {n.strip() for n in os.environ.get("WITNESS_PASS_ENV", "").split(",") if n.strip()}
     out = {k: v for k, v in os.environ.items() if k in names or k.startswith("LC_")}
     out["HOME"] = _home()
+    for k in ("TMPDIR", "TEMP", "TMP"):
+        out[k] = os.path.join(scratch(), "tmp")
     out.update(extra or {})
     return out
 
 
-@functools.lru_cache(maxsize=1)
 def _home():
-    import atexit
-    d = tempfile.mkdtemp(prefix="witness-home-")
-    atexit.register(shutil.rmtree, d, True)
-    return d
+    return os.path.join(scratch(), "home")
 
 
 def _prefixes(cmd):
@@ -102,10 +111,12 @@ def profile(cmd=(), read=()):
     home = os.path.realpath(os.path.expanduser("~"))
     writable = " ".join("(subpath %s)" % _quote(d) for d in _tmp_dirs())
     readable = " ".join("(subpath %s)" % _quote(d) for d in _readable(cmd, read))
-    # later rules win: deny file contents under home, then allow back what the code legitimately needs
-    return ("(version 1)(allow default)"
-            "(deny network-outbound (remote ip))(deny network-bind (local ip))"
-            "(deny file-write*)"
+    # deny by default (no network of any kind: IP, unix sockets, DNS through mDNSResponder), then allow only what
+    # running Python and its tests needs. Later rules win: file contents under home are denied, then the repository,
+    # Witness and the interpreter are allowed back.
+    return ("(version 1)(deny default)(import \"system.sb\")"
+            "(allow process-fork)(allow process-exec*)(allow signal (target same-sandbox))"
+            "(allow sysctl-read)(allow file-read*)(allow file-ioctl)"
             "(allow file-write* %s (literal \"/dev/null\") (literal \"/dev/tty\") (regex #\"^/dev/fd/\"))"
             "(deny file-read-data (subpath %s))"
             "(allow file-read-data %s %s)" % (writable, _quote(home), readable, writable))
@@ -123,7 +134,7 @@ def _wrap_as(k, cmd, read):
     if k == "bwrap":
         home = os.path.realpath(os.path.expanduser("~"))
         out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-net", "--die-with-parent",
-               "--tmpfs", home]
+               "--tmpfs", home, "--tmpfs", "/tmp"]
         for d in _readable(cmd, read):
             if d.startswith(home + os.sep):
                 out += ["--ro-bind", d, d]

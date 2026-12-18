@@ -120,7 +120,7 @@ runs:
         else
           [ -n "$PROJECT_PYTHON" ] && args+=(--python "$PROJECT_PYTHON")
           # never run the pull request's code with only the in-process guard unless asked to
-          [ "$RUN" != "force" ] && export WITNESS_REQUIRE_SANDBOX=1
+          [ "$RUN" = "force" ] && export WITNESS_ALLOW_UNSANDBOXED=1
         fi
         [ "$REGISTRY" = "true" ] && args+=(--registry)
         [ -n "$note" ] && args+=(--note "$note")
@@ -157,7 +157,7 @@ runs:
         if [ "$RUN" != "false" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
           extra+=(--run)  # comments show behaviour changes too, except on a fork's pull request
           [ -n "$PROJECT_PYTHON" ] && export WITNESS_PYTHON="$PROJECT_PYTHON"
-          [ "$RUN" != "force" ] && export WITNESS_REQUIRE_SANDBOX=1
+          [ "$RUN" = "force" ] && export WITNESS_ALLOW_UNSANDBOXED=1
         fi
         if [ "$AI" = "true" ]; then
           python -m pip install --quiet anthropic

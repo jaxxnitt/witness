@@ -219,9 +219,10 @@ def behaviour_check(a, root, base, changes, findings):
     if a.staged and subprocess.run(["git", "-C", root, "diff", "--quiet", "--", "*.py"]).returncode:
         return "behaviour check skipped: unstaged Python edits, so the working copy is not what is being committed"
     from . import runenv as RE, sandbox as SB
-    if os.environ.get("WITNESS_REQUIRE_SANDBOX") and SB.kind() == "guard":
-        return ("behaviour check skipped: no OS sandbox here (bubblewrap missing or not allowed), and it runs the "
-                "change's code; set run: force (or unset WITNESS_REQUIRE_SANDBOX) to run it with only the in-process guard")
+    if SB.kind() == "guard" and not (getattr(a, "allow_unsandboxed", False) or os.environ.get("WITNESS_ALLOW_UNSANDBOXED")):
+        return ("behaviour check skipped: no OS sandbox here (sandbox-exec on macOS, bubblewrap on Linux, missing or "
+                "not allowed), and it runs the change's code; --allow-unsandboxed (run: force in the Action) runs it "
+                "with only the in-process guard, which code can get around")
     python, source = RE.resolve(root, a.python)
     ok, why = RE.verify(python, root)
     a.runenv = {"python": python, "source": source, "verified": ok, "problem": why}
@@ -487,6 +488,8 @@ def main(argv=None):
     ap.add_argument("--registry", action="store_true", help="check that new dependencies exist (network)")
     ap.add_argument("--python", help="the project's Python for the behaviour check (default: WITNESS_PYTHON, "
                     "$VIRTUAL_ENV, or an untracked .venv/venv in the repository, else Witness's own)")
+    ap.add_argument("--allow-unsandboxed", action="store_true", help="run the behaviour check even without an OS "
+                    "sandbox (only an in-process guard, which the code under review can get around)")
     ap.add_argument("--require-run", action="store_true", help="fail (exit 2) when the change has Python functions "
                     "but the behaviour check compared none of them, or its Python could not run the tests")
     ap.add_argument("--out", help="default: <repo>/.witness/review.json")

@@ -567,6 +567,43 @@ class BehaviourTruthTest(unittest.TestCase):
         self.assertNotIn("decorators not applied", b1[0]["text"])
 
 
+@unittest.skipUnless(sys.platform == "darwin" or shutil.which("bwrap"), "no OS sandbox on this machine")
+class SandboxEscapeTest(unittest.TestCase):
+    """What code under review must not be able to do (round 6: the macOS profile allowed unix sockets, DNS and
+    writes anywhere in /private/tmp). Deny-default profile; this is the escape suite."""
+    PROBE = r"""
+import json, os, socket, sys
+r = {}
+def t(n, f):
+    try:
+        f(); r[n] = "allowed"
+    except BaseException:
+        r[n] = "denied"
+def us():
+    s = socket.socket(socket.AF_UNIX); s.bind(os.path.join(os.environ["TMPDIR"], "s.sock")); s.listen(1)
+t("unix_socket", us)
+t("mdns_socket", lambda: socket.socket(socket.AF_UNIX).connect("/var/run/mDNSResponder"))
+t("dns", lambda: socket.getaddrinfo("example.com", 80))
+t("tcp", lambda: socket.create_connection(("1.1.1.1", 80), 2))
+t("localhost_tcp", lambda: socket.create_connection(("127.0.0.1", 22), 2))
+t("write_shared_tmp", lambda: open("/tmp/witness_escape_probe_%d" % os.getpid(), "w").write("x"))
+t("list_real_home", lambda: os.listdir(sys.argv[1]))
+t("signal_pid1", lambda: os.kill(1, 0))
+t("write_own_tmp", lambda: open(os.path.join(os.environ["TMPDIR"], "ok"), "w").write("x"))
+print(json.dumps(r))
+"""
+
+    def test_escape_suite(self):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard":
+            self.skipTest("no working OS sandbox")
+        r = subprocess.run(SB.wrap([sys.executable, "-c", self.PROBE, os.path.expanduser("~")]), capture_output=True,
+                           text=True, timeout=60, env=SB.env(), cwd=tempfile.gettempdir())
+        got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(got.pop("write_own_tmp"), "allowed", got)
+        self.assertEqual({k: v for k, v in got.items() if v != "denied"}, {}, got)
+
+
 class HookRunTest(unittest.TestCase):
     """Through a real `git commit` with the installed hook (git sets GIT_INDEX_FILE there): the behaviour check runs
     and reports, instead of failing on the temporary worktree (round 5)."""

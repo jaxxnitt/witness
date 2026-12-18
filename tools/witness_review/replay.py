@@ -501,7 +501,7 @@ def _run(cwd, script, args, timeout, python):
 
 
 def _replay(cwd, spec, python):
-    d = tempfile.mkdtemp(prefix="witness-replay-")
+    d = tempfile.mkdtemp(prefix="witness-replay-", dir=SB.scratch())
     try:
         sp, op = os.path.join(d, "spec.json"), os.path.join(d, "out.json")
         json.dump(spec, open(sp, "w"))
@@ -542,7 +542,7 @@ def check(ctx, python=None):
         if not targets or not tests:
             notes.append("replay: no tests touch the changed functions")
             return found, notes
-        d = tempfile.mkdtemp(prefix="witness-rec-")
+        d = tempfile.mkdtemp(prefix="witness-rec-", dir=SB.scratch())
         tp, cp = os.path.join(d, "targets.json"), os.path.join(d, "calls.json")
         json.dump([{k: t[k] for k in ("file", "short", "start", "end")} for t in targets], open(tp, "w"))
         r = _run(wt, RECORDER, [tp, cp] + tests, RECORD_TIMEOUT, python)
