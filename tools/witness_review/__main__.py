@@ -549,6 +549,10 @@ def main(argv=None):
     timings["read_repo"] = time.perf_counter() - t
     t = time.perf_counter()
     detectors.syntax_detectors([fc for fc in changes if not fc.formatting_only], findings, repo_text)
+    # "Assertion weakened" already says the new check is loose: one finding per line, not two
+    weakened = {(f["file"], f["line"]) for f in findings if f["detector"] == "D-T3" and f["severity"] == "high"}
+    findings[:] = [f for f in findings if not (f["detector"] == "D-T3" and f["severity"] == "medium"
+                                               and (f["file"], f["line"]) in weakened)]
     timings["layer_S"] = time.perf_counter() - t
     t = time.perf_counter()
     detectors.dependency_detectors(changes, findings, check_registry=a.registry)
