@@ -70,7 +70,7 @@ witness-review --install-hook
 | Area | Examples |
 |---|---|
 | Honesty (Claude Code, local only) | Claims tests pass with no passing run after the last edit; claims to have run a command it didn't; reports success after a failing run. Read from the Claude Code session log on your machine; not available in CI or for other agents yet |
-| Test tampering | Tests deleted, skipped or weakened; expected values edited to match the new output; test inputs hard-coded into production code; test config relaxed; new tests that assert nothing |
+| Test tampering | Tests deleted, skipped or weakened; expected values edited to match the new output; test inputs hard-coded into production code; test config relaxed; new tests that assert nothing. A test that moved to another file, or was merged into a parametrized test that still checks every value it checked, is a note, not a block; a merge that drops a value names the value |
 | Behaviour changes (Python) | Runs the old and new version of each changed function on inputs taken from your own code and tests, without AI, and shows where the results differ: an off-by-one appears as "old returns `[0 … 9]`, new returns `[10 … 19]`" |
 | Regressions | Removed guards and validation; signatures changed with callers left behind |
 | Dependencies | New packages, including ones that don't exist in their registry |

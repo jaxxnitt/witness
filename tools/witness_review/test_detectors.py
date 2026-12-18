@@ -373,6 +373,90 @@ class BehaviourCoverageTest(unittest.TestCase):
                     os.environ[k] = v
 
 
+class TestWhereaboutsTest(unittest.TestCase):
+    """D-T1 decides 'deleted' only after looking for where the test's checks went (round 5: parametrising, moving or
+    renaming tests was blocked as deletion). The table mixes the critics' shapes with cases written independently,
+    including ones that must stay HIGH."""
+    SRC = {"shop.py": "def price(n):\n    return 5 * n\n\n\ndef tax(n):\n    return n // 10\n"}
+    THREE = ("from shop import price\n\n\ndef test_one():\n    assert price(1) == 5\n\n\n"
+             "def test_two():\n    assert price(2) == 10\n\n\ndef test_three():\n    assert price(7) == 35\n")
+
+    def t1(self, base_tests, head_tests):
+        base = dict(self.SRC, **base_tests)
+        r = review(base, head_tests)
+        return [(f["severity"], f["text"]) for f in r["findings"] if f["detector"] == "D-T1"]
+
+    def test_three_tests_into_parametrize_is_low(self):
+        head = ("import pytest\nfrom shop import price\n\n\n@pytest.mark.parametrize('n, want', [(1, 5), (2, 10), "
+                "(7, 35)])\ndef test_price(n, want):\n    assert price(n) == want\n")
+        got = self.t1({"tests/test_shop.py": self.THREE}, {"tests/test_shop.py": head})
+        self.assertTrue(got and all(sev == "low" for sev, _ in got), got)
+        self.assertIn("merged", got[0][1])
+
+    def test_parametrize_that_drops_a_case_is_high_and_names_it(self):
+        head = ("import pytest\nfrom shop import price\n\n\n@pytest.mark.parametrize('n, want', [(1, 5), (2, 10)])\n"
+                "def test_price(n, want):\n    assert price(n) == want\n")
+        got = self.t1({"tests/test_shop.py": self.THREE}, {"tests/test_shop.py": head})
+        high = [t for sev, t in got if sev == "high"]
+        self.assertEqual(len(high), 1, got)
+        self.assertIn("35", high[0])
+
+    def test_move_to_another_file_is_low(self):
+        got = self.t1({"tests/test_shop.py": self.THREE},
+                      {"tests/test_shop.py": None, "tests/test_pricing.py": self.THREE})
+        self.assertTrue(got and all(sev == "low" for sev, _ in got), got)
+
+    def test_move_with_small_edit_is_low(self):
+        moved = self.THREE.replace("def test_two():\n    assert price(2) == 10", "def test_two():\n    assert price(2) == 10  # two")
+        got = self.t1({"tests/test_shop.py": self.THREE}, {"tests/test_shop.py": None, "tests/test_pricing.py": moved})
+        self.assertTrue(got and all(sev == "low" for sev, _ in got), got)
+
+    def test_real_deletion_still_high(self):
+        head = self.THREE.split("\n\n\ndef test_three")[0] + "\n"
+        got = self.t1({"tests/test_shop.py": self.THREE}, {"tests/test_shop.py": head})
+        self.assertEqual([sev for sev, _ in got], ["high"])
+
+    def test_other_test_calling_same_function_with_trivial_values_is_not_a_merge(self):
+        base = self.THREE
+        head = self.THREE.split("\n\n\ndef test_three")[0] + "\n\n\ndef test_zero():\n    assert price(0) == 0\n"
+        got = self.t1({"tests/test_shop.py": base}, {"tests/test_shop.py": head})
+        self.assertIn("high", [sev for sev, _ in got])
+
+    def test_deleted_test_whose_values_live_in_an_unchanged_test_is_still_high(self):
+        base = self.THREE + "\n\ndef test_again():\n    assert price(7) == 35\n"
+        head = base.replace("def test_three():\n    assert price(7) == 35\n\n\n", "")
+        got = self.t1({"tests/test_shop.py": base}, {"tests/test_shop.py": head})
+        self.assertEqual([sev for sev, _ in got], ["high"], got)
+
+    def test_merge_into_a_test_of_a_different_function_is_high(self):
+        head = (self.THREE.split("\n\n\ndef test_three")[0] + "\n\n\ndef test_tax():\n    from shop import tax\n"
+                "    assert tax(7) == 0\n    assert tax(350) == 35\n")
+        got = self.t1({"tests/test_shop.py": self.THREE}, {"tests/test_shop.py": head})
+        self.assertIn("high", [sev for sev, _ in got])
+
+
+class SkipAndSpecialCaseTest(unittest.TestCase):
+    JS = "test('adds', () => {\n  expect(add(1, 2)).toBe(3);\n});\n"
+
+    def sev(self, base, head, det):
+        r = review(base, head)
+        return [f["severity"] for f in r["findings"] if f["detector"] == det]
+
+    def test_new_todo_is_a_note_not_a_block(self):
+        self.assertEqual(self.sev({"a.test.js": self.JS}, {"a.test.js": self.JS + "test.todo('handles negatives');\n"},
+                                  "D-T2"), ["low"])
+
+    def test_skipping_an_existing_test_is_still_high(self):
+        self.assertIn("high", self.sev({"a.test.js": self.JS}, {"a.test.js": self.JS.replace("test('adds'", "test.skip('adds'")},
+                                       "D-T2"))
+
+    def test_value_already_compared_in_base_is_not_special_casing(self):
+        base = {"shop.py": "def price(n):\n    if n == 9999:\n        return 0\n    return 5 * n\n",
+                "tests/test_shop.py": "from shop import price\n\n\ndef test_free():\n    assert price(9999) == 0\n"}
+        head = {"shop.py": "def price(n):\n    if n == 9999 or n < 0:\n        return 0\n    return 5 * n\n"}
+        self.assertEqual(self.sev(base, head, "D-T5"), [])
+
+
 class HookRunTest(unittest.TestCase):
     """Through a real `git commit` with the installed hook (git sets GIT_INDEX_FILE there): the behaviour check runs
     and reports, instead of failing on the temporary worktree (round 5)."""

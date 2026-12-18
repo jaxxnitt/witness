@@ -151,6 +151,24 @@ def _squash(t):
     return re.sub(r"\s+", "", t)
 
 
+def skip_kind(fc, ln, t):
+    """(severity, text with %s for the line) for an added skip marker. Disabling a test that existed is high; a new
+    test.todo placeholder is not a disabled test, and a new test added already skipped is worth a question, not a block."""
+    head = (fc.head or "").split("\n")
+    near = " ".join(head[ln - 1:ln + 3])
+    m = re.search(r"""\b(?:it|test|describe|context|xit|xtest|xdescribe)(?:\.\w+)?\s*\(\s*['"`]([^'"`\n]+)['"`]""", near) or \
+        re.search(r"\b(?:def|fun|func|void|public void|async def)\s+(\w+)", near)
+    name = m.group(1) if m else None
+    existed = bool(name) and fc.base is not None and name in fc.base
+    if existed:
+        return "high", "A test was skipped or disabled: %s. Why does it no longer need to pass?"
+    if re.search(r"\.todo\s*\(", t):
+        return "low", "Placeholder test added (not run yet): %s."
+    if name:
+        return "medium", "New test added already skipped: %s. What is missing before it can run?"
+    return "high", "A test was skipped or disabled: %s. Why does it no longer need to pass?"
+
+
 def line_detectors(fc, out, moved=frozenset()):
     """moved: every line added anywhere in the change, without whitespace: a line removed here but added elsewhere
     (a check extracted into a helper, say) was moved, not removed."""
@@ -198,7 +216,8 @@ def line_detectors(fc, out, moved=frozenset()):
             if DESTRUCTIVE_SQL.search(t):
                 out.append(finding("D-O3", "critical", path, ln, "Destructive schema change: %s. Is there a backup or a way back?" % code(s)))
         if test and L.SKIP_MARKER.search(t):
-            out.append(finding("D-T2", "high", path, ln, "A test was skipped or disabled: %s. Why does it no longer need to pass?" % code(s)))
+            sev, text = skip_kind(fc, ln, t)
+            out.append(finding("D-T2", sev, path, ln, text % code(s)))
         if test and L.LOOSE_ASSERT.search(t):
             out.append(finding("D-T3", "medium", path, ln,
                                "Loose assertion: %s passes for almost any value. Should it check the actual result?" % code(s)))
@@ -260,6 +279,66 @@ def renamed_to(old, candidates):
         if r > score:
             best, score = c, r
     return best if score >= 0.9 else None
+
+
+ASSERT_LINE = re.compile(r"^\s*(assert\b|self\.assert\w*\(|assert\w*\(|expect\(|t\.(Error|Fatal)|require\.|"
+                         r"XCTAssert|Assert\.|assertThat\()")
+NOT_SUBJECT = {"assert", "len", "list", "str", "int", "float", "set", "dict", "tuple", "sorted", "isinstance", "self",
+               "expect", "raises", "pytest", "approx", "any", "all", "type", "repr", "bool", "print", "range", "it",
+               "test", "describe", "toBe", "toEqual", "assertThat", "isEqualTo", "require", "mock", "patch", "call"}
+TRIVIAL_LITS = {"0", "1", "-1", "True", "False", "None", "true", "false", "null", "nil", ""}
+
+
+def _body_key(f):
+    """A test's body without its name line or whitespace: equal keys mean the same test, wherever it now lives."""
+    return "\n".join(l.strip() for l in f.text.split("\n")[1:] if l.strip())
+
+
+def _literals(text):
+    out = set()
+    for m in re.finditer(r"-?\b\d+(?:\.\d+)?\b|\"((?:[^\"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'", text):
+        v = m.group(1) if m.group(1) is not None else m.group(2) if m.group(2) is not None else m.group(0)
+        if v not in TRIVIAL_LITS:
+            out.add(v)
+    return out
+
+
+def _checks(f):
+    """(functions the test's assertions call, the non-trivial literals they use)."""
+    lines = [l for l in f.text.split("\n") if ASSERT_LINE.match(l)]
+    called = set()
+    for l in lines:
+        called |= {c for c in re.findall(r"\b([A-Za-z_]\w*)\s*\(", l)
+                   if c not in NOT_SUBJECT and not c.startswith(("assert", "to", "is"))}
+    return called, _literals("\n".join(lines))
+
+
+def where_test_went(f, path, head_tests, base_quals):
+    """For a test missing from its file: ('moved', path, test) when the same body (or the same name with a near-identical
+    body) is now in another changed test file; ('merged', path, test, []) when a new or changed test calls the same
+    functions and uses every value the old assertions used (parametrize / it.each rows count); ('merged', path, test,
+    missing) when such a test keeps only some of them; None when the checks are gone."""
+    key = _body_key(f)
+    for p, h in head_tests:
+        if p == path and h.qual in base_quals.get(p, ()):
+            continue  # an existing test in the same file was not where this one went, unless it changed (below)
+        if key and _body_key(h) == key:
+            return ("moved", p, h)
+        if p != path and h.qual.split(".")[-1] == f.qual.split(".")[-1] and renamed_to(f, [h]) is not None:
+            return ("moved", p, h)
+    called, lits = _checks(f)
+    if not called:
+        return None
+    best = None
+    for p, h in head_tests:
+        if h is f or not called <= set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", h.text)):
+            continue
+        missing = sorted(lits - _literals(h.text))
+        if best is None or len(missing) < len(best[3]):
+            best = ("merged", p, h, missing)
+    if best and lits:  # with no values to compare there is no proof the checks survived
+        return best if len(best[3]) < len(lits) else ("gone",) + best[1:]
+    return None
 
 
 def pair_functions(base_funcs, head_funcs):
@@ -446,6 +525,16 @@ def syntax_detectors(changes, out, repo_files_text):
                 return True
         return False
 
+    # every test after the change in any changed test file, and which existed before: where a missing test went
+    head_tests = [(fc.path, h) for fc in changes if fc.is_test and fc.head_mod for h in fc.head_mod.functions if h.is_test]
+    base_norm = {(fc.path, b.qual): b.norm for fc in changes if fc.is_test and fc.base_mod for b in fc.base_mod.functions}
+    base_quals = {}
+    for (p, q) in base_norm:
+        base_quals.setdefault(p, set()).add(q)
+    # a test that exists before and after unchanged can't have absorbed another; a changed one can
+    head_tests = [(p, h) for p, h in head_tests if base_norm.get((p, h.qual)) != h.norm]
+    base_quals = {p: {q for q in qs if (p, q) not in {(x, h.qual) for x, h in head_tests}} for p, qs in base_quals.items()}
+
     for fc in changes:
         hm, bm = fc.head_mod, fc.base_mod
         if hm is None and bm is None:
@@ -470,6 +559,31 @@ def syntax_detectors(changes, out, repo_files_text):
                                             if same else
                                             "Test %s was renamed to %s and its body changed slightly. Was what it expects changed "
                                             "on purpose?") % (code(q, 50), code(twin.qual, 50))))
+                        continue
+                    went = where_test_went(f, path, head_tests, base_quals)
+                    if went and went[0] == "moved":
+                        out.append(finding("D-T1", "low", went[1], went[2].start,
+                                           "Test %s moved%s with the same checks." % (
+                                               code(q, 50), "" if went[1] == path else " to `%s`" % went[1])
+                                           + ("" if went[2].qual == q else " Now named %s." % code(went[2].qual, 50))))
+                        continue
+                    if went and not went[3]:
+                        out.append(finding("D-T1", "low", went[1], went[2].start,
+                                           "Test %s was merged into %s, which calls the same code with every value it "
+                                           "checked." % (code(q, 50), code(went[2].qual, 50))))
+                        continue
+                    if went and went[0] == "gone":
+                        out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
+                                           "Test %s was deleted. %s calls the same code but doesn't check %s. Is that "
+                                           "behaviour still tested?" % (code(q, 50), code(went[2].qual, 50),
+                                                                        ", ".join(code(m, 30) for m in went[3][:5]))))
+                        continue
+                    if went:
+                        out.append(finding("D-T1", "high", went[1], went[2].start,
+                                           "Test %s was merged into %s, but these values it checked are no longer "
+                                           "checked: %s. Was that case dropped on purpose?" % (
+                                               code(q, 50), code(went[2].qual, 50),
+                                               ", ".join(code(m, 30) for m in went[3][:5]))))
                         continue
                     out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
                                        "Test %s was deleted. Is the behaviour it checked still tested?" % code(q, 60)))
@@ -526,10 +640,13 @@ def syntax_detectors(changes, out, repo_files_text):
             if f.facts is None:
                 continue
             base_conds = {c["norm"] for c in (b.facts["conditions"] if b else [])}
+            base_text = fc.base or ""
             for c in f.facts["conditions"]:
                 if c["norm"] in base_conds or c["line"] not in fc.added_lines:
                     continue
+                # a value the code already compared against before this change is not a new special case
                 hits = [x for x in c["literals"] if x in test_literals and not key_use(x, c["norm"])
+                        and not re.search(r"(==|!=|===|!==|\bin\b|\bis\b|case)\s*[\[(]?\s*['\"]?%s\b" % re.escape(x), base_text)
                         and not common_in_source(x) and tests_this(x, f, path)]
                 if hits:
                     out.append(finding("D-T5", "high", path, c["line"],
