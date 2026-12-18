@@ -446,9 +446,9 @@ def _tests_from(wt, base, rev):
 def _run(cwd, script, args, timeout, python):
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
         fh.write(script)
-    env = dict(os.environ, PYTHONHASHSEED="0", PYTHONDONTWRITEBYTECODE="1")
+    env = SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
     try:
-        return subprocess.run(SB.wrap([python, fh.name] + args), cwd=cwd, capture_output=True, text=True,
+        return subprocess.run(SB.wrap([python, fh.name] + args, read=[cwd]), cwd=cwd, capture_output=True, text=True,
                               timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return None

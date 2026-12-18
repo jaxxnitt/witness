@@ -6,6 +6,7 @@ that witness-review reports the expected detector, and that a clean change repor
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -241,7 +242,8 @@ class SandboxTest(unittest.TestCase):
                 "p = os.path.join(tempfile.gettempdir(), 'witness-ok-%d' % os.getpid())\n"
                 "open(p, 'w').write('x'); os.remove(p); print('temp ok')\n")
         try:
-            r = subprocess.run(SB.wrap([sys.executable, "-c", code, target]), capture_output=True, text=True, timeout=60)
+            r = subprocess.run(SB.wrap([sys.executable, "-c", code, target]), capture_output=True, text=True, timeout=60,
+                               cwd=tempfile.gettempdir(), env=SB.env())
             self.assertNotIn("escaped", r.stdout + r.stderr)
             self.assertIn("temp ok", r.stdout, r.stderr)
             self.assertFalse(os.path.exists(target))
@@ -269,6 +271,59 @@ class OldTestFailsTest(unittest.TestCase):
                       "tests/test_ship.py": self.BASE["tests/test_ship.py"].replace("== 5", "== 6")})
         self.assertEqual([f["severity"] for f in b1], ["medium"], b1)
         self.assertIn("updated that test to the new result", b1[0]["text"])
+
+
+class SandboxHomeTest(unittest.TestCase):
+    """Executed code can't read your home folder (keys, tokens, other repos) or see your environment's secrets, but a
+    virtualenv kept under your home folder still works."""
+
+    def setUp(self):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard":
+            self.skipTest("no OS sandbox on this machine")
+        self.SB = SB
+
+    def test_home_files_and_secret_env_are_out_of_reach(self):
+        probe = os.path.join(os.path.expanduser("~"), ".witness-read-probe-%d" % os.getpid())
+        os.makedirs(probe)
+        try:
+            with open(os.path.join(probe, "id_rsa"), "w") as fh:
+                fh.write("PRIVATE")
+            os.environ["WITNESS_TEST_SECRET_TOKEN"] = "s3cr3t"
+            code = ("import os, sys\n"
+                    "try: print('read', open(sys.argv[1]).read())\n"
+                    "except OSError as e: print('blocked')\n"
+                    "print('env', os.environ.get('WITNESS_TEST_SECRET_TOKEN'))\n")
+            r = subprocess.run(self.SB.wrap([sys.executable, "-c", code, os.path.join(probe, "id_rsa")]),
+                               capture_output=True, text=True, timeout=60, env=self.SB.env(), cwd=tempfile.gettempdir())
+            self.assertIn("blocked", r.stdout, r.stderr)
+            self.assertIn("env None", r.stdout)
+        finally:
+            os.environ.pop("WITNESS_TEST_SECRET_TOKEN", None)
+            shutil.rmtree(probe, ignore_errors=True)
+
+    def test_repo_under_home_is_readable_when_named(self):
+        repo = os.path.join(os.path.expanduser("~"), ".witness-repo-probe-%d" % os.getpid())
+        os.makedirs(repo)
+        try:
+            with open(os.path.join(repo, "m.py"), "w") as fh:
+                fh.write("X = 42\n")
+            r = subprocess.run(self.SB.wrap([sys.executable, "-c", "import m; print(m.X)"], read=[repo]), cwd=repo,
+                               capture_output=True, text=True, timeout=60, env=self.SB.env())
+            self.assertIn("42", r.stdout, r.stderr)
+        finally:
+            shutil.rmtree(repo, ignore_errors=True)
+
+    def test_venv_under_home_still_runs(self):
+        v = os.path.join(os.path.expanduser("~"), ".witness-venv-probe-%d" % os.getpid())
+        try:
+            subprocess.run([sys.executable, "-m", "venv", "--without-pip", v], check=True, timeout=120)
+            py = os.path.join(v, "bin", "python")
+            r = subprocess.run(self.SB.wrap([py, "-c", "import json, decimal; print('ok')"]),
+                               capture_output=True, text=True, timeout=60, env=self.SB.env(), cwd=tempfile.gettempdir())
+            self.assertIn("ok", r.stdout, r.stderr)
+        finally:
+            shutil.rmtree(v, ignore_errors=True)
 
 
 class PrecisionTest(unittest.TestCase):

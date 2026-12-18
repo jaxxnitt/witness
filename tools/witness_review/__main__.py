@@ -326,8 +326,8 @@ def old_test_fails(root, base, path, name):
         with open(full, "w") as fh:
             fh.write(old.stdout)
         r = subprocess.run(SB.wrap([python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
-                                    "%s::%s" % (tmp, name)]), cwd=root, capture_output=True, text=True, timeout=60,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                                    "%s::%s" % (tmp, name)], read=[root]), cwd=root, capture_output=True, text=True,
+                           timeout=60, env=SB.env({"PYTHONDONTWRITEBYTECODE": "1"}))
     except (OSError, subprocess.SubprocessError):
         return None
     finally:

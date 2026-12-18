@@ -208,10 +208,8 @@ def _top_level_io(root, path):
 def _run(cwd, spec, python=None):
     try:
         r = subprocess.run(SB.wrap([python or os.environ.get("WITNESS_PYTHON") or sys.executable, "-I", "-c", RUNNER,
-                                    json.dumps(spec)]), cwd=cwd,
-                           capture_output=True, text=True, timeout=TIMEOUT,
-                           env={k: v for k, v in os.environ.items() if not k.startswith(("AWS_", "GITHUB_TOKEN",
-                                                                                         "ANTHROPIC_"))})
+                                    json.dumps(spec)], read=[cwd]), cwd=cwd,
+                           capture_output=True, text=True, timeout=TIMEOUT, env=SB.env())
         return json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {"import": r.stderr[-300:]}
     except (subprocess.TimeoutExpired, ValueError, IndexError) as e:
         return {"import": "did not finish: %s" % type(e).__name__}

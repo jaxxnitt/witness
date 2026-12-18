@@ -24,7 +24,11 @@ the release notes unless you'd rather not be named.
 
 Running the repository's tests is by design: the behaviour check executes the code under review, as `pytest` would.
 That code runs under operating-system isolation where available: `sandbox-exec` on macOS, and `bubblewrap` (`bwrap`)
-on Linux when it is installed. Both deny network access and file writes outside the temporary folder. Without either,
+on Linux when it is installed and allowed to create namespaces (default Ubuntu 24.04 and GitHub's runners usually
+refuse). Both deny network access, file writes outside the temporary folder, and reading files under your home folder
+other than the repository, Witness and the Python installation running the code. The code also gets an environment
+built from an allowlist (PATH, locale, temporary-folder and Python settings, HOME pointed at an empty folder), so
+tokens and keys in your shell or CI job are not passed on; `WITNESS_PASS_ENV` names extra variables a test suite needs. Without either,
 only an in-process guard applies, which replaces Python's `open`, `os` and `socket` functions and which code can get
 around. `--no-run` turns the behaviour check off. In CI, don't run it on pull requests from forks you don't trust.
 
