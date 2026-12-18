@@ -63,6 +63,11 @@ for args_src, kw_src in spec["cases"]:
         signal.alarm(2)
         try:
             r = fn(*args, **kw)
+            import inspect, asyncio, itertools
+            if inspect.iscoroutine(r):  # what a caller gets is the awaited value, not the coroutine object
+                r = asyncio.run(r)
+            elif inspect.isgenerator(r):
+                r = ["yields"] + list(itertools.islice(r, 50))
         finally:
             signal.alarm(0)
         out.append(["ok", _repr(r)])

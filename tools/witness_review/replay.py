@@ -298,6 +298,26 @@ def _variants(c, params, named, budget):
     return out
 
 
+def _settle(v):
+    """The value a caller actually gets: an async function's result is awaited, a generator is drained (up to 50
+    items). Comparing the coroutine or generator objects themselves would call every async change 'same'."""
+    import inspect, asyncio, itertools
+    if inspect.iscoroutine(v):
+        return asyncio.run(v)
+    if inspect.isgenerator(v):
+        return ["yields"] + list(itertools.islice(v, 50))
+    if inspect.isasyncgen(v):
+        async def drain():
+            out = []
+            async for x in v:
+                out.append(x)
+                if len(out) >= 50:
+                    break
+            return out
+        return ["yields"] + asyncio.run(drain())
+    return v
+
+
 def _by_code(mod, name, line):
     """The function object defined at that place in the module's file, however it is wrapped or stored."""
     import gc
@@ -348,7 +368,7 @@ for t in spec:
                 continue
             signal.alarm(3)
             try:
-                r = ("returns", canon(fn(*args, **kw)))
+                r = ("returns", canon(_settle(fn(*args, **kw))))
             except TimeoutError:
                 r = ("skip", "timeout")
             except BaseException as e:
@@ -387,6 +407,24 @@ def _module(path):
     return p[:-9] if p.endswith("/__init__") else p.replace("/", ".")
 
 
+TRANSPARENT = {"staticmethod", "classmethod", "property", "lru_cache", "functools.lru_cache", "cache",
+               "functools.cache", "abstractmethod", "abc.abstractmethod", "overload", "typing.overload", "override",
+               "typing.override", "typing_extensions.override"}
+
+
+def decorators(text, start):
+    """Decorator names on the definition that starts (decorators included) at line `start` of `text`."""
+    lines = text.split("\n")[start - 1:start + 30]
+    out = []
+    for ln in lines:
+        if re.match(r"\s*(async\s+)?def\b", ln):
+            break
+        m = re.match(r"\s*@([\w.]+)", ln)
+        if m:
+            out.append(m.group(1))
+    return out
+
+
 def _targets(ctx, wt):
     """Changed Python functions, located in the base checkout."""
     g, base = ctx["g"], ctx["base"]
@@ -399,8 +437,14 @@ def _targets(ctx, wt):
         old = next((x for x in C.scan_file(f["path"], before)["funcs"] if x["qual"] == n.get("qual")), None)
         if not old:
             continue
+        head_text = "\n".join(C._lines(ctx["root"], f["path"]))
+        dec_old, dec_new = decorators(before, old["start"]), decorators(head_text, n["line"])
         out.append({"fact": f, "file": os.path.join(wt, f["path"]), "short": n["name"].rsplit(".", 1)[-1],
-                    "start": old["start"], "end": old["end"], "module": _module(f["path"]), "qual": n.get("qual") or n["name"]})
+                    "start": old["start"], "end": old["end"], "module": _module(f["path"]), "qual": n.get("qual") or n["name"],
+                    "decorators": (dec_old, dec_new),
+                    # the replay calls the function body; a decorator that isn't known to be transparent may change
+                    # what callers get, so the result speaks only for the body
+                    "opaque": sorted({d for d in dec_old + dec_new if d not in TRANSPARENT})})
     return out
 
 
@@ -526,11 +570,12 @@ def check(ctx, python=None):
                     " (the test run ended with: %s)" % tail[0][:160] if tail else ""))
             return found, notes
         head_spec = [dict(s, line=ctx["g"].nodes[t["fact"]["id"]]["line"]) for s, t in zip(spec, targets)]
-        old1, old2, new = _replay(wt, spec, python), _replay(wt, spec, python), _replay(root, head_spec, python)
-        if not (old1 and old2 and new):
+        old1, old2 = _replay(wt, spec, python), _replay(wt, spec, python)
+        new, new2 = _replay(root, head_spec, python), _replay(root, head_spec, python)
+        if not (old1 and old2 and new and new2):
             notes.append("replay: a replay run failed: %s" % getattr(_replay, "err", ""))
             return found, notes
-        for t, s, a, b, h in zip(targets, spec, old1, old2, new):
+        for t, s, a, b, h, h2 in zip(targets, spec, old1, old2, new, new2):
             if "import" in a or "import" in h:
                 notes.append("replay: %s: %s" % (t["qual"], a.get("import") or h.get("import")))
                 if "import" in h and "import" not in a:  # ran on the base, not on this change
@@ -541,26 +586,35 @@ def check(ctx, python=None):
             if not s["calls"]:
                 log(t, "not reached", "no test called it")
                 continue
+            if t["decorators"][0] != t["decorators"][1]:
+                log(t, "not run", "its decorators changed (%s -> %s), so comparing the bodies says nothing about what "
+                    "callers get" % (", ".join("@" + d for d in t["decorators"][0]) or "none",
+                                     ", ".join("@" + d for d in t["decorators"][1]) or "none"))
+                continue
             notes.append("replay: %s: %d recorded calls" % (t["qual"], len(s["calls"])))
             A = {x["id"]: x for x in a["res"]}
             B = {x["id"]: x for x in b["res"]}
+            H2 = {x["id"]: x for x in h2.get("res", [])}
             differs, compared, raised_same = [], 0, 0
             for z in h["res"]:
                 x, y = A.get(z["id"]), B.get(z["id"])
-                if not x or not y or x != y or x["r"][0] == "skip" or z["r"][0] == "skip":
-                    continue  # not run on both, timed out, or the old version isn't deterministic
-                compared += 1
+                if not x or not y or x != y or x["r"][0] == "skip" or z["r"][0] == "skip" or H2.get(z["id"]) != z:
+                    continue  # not run on both, timed out, or either version isn't deterministic
+                if not x["variant"]:
+                    compared += 1  # only recorded inputs count as agreement; an edge-case variant is our own guess
                 if (x["r"], x["state"]) != (z["r"], z["state"]):
                     differs.append((x, z))
-                elif x["r"][0] == "raises":
+                elif x["r"][0] == "raises" and not x["variant"]:
                     raised_same += 1
             if not differs:
                 # evidence for the other side: old and new agreed on every input both ran, including any that made
                 # the old code raise (a check that still fires the same way)
-                if compared:
+                if compared and not t["opaque"]:
                     ctx.setdefault("agreed", []).append({"path": t["fact"]["path"], "name": t["fact"]["name"],
                                                          "inputs": compared, "raised_same": raised_same})
-                log(t, "same" if compared else "not run", "%d recorded input%s" % (compared, "" if compared == 1 else "s")
+                log(t, "same" if compared else "not run", ("%d recorded input%s" % (compared, "" if compared == 1 else "s")
+                    + ("; body only, decorators not applied (%s)" % ", ".join("@" + d for d in t["opaque"])
+                       if t["opaque"] else ""))
                     if compared else "no recorded input ran on both versions")
                 continue
             log(t, "differs", "%d recorded input%s" % (compared, "" if compared == 1 else "s"))
@@ -573,6 +627,9 @@ def check(ctx, python=None):
             how = ("recorded while running `%s`" if not x["variant"] else
                    "a variant of a call recorded while running `%s` (one argument changed to an edge case)") % (
                 x["test"] or "the tests")
+            if t["opaque"]:
+                how += "; decorators not applied (%s), so this is the body of `%s`, not necessarily what callers get" % (
+                    ", ".join("@" + d for d in t["opaque"]), t["short"])
             found.append({"fn": t["fact"], "call": "%s(%s)" % (t["qual"], x["shown"]), "before": before,
                           "after": after, "how": how, "tried": len(h["res"]), "by": "replay",
                           "variant": x["variant"], "differing": len(differs),

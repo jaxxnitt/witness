@@ -509,9 +509,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.install_hook:
-        fail_on = a.fail_on if a.fail_on != "none" else "high"
+        fail_on = a.fail_on  # advisory by default: the hook prints findings; --fail-on high makes it block
         path = ci.install_hook(os.path.abspath(a.repo or "."), fail_on=fail_on, force=a.force)
-        print("Witness pre-commit hook installed: %s (blocks commits with %s findings or worse)" % (path, fail_on), file=sys.stderr)
+        print("Witness pre-commit hook installed: %s (%s)" % (path, "advisory: prints findings, never blocks; "
+              "reinstall with --fail-on high to block" if fail_on == "none" else
+              "blocks commits with %s findings or worse" % fail_on), file=sys.stderr)
         return None
 
     t0 = time.perf_counter()

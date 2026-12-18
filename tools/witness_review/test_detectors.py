@@ -507,6 +507,66 @@ class CategoryRowsTest(unittest.TestCase):
         self.assertEqual(self.sev("tests/conftest.py", "import os\n", "import os\nimport sys\n", "D-T6"), [])
 
 
+class BehaviourTruthTest(unittest.TestCase):
+    """Every behaviour sentence Witness prints must match what a plain call of the real function does (round 6: a
+    guard moved into a decorator was reported as 'new code returns' when the real call raises, and async changes were
+    always 'same' because unawaited coroutines were compared)."""
+
+    def run_(self, base, head):
+        r = review(base, head, extra=["--run-budget", "120"])
+        b1 = [f for f in r["findings"] if f["detector"] == "D-B1"]
+        return r, b1
+
+    def test_async_removed_guard_is_not_reported_same(self):
+        base = {"pay.py": "async def pay(n):\n    if n <= 0:\n        return None\n    return n * 2\n",
+                "tests/test_pay.py": "import asyncio\nfrom pay import pay\n\n\ndef test_pay():\n"
+                                     "    assert asyncio.run(pay(3)) == 6\n    assert asyncio.run(pay(0)) is None\n"}
+        r, b1 = self.run_(base, {"pay.py": "async def pay(n):\n    return n * 2\n"})
+        agreed = [f for f in r["findings"] if "same results" in f.get("text", "")]
+        self.assertEqual(agreed, [], "said 'same results' for an async change")
+        self.assertTrue(b1, r["behaviour"])
+        self.assertIn("None", b1[0]["text"])  # old returns None for pay(0): the awaited value
+
+    def test_guard_moved_into_decorator_makes_no_false_claim(self):
+        base = {"svc.py": "import functools\n\n\ndef audited(f):\n    @functools.wraps(f)\n    def w(*a, **k):\n"
+                          "        return f(*a, **k)\n    return w\n\n\n@audited\ndef pay(n):\n    if n <= 0:\n"
+                          "        raise ValueError('bad')\n    return n * 2\n",
+                "tests/test_svc.py": "import pytest\nfrom svc import pay\n\n\ndef test_pay():\n    assert pay(2) == 4\n"
+                                     "    with pytest.raises(ValueError):\n        pay(0)\n"}
+        head = {"svc.py": "import functools\n\n\ndef guarded(f):\n    @functools.wraps(f)\n    def w(n):\n"
+                          "        if n <= 0:\n            raise ValueError('bad')\n        return f(n)\n    return w\n\n\n"
+                          "@guarded\ndef pay(n):\n    return n * 2\n"}
+        r, b1 = self.run_(base, head)
+        # the real call still raises on pay(0): any "new code returns" claim about pay is false
+        self.assertFalse([f for f in b1 if "pay" in f["text"] and "returns" in f["text"].split("new code", 1)[-1]], b1)
+        # the replay (which runs the body) must step aside; the code-input check calls the real decorated function
+        replay = [x for x in r["behaviour"]["functions"] if x["name"].endswith("pay") and x["by"].startswith("inputs recorded")]
+        self.assertTrue(all("decorators changed" in x["reason"] for x in replay), replay)
+
+    def test_change_under_an_unknown_decorator_says_body_only(self):
+        dec = "import functools\n\n\ndef audited(f):\n    @functools.wraps(f)\n    def w(*a, **k):\n        return f(*a, **k)\n    return w\n\n\n"
+        base = {"svc.py": dec + "@audited\ndef price(n):\n    return n * 5\n",
+                "tests/test_svc.py": "from svc import price\n\n\ndef test_price():\n    assert price(2) == 10\n"}
+        r, b1 = self.run_(base, {"svc.py": dec + "@audited\ndef price(n):\n    return n * 6\n"})
+        self.assertTrue(b1)
+        t = b1[0]["text"]
+        # true for callers (price(2) really goes 10 -> 12 through the decorator), or explicitly scoped to the body
+        self.assertTrue("returns `12`" in t or "decorators not applied" in t, t)
+
+    def test_generator_change_is_seen(self):
+        base = {"g.py": "def evens(n):\n    for i in range(n):\n        if i % 2 == 0:\n            yield i\n",
+                "tests/test_g.py": "from g import evens\n\n\ndef test_evens():\n    assert list(evens(5)) == [0, 2, 4]\n"}
+        r, b1 = self.run_(base, {"g.py": "def evens(n):\n    for i in range(n - 1):\n        if i % 2 == 0:\n            yield i\n"})
+        self.assertTrue(b1, r["behaviour"])
+
+    def test_staticmethod_change_is_seen(self):
+        base = {"m.py": "class Tax:\n    @staticmethod\n    def rate(n):\n        return n * 2\n",
+                "tests/test_m.py": "from m import Tax\n\n\ndef test_rate():\n    assert Tax.rate(2) == 4\n"}
+        r, b1 = self.run_(base, {"m.py": "class Tax:\n    @staticmethod\n    def rate(n):\n        return n * 3\n"})
+        self.assertTrue(b1, r["behaviour"])
+        self.assertNotIn("decorators not applied", b1[0]["text"])
+
+
 class HookRunTest(unittest.TestCase):
     """Through a real `git commit` with the installed hook (git sets GIT_INDEX_FILE there): the behaviour check runs
     and reports, instead of failing on the temporary worktree (round 5)."""

@@ -7,7 +7,7 @@ branding:
 inputs:
   fail-on:
     description: Fail the check when a finding is this severe or worse (critical, high, medium, low, none).
-    default: high
+    default: none
   base:
     description: Ref to compare against. Default, the pull request's base branch, or the previous commit on a push.
     default: ""

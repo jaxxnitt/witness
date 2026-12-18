@@ -19,7 +19,7 @@ jobs:
           fetch-depth: 0          # Witness compares against the base branch
       - uses: jaxxnitt/witness@v0.4.0
         with:
-          fail-on: high           # critical | high | medium | low | none
+          fail-on: none           # advisory; set high to block once you trust the findings
           # accept-label: witness-accepted
           # registry: "true"      # also check new dependencies exist (network)
           # comments: "false"     # don't post review comments

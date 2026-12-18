@@ -72,7 +72,7 @@ def summary_markdown(review, note=None):
 HOOK_MARK = "# installed by witness-review --install-hook"
 
 
-def install_hook(repo, fail_on="high", force=False):
+def install_hook(repo, fail_on="none", force=False):
     """Write <hooks dir>/pre-commit. Respects core.hooksPath. Refuses to replace a hook it did not write."""
     def git(where, *a):
         return subprocess.run(["git", "-C", where] + list(a), capture_output=True, text=True, check=True).stdout.strip()
