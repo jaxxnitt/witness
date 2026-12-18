@@ -521,6 +521,10 @@ def main(argv):
                                                        "taken from the code (no AI; Python; I/O-free code only)")
     a = ap.parse_args(argv)
     root = os.path.abspath(a.repo)
+    if not C.git(root, "rev-parse", "--verify", "-q", a.base + "^{commit}").strip():
+        # a typo (master for main) must not read as "nothing worth a comment"
+        print("witness: --base %s is not a commit in %s" % (a.base, root), file=sys.stderr)
+        return 1
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {}
     allc = comments(root, a.base, a.slug, sha, ctx)

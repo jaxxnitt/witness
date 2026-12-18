@@ -1313,6 +1313,8 @@ def main(argv=None):
         sys.stdout.write(render_impact(g, r, a.impact))
         return
     if a.context:
+        if a.base and not git(root, "rev-parse", "--verify", "-q", a.base + "^{commit}").strip():
+            sys.exit("witness: --base %s is not a commit in %s" % (a.base, root))
         g = build(root)
         b = a.base or pick_base(root)
         rv = review(g, b) if b else None

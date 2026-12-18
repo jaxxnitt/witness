@@ -477,6 +477,7 @@ def main(argv=None):
 
     t = time.perf_counter()
     run_note = behaviour_check(a, root, base, changes, findings)
+    behaviour_ran = not (a.no_run or a.base_dir or base.startswith("dir:") or run_note)
     timings["behaviour"] = time.perf_counter() - t
 
     sess, file_status, sess_note = None, {}, None
@@ -558,6 +559,9 @@ def main(argv=None):
         agentQuestions=[dict(severity=SEVINT[x["severity"]], text=x["text"], file=x["file"]) for x in global_findings] + merged_agent,
         findings=findings, files=files,
         timings={k: round(v * 1000, 1) for k, v in timings.items()}, notes=[run_note] if run_note else [])
+    if behaviour_ran:
+        from . import sandbox as SB
+        review["isolation"] = SB.kind()
     review["gate"] = ci.gate(review, a.fail_on)
     out = a.out or os.path.join(root, ".witness", "review.json")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -581,6 +585,10 @@ def main(argv=None):
             print("Witness: " + run_note, file=sys.stderr)
         if sess_note:
             print("Witness: " + sess_note, file=sys.stderr)
+        if review.get("isolation") == "guard":
+            msg = ("the behaviour check ran the changed code with only an in-process guard (WITNESS_SANDBOX=off, or no sandbox-exec or working "
+                   "bwrap here), which code can get around; install bubblewrap, or use --no-run on code you don't trust")
+            print(("::warning::Witness: " if os.environ.get("GITHUB_ACTIONS") else "Witness: ") + msg, file=sys.stderr)
         g = review["gate"]
         if g["failed"]:
             print("Witness: blocked, %d finding(s) at %s or worse. Answer them, or skip once with --no-verify "

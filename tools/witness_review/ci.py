@@ -111,5 +111,5 @@ def install_hook(repo, fail_on="high", force=False):
 
 def hook_command(fail_on):
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return ('PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec "%s" -m witness_review --staged --session none --fail-on %s'
+    return ('PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec "%s" -m witness_review --staged --session none --run-budget 20 --fail-on %s'
             % (pkg_parent, sys.executable, fail_on))

@@ -103,7 +103,7 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 witness-review --install-hook
 ```
 
-Installs a git pre-commit hook that checks exactly what is staged and blocks the commit on high-severity findings. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
+Installs a git pre-commit hook that checks exactly what is staged and blocks the commit on high-severity findings. In the hook the behaviour check gives up after 20 seconds, so a commit never waits longer than that for it. It won't overwrite an existing hook. An agent that skips the hook is reported, because skipping git hooks is one of the risky actions Witness checks for.
 
 If you use [pre-commit](https://pre-commit.com), add the `witness` hook from this repository instead.
 
