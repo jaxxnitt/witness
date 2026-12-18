@@ -385,7 +385,7 @@ def main(argv=None):
     ap.add_argument("--base")
     ap.add_argument("--base-dir")
     ap.add_argument("--head-dir")
-    ap.add_argument("--session", default="auto", help="auto (find the latest Claude Code session), a path, or none")
+    ap.add_argument("--session", default="auto", help="auto (this project's latest Claude Code session, if changed in the last 12 hours), a path, or none")
     ap.add_argument("--registry", action="store_true", help="check that new dependencies exist (network)")
     ap.add_argument("--out", help="default: <repo>/.witness/review.json")
     ap.add_argument("--merge", help="a review.json from the Java engine (tools/blockview.py --json) whose tests, "
@@ -456,12 +456,15 @@ def main(argv=None):
     run_note = behaviour_check(a, root, base, changes, findings)
     timings["behaviour"] = time.perf_counter() - t
 
-    sess, file_status = None, {}
+    sess, file_status, sess_note = None, {}, None
     t = time.perf_counter()
     if a.session != "none":
         sp = S.find_latest(root) if a.session == "auto" else a.session
         if sp and os.path.exists(sp):
             sess = S.read_claude_code(sp, root)
+            if a.session == "auto":  # say so: reading a transcript the user didn't name should never be silent
+                sess_note = "checked the agent's claims against Claude Code session %s (changed %d min ago; " \
+                            "--session none to skip)" % (os.path.basename(sp), (time.time() - os.path.getmtime(sp)) // 60)
             file_status = S.session_detectors(sess, [fc.path for fc in changes if fc.status != "D"], findings)
     timings["session"] = time.perf_counter() - t
     if not (a.base_dir or a.head_dir):
@@ -553,6 +556,8 @@ def main(argv=None):
             print("  … %d more in %s" % (len(findings) - 15, out), file=sys.stderr)
         if run_note:
             print("Witness: " + run_note, file=sys.stderr)
+        if sess_note:
+            print("Witness: " + sess_note, file=sys.stderr)
         g = review["gate"]
         if g["failed"]:
             print("Witness: blocked, %d finding(s) at %s or worse. Answer them, or skip once with --no-verify "

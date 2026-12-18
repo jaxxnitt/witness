@@ -93,7 +93,7 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 | `--staged` | Check only what is staged for the next commit |
 | `--fail-on LEVEL` | Exit with status 2 on a finding of this severity or worse: `critical`, `high`, `medium`, `low` or `none` |
 | `--registry` | Check that new dependencies exist in their package registry (uses the network) |
-| `--session PATH` | The agent session log to check claims against. `auto` (the default) finds the latest Claude Code session; `none` skips this |
+| `--session PATH` | The agent session log to check claims against. `auto` (the default) uses this project's latest Claude Code session if it changed in the last 12 hours, and says so when it does; `none` skips this |
 | `--no-run` | Skip the behaviour check (static checks only) |
 | `--run-budget SECONDS` | Give up on the behaviour check after this long (default 60) |
 
