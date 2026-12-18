@@ -47,7 +47,10 @@ def _tmp_dirs():
 def kind():
     if os.environ.get("WITNESS_SANDBOX", "").lower() in ("off", "0", "no"):
         return "guard"
-    return _detect()
+    k = _detect()
+    if k == "guard" and os.environ.get("WITNESS_REQUIRE_OS_SANDBOX"):
+        raise RuntimeError("witness: WITNESS_REQUIRE_OS_SANDBOX is set but no OS sandbox works here")
+    return k
 
 
 @functools.lru_cache(maxsize=1)
@@ -131,13 +134,21 @@ def wrap(cmd, read=()):
     return _wrap_as(kind(), cmd, read)
 
 
+# limits for code under review: address space, size of files it writes, CPU seconds (memory or disk bombs, spins)
+LIMITS = 'ulimit -v 4194304 2>/dev/null; ulimit -f 1048576 2>/dev/null; ulimit -t 600 2>/dev/null; exec "$@"'
+
+
+def _limited(cmd):
+    return ["/bin/sh", "-c", LIMITS, "witness-limits"] + list(cmd)
+
+
 def _wrap_as(k, cmd, read):
     if k == "sandbox-exec":
-        return ["sandbox-exec", "-p", profile(cmd, read)] + list(cmd)
+        return ["sandbox-exec", "-p", profile(cmd, read)] + _limited(cmd)
     if k == "bwrap":
         home = os.path.realpath(os.path.expanduser("~"))
         out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-net", "--die-with-parent",
-               "--tmpfs", home, "--tmpfs", "/tmp"]
+               "--tmpfs", home, "--tmpfs", "/run"]  # /run: host sockets (docker, dbus) out of reach. / is read-only, so shared /tmp is too; only this run's folder is writable
         for d in _readable(cmd, read):
             if d.startswith(home + os.sep):
                 out += ["--ro-bind", d, d]
@@ -147,5 +158,7 @@ def _wrap_as(k, cmd, read):
             for c in (os.path.join(d, ".git", "config"),):
                 if os.path.isfile(c):
                     out += ["--ro-bind", "/dev/null", c]
-        return out + ["--"] + list(cmd)
+        # the empty home is made read-only once the folders inside it are mounted: nothing writes there either
+        writable_in_home = any(d.startswith(home + os.sep) for d in _tmp_dirs())
+        return out + ([] if writable_in_home else ["--remount-ro", home]) + ["--"] + _limited(cmd)
     return list(cmd)

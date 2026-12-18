@@ -72,8 +72,11 @@ runs:
         "$RUNNER_TEMP/witness-venv/bin/python" -m pip install --quiet "${{ github.action_path }}"
         echo "$RUNNER_TEMP/witness-venv/bin" >> "$GITHUB_PATH"
         # OS isolation for the behaviour check, where the runner allows it (Witness checks it actually works)
-        if [ "${{ runner.os }}" = "Linux" ] && ! command -v bwrap >/dev/null; then
-          sudo apt-get install -y -qq bubblewrap >/dev/null 2>&1 || true
+        if [ "${{ runner.os }}" = "Linux" ]; then
+          command -v bwrap >/dev/null || sudo apt-get install -y -qq bubblewrap >/dev/null 2>&1 || true
+          # Ubuntu 24.04 (GitHub's ubuntu-latest) stops unprivileged user namespaces through AppArmor, which is what
+          # bubblewrap needs; allow them for this job's VM so the code under review runs isolated
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
         fi
 
     - name: Review the change
