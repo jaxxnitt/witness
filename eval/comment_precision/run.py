@@ -1,6 +1,8 @@
 """Run Witness (pr-comments --run) on every pull request in prs.json and fetch the AI reviewers' comments already
 on them, as PROTOCOL.md says. Writes results.json (resumable).
-Usage: python eval/comment_precision/run.py WORK_DIR TOOLS_DIR   (TOOLS_DIR: tools/ of a checkout at v0.5.0)"""
+Usage: python eval/comment_precision/run.py WORK_DIR TOOLS_DIR   (TOOLS_DIR: tools/ of a checkout at v0.5.0)
+For a development rerun (not the registered measurement): CP_RESULTS=other.json CP_VENV_PYTHON=python3.12
+CP_NO_BOTS=1 keep the registered results and their environments untouched."""
 import glob
 import json
 import os
@@ -40,9 +42,10 @@ def bot_comments(pr):
 def env_python(work, d, i):
     """A virtualenv with pytest and the project's declared dependencies, from wheels only (no build or setup code
     runs at install), at most 5 minutes. None when it can't be made: Witness then uses its own Python."""
-    v = os.path.join(work, "venv-%d" % i)
+    vp = os.environ.get("CP_VENV_PYTHON")
+    v = os.path.join(work, ("venv-%d" % i) + ("-" + os.path.basename(vp) if vp else ""))
     py = os.path.join(v, "bin", "python")
-    if not os.path.exists(py) and subprocess.run([sys.executable, "-m", "venv", v]).returncode:
+    if not os.path.exists(py) and subprocess.run([vp or sys.executable, "-m", "venv", v]).returncode:
         return None, "venv failed"
     reqs = [p for p in glob.glob(os.path.join(d, "requirements*.txt")) + glob.glob(os.path.join(d, "*", "requirements*.txt"))][:4]
     cmd = [py, "-m", "pip", "install", "-q", "--only-binary=:all:", "pytest"]
@@ -69,7 +72,7 @@ def env_python(work, d, i):
 def main():
     work, tools = sys.argv[1], sys.argv[2]
     prs = json.load(open(os.path.join(HERE, "prs.json")))["prs"]
-    out_path = os.path.join(HERE, "results.json")
+    out_path = os.path.join(HERE, os.environ.get("CP_RESULTS", "results.json"))
     done = {r["url"]: r for r in json.load(open(out_path))["results"]} if os.path.exists(out_path) else {}
     version = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                               "from witness_review.__main__ import version; print(version())", tools],
@@ -97,7 +100,7 @@ def main():
             rec["ledger"] = r.get("ledger", [])
         except Exception as e:  # noqa: BLE001 - recorded as an error, replaced per the protocol
             rec["error"] = str(e)[:300]
-        rec["bots"] = bot_comments(pr)
+        rec["bots"] = [] if os.environ.get("CP_NO_BOTS") else bot_comments(pr)
         rec["seconds"] = round(time.time() - t, 1)
         done[pr["url"]] = rec
         json.dump({"witness": version, "results": list(done.values())}, open(out_path, "w"), indent=1)

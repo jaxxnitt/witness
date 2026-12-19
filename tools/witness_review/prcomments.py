@@ -246,6 +246,44 @@ def _tests_by_name(g, root, n):
 _RUNS = re.compile(r"\bsubprocess\b|\brunpy\b|\bos\.system\b|\bcheck_output\b|\bPopen\b")
 
 
+def _call_lines(root, path, ln):
+    """The lines a call starting at ln spans, up to its closing parenthesis: an argument added on the call's third line
+    updates the call as much as one added on its first."""
+    lines = C._lines(root, path)
+    out, depth = set(), 0
+    for k in range(ln - 1, min(len(lines), ln + 40)):
+        out.add(k + 1)
+        t = re.sub(r"(\"(\\.|[^\"\\])*\"|'(\\.|[^'\\])*')", "", lines[k])
+        depth += t.count("(") - t.count(")")
+        if depth <= 0 and k >= ln - 1 and "(" in "".join(lines[ln - 1:k + 1]):
+            break
+    return out
+
+
+def _tests_naming(g, root, n):
+    """(test files, why) that import the function's module or name its class or the function itself. The call graph
+    can't follow every call (a method on an object a fixture built, `default_factory=f`, a property read, a framework
+    calling `env.step`), so "no test reaches this" is said only when no test even mentions it."""
+    path = n["path"]
+    stem = os.path.splitext(os.path.basename(path))[0]
+    if stem == "__init__":
+        stem = os.path.basename(os.path.dirname(path)) or stem
+    q = n.get("qual") or n["name"]
+    cls = q.rsplit(".", 1)[0].split(".")[-1] if "." in q else None
+    words = [w for w in {stem, cls, n["name"] if len(n["name"]) >= 4 and not n["name"].startswith("__") else None} if w]
+    pat = re.compile(r"\b(%s)\b" % "|".join(re.escape(w) for w in words))
+    out, hit = [], set()
+    for p, info in g.files.items():
+        if not info.get("test") and not re.search(r"(^|/)(tests?|spec)/|test_[^/]*$|_test\.|\.test\.|\.spec\.", p):
+            continue
+        m = pat.findall("\n".join(C._lines(root, p)))
+        if m:
+            out.append(p)
+            hit |= set(m)
+    why = "they name `%s`" % "`, `".join(sorted(hit)[:2]) if hit else ""
+    return sorted(out), why
+
+
 def _tests_running_script(g, root, n):
     """Test files that run the function's file as a script (`subprocess.run([sys.executable, SCRIPTS / "x.py"])`,
     `python -m pkg.x`): the call graph can't follow a process boundary. Counted only for `main`, functions `main`
@@ -352,7 +390,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
             stale = [(c, ln) for c in n.get("callers") or [] if c != i
                      for ln in C._call_sites(g, c, i)[:2]
                      if g.nodes[c]["path"] not in changed_files or
-                     ln not in hunks.setdefault(g.nodes[c]["path"], _hunk_lines(root, base, g.nodes[c]["path"]))["addedR"]]
+                     not _call_lines(root, g.nodes[c]["path"], ln) &
+                     hunks.setdefault(g.nodes[c]["path"], _hunk_lines(root, base, g.nodes[c]["path"]))["addedR"]]
             if st == "M" and stale:
                 before = C._show(root, "%s:%s" % (base, path)) or ""
                 old = A._params(before.splitlines(), A._base_line(before, n), n["name"]) if before else None
@@ -401,9 +440,13 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                 elif script:
                     L.append("\n✅ Probably reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in script[:4])
                              + " (they run `%s` as a script)" % os.path.basename(path))
+                elif _tests_naming(g, root, n)[0]:
+                    named, why = _tests_naming(g, root, n)
+                    probably = named
+                    L.append("\n✅ Maybe reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in named[:4])
+                             + " (%s; Witness can't follow the calls)" % why)
                 else:
-                    L.append("\n⚠️ Witness found no test that calls this function, directly or through up to %d calls."
-                             % C.TEST_REACH_DEPTH)
+                    L.append("\n⚠️ No test calls this function or even names it or its module.")
                     risk += 20
         if st != "D":
             facts.append({"id": i, "path": path, "name": name, "status": st, "line": line,
@@ -673,13 +716,25 @@ def guidance(ctx, diffs=None):
         changed.append(name)
         out.append("`%s` now behaves differently (for `%s`). If that's intended, say so in the description and add a "
                    "test that pins the new result; if not, it's a bug." % (name, str(d.get("call", ""))[:80]))
+    # what the tests did when Witness ran them beats what the code seems to say
+    ran = {(e["path"], e["name"].split(".")[-1]): e["outcome"] for e in ctx.get("ledger") or []}
+    seen_run = {k for k, o in ran.items() if o in ("same", "differs", "regressed")}
+    not_called = [f for f in facts if f.get("status") == "M" and ran.get((f["path"], f["name"].split(".")[-1])) ==
+                  "not reached" and f.get("name") not in changed]
+    if not_called:
+        names = ", ".join("`%s` (`%s:%s`)" % (f["name"], f["path"], f["line"]) for f in not_called[:4])
+        out.append("Witness ran the tests that use the changed code and none of them called %s%s. A test that does "
+                   "would let reviewers and Witness's behaviour diff check %s." % (
+                       names, " and %d more" % (len(not_called) - 4) if len(not_called) > 4 else "",
+                       "it" if len(not_called) == 1 else "them"))
     untested = [f for f in facts if f.get("status") in ("A", "M") and not f["tests"] and not f["routeTests"]
-                and not f.get("probably") and f.get("name") not in changed]
+                and not f.get("probably") and f.get("name") not in changed and f not in not_called
+                and (f["path"], f["name"].split(".")[-1]) not in seen_run]
     if untested:  # one line: the same advice repeated per function was most of the guidance, and read as noise
         names = ", ".join("`%s` (`%s:%s`)" % (f["name"], f["path"], f["line"]) for f in untested[:4])
         more = " and %d more" % (len(untested) - 4) if len(untested) > 4 else ""
         py = any(f["path"].endswith(".py") for f in untested)
-        out.append("No test reaches %s%s. A test for %s would let reviewers%s trust %s." % (
+        out.append("No test calls or even names %s%s. A test for %s would let reviewers%s trust %s." % (
             names, more, "it" if len(untested) == 1 else "the riskiest of these",
             " and Witness's behaviour diff" if py else "", "it" if len(untested) == 1 else "them"))
     return out[:10]
