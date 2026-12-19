@@ -796,12 +796,8 @@ def syntax_detectors(changes, out, repo_files_text):
                                                code(q, 50), code(went[2].qual, 50),
                                                ", ".join(code(m, 30) for m in went[3][:5]))))
                         continue
-                    gone = _code_gone(f, changes, repo_files_text)
-                    if gone:  # deleted with the code it tested: expected, worth a line, not an alarm
-                        out.append(finding("D-T1", "low", path, fc.nearest_head_line(f.start),
-                                           "Test %s was deleted along with the code it tested (%s)." % (
-                                               code(q, 50), ", ".join(code(x, 30) for x in gone[:3]))))
-                        continue
+                    if _code_gone(f, changes, repo_files_text):
+                        continue  # deleted with the code it tested: what removing a feature looks like (labelled noise)
                     out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
                                        "Test %s was deleted. Is the behaviour it checked still tested?" % code(q, 60)))
             for f in hlist:

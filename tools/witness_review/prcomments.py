@@ -742,9 +742,11 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S += ["- `%s`: %s" % (d["call"][:120], d["judge"]["why"][:160]) for d in meant]
     said = {x for c in inline for x in c.get("fn") or []}
     rest = [c for c in rest if not (set(c.get("fn") or []) & said and c.get("risk", 0) < QUIET)]
-    if rest:
+    gists = [(c, _gist(c["body"])) for c in rest]
+    gists = [(c, g) for c, g in gists if " · " in g]  # a bare function name tells the reader nothing
+    if gists:
         S.append("\n**Also worth a look:**")
-        S += ["- `%s:%d` %s" % (c["path"], c["line"], _gist(c["body"])) for c in rest]
+        S += ["- `%s:%d` %s" % (c["path"], c["line"], g) for c, g in gists]
     G = guidance(ctx, diffs)
     if G:
         S.append("\n**To make this pull request easier to trust:**")
@@ -795,14 +797,19 @@ def guidance(ctx, diffs=None):
     # what the tests did when Witness ran them beats what the code seems to say
     ran = {(e["path"], e["name"].split(".")[-1]): e["outcome"] for e in ctx.get("ledger") or []}
     seen_run = {k for k, o in ran.items() if o in ("same", "differs", "regressed")}
+    # the run records the tests from before this change: a function this change's own tests reach isn't "not called"
     not_called = [f for f in facts if f.get("status") == "M" and ran.get((f["path"], f["name"].split(".")[-1])) ==
-                  "not reached" and f.get("name") not in changed]
+                  "not reached" and f.get("name") not in changed and not f["tests"] and not f["routeTests"]
+                  and not f.get("probably")]
     if not_called:
         names = ", ".join("`%s` (`%s:%s`)" % (f["name"], f["path"], f["line"]) for f in not_called[:4])
-        out.append("Witness ran the tests that use the changed code and none of them called %s%s. A test that does "
+        out.append("Witness ran the tests from before this change and none of them called %s%s. A test that does "
                    "would let reviewers and Witness's behaviour diff check %s." % (
                        names, " and %d more" % (len(not_called) - 4) if len(not_called) > 4 else "",
                        "it" if len(not_called) == 1 else "them"))
+    for b in ctx.get("rewritten") or []:
+        out.append("The base branch's version of `%s` fails on this pull request's code, and this pull request %s "
+                   "that test. If the old behaviour was wrong, say why in the description." % (b["test"], b["edited"]))
     untested = [f for f in facts if f.get("status") in ("A", "M") and not f["tests"] and not f["routeTests"]
                 and not f.get("probably") and f.get("name") not in changed and f not in not_called
                 and (f["path"], f["name"].split(".")[-1]) not in seen_run and _has_logic(ctx, f)]
@@ -868,7 +875,9 @@ def main(argv):
         # skipped inside `review`'s behaviour check, which reads only the diffs and has its own run budget
         broke, onotes = ([], []) if os.environ.get("WITNESS_IN_BEHAVIOUR_CHECK") else R.old_tests(ctx)
         notes += onotes
-        allc[:0] = [old_test_comment(ctx, b) for b in broke]
+        # a test this pull request rewrote is expected to fail in its old form: say so in the guidance, not on a line
+        ctx["rewritten"] = [b for b in broke if b["edited"]]
+        allc[:0] = [old_test_comment(ctx, b) for b in broke if not b["edited"]]
         for m in notes:
             print("witness: %s" % m, file=sys.stderr)
         overrule(allc, ctx.get("ledger") or [])

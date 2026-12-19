@@ -773,11 +773,11 @@ class LabelledFalseAlarmTest(unittest.TestCase):
         head = {"tests/test_c.py": "def test_f005_close_deferred():\n    r = close(1)\n    assert r == 2\n    assert r > 0\n"}
         self.assertEqual([f["severity"] for f in self.dets(base, head, "D-T1")], ["low"])
 
-    def test_test_deleted_with_its_code_is_low(self):
+    def test_test_deleted_with_its_code_is_not_reported(self):
         base = {"app/old.py": "def legacy_total(x):\n    return x\n", "app/k.py": "X = 1\n",
                 "tests/test_old.py": "from app.old import legacy_total\n\n\ndef test_legacy():\n    assert legacy_total(1) == 1\n"}
         head = {"app/old.py": None, "tests/test_old.py": None}
-        self.assertEqual([f["severity"] for f in self.dets(base, head, "D-T1")], ["low"])
+        self.assertEqual(self.dets(base, head, "D-T1"), [])  # removing a feature and its test: labelled noise
 
     def test_assertion_moved_into_a_helper_is_not_checking_less(self):
         base = {"tests/test_s.py": "def setup():\n    return 1\n\n\ndef test_s():\n    s = setup()\n    assert s == 1\n    assert s > 0\n"}
@@ -899,8 +899,7 @@ class OldTestsOnNewCodeTest(unittest.TestCase):
         d = tempfile.mkdtemp()
         base = {"calc.py": "def fee(a):\n    return a * 2\n",
                 "tests/test_calc.py": "from calc import fee\n\n\ndef test_fee():\n    assert fee(2) == 4\n"}
-        head = {"calc.py": "def fee(a):\n    return a * 2 + 1\n",
-                "tests/test_calc.py": base["tests/test_calc.py"].replace("== 4", "> 0")}
+        head = {"calc.py": "def fee(a):\n    return a * 2 + 1\n"}  # the test is left as it was
         for files in (base, head):
             write(d, files)
             for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
@@ -913,7 +912,7 @@ class OldTestsOnNewCodeTest(unittest.TestCase):
         hit = [b for b in bodies if "passed before this change fails after it" in b]
         self.assertEqual(len(hit), 1, bodies)
         self.assertIn("tests/test_calc.py::test_fee", hit[0])
-        self.assertIn("edited that test", hit[0])
+        self.assertNotIn("edited that test", hit[0])  # an edited test goes to the guidance instead
 
 
 class SelfFalseAlarmTest(unittest.TestCase):
@@ -2701,3 +2700,34 @@ class WordingTest(unittest.TestCase):
         self.assertIn("False", b)
         self.assertLessEqual(len(a), 84)
         self.assertEqual(say_pair(("returns", "1"), ("raises", "ValueError")), ("returns `1`", "raises `ValueError`"))
+
+
+class LabelledNoiseTest(unittest.TestCase):
+    """Second labelling pass (2026-12-19): claims mostly true but noise. A test the pull request rewrote failing in
+    its old form, 'no old test called it' for code the pull request's own tests call, bare function names in the
+    summary."""
+
+    def fact(self, **kw):
+        f = {"name": "f", "path": "app/a.py", "line": 3, "status": "M", "sigChanged": False, "outside": [],
+             "tests": [], "routeTests": []}
+        f.update(kw)
+        return f
+
+    def test_rewritten_test_goes_to_guidance(self):
+        from witness_review import prcomments as PC
+        g = PC.guidance({"facts": [], "rewritten": [{"test": "tests/t.py::test_x", "edited": "edited"}]})
+        self.assertTrue(any("`tests/t.py::test_x`" in x and "edited that test" in x for x in g), g)
+
+    def test_not_called_skips_code_new_tests_reach(self):
+        from witness_review import prcomments as PC
+        ledger = [{"path": "app/a.py", "name": "f", "outcome": "not reached"}]
+        g = PC.guidance({"facts": [self.fact(tests=["tests/test_new.py"])], "ledger": ledger})
+        self.assertFalse(any("none of them called" in x for x in g), g)
+        g = PC.guidance({"facts": [self.fact()], "ledger": ledger})
+        self.assertTrue(any("tests from before this change" in x for x in g), g)
+
+    def test_bare_name_not_in_summary(self):
+        from witness_review import prcomments as PC
+        rest = {"path": "app/a.py", "line": 3, "body": "**`f`**\n\n- called by x", "risk": 30, "claim": False, "fn": ["f"]}
+        _, summary = PC.plan([rest], {"facts": []})
+        self.assertNotIn("Also worth a look", summary)
