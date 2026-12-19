@@ -687,6 +687,75 @@ class GuidanceTest(unittest.TestCase):
         self.assertEqual(PC.guidance({"facts": []}), [])
 
 
+class QuietCommentsTest(unittest.TestCase):
+    """Round 8: on 100 fresh pull requests and on an outside evaluator's clean pull requests, most inline comments
+    were cards that said only "no test calls this function"; the same guidance line repeated per function; a test
+    that ran a script with subprocess counted as no test; a minified bundle line was a "removed security line"."""
+
+    pr = PRCommentTruthTest.pr
+
+    def test_untested_only_card_is_not_inline(self):
+        out = self.pr({"app/a.py": "def f(x):\n    return x\n"}, {"app/a.py": "def f(x):\n    return x\n\n\ndef g(y):\n    return y\n"})
+        self.assertEqual(out["inline"], [], out["inline"])
+        self.assertIn("No test reaches `g`", out["summary"])
+
+    def test_untested_guidance_is_one_line(self):
+        head = {"app/a.py": "".join("def f%d(x):\n    return x\n\n\n" % i for i in range(6))}
+        out = self.pr({"app/a.py": "X = 1\n"}, head)
+        self.assertEqual(out["summary"].count("No test reaches"), 1, out["summary"])
+        self.assertIn("and 2 more", out["summary"])
+
+    def test_script_run_by_a_test_counts_as_reached(self):
+        base = {"tools/check.py": "import sys\n\n\ndef parse(a):\n    return a\n\n\ndef main():\n    return parse(sys.argv)\n",
+                "tests/test_check.py": "import subprocess, sys\n\n\ndef test_cli():\n    subprocess.run([sys.executable, "
+                                       "'tools/check.py'])\n"}
+        out = self.pr(base, {"tools/check.py": base["tools/check.py"].replace("return a", "return a[1:]")})
+        self.assertNotIn("No test reaches `parse`", out["summary"])
+
+    def test_minified_bundle_line_is_not_a_removed_security_line(self):
+        line = "var a=function(){if(t.isAuthenticated)return 1;" + "x=1;" * 120 + "}\n"
+        self.assertNotIn("D-S3", [f["detector"] for f in review({"web/assets/index-DrxlYIPL.js": line},
+                                                               {"web/assets/index-DrxlYIPL.js": "var a=1;\n"})["findings"]])
+
+    def test_required_python_is_read(self):
+        from witness_review import runenv as RE
+        d = tempfile.mkdtemp()
+        open(os.path.join(d, "pyproject.toml"), "w").write('[project]\nrequires-python = ">=3.11"\n')
+        self.assertEqual(RE.required(d), (3, 11))
+        if sys.version_info[:2] < (3, 11):
+            ok, why = RE.verify(sys.executable, d)
+            self.assertFalse(ok)
+            self.assertIn("needs Python 3.11", why)
+
+
+class OldTestsOnNewCodeTest(unittest.TestCase):
+    """Round 8: the base's tests, run on the pull request's code, catch a behaviour they pinned, even when the pull
+    request edited the test to pass."""
+
+    def test_base_test_failing_on_new_code_is_a_blocking_comment(self):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard" or not _python_with_pytest():
+            self.skipTest("needs an OS sandbox and pytest")
+        d = tempfile.mkdtemp()
+        base = {"calc.py": "def fee(a):\n    return a * 2\n",
+                "tests/test_calc.py": "from calc import fee\n\n\ndef test_fee():\n    assert fee(2) == 4\n"}
+        head = {"calc.py": "def fee(a):\n    return a * 2 + 1\n",
+                "tests/test_calc.py": base["tests/test_calc.py"].replace("== 4", "> 0")}
+        for files in (base, head):
+            write(d, files)
+            for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+                subprocess.run(["git", "-C", d] + c, check=True, capture_output=True)
+        env = dict(os.environ, WITNESS_PYTHON=_python_with_pytest())
+        r = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--repo", d, "--base", "HEAD~1",
+                            "--run", "--json"], capture_output=True, text=True, env=env,
+                           cwd=os.path.dirname(os.path.dirname(__file__)))
+        bodies = [c["body"] for c in json.loads(r.stdout)["inline"]]
+        hit = [b for b in bodies if "passed before this change fails after it" in b]
+        self.assertEqual(len(hit), 1, bodies)
+        self.assertIn("tests/test_calc.py::test_fee", hit[0])
+        self.assertIn("edited that test", hit[0])
+
+
 class SelfFalseAlarmTest(unittest.TestCase):
     """Round 6: false alarms both critics found on Witness's own commits and on ordinary pytest code."""
 

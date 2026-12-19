@@ -14,6 +14,10 @@ from . import langs as L
 
 SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
+# built or minified output: a removed line there is a rebuild, not an edit anyone reviews line by line
+GENERATED = re.compile(r"\.min\.(js|css)$|(^|/)(dist|build|vendor|node_modules)/|(^|/)static/(js|css)/|\.bundle\.js$|"
+                       r"-[0-9a-f]{8,}\.js$|(^|/)assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$")
+
 
 def finding(det, sev, path, line, text, evidence="", end=None):
     return dict(detector=det, severity=sev, file=path, line=line or 1, endLine=end or line or 1,
@@ -305,6 +309,7 @@ def line_detectors(fc, out, moved=frozenset()):
     if not test and not prose:
         for ln, t in fc.removed:
             if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and _squash(t) not in moved \
+                    and len(t) <= 400 and not GENERATED.search(path) \
                     and not t.strip().startswith(("//", "#", "*", "/*")) \
                     and not re.match(r"""[rRbBfFuU]{0,2}["'`]""", t.strip()):  # a string or pattern being edited: data, not a check
                 out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),

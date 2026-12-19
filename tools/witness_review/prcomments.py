@@ -228,6 +228,7 @@ def _tests_by_name(g, root, n):
     if len(name) < 3 or name.startswith("__") and name != "__init__":
         return []
     cls = q.rsplit(".", 1)[0].split(".")[-1] if "." in q else None
+    stem = os.path.splitext(os.path.basename(n["path"]))[0]
     call = re.compile(r"\.%s\s*\(" % re.escape(name) if cls else r"\b%s\s*\(" % re.escape(name))
     if cls and name == "__init__":
         call = re.compile(r"\b%s\s*\(" % re.escape(cls))
@@ -236,7 +237,47 @@ def _tests_by_name(g, root, n):
         if not info.get("test") and not re.search(r"(^|/)(tests?|spec)/|test_[^/]*$|_test\.|\.test\.|\.spec\.", p):
             continue
         text = "\n".join(C._lines(root, p))
-        if call.search(text) and (cls is None or re.search(r"\b%s\b" % re.escape(cls), text)):
+        # a free function's bare name (`main(`, `run(`) is common: the test must also name its module
+        if call.search(text) and re.search(r"\b%s\b" % re.escape(cls or stem), text):
+            out.append(p)
+    return sorted(out)
+
+
+_RUNS = re.compile(r"\bsubprocess\b|\brunpy\b|\bos\.system\b|\bcheck_output\b|\bPopen\b")
+
+
+def _tests_running_script(g, root, n):
+    """Test files that run the function's file as a script (`subprocess.run([sys.executable, SCRIPTS / "x.py"])`,
+    `python -m pkg.x`): the call graph can't follow a process boundary. Counted only for `main`, functions `main`
+    calls in that file, or any function when the file has no `main` (its top-level code runs)."""
+    path = n["path"]
+    if not path.endswith(".py"):
+        return []
+    base = os.path.basename(path)
+    mod = path[:-3].replace("/", ".")
+    names = [base] + ([mod.split(".", 1)[1]] if "." in mod else []) + [mod]
+    pat = re.compile(r"""["'/\\](%s)["']|-m["'],\s*["'](%s)["']""" % (
+        re.escape(base), "|".join(re.escape(x) for x in names[1:] or [mod])))
+    file_fns = [x for x in g.nodes if x.get("path") == path]
+    mains = [x for x in file_fns if x.get("name") == "main"]
+    if mains:
+        seen, todo, ok = set(), [n["id"]], False
+        while todo and not ok:
+            j = todo.pop()
+            if j in seen or len(seen) > 200:
+                continue
+            seen.add(j)
+            if g.nodes[j].get("name") == "main" and g.nodes[j].get("path") == path:
+                ok = True
+            todo += [c for c in g.nodes[j].get("callers") or [] if g.nodes[c].get("path") == path]
+        if not ok:
+            return []
+    out = []
+    for p, info in g.files.items():
+        if not info.get("test") and not re.search(r"(^|/)(tests?|spec)/|test_[^/]*$|_test\.|\.test\.|\.spec\.", p):
+            continue
+        text = "\n".join(C._lines(root, p))
+        if _RUNS.search(text) and pat.search(text):
             out.append(p)
     return sorted(out)
 
@@ -278,7 +319,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         path, st = n["path"], n.get("status")
         h = hunks.setdefault(path, _hunk_lines(root, base, path))
         name = n.get("qual") or n["name"]
-        L, risk, sig_changed = [], 0, False
+        L, risk, sig_changed, probably = [], 0, False, []
         if st == "D":
             calls = A._still_called(g, n, changed_files)
             if "." in name:  # a deleted method still changes how its class behaves: worth running, not a comment
@@ -352,9 +393,14 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                          (" and %d more" % (len(tests) - 4) if len(tests) > 4 else ""))
             else:
                 by_name = _tests_by_name(g, root, n)
+                script = [] if by_name else _tests_running_script(g, root, n)
+                probably = by_name or script
                 if by_name:
                     L.append("\n✅ Probably reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in by_name[:4])
                              + " (%s)" % by_name_why(n))
+                elif script:
+                    L.append("\n✅ Probably reached by tests: " + ", ".join("`%s`" % os.path.basename(t) for t in script[:4])
+                             + " (they run `%s` as a script)" % os.path.basename(path))
                 else:
                     L.append("\n⚠️ Witness found no test that calls this function, directly or through up to %d calls."
                              % C.TEST_REACH_DEPTH)
@@ -363,7 +409,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
             facts.append({"id": i, "path": path, "name": name, "status": st, "line": line,
                           "behaviour": ch if st == "M" else [], "outside": outside, "tests": tests,
                           "outsideAt": ["%s:%s" % (g.nodes[c]["path"], ln) for c, ln in outside[:3]],
-                          "routeTests": hits, "sigChanged": sig_changed})
+                          "routeTests": hits, "sigChanged": sig_changed, "probably": probably})
         fs = [f for f in n.get("findings") or [] if not (st == "M" and sig_changed and f["text"].startswith("Signature of"))]
         if fs:
             L.append("")
@@ -381,6 +427,43 @@ def comments(root, base, slug=None, sha=None, ctx=None):
     out += _loose_findings(g, root, base, changed_files, hunks, posted)
     out.sort(key=lambda c: -c["risk"])
     return out[:MAX_COMMENTS]
+
+
+def old_test_comment(ctx, b):
+    """A test that passed on the base fails when the base's version of it runs on this change's code. Placed on the
+    changed function the test calls (the test's own line is usually not part of the diff)."""
+    root, base = ctx["root"], ctx["base"]
+    name = b["test"].split("::")[-1].split("[")[0]
+    src = []
+    try:
+        lines = C._show(root, "%s:%s" % (base, b["path"])).splitlines()
+        for k, t in enumerate(lines):
+            m = re.match(r"(\s*)(async\s+)?def %s\b" % re.escape(name), t)
+            if m:
+                ind = len(m.group(1))
+                src = [t]
+                for u in lines[k + 1:]:
+                    if u.strip() and len(u) - len(u.lstrip()) <= ind and not u.lstrip().startswith(("#", ")")):
+                        break
+                    src.append(u)
+                break
+    except Exception:  # noqa: BLE001
+        pass
+    body_text = "\n".join(src)
+    facts = [f for f in ctx.get("facts", []) if f.get("status") in ("A", "M")]
+    called = [f for f in facts if re.search(r"\b%s\b" % re.escape(f["name"].split(".")[-1]), body_text)]
+    at = (called or facts or [None])[0]
+    edited = {"edited": "\n\nThis pull request also **edited that test**. Was it changed to match new behaviour "
+                        "that the old version caught as wrong?",
+              "deleted": "\n\nThis pull request also **deleted that test**."}.get(b["edited"], "")
+    body = ("🔴 **A test that passed before this change fails after it.** Witness ran `%s` from the base branch "
+            "against this pull request's code (in a sandbox, twice, no AI): it passes on the base and fails on the "
+            "new code%s.%s" % (b["test"], (": `%s`" % b["message"][:240]) if b["message"] else "", edited))
+    if called:
+        body += "\n\nThe test calls `%s`, changed here." % at["name"]
+    path, line = (at["path"], at["line"]) if at else (b["path"], 1)
+    return {"path": path, "line": line, "side": "RIGHT", "body": body, "key": "oldtest::%s" % b["test"],
+            "risk": 900, "blocking": True, "fn": [name] + ([at["name"]] if called else [])}
 
 
 def say(f):
@@ -480,6 +563,20 @@ def overrule(cs, ledger):
         c["body"] = (head.rstrip() + ("\n\n" + tail if tail else "")).strip()
 
 
+def _gist(body):
+    """A card's title and its first fact, on one line."""
+    lines = [x.strip() for x in body.split("\n") if x.strip()]
+    head = lines[0][:80] if lines else ""
+    first = next((x for x in lines[1:] if x.startswith(("🔴", "🟠", "🟡", "⚠️"))), "") or \
+        next((x for x in lines[1:] if not x.startswith(("- ", "✅"))), "")
+    first = re.sub(r"\*\*|\s*\(read from the code.*?\)", "", first).rstrip(":")
+    return (head + (" · " + first[:110] if first and head.startswith("**`") else ""))[:200]
+
+
+QUIET = 100  # below this a per-function card holds only context (reach, static return paths, callers), no claim
+UNTESTED_ONLY = 20
+
+
 def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     """(inline comments, review summary). Proven bugs first, then the strongest facts, then at most one unproven
     question; past the budget, one line each in the summary, with the risky changed code no test reaches."""
@@ -500,8 +597,13 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
     # past the budget, serious static findings (a secret, a removed check, a deleted test) still go inline:
     # in a summary line they are easy to miss, and they are what blocks the merge
-    inline = ordered[:max_inline] + [c for c in ordered[max_inline:] if c.get("blocking")]
-    rest = [c for c in ordered[max_inline:] if not c.get("blocking")]
+    # a comment on a line must say something specific: a finding, a broken caller, a behaviour seen by running code.
+    # A card that only says "no test reaches this" or "these return paths changed" (read, not run) goes in the
+    # summary: on a clean pull request such cards were most of what was posted, and readers learn to skip them
+    loud = [c for c in ordered if c.get("risk", QUIET) >= QUIET or c.get("blocking")]
+    quiet = [c for c in ordered if c not in loud and c.get("risk", 0) > UNTESTED_ONLY]  # untested-only: guidance says it
+    inline = loud[:max_inline] + [c for c in loud[max_inline:] if c.get("blocking")]
+    rest = [c for c in loud[max_inline:] if not c.get("blocking")] + quiet
     S = []
     if ai:
         S.append("**Witness** proved %d bug%s with a test%s. Facts are read from the code; bugs are proposed by AI "
@@ -539,9 +641,11 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S.append("\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the "
                  "point of the change):")
         S += ["- `%s`: %s" % (d["call"][:120], d["judge"]["why"][:160]) for d in meant]
+    said = {x for c in inline for x in c.get("fn") or []}
+    rest = [c for c in rest if not (set(c.get("fn") or []) & said and c.get("risk", 0) < QUIET)]
     if rest:
         S.append("\n**Also worth a look:**")
-        S += ["- `%s:%d` %s" % (c["path"], c["line"], c["body"].split("\n")[0][:160]) for c in rest]
+        S += ["- `%s:%d` %s" % (c["path"], c["line"], _gist(c["body"])) for c in rest]
     G = guidance(ctx, diffs)
     if G:
         S.append("\n**To make this pull request easier to trust:**")
@@ -570,12 +674,14 @@ def guidance(ctx, diffs=None):
         out.append("`%s` now behaves differently (for `%s`). If that's intended, say so in the description and add a "
                    "test that pins the new result; if not, it's a bug." % (name, str(d.get("call", ""))[:80]))
     untested = [f for f in facts if f.get("status") in ("A", "M") and not f["tests"] and not f["routeTests"]
-                and f.get("name") not in changed]
-    for f in untested[:5]:
-        out.append("No test reaches `%s` (`%s:%s`), so nothing here checks it; a test would let reviewers%s trust "
-                   "it." % (f["name"], f["path"], f["line"], " and Witness's behaviour diff" if f["path"].endswith(".py") else ""))
-    if len(untested) > 5:
-        out.append("…and %d more changed functions no test reaches." % (len(untested) - 5))
+                and not f.get("probably") and f.get("name") not in changed]
+    if untested:  # one line: the same advice repeated per function was most of the guidance, and read as noise
+        names = ", ".join("`%s` (`%s:%s`)" % (f["name"], f["path"], f["line"]) for f in untested[:4])
+        more = " and %d more" % (len(untested) - 4) if len(untested) > 4 else ""
+        py = any(f["path"].endswith(".py") for f in untested)
+        out.append("No test reaches %s%s. A test for %s would let reviewers%s trust %s." % (
+            names, more, "it" if len(untested) == 1 else "the riskiest of these",
+            " and Witness's behaviour diff" if py else "", "it" if len(untested) == 1 else "them"))
     return out[:10]
 
 
@@ -614,6 +720,11 @@ def main(argv):
             print("witness: behaviour check skipped: no OS sandbox here (bubblewrap missing or not allowed)",
                   file=sys.stderr)
             a.run = False
+    if (a.run or a.ai) and ctx.get("facts") is not None and not os.environ.get("WITNESS_PYTHON"):
+        from . import runenv as RE  # the project's own environment if there is one, else a new enough Python
+        py, src = RE.resolve(root)
+        os.environ["WITNESS_PYTHON"] = py
+        print("witness: running the project's code with %s (%s)" % (py, src), file=sys.stderr)
     if (a.run or a.ai) and ctx.get("facts") is not None:
         from . import diffexec as D
         diffs, notes = D.check(ctx)
@@ -621,6 +732,10 @@ def main(argv):
         more, rnotes = R.check(ctx)
         diffs += [d for d in more if d["fn"]["id"] not in {x["fn"]["id"] for x in diffs}]
         notes += rnotes
+        # skipped inside `review`'s behaviour check, which reads only the diffs and has its own run budget
+        broke, onotes = ([], []) if os.environ.get("WITNESS_IN_BEHAVIOUR_CHECK") else R.old_tests(ctx)
+        notes += onotes
+        allc[:0] = [old_test_comment(ctx, b) for b in broke]
         for m in notes:
             print("witness: %s" % m, file=sys.stderr)
         overrule(allc, ctx.get("ledger") or [])

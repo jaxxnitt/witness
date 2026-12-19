@@ -642,3 +642,79 @@ def check(ctx, python=None):
         C.worktree_remove(root, wt)
         if d:  # also on the early returns (a failed recording left witness-rec-* folders behind)
             shutil.rmtree(d, ignore_errors=True)
+
+
+OLD_TESTS_TIMEOUT = 300
+_RESULT = re.compile(r"^(PASSED|FAILED|ERROR)\s+(\S+::\S+)(?:\s+-\s+(.*))?$", re.M)
+
+
+def _pytest(cwd, tests, python):
+    """{test id: (outcome, message)} for one pytest run in the sandbox, or None if it didn't run."""
+    env = SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
+    cmd = [python, "-m", "pytest", "-rA", "-q", "-p", "no:cacheprovider"] + tests
+    try:
+        r = subprocess.run(SB.wrap(cmd, read=[cwd]), cwd=cwd, capture_output=True, text=True,
+                           timeout=OLD_TESTS_TIMEOUT, env=env)
+    except subprocess.TimeoutExpired:
+        return None
+    out = {m.group(2): (m.group(1), (m.group(3) or "").strip()) for m in _RESULT.finditer(r.stdout or "")}
+    return out or None
+
+
+def old_tests(ctx, python=None):
+    """Tests that pass on the base and fail when the base's own test files run against this change's code: a
+    behaviour the old tests pinned is gone. The strongest no-AI signal for code from a coding agent, which may also
+    have edited that test until it passed. ([{test, message, edited}], notes)"""
+    python = python or os.environ.get("WITNESS_PYTHON") or sys.executable
+    root, base = ctx["root"], ctx["base"]
+    notes, found = [], []
+    changed = [f for f in _sh(root, "diff", "--name-only", base).stdout.split() if f.endswith(".py")]
+    code = [p for p in changed if not TEST.search(p)]
+    if not code:
+        return found, notes
+    wt = tempfile.mkdtemp(prefix="witness-oldtests-")
+    mixed = tempfile.mkdtemp(prefix="witness-mixed-", dir=SB.scratch())
+    try:
+        try:
+            C.worktree_add(root, wt, base)
+        except C.GitError as e:
+            return found, ["old tests: %s" % e]
+        targets = _targets(ctx, wt)
+        tests = _tests_for(wt, targets) if targets else []
+        if not tests:
+            return found, notes
+        # the base checkout with this change's code files laid over it: old tests, new code
+        dst = os.path.join(mixed, "w")
+        shutil.copytree(wt, dst, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        for p in code:
+            src = os.path.join(root, p)
+            if os.path.exists(src):
+                os.makedirs(os.path.dirname(os.path.join(dst, p)) or dst, exist_ok=True)
+                shutil.copy2(src, os.path.join(dst, p))
+            elif os.path.exists(os.path.join(dst, p)):
+                os.remove(os.path.join(dst, p))
+        before = _pytest(wt, tests, python)
+        if not before:
+            return found, ["old tests: the tests could not run on the base"]
+        after, again = _pytest(dst, tests, python), None
+        if not after:
+            return found, ["old tests: the tests could not run on the new code"]
+        broke = [t for t, (o, _) in after.items() if o in ("FAILED", "ERROR") and before.get(t, ("",))[0] == "PASSED"]
+        if broke:
+            again = _pytest(dst, tests, python) or {}  # a test that fails only sometimes proves nothing
+            broke = [t for t in broke if again.get(t, ("",))[0] in ("FAILED", "ERROR")]
+        edited = set(_sh(root, "diff", "--name-only", base).stdout.split())
+        gone = set(_sh(root, "diff", "--name-only", "--diff-filter=D", base).stdout.split())
+        for t in broke:
+            path = t.split("::", 1)[0]
+            found.append({"test": t, "path": path, "message": after[t][1][:300],
+                          "edited": "deleted" if path in gone else "edited" if path in edited else ""})
+        notes.append("old tests: %d run, %d passed on the base, %d fail on the new code" % (
+            len(before), sum(1 for o, _ in before.values() if o == "PASSED"), len(found)))
+        return found, notes
+    finally:
+        try:
+            C.worktree_remove(root, wt)
+        except Exception:  # noqa: BLE001
+            shutil.rmtree(wt, ignore_errors=True)
+        shutil.rmtree(mixed, ignore_errors=True)
