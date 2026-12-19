@@ -851,6 +851,8 @@ def main(argv):
             print("witness: behaviour check skipped: no OS sandbox here (bubblewrap missing or not allowed)",
                   file=sys.stderr)
             a.run = False
+            ctx["skipped_run"] = ("No code was run: no OS sandbox here (bubblewrap missing or not allowed). Inside a "
+                                  "container that is already isolated, set WITNESS_ALLOW_UNSANDBOXED=1.")
     if (a.run or a.ai) and ctx.get("facts") is not None and not os.environ.get("WITNESS_PYTHON"):
         from . import runenv as RE  # the project's own environment if there is one, else a new enough Python
         py, src = RE.resolve(root)
@@ -900,6 +902,8 @@ def main(argv):
         ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []},
                        diffs=diffs)
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
+    if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
+        summary += "\n\n" + ctx["skipped_run"]
     if a.post:
         token = os.environ.get("GITHUB_TOKEN")
         if not (token and a.slug and a.pr):
