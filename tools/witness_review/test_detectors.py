@@ -720,6 +720,15 @@ class QuietCommentsTest(unittest.TestCase):
         self.assertNotIn("names `Env._go`", out["summary"])
         self.assertEqual(out["inline"], [])
 
+    def test_return_paths_past_the_listed_few_are_not_gone(self):
+        rets = "".join("    if x == %d:\n        return %d\n" % (i, i) for i in range(8))
+        base = {"app/m.py": "def f(x):\n" + rets + "    return -1\n",
+                "app/u.py": "from app.m import f\n\n\ndef g():\n    return f(1)\n"}
+        out = self.pr(base, {"app/m.py": "def f(x):\n    if x is None:\n        return None\n" + rets + "    return -1\n"})
+        text = out["summary"] + "".join(c["body"] for c in out["inline"])
+        self.assertNotIn("is gone", text)
+        self.assertEqual(out["inline"], [])  # read from the code, callers listed: context, not a claim on a line
+
     def test_name_imported_from_another_module_is_not_a_broken_call(self):
         base = {"app/trial.py": "def _read(p):\n    return p\n\n\ndef use(p):\n    return _read(p)\n",
                 "app/inputs.py": "X = 1\n"}

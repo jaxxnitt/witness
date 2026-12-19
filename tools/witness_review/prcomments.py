@@ -128,8 +128,14 @@ def _behaviour_change(g, root, base, n):
     ra = {(r[1], r[2]) for r in was.get("ret") or []}
     rb = {(r[1], r[2]) for r in now.get("ret") or []}
     if sorted(c or "" for _, c in ra) != sorted(c or "" for _, c in rb):  # when it returns changed, not the wording
-        gone = sorted(ra - rb, key=str)[:3]
-        new = sorted(rb - ra, key=str)[:3]
+        # the facts list at most a few returns per function: check each claimed path against the whole bodies, so a
+        # path that only dropped off the list (or moved) is never called gone
+        sq = lambda t: re.sub(r"\s+|…", "", t or "")  # noqa: E731
+        bbody = sq("\n".join(blines[f["start"] - 1:f["end"]]))
+        hbody = sq("\n".join(hlines[span["start"] - 1:span["end"]])) if span else ""
+        there = lambda body, e, cond: sq(e)[:60] in body and (not cond or sq(cond)[:60] in body)  # noqa: E731
+        gone = sorted([x for x in ra - rb if not (hbody and there(hbody, *x))], key=str)[:3]
+        new = sorted([x for x in rb - ra if not there(bbody, *x)], key=str)[:3]
         for e, cond in gone:
             out.append("- The path returning `%s`%s is gone" % (e[:80], " when `%s`" % cond[:100] if cond else ""))
         for e, cond in new:
@@ -465,6 +471,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         key = "%s::%s::%s" % (path, name, hashlib.sha1(same.encode()).hexdigest()[:8])
         out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk,
                     "fn": sorted({name, n.get("qual") or name}),
+                    # a claim: a finding, changed parameters with calls left behind, a removed function still called
+                    "claim": bool(fs) or sig_changed or st == "D",
                     "blocking": any(f.get("severity") in ("critical", "high") and not f.get("allowed") for f in fs)})
         posted.add(i)
     out += _loose_findings(g, root, base, changed_files, hunks, posted)
@@ -685,7 +693,7 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     # a comment on a line must say something specific: a finding, a broken caller, a behaviour seen by running code.
     # A card that only says "no test reaches this" or "these return paths changed" (read, not run) goes in the
     # summary: on a clean pull request such cards were most of what was posted, and readers learn to skip them
-    loud = [c for c in ordered if c.get("risk", QUIET) >= QUIET or c.get("blocking")]
+    loud = [c for c in ordered if c.get("claim", c.get("risk", QUIET) >= QUIET) or c.get("blocking")]
     quiet = [c for c in ordered if c not in loud and c.get("risk", 0) > UNTESTED_ONLY]  # untested-only: guidance says it
     inline = loud[:max_inline] + [c for c in loud[max_inline:] if c.get("blocking")]
     rest = [c for c in loud[max_inline:] if not c.get("blocking")] + quiet
