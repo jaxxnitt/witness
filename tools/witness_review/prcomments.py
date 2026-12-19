@@ -606,6 +606,36 @@ def overrule(cs, ledger):
         c["body"] = (head.rstrip() + ("\n\n" + tail if tail else "")).strip()
 
 
+PRESERVE = re.compile(r"\b(refactor\w*|renam\w*|clean[- ]?up|tidy|restructur\w*|reorgani[sz]\w*|extract\w*|"
+                      r"simplif\w*|dedup\w*|no (functional |behaviou?r(al)? )?changes?|non-functional|chore|"
+                      r"move[sd]?\b|split\w*|inline[sd]?)\b", re.I)
+CHANGE = re.compile(r"\b(fix\w*|feat\w*|add\w*|support\w*|implement\w*|introduc\w*|chang\w*|new|enabl\w*|allow\w*|"
+                    r"bug\w*|handl\w*|updat\w*|correct\w*|prevent\w*|now)\b", re.I)
+
+
+def stated_intent(ctx):
+    """("preserve" | "change" | None, the words that said so): what the pull request says about behaviour, from its
+    title and description (--intent, or the GitHub event) and its commit subjects. "no behaviour change" wins."""
+    texts = [(ctx or {}).get("intent") or ""]
+    ev = os.environ.get("GITHUB_EVENT_PATH")
+    if ev and os.path.exists(ev):
+        try:
+            pr = json.load(open(ev)).get("pull_request") or {}
+            texts += [pr.get("title") or "", pr.get("body") or ""]
+        except (OSError, ValueError):
+            pass
+    if ctx and ctx.get("root") and ctx.get("base"):
+        texts.append(C.git(ctx["root"], "log", "--format=%s", "%s..HEAD" % ctx["base"]) or "")
+    text = "\n".join(texts)
+    m = re.search(r"no (functional |behaviou?r(al)? )?changes?|non-functional", text, re.I)
+    if m:
+        return "preserve", m.group(0)
+    p, c = PRESERVE.search(text), CHANGE.search(text)
+    if p and not c:
+        return "preserve", p.group(0)
+    return ("change", c.group(0)) if c else (None, "")
+
+
 def _gist(body):
     """A card's title and its first fact, on one line."""
     lines = [x.strip() for x in body.split("\n") if x.strip()]
@@ -629,12 +659,24 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         ordered += [P.comment_for(ctx, cl) for cl in ai["proven"]]
     # broken callers first: the strongest fact, and the one a reviewer can act on at once
     ordered += [c for c in cs if c.get("risk", 0) >= 500]
+    seen_change = []
     if diffs:
         from . import diffexec as D
         sig = {f["name"] for f in (ctx or {}).get("facts", []) if f.get("sigChanged")}
-        ordered += [D.comment_for(ctx, d) for d in diffs if (d.get("judge") or {}).get("verdict") != "intended"
-                    and not (d["fn"].get("name") in sig and re.search(r"TypeError.*(positional argument|keyword "
-                                                                     r"argument|takes \d+)", str(d.get("after"))))]
+        shown = [d for d in diffs if (d.get("judge") or {}).get("verdict") != "intended"
+                 and not (d["fn"].get("name") in sig and re.search(r"TypeError.*(positional argument|keyword "
+                                                                   r"argument|takes \d+)", str(d.get("after"))))]
+        # a behaviour change is a finding when the change says it keeps behaviour (a refactor), or an AI judge with
+        # the author's intent called it a bug; in a change meant to change behaviour it is context for the summary
+        intent, said = stated_intent(ctx)
+        for d in shown:
+            if intent == "preserve" or (d.get("judge") or {}).get("verdict") in ("bug", "unsure"):
+                c = D.comment_for(ctx, d)
+                if intent == "preserve":
+                    c["body"] += "\n\nThis pull request says it keeps behaviour (\"%s\")." % said
+                ordered.append(c)
+            else:
+                seen_change.append(d)
     ordered += [c for c in cs if c.get("risk", 0) < 500]
     if ai and ai["unproven"]:
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
@@ -679,6 +721,12 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
               for u in ai["unproven"][1:]]
         S += ["- `%s:%s` · %s" % (u.get("file"), u.get("line"), str(u.get("consequence") or u.get("issue"))[:160])
               for u in ai.get("loose") or []]
+    if seen_change:
+        from .diffexec import _say
+        S.append("\n**Behaviour changes Witness saw by running the old and new code** (no AI; check each is what this "
+                 "pull request means to do):")
+        S += ["- `%s`: the old code %s, the new code %s" % (d["call"][:120], _say(d["before"])[:80], _say(d["after"])[:80])
+              for d in seen_change[:6]]
     meant = [d for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "intended"]
     if meant:
         S.append("\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the "
@@ -694,6 +742,22 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S.append("\n**To make this pull request easier to trust:**")
         S += ["- " + g for g in G]
     return inline, "\n".join(S)
+
+
+BRANCH = re.compile(r"^\s*(if|elif|else\b|for|while|try|except|catch|case|switch|match)\b|\?.*:|&&|\|\||\band\b|\bor\b")
+COMMENT_START = ("#", "//", "*", '"' * 3, "'" * 3)
+
+
+def _has_logic(ctx, f):
+    """A function worth a test: some branching or a body of some length. A getter or a one-line wrapper with no test
+    is not news to a reviewer."""
+    g, root = ctx.get("g"), ctx.get("root")
+    if g is None or root is None or f.get("id") is None:
+        return True
+    n = g.nodes[f["id"]]
+    body = [x for x in C._lines(root, n["path"])[n["line"]:n.get("end") or n["line"]]
+            if x.strip() and not x.strip().startswith(COMMENT_START)]
+    return len(body) >= 8 or sum(1 for x in body if BRANCH.search(x)) >= 2
 
 
 def guidance(ctx, diffs=None):
@@ -714,8 +778,12 @@ def guidance(ctx, diffs=None):
         if (d.get("judge") or {}).get("verdict") == "intended" or name in changed:
             continue
         changed.append(name)
-        out.append("`%s` now behaves differently (for `%s`). If that's intended, say so in the description and add a "
-                   "test that pins the new result; if not, it's a bug." % (name, str(d.get("call", ""))[:80]))
+    if changed:  # one line for all of them: the summary already shows each old and new result
+        out.append("%s now behave%s differently when run. If that's intended, say so in the description and add a test "
+                   "that pins the new result; if not, it's a bug." % (
+                       ", ".join("`%s`" % x for x in changed[:4]) + (" and %d more" % (len(changed) - 4)
+                                                                    if len(changed) > 4 else ""),
+                       "s" if len(changed) == 1 else ""))
     # what the tests did when Witness ran them beats what the code seems to say
     ran = {(e["path"], e["name"].split(".")[-1]): e["outcome"] for e in ctx.get("ledger") or []}
     seen_run = {k for k, o in ran.items() if o in ("same", "differs", "regressed")}
@@ -729,7 +797,7 @@ def guidance(ctx, diffs=None):
                        "it" if len(not_called) == 1 else "them"))
     untested = [f for f in facts if f.get("status") in ("A", "M") and not f["tests"] and not f["routeTests"]
                 and not f.get("probably") and f.get("name") not in changed and f not in not_called
-                and (f["path"], f["name"].split(".")[-1]) not in seen_run]
+                and (f["path"], f["name"].split(".")[-1]) not in seen_run and _has_logic(ctx, f)]
     if untested:  # one line: the same advice repeated per function was most of the guidance, and read as noise
         names = ", ".join("`%s` (`%s:%s`)" % (f["name"], f["path"], f["line"]) for f in untested[:4])
         more = " and %d more" % (len(untested) - 4) if len(untested) > 4 else ""

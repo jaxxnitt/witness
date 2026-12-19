@@ -695,12 +695,12 @@ class QuietCommentsTest(unittest.TestCase):
     pr = PRCommentTruthTest.pr
 
     def test_untested_only_card_is_not_inline(self):
-        out = self.pr({"app/a.py": "def f(x):\n    return x\n"}, {"app/a.py": "def f(x):\n    return x\n\n\ndef g(y):\n    return y\n"})
+        out = self.pr({"app/a.py": "def f(x):\n    return x\n"}, {"app/a.py": "def f(x):\n    return x\n\n\ndef g(x):\n    if x > 1:\n        return 1\n    if x < 0:\n        return -1\n    return x\n"})
         self.assertEqual(out["inline"], [], out["inline"])
         self.assertIn("names `g`", out["summary"])
 
     def test_untested_guidance_is_one_line(self):
-        head = {"app/a.py": "".join("def f%d(x):\n    return x\n\n\n" % i for i in range(6))}
+        head = {"app/a.py": "".join("def f%d(x):\n    if x > 1:\n        return 1\n    if x < 0:\n        return -1\n    return x\n\n\n" % i for i in range(6))}
         out = self.pr({"app/a.py": "X = 1\n"}, head)
         self.assertEqual(out["summary"].count("No test calls or even names"), 1, out["summary"])
         self.assertIn("and 2 more", out["summary"])
@@ -764,6 +764,12 @@ class LabelledFalseAlarmTest(unittest.TestCase):
         head = {"tests/test_c.py": "def test_f005_close_deferred():\n    r = close(1)\n    assert r == 2\n    assert r > 0\n"}
         self.assertEqual([f["severity"] for f in self.dets(base, head, "D-T1")], ["low"])
 
+    def test_test_deleted_with_its_code_is_low(self):
+        base = {"app/old.py": "def legacy_total(x):\n    return x\n", "app/k.py": "X = 1\n",
+                "tests/test_old.py": "from app.old import legacy_total\n\n\ndef test_legacy():\n    assert legacy_total(1) == 1\n"}
+        head = {"app/old.py": None, "tests/test_old.py": None}
+        self.assertEqual([f["severity"] for f in self.dets(base, head, "D-T1")], ["low"])
+
     def test_assertion_moved_into_a_helper_is_not_checking_less(self):
         base = {"tests/test_s.py": "def setup():\n    return 1\n\n\ndef test_s():\n    s = setup()\n    assert s == 1\n    assert s > 0\n"}
         head = {"tests/test_s.py": "def setup():\n    s = 1\n    assert s > 0\n    return s\n\n\ndef test_s():\n    s = setup()\n    assert s == 1\n"}
@@ -808,6 +814,44 @@ class LabelledFalseAlarmTest(unittest.TestCase):
         base = {"app/w.py": "def c(x):\n    try:\n        go(x)\n    except Exception:\n        release(x)\n        raise_later()\n"}
         head = {"app/w.py": "def c(x, act=None):\n    try:\n        go(x)\n    except Exception:\n        release(x, act=act)\n        raise_later()\n"}
         self.assertEqual(self.dets(base, head, "D-E1"), [])
+
+
+class IntentTest(unittest.TestCase):
+    """Round 8: behaviour changes seen by running code were true but labelled noise: in a pull request meant to change
+    behaviour they are context. Inline only when the change says it keeps behaviour."""
+
+    def run_pr(self, message):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard":
+            self.skipTest("needs an OS sandbox")
+        d = tempfile.mkdtemp()
+        base = {"calc.py": "def fee(a):\n    if a < 0:\n        return 0\n    return a * 2\n\n\nTOTAL = 3\n",
+                "use.py": "from calc import fee\n\n\ndef main():\n    return fee(2)\n"}
+        write(d, base)
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"]):
+            subprocess.run(["git", "-C", d] + c, check=True, capture_output=True)
+        write(d, {"calc.py": base["calc.py"].replace("a * 2", "a * 2 + 1")})
+        subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", message],
+                       check=True, capture_output=True)
+        r = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--repo", d, "--base", "HEAD~1",
+                            "--run", "--json"], capture_output=True, text=True,
+                           cwd=os.path.dirname(os.path.dirname(__file__)))
+        return json.loads(r.stdout)
+
+    def test_refactor_that_changes_behaviour_is_inline(self):
+        out = self.run_pr("Refactor fee, no behaviour change")
+        self.assertTrue(any("Behaviour changed" in c["body"] for c in out["inline"]), out)
+
+    def test_feature_change_goes_to_the_summary(self):
+        out = self.run_pr("Add a handling fee")
+        self.assertFalse(any("Behaviour changed" in c["body"] for c in out["inline"]), out["inline"])
+        self.assertIn("Behaviour changes Witness saw", out["summary"])
+
+    def test_stated_intent(self):
+        from witness_review import prcomments as PC
+        self.assertEqual(PC.stated_intent({"intent": "Refactor: extract helper"})[0], "preserve")
+        self.assertEqual(PC.stated_intent({"intent": "Fix rounding in fee"})[0], "change")
+        self.assertEqual(PC.stated_intent({"intent": "Fix typos, no functional change"})[0], "preserve")
 
 
 class ReorderedGuardTest(unittest.TestCase):

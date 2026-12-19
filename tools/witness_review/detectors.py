@@ -387,6 +387,19 @@ def key_use(lit, cond):
     return bool(re.search(r"(\.(get|has|hasOwnProperty|getattr|pop|containsKey|get_or_default)\s*\(\s*|\[\s*|(hasattr|getattr|isset|in_array)\s*\([^,]*,\s*)%s|%s\s*(\]|\bin\b)" % (q, q), cond))
 
 
+_DEF = r"(?:def|function|class|func|fn|fun)\s+%s\b|\b%s\s*[:=]\s*(?:async\s*)?(?:function|\()"
+
+
+def _code_gone(test, changes, repo_files_text):
+    """The project functions a deleted test called that this change also removed, when that is most of them."""
+    base = "\n".join(fc.base or "" for fc in changes if not fc.is_test)
+    head = "\n".join([fc.head or "" for fc in changes if not fc.is_test] + list(repo_files_text.values()))
+    called = set(re.findall(r"\b([A-Za-z_]\w{2,})\s*\(", test.text.split("\n", 1)[-1]))
+    mine = [n for n in sorted(called) if re.search(_DEF % (re.escape(n), re.escape(n)), base)]
+    gone = [n for n in mine if not re.search(_DEF % (re.escape(n), re.escape(n)), head)]
+    return gone if mine and len(gone) * 2 >= len(mine) else []
+
+
 def similar_name(old, candidates):
     """A new test whose name starts like the deleted one's (`test_f005_close_as_before` → `test_f005_close_deferred`,
     `test_ac7_close_fails_exit_1` → `test_ac7_close_fails_retry`): a rewrite under a new name, not a deletion."""
@@ -777,6 +790,12 @@ def syntax_detectors(changes, out, repo_files_text):
                                            "checked: %s. Was that case dropped on purpose?" % (
                                                code(q, 50), code(went[2].qual, 50),
                                                ", ".join(code(m, 30) for m in went[3][:5]))))
+                        continue
+                    gone = _code_gone(f, changes, repo_files_text)
+                    if gone:  # deleted with the code it tested: expected, worth a line, not an alarm
+                        out.append(finding("D-T1", "low", path, fc.nearest_head_line(f.start),
+                                           "Test %s was deleted along with the code it tested (%s)." % (
+                                               code(q, 50), ", ".join(code(x, 30) for x in gone[:3]))))
                         continue
                     out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
                                        "Test %s was deleted. Is the behaviour it checked still tested?" % code(q, 60)))
