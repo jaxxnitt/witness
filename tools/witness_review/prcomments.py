@@ -730,10 +730,10 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S += ["- `%s:%s` · %s" % (u.get("file"), u.get("line"), str(u.get("consequence") or u.get("issue"))[:160])
               for u in ai.get("loose") or []]
     if seen_change:
-        from .diffexec import _say
+        from .diffexec import say_pair
         S.append("\n**Behaviour changes Witness saw by running the old and new code** (no AI; check each is what this "
                  "pull request means to do):")
-        S += ["- `%s`: the old code %s, the new code %s" % (d["call"][:120], _say(d["before"])[:80], _say(d["after"])[:80])
+        S += ["- `%s`: the old code %s, the new code %s" % ((d["call"][:120],) + say_pair(d["before"], d["after"]))
               for d in seen_change[:6]]
     meant = [d for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "intended"]
     if meant:

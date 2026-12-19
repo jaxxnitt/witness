@@ -621,11 +621,16 @@ def catch_findings(f, b, path, out):
         elif broad:
             out.append(finding("D-E1", "medium", path, c["line"],
                                "New error handler in %s catches every error and %s. A bug inside the `try` gets the same "
-                               "treatment as the failures it expects: should it catch only those?" % (where, c["summary"])))
+                               "treatment as the failures it expects: should it catch only those?" % (where, _and(c["summary"]))))
         elif c["swallowed"]:
             out.append(finding("D-E1", "low", path, c["line"],
                                "New error handler in %s catches %s and %s. Is carrying on safe here?" % (
-                                   where, c["types"], c["summary"])))
+                                   where, c["types"], _and(c["summary"]))))
+
+
+def _and(summary):
+    """The handler summary may itself start with "and carries on": don't say "and and"."""
+    return re.sub(r"^and ", "", summary)
 
 
 def syntax_detectors(changes, out, repo_files_text):

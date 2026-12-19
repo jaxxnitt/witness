@@ -352,6 +352,18 @@ def _say(r):
     return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % r[1]
 
 
+def say_pair(before, after, n=80):
+    """The two results, cut to n characters around where they first differ: cutting both at the same place can make
+    a real difference look like none."""
+    a, b = _say(before), _say(after)
+    if len(a) <= n and len(b) <= n:
+        return a, b
+    i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
+    lo = max(0, i - n // 3)
+    cut = lambda t: ("…" if lo else "") + t[lo:lo + n] + ("…" if len(t) > lo + n else "")
+    return cut(a), cut(b)
+
+
 def comment_for(ctx, d):
     import hashlib
     f = d["fn"]

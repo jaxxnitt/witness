@@ -2681,3 +2681,23 @@ class PlainPassTest(unittest.TestCase):
         kept = [c for k in ("proven", "edges", "unproven", "dropped") for c in r[k]]
         self.assertEqual([c["pass"] for c in kept], [1])
         self.assertEqual(kept[0]["fn"]["name"], "discount")
+
+
+class WordingTest(unittest.TestCase):
+    """Labelled output (2026-12-19): 'catches ValueError and and carries on', and two long behaviour results cut at
+    the same place so old and new looked identical."""
+
+    def test_no_double_and(self):
+        from .detectors import _and
+        self.assertEqual(_and("and carries on"), "carries on")
+        self.assertEqual(_and("logs it, and carries on"), "logs it, and carries on")
+
+    def test_long_results_show_where_they_differ(self):
+        from .diffexec import say_pair
+        common = "[{'id': 'deepseek', 'label': 'DeepSeek', 'env': ['DEEPSEEK_API_KEY'], " * 3
+        a, b = say_pair(("returns", common + "'ok': True}]"), ("returns", common + "'ok': False}]"))
+        self.assertNotEqual(a, b)
+        self.assertIn("True", a)
+        self.assertIn("False", b)
+        self.assertLessEqual(len(a), 84)
+        self.assertEqual(say_pair(("returns", "1"), ("raises", "ValueError")), ("returns `1`", "raises `ValueError`"))
