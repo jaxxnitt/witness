@@ -164,6 +164,8 @@ Locally, it uses your Claude Code login if there's no key:
 witness-review pr-comments --base main --ai
 ```
 
+To keep untrusted code and model access on different machines, set `WITNESS_EXPLAIN=queue` and `WITNESS_EXPLAIN_CACHE=<shared folder>` where the code runs, for example in a container with no network. Witness then writes each question for the model to that folder instead of asking it. On a machine with model access, `witness-review answer-queue <shared folder>` sends each question to the model as plain text, with no tools, and saves the answer. Run Witness again and it reads the saved answers. Repeat until it writes no new questions; that usually takes a few rounds.
+
 ### In your editor (prototypes)
 
 A [VS Code extension](vscode/), which also works in Cursor and Windsurf, and an [IntelliJ plugin](intellij/) show findings next to the code.

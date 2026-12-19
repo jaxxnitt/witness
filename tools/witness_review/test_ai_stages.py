@@ -86,3 +86,58 @@ class BehaviourCommentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SplitRunTest(unittest.TestCase):
+    """The split run: a sandbox with no model access queues its questions, another machine answers them as text,
+    and the next run in the sandbox reads the answers from the cache."""
+
+    def setUp(self):
+        from witness_review import explain as X
+        self.X = X
+        self.cache = tempfile.mkdtemp()
+        self.env = {k: os.environ.get(k) for k in ("WITNESS_EXPLAIN", "WITNESS_EXPLAIN_CACHE")}
+        os.environ["WITNESS_EXPLAIN_CACHE"] = self.cache
+
+    def tearDown(self):
+        for k, v in self.env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_queue_answer_and_reuse(self):
+        X = self.X
+        os.environ["WITNESS_EXPLAIN"] = "queue"
+        r = X.ask("/nonexistent", "is fee(0) == 0 a bug?", system="judge", model="claude-opus-5-5")
+        self.assertIn("queued", r["error"])
+        self.assertEqual(len(os.listdir(os.path.join(self.cache, "queue"))), 1)
+        sent = []
+        real = (X.backend, X._ask_claude)
+        X.backend = lambda: "claude"
+        X._ask_claude = lambda p, s, m, e: (sent.append((p, s, m, e)) or "intended", 0.01, m)
+        try:
+            n, cost = X.answer_queue(self.cache, log=lambda m: None)
+        finally:
+            X.backend, X._ask_claude = real
+        self.assertEqual((n, cost), (1, 0.01))
+        self.assertEqual(sent, [("is fee(0) == 0 a bug?", "judge", "claude-opus-5-5", "low")])
+        self.assertEqual(os.listdir(os.path.join(self.cache, "queue")), [])
+        r = X.ask("/nonexistent", "is fee(0) == 0 a bug?", system="judge", model="claude-opus-5-5")
+        self.assertEqual((r["text"], r["cached"]), ("intended", True))
+
+    def test_a_question_filed_under_another_key_is_dropped(self):
+        import json
+        X = self.X
+        q = os.path.join(self.cache, "queue")
+        os.makedirs(q)
+        with open(os.path.join(q, "0" * 32 + ".json"), "w") as fh:
+            json.dump({"prompt": "anything", "system": None, "model": None, "effort": "low"}, fh)
+        real = (X.backend, X._ask_claude)
+        X.backend = lambda: "claude"
+        X._ask_claude = lambda *a: self.fail("must not be sent")
+        try:
+            self.assertEqual(X.answer_queue(self.cache, log=lambda m: None), (0, 0.0))
+        finally:
+            X.backend, X._ask_claude = real
+        self.assertFalse(os.path.exists(os.path.join(self.cache, "0" * 32 + ".json")))
