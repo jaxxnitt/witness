@@ -623,9 +623,13 @@ def _where_from(cl):
 def question_for(ctx, cl):
     """At most one unproven, grounded claim is posted, as a question."""
     f = cl["fn"]
-    body = ("❓ **Possible bug, not proven** in `%s`: %s when %s. Witness couldn't prove this with a test (%s), "
-            "so treat it as a question.") % (f["name"], cl["consequence"], cl["trigger"],
-                                              cl["proof"].get("why") or cl["proof"]["verdict"])
+    body = ("🟠 **Possible bug (AI review, not proven)** in `%s`: %s when %s. Witness tried to prove it with a test "
+            "and couldn't (%s), so check it yourself.") % (f["name"], cl["consequence"], cl["trigger"],
+                                                           cl["proof"].get("why") or cl["proof"]["verdict"])
     import hashlib
     key = "%s::%s::q::%s" % (f["path"], f["name"], hashlib.sha1(str(cl.get("consequence")).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": 5}
+    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": AI_OPEN,
+            "claim": True}
+
+
+AI_OPEN = 300  # an AI finding Witness couldn't prove: after proven bugs and broken callers, before static checks

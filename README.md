@@ -1,11 +1,14 @@
 # Witness
 
-**Witness reviews pull requests, especially ones written by AI coding agents, and backs what it says with evidence the diff doesn't show: who else calls the changed code, which tests reach it, and what the old and new code actually return.**
+**Witness is an AI pull request reviewer that checks its findings against your code.** Claude Opus reviews the change; Witness then runs the old and new code where it can to confirm each finding, and adds what the diff doesn't show: callers the change left behind, functions deleted but still called, and the tests that reach it.
 
-- **Review with evidence.** On a pull request (or before a commit), Witness comments on each changed function with facts from the whole repository: callers outside the pull request that weren't updated, functions deleted but still called, the tests that reach the change, and, for Python, the result of running the old and new version on inputs from your own tests (`page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`). Every behaviour statement comes from a run in a sandbox; when Witness couldn't run something, it says so and why.
-- **Help to improve the pull request.** Besides problems, Witness points at what would make the change easier to trust: callers to update, changed code no test reaches, behaviour changes worth stating in the description.
-- **Inside the agent's loop.** `agent-check` gives a coding agent the same facts before it finishes, so it fixes broken callers before a pull request exists.
-- **A map of the codebase.** An interactive map shows how the code is built, where requests come in, what each function does and how a change connects to the rest.
+- **AI review, checked.** Each finding says how far it was checked: "shown by running the old and new code" (with the input and both results), or "not proven" when Witness couldn't confirm it. A finding is never hidden because it couldn't be proven; it is dropped only when running the code shows the new result is the right one.
+- **Facts the diff doesn't show.** Callers outside the pull request that weren't updated, functions deleted but still called, the tests that reach the change, and, for Python, what the old and new version return on inputs from your own tests (`page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`). Code runs in a sandbox; when Witness couldn't run something, it says so.
+- **Help to improve the pull request.** Callers to update, changed code no test reaches, behaviour changes worth stating in the description.
+- **Inside the agent's loop.** `agent-check` gives a coding agent the exact facts (callers left behind, deleted functions still called) before it finishes, without AI.
+- **A map of the codebase.** An interactive map shows how the code is built, where requests come in and how a change connects to the rest.
+
+The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends the diff and the changed code to Anthropic. Without a model (or with `--no-ai`), Witness runs only its exact checks.
 
 ## Contents
 
@@ -25,7 +28,7 @@
 Witness needs Python 3.9 or later and git.
 
 ```bash
-pipx install git+https://github.com/jaxxnitt/witness@v0.5.0
+pipx install git+https://github.com/jaxxnitt/witness@v0.6.0
 ```
 
 This installs the `witness-review` command. To run Witness from a clone instead, see [Development](#development).
@@ -54,7 +57,9 @@ witness-review --repo .
 
 ## Checking changes
 
-### What it catches
+### What it checks
+
+**What has evidence behind it:** callers a change left behind, functions deleted but still called, and (Python) behaviour changes seen by running the old and new code. The static checks in the table below are advisory: they never block by default, and only a removed access check, a committed secret and a few other verifiable facts go on a line without a run behind them.
 
 | Area | Examples |
 |---|---|
@@ -68,7 +73,7 @@ witness-review --repo .
 | Leftovers | Placeholders, stubs, debug output |
 | Risky actions | `rm -rf`, `git reset --hard`, force pushes, reading `.env` files, skipping git hooks |
 
-27 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
+28 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
 
 Every run that tries the behaviour check ends with one line saying what it compared, for example `Behaviour check: compared 2 of 3 changed Python functions; save: no inputs (no call with literal arguments in the code). Python: .venv/bin/python (the repository's .venv folder)`. If the change itself stops a module from importing (a package that doesn't exist, a syntax error), that is reported as a finding rather than quietly comparing less.
 
@@ -123,41 +128,30 @@ Once the comment is on your base branch, the finding stays in the review and on 
 
 Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`. The check is advisory by default (`fail-on: none`): it reports and comments but doesn't fail; set `fail-on: high` and make it required only after you've seen its findings on your own pull requests. For the behaviour check, install your project's dependencies (and pytest) in an earlier step; Witness runs in its own environment and uses the job's `python3`, or the `python` input, for your code. It runs the pull request's code only under an OS sandbox: On GitHub's Ubuntu runners the Action installs bubblewrap and allows the user namespaces it needs for that job, so the check runs isolated; where no sandbox works, it is skipped with a note (`run: force` runs it anyway with only an in-process guard). Findings appear as annotations on the changed lines and as a table in the job summary.
 
-Witness also posts a review on the pull request. A comment goes on a changed line only when it says something specific:
+Witness also posts a review on the pull request. To have it review with AI, pass an Anthropic API key as a secret (without one, it posts only its exact checks and says so in the review):
 
-- **Old tests fail on the new code:** with `run`, Witness runs the base branch's own tests against the pull request's code, twice, in the sandbox. A test that passed before and fails now is posted on the changed function it calls, with the failure, and with a note when the pull request also edited or deleted that test.
+```yaml
+      - uses: jaxxnitt/witness@v0.6.0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+What goes on the changed lines, at most three comments, in this order (the rest are listed in the review summary):
+
+- **Bugs shown by running code:** an AI finding Witness confirmed, with the input and the old and new results, or with a test that passes on the base branch and fails on the change.
+- **Old tests fail on the new code:** Witness runs the base branch's own tests against the pull request's code, twice, in the sandbox. A test that passed before and fails now is posted on the changed function it calls, with the failure.
 - **Callers left behind:** parameters changed and calls elsewhere weren't updated, or a function was removed and is still called. The comment lists the exact lines.
-- **Behaviour changed when the pull request says it shouldn't:** if the title, description or commits say the change keeps behaviour (a refactor, a rename, "no functional change"), a result that differs when old and new code run on the same input is posted on the line.
-- **The static checks:** removed or weakened checks, a check moved after the call it protects, deleted or weakened tests, swallowed errors, secrets.
+- **AI findings not proven:** what the AI review found that Witness couldn't confirm by running code (or couldn't run at all, such as a workflow file), marked "not proven" with the reason. A finding is dropped only when running the code showed the new result is the right one.
+- **Behaviour changed when the pull request says it shouldn't** (a refactor, a rename, "no functional change"), and the advisory static checks (removed checks, deleted or weakened tests, swallowed errors, secrets).
 
-Everything else is context and goes in the review summary: behaviour changes in a pull request meant to change behaviour (listed with the old and new result, for the author to confirm), what the function now throws or returns read from the code, the callers outside the pull request, and the changed functions with real logic that no test calls or even names. Witness says a function is untested only when no test file names it, its class or its module, because a call through a fixture or a framework can't be followed from the code.
+Everything else is context in the review summary: behaviour changes the pull request means to make, the callers outside the pull request, and changed code no test reaches. A comment is never posted twice, and a reviewer can let a flagged pull request through with the `witness-accepted` label.
 
-The comments use no AI, and a comment is never posted twice. To preview them locally:
+The AI review needs the project's test dependencies installed before the Witness step, so it can run the code. On a pull request from a fork, Witness runs none of its code: the AI still reviews, and its findings are posted as not proven. `ai: "false"` turns the AI off. The cost is printed in the review summary; reviews take a few minutes.
+
+To preview the review locally (it uses your Claude Code login if there's no key; `--no-ai` for the exact checks only):
 
 ```bash
 witness-review pr-comments --base main
-```
-
-A reviewer can let a flagged pull request through by adding the `witness-accepted` label.
-
-#### Proven bugs (experimental, optional, uses AI)
-
-With `ai: "true"`, an AI looks at the few changed functions most worth checking: behaviour changed, used elsewhere, or reached by no test. It proposes bugs, each with a concrete input. Witness drops any claim about lines outside the change or names that aren't in the code. For the rest, the AI writes a test and Witness runs it on the base branch and on the change. A bug is posted only when the test passes on the base branch and fails on the change (or fails on new code), with the test and its output attached. Other claims are not posted as bugs.
-
-At most three comments go on the changed lines, proven bugs first; the rest are listed in the review summary, with the changed code no test reaches. It needs an `ANTHROPIC_API_KEY` secret and the project's test dependencies installed before the Witness step:
-
-```yaml
-      - uses: jaxxnitt/witness@v0.5.0
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        with:
-          ai: "true"
-```
-
-Locally, it uses your Claude Code login if there's no key:
-
-```bash
-witness-review pr-comments --base main --ai
 ```
 
 To keep untrusted code and model access on different machines, set `WITNESS_EXPLAIN=queue` and `WITNESS_EXPLAIN_CACHE=<shared folder>` where the code runs, for example in a container with no network. Witness then writes each question for the model to that folder instead of asking it. On a machine with model access, `witness-review answer-queue <shared folder>` sends each question to the model as plain text, with no tools, and saves the answer. Run Witness again and it reads the saved answers. Repeat until it writes no new questions; that usually takes a few rounds.

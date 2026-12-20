@@ -26,9 +26,18 @@ Running the repository's tests is by design: the behaviour check executes the co
 That code runs under operating-system isolation: `sandbox-exec` on macOS with a deny-by-default profile, and
 `bubblewrap` (`bwrap`) on Linux when it is installed and allowed to create namespaces. The code may write only into a
 private folder made for that run (its `TMPDIR` and `HOME`), has no network of any kind (including Unix sockets and DNS
-on macOS), and can't read files under your home folder other than the repository, Witness and the Python
-installation running it; git config (where CI job tokens are kept), `.git-credentials` and `.netrc` are hidden even
-there. On Linux, host sockets under `/run` (Docker, dbus) are out of reach, and the code is limited in memory
+on macOS). What it can read differs by platform:
+- **Linux:** only the system folders Python needs (`/usr`, `/etc`, `/lib*`, `/bin`, `/sbin`), the repository,
+  Witness, the Python installation running it and its private folder. It has its own process namespace and `/proc`,
+  so other processes (a CI job's environment and tokens) are out of reach, and host sockets under `/run` are too.
+- **macOS:** files under your home folder other than the repository, Witness and the Python installation are out of
+  reach, but files elsewhere (for example `/tmp`, `/opt`, other volumes) are readable. An allowlist like Linux's is
+  planned; until then, don't keep secrets outside your home folder on a machine where you review untrusted code.
+
+Git config (where CI job tokens are kept), `.git-credentials` and `.netrc` are hidden even inside readable folders.
+Values that look like secrets (tokens, keys, passwords in URLs or assignments) are shown as
+`[redacted: looks like a secret]` in what Witness prints and posts, and a pull request comment posted from a run without
+an OS sandbox shows no values at all. On Linux the code is also limited in memory
 (4 GB address space), file size and CPU time. It gets an environment built from an allowlist, so tokens and keys in your shell or CI job
 are not passed on; `WITNESS_PASS_ENV` names extra variables a test suite needs. It may start other programs, which
 inherit the same limits. The escape tests are `SandboxEscapeTest` in `tools/witness_review/test_detectors.py`.

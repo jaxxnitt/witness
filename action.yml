@@ -1,5 +1,5 @@
 name: Witness
-description: Reviews a pull request with evidence the diff does not show (callers it breaks, tests that reach it, old versus new results) plus advisory checks for agent shortcuts. No AI by default; the optional ai input sends changed code to Anthropic's API.
+description: AI pull request review with each finding checked against the code (callers it breaks, tests that reach it, old versus new results).
 branding:
   icon: eye
   color: purple
@@ -21,8 +21,8 @@ inputs:
     description: On a pull request, post review comments on the changed lines with what the diff doesn't show (callers outside the pull request, changed behaviour, tests that reach it). Needs the pull-requests write permission.
     default: "true"
   ai:
-    description: Experimental. Have an AI propose bugs in the riskiest changed functions, and post only those a test proves (the test is written by the AI and run by Witness on the base branch and on the change). Needs an ANTHROPIC_API_KEY secret passed as env, and the project's test dependencies installed before this step.
-    default: "false"
+    description: Review with AI (Claude Opus), then check each finding against the code by running the old and new versions where Witness can. Findings it can't confirm are posted marked "not proven". "auto" (default) uses AI when an ANTHROPIC_API_KEY secret is passed as env, "false" turns it off. It sends the diff and changed code to Anthropic's API; typical cost is under a dollar per pull request.
+    default: "auto"
   test-command:
     description: With ai, how to run one test file, with {file} for its path. Default, worked out from the project (pytest, Maven, Gradle, go test, vitest/jest).
     default: ""
@@ -161,10 +161,15 @@ runs:
           extra+=(--run)  # comments show behaviour changes too, except on a fork's pull request
           [ -n "$PROJECT_PYTHON" ] && export WITNESS_PYTHON="$PROJECT_PYTHON"
           [ "$RUN" = "force" ] && export WITNESS_ALLOW_UNSANDBOXED=1
+        else
+          export WITNESS_NO_RUN=1  # the AI still reviews; nothing from the pull request is run
         fi
-        if [ "$AI" = "true" ]; then
+        if [ "$AI" = "false" ]; then
+          extra+=(--no-ai)
+        elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
           python -m pip install --quiet anthropic
-          extra+=(--ai)
+        elif [ "$AI" = "true" ]; then
+          echo "::warning::Witness: ai is on but no ANTHROPIC_API_KEY was passed; reviewing without AI."
         fi
         [ -z "$WITNESS_TEST_CMD" ] && unset WITNESS_TEST_CMD
         witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" \

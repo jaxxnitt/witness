@@ -79,9 +79,11 @@ class BehaviourCommentTest(unittest.TestCase):
         self.assertTrue(c["body"].startswith("\U0001f7e1"))
         self.assertIn("couldn't tell whether this is intended: the docstring says either", c["body"])
 
-    def test_unjudged_and_bug_stay_orange(self):
-        for v in (None, "bug"):
-            self.assertTrue(D.comment_for({}, self.d(v))["body"].startswith("\U0001f7e0"), v)
+    def test_unjudged_is_orange_and_a_confirmed_ai_bug_is_red(self):
+        self.assertTrue(D.comment_for({}, self.d(None))["body"].startswith("\U0001f7e0"))
+        body = D.comment_for({}, self.d("bug"))["body"]
+        self.assertTrue(body.startswith("\U0001f534 **Bug (AI review, shown by running code)**"), body)
+        self.assertNotIn("no AI", body)
 
 
 if __name__ == "__main__":
