@@ -870,7 +870,7 @@ def review(g, base):
                 continue
             bf = base_funcs[qual]
             btext = "\n".join(base_lines[bf["start"] - 1:bf["end"]])
-            if re.sub(r"\s+", "", btext) != re.sub(r"\s+", "", htext):
+            if re.sub(r"\s+", "", _sans_comments(btext, path)) != re.sub(r"\s+", "", _sans_comments(htext, path)):
                 g.nodes[nid]["status"] = "M"
                 g.nodes[nid]["diff"] = _fn_diff(btext, htext, qual)
                 changed_fns.append(nid)
@@ -1379,3 +1379,89 @@ def main(argv=None):
         st = d["stats"]
         print("Wrote %s  (%d files, %d lines, %d functions, %d calls linked, %.1fs)"
               % (path, st["files"], st["loc"], st["functions"], st["calls"], st["seconds"]), file=sys.stderr)
+
+def call_lines(root, path, ln):
+    """The lines a call starting at ln spans, up to its closing parenthesis: an argument added on the call's third line
+    updates the call as much as one added on its first."""
+    lines = _lines(root, path)
+    out, depth = set(), 0
+    for k in range(ln - 1, min(len(lines), ln + 40)):
+        out.add(k + 1)
+        t = re.sub(r"(\"(\\.|[^\"\\])*\"|'(\\.|[^'\\])*')", "", lines[k])
+        depth += t.count("(") - t.count(")")
+        if depth <= 0 and k >= ln - 1 and "(" in "".join(lines[ln - 1:k + 1]):
+            break
+    return out
+
+
+def added_lines(root, base, path):
+    """Line numbers of the working copy that this change added or rewrote, against base."""
+    out, new = set(), 0
+    for ln in git(root, "diff", "-U0", base, "--", path).splitlines():
+        m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln)
+        if m:
+            new = int(m.group(1))
+            continue
+        if ln.startswith("+") and not ln.startswith("+++"):
+            out.add(new)
+            new += 1
+    return out
+
+
+def stale_calls(g, root, base, i, changed_files, added=None):
+    """Calls to function i the change left as they were: [(caller id, line)]. One rule for every command: a call is
+    stale unless its own lines were edited, even in a file the change touched (an agent often fixes some calls in a
+    file and misses others)."""
+    added = added or (lambda p: added_lines(root, base, p))
+    return [(c, ln) for c in g.nodes[i].get("callers") or [] if c != i
+            for ln in _call_sites(g, c, i)[:2]
+            if g.nodes[c]["path"] not in changed_files or not call_lines(root, g.nodes[c]["path"], ln) & added(
+                g.nodes[c]["path"])]
+
+
+C_COMMENTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".go", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs",
+              ".kt", ".kts", ".swift", ".rs", ".scala", ".php", ".dart"}
+
+
+def _sans_comments(text, path):
+    """Code without its comments, so an edit to a comment alone doesn't make a function "changed" (it used to: every
+    comment fix raised cards and stopped the agent). Python keeps docstrings: doctests can run them."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".py":
+        import io
+        import textwrap
+        import tokenize
+        try:
+            toks = tokenize.generate_tokens(io.StringIO(textwrap.dedent(text)).readline)
+            return " ".join(t.string for t in toks if t.type not in (tokenize.COMMENT, tokenize.NL))
+        except (tokenize.TokenError, IndentationError, SyntaxError):
+            return text
+    if ext not in C_COMMENTS:
+        return text
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        elif ch in "\"'`":
+            quote = ch
+            out.append(ch)
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            continue
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+

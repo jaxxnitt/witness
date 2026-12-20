@@ -2205,9 +2205,39 @@ class AgentCheckTest(unittest.TestCase):
         text, _ = agent.brief(d)
         self.assertIn("BODY CHANGED", text)
         self.assertIn("NO TEST REACHES (by the call graph): app/pay.py::fee", text)
+        # round 8: context (a body change, also called elsewhere) is printed but never stops the agent
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"})))
+
+    def test_hook_blocks_once_for_a_broken_call_even_after_lines_shift(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
         first = agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"}))
         self.assertEqual(first["decision"], "block")
-        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "stop_hook_active": True})))  # given once only
+        self.edit(d, "app/shop.py", '# shop\n\nfrom app.pay import charge, fee\n\ndef checkout(total):\n'
+                                    '    return charge(total, "usd") + fee(total)\n')  # same broken call, lines moved
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "stop_hook_active": True})))
+
+    def test_stale_call_in_an_edited_file_is_listed(self):
+        """Round 8: an unrelated edit in the caller's file hid its broken call ("files you did not edit")."""
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
+        self.edit(d, "app/shop.py", 'from app.pay import charge, fee\n\ndef checkout(total):\n'
+                                    '    return charge(total, "usd") + fee(total)\n\ndef other():\n    return 1\n')
+        text, _ = agent.brief(d)
+        self.assertIn("app/shop.py:4", text)
+
+    def test_comment_only_edit_says_nothing(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency):  # the amount, unchanged\n    # no conversion yet\n"
+                                   "    return amount\n\ndef fee(amount):\n    return amount * 0.01\n")
+        text, facts = agent.brief(d)
+        self.assertIsNone(text)
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"})))
 
     def test_install_keeps_other_hooks(self):
         from witness_review import agent

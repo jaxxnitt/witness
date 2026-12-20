@@ -252,18 +252,7 @@ def _tests_by_name(g, root, n):
 _RUNS = re.compile(r"\bsubprocess\b|\brunpy\b|\bos\.system\b|\bcheck_output\b|\bPopen\b")
 
 
-def _call_lines(root, path, ln):
-    """The lines a call starting at ln spans, up to its closing parenthesis: an argument added on the call's third line
-    updates the call as much as one added on its first."""
-    lines = C._lines(root, path)
-    out, depth = set(), 0
-    for k in range(ln - 1, min(len(lines), ln + 40)):
-        out.add(k + 1)
-        t = re.sub(r"(\"(\\.|[^\"\\])*\"|'(\\.|[^'\\])*')", "", lines[k])
-        depth += t.count("(") - t.count(")")
-        if depth <= 0 and k >= ln - 1 and "(" in "".join(lines[ln - 1:k + 1]):
-            break
-    return out
+_call_lines = C.call_lines
 
 
 def _tests_naming(g, root, n):
@@ -395,11 +384,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                        for ln in C._call_sites(g, c, i)[:2]]
             # for a parameter change, a call is stale unless its own line was edited, even in a file this pull
             # request touches (judging by file hid an old-style call in an edited test)
-            stale = [(c, ln) for c in n.get("callers") or [] if c != i
-                     for ln in C._call_sites(g, c, i)[:2]
-                     if g.nodes[c]["path"] not in changed_files or
-                     not _call_lines(root, g.nodes[c]["path"], ln) &
-                     hunks.setdefault(g.nodes[c]["path"], _hunk_lines(root, base, g.nodes[c]["path"]))["addedR"]]
+            stale = C.stale_calls(g, root, base, i, changed_files,
+                                  lambda p: hunks.setdefault(p, _hunk_lines(root, base, p))["addedR"])
             if st == "M" and stale:
                 before = C._show(root, "%s:%s" % (base, path)) or ""
                 old = A._params(before.splitlines(), A._base_line(before, n), n["name"]) if before else None
