@@ -229,7 +229,8 @@ def behaviour_check(a, root, base, changes, findings):
     python, source = RE.resolve(root, a.python)
     ok, why = RE.verify(python, root)
     a.runenv = {"python": python, "source": source, "verified": ok, "problem": why}
-    cmd = [sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json"]
+    # exact checks only: the pre-commit and CLI review is promised to call no model (pr-comments uses AI by default)
+    cmd = [sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json", "--no-ai"]
     env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", WITNESS_PYTHON=python,
                PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.pathsep +
                os.environ.get("PYTHONPATH", ""))

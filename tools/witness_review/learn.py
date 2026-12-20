@@ -6,9 +6,10 @@ A Witness comment on a pull request that was later merged counts as:
 - dismissed: a person reacted 👎, or the pull request merged without either change.
 Reactions from bots don't count. Comments on pull requests closed without merging are left out.
 
-Nothing is stored: the history is read from the repository's recent pull requests on each run, with the token the
-review already has. A kind of comment developers rarely act on goes into the summary instead of on the line. A bug
-Witness showed by running the code is never made quieter.
+Nothing is stored: the history is read from the repository's recent pull requests, with the token the review already
+has. Off by default on pull requests. WITNESS_LEARN=report adds one summary line with the rates; WITNESS_LEARN=on also
+moves a kind of comment developers almost never act on into the summary. Bugs shown by running code, failing old
+tests, removed functions still called and AI findings are never moved.
 """
 import json
 import re
@@ -17,11 +18,14 @@ import urllib.error
 
 MARK = re.compile(r"<!-- witness:(.*?) -->")
 KIND = re.compile(r"<!-- witness-kind:(.*?) -->")
-MIN_SEEN = 8  # comments of a kind before its rate is trusted
+# quiet only on strong evidence: at a healthy 30% acted-on rate, "1 or fewer of 8" happens by chance a quarter of the
+# time; "none of 14" or "at most 1 of 25" almost never (under 1%)
+QUIET_IF = ((0, 14), (1, 25))  # (most acted on, at least seen)
 NEAR = 3  # lines either side of the comment that count as "its lines"
 SAMPLE_EVERY = 4  # a quiet kind still goes on the line on one pull request in this many, so its rate stays current
-QUIET_BELOW = 0.15  # acted on less often than this: summary only
-NEVER_QUIET = {"ai-proven", "behaviour-bug"}  # shown by running code: the evidence outranks habit
+# shown by running code, or exact facts that break things: the evidence outranks habit. And every AI finding Witness
+# couldn't prove is one kind, most of the bugs it catches: never quieted in one step
+NEVER_QUIET = {"ai-proven", "behaviour-bug", "old-test-fails", "removed-still-called", "ai-unproven"}
 
 
 def kind_of(c):
@@ -149,7 +153,8 @@ def quiet_kinds(r, pr=None):
     quiet, so those kinds keep being measured instead of falling silent for good."""
     if pr is not None and int(pr) % SAMPLE_EVERY == 0:
         return set()
-    return {k for k, (a, n) in r.items() if n >= MIN_SEEN and a / n < QUIET_BELOW and k not in NEVER_QUIET}
+    return {k for k, (a, n) in r.items() if k not in NEVER_QUIET and any(a <= most and n >= least
+                                                                          for most, least in QUIET_IF)}
 
 
 def summary_line(r, quieted):
@@ -158,7 +163,7 @@ def summary_line(r, quieted):
     if not seen:
         return ""
     acted = sum(a for a, _ in r.values())
-    s = "Witness learned from %d of its past comments in this repository (%d%% acted on)." % (seen, 100 * acted // seen)
+    s = "Experimental: Witness read %d of its past comments in this repository (%d%% acted on)." % (seen, 100 * acted // seen)
     if quieted:
         s += " Listed here instead of on the line, as rarely acted on: %s." % ", ".join(
             "%s (%d of %d)" % (k, r[k][0], r[k][1]) for k in sorted(quieted))

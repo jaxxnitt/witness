@@ -394,6 +394,9 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                 old = A._params(before.splitlines(), A._base_line(before, n), n["name"]) if before else None
                 new = A._params(C._lines(root, path), n["line"], n["name"])
                 if old and new and old != new and not A.compatible(old, new):
+                    # each call checked against both signatures: one that binds the same either way isn't broken
+                    stale = A.broken_calls(g, root, stale, n["name"], old, new)
+                if old and new and old != new and not A.compatible(old, new) and stale:
                     sig_changed = True
                     outside = stale
                     L.append("\n⚠️ **Parameters changed** `%s` → `%s`, but these calls were not updated:"
@@ -498,9 +501,11 @@ def old_test_comment(ctx, b, diffs=None):
     called = [f for f in facts if re.search(r"\b%s\b" % re.escape(f["name"].split(".")[-1]), body_text)]
     called += [f for f in facts if b["path"] in (f.get("tests") or []) and f not in called]  # reached, not named
     # where the failure went: its traceback first, then a reached function Witness saw return a different value
-    went = [fn for _, _, fn in b.get("frames") or []]
-    traced = sorted((f for f in called if f["name"].split(".")[-1] in went),
-                    key=lambda f: -max(k for k, fn in enumerate(went) if fn == f["name"].split(".")[-1]))
+    # a frame names a function and its file: a same-named method elsewhere is not the one the failure went through
+    frames = b.get("frames") or []
+    at_frame = lambda f: [k for k, (p, _, fn) in enumerate(frames) if fn == f["name"].split(".")[-1] and
+                          (p.endswith(f["path"]) or f["path"].endswith(p))]
+    traced = sorted((f for f in called if at_frame(f)), key=lambda f: -max(at_frame(f)))
     if not traced and len(called) > 1 and diffs:
         from .diffexec import precision_only
         moved = {d["fn"].get("id") for d in diffs if not precision_only(d)}
@@ -513,7 +518,7 @@ def old_test_comment(ctx, b, diffs=None):
     body = ("🔴 **A test that passed before this change fails after it.** Witness ran `%s` from the base branch "
             "against this pull request's code (in a sandbox, twice, no AI): it passes on the base and fails on the "
             "new code%s.%s" % (b["test"], (": `%s`" % b["message"][:300]) if b["message"] else "", edited))
-    if traced and b.get("frames") and at["name"].split(".")[-1] in [fn for _, _, fn in b["frames"]]:
+    if traced and at_frame(at):
         body += "\n\nThe failure goes through `%s`, changed here." % at["name"]
     elif traced:
         body += "\n\nThe test reaches `%s`, changed here, which Witness saw return a different value when run." % at["name"]
@@ -527,10 +532,12 @@ def old_test_comment(ctx, b, diffs=None):
 def merge_same_line(first, rest):
     """One comment per line: a failing old test placed on a function that already has its card absorbs the card, so
     the reader gets the failure and its likely cause (changed parameters, broken callers) together, once."""
-    out, at = list(first), {(c["path"], c["line"]): c for c in first}
-    for c in rest:
+    out, at = [], {}
+    for c in list(first) + list(rest):
         f = at.get((c["path"], c["line"]))
         if f is None:
+            if c in first:  # only a failing test's comment collects others; two cards never merge with each other
+                at[(c["path"], c["line"])] = c
             out.append(c)
             continue
         f["body"] += "\n\n" + c["body"]
@@ -715,41 +722,84 @@ LEAD_WHY = {"unsure": "its experiments neither showed it nor ruled it out",
             "bug": "the model judged it a bug, but no experiment showed the two versions differ",
             "no answer": "the check didn't finish",
             "not tried": "it checks the riskiest functions first and didn't reach this one",
-            "no run": "running this pull request's code isn't allowed here"}
+            "no run": "running this pull request's code isn't allowed here",
+            "not python": "Witness runs only Python code, so it couldn't check this",
+            "new": "it's a new function, so there's no old version to compare it with",
+            "different": "its experiment tested a different concern on this function"}
 
 
 def open_leads(ctx, diffs, ai):
-    """The AI reviewer's findings (leads) that running code neither proved nor cleared, one comment per function.
-    A function already carrying a proven bug, or one where the evidence showed the new result is right, gets none."""
+    """The AI reviewer's findings (leads) that running code neither proved nor cleared, one comment per function
+    with every such finding on it. On a function that already carries a proven bug, the finding that was proven is
+    left out and the others still posted; a function where the evidence showed the new result is right gets none."""
     from . import proofs as P
     import hashlib
-    done = {d["fn"]["id"] for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "bug"}
-    done |= {cl["fn"].get("id") for cl in (ai or {}).get("proven", []) + (ai or {}).get("unproven", [])[:1]}
+    proven = {}  # fn id -> the lead texts proven there ("" when the proof names none: then no lead is dropped)
+    for d in diffs or []:
+        if (d.get("judge") or {}).get("verdict") == "bug":
+            proven.setdefault(d["fn"]["id"], []).append(str(d["judge"].get("prosecuted") or ""))
+    claimed = {}  # fn id -> lines of AI claims posted elsewhere (proven, or the first unproven one)
+    for k, cl in enumerate((ai or {}).get("proven", []) + (ai or {}).get("unproven", [])[:1]):
+        claimed.setdefault(cl["fn"].get("id"), []).append(int(P._int(cl.get("line")) or 0))
+        if k < len((ai or {}).get("proven", [])):
+            proven.setdefault(cl["fn"].get("id"), [])
     tried = ctx.get("lead_verdicts") or {}
     out, seen = [], set()
     for l in ctx.get("leads") or []:
         fid = l.get("id")
-        if fid in done or fid in seen or not l.get("path"):
-            continue
-        verdict, why = tried.get(fid, ("not tried", ""))
-        if verdict == "intended":
+        if fid in seen or not l.get("path"):
             continue
         seen.add(fid)
-        issues = [x["issue"] for x in ctx["leads"] if x.get("id") == fid]
-        body = ("🟠 **Possible bug (AI review, not proven)** in `%s`: %s\n\nWitness tried to show it by running the old "
-                "and new code and couldn't: %s%s. Check it yourself.") % (
-                    l["function"], " ".join(issues[:2])[:600], LEAD_WHY.get(verdict, verdict),
-                    " (%s)" % why if why and verdict in ("unsure", "bug") else "")
-        key = "%s::%s::lead::%s" % (l["path"], l["function"], hashlib.sha1(issues[0].encode()).hexdigest()[:8])
-        out.append({"path": l["path"], "line": int(l["line"]), "side": "RIGHT", "body": body, "key": key,
+        verdict, why, about = (tuple(tried.get(fid, ("not tried", ""))) + ("",))[:3]
+        if not l["path"].endswith(".py") and verdict == "not tried":
+            verdict, why = "not python", ""
+        mine = [x for x in ctx["leads"] if x.get("id") == fid]
+        # the verdict settles only the lead it names: "intended" clears that one, a proven bug is posted on its own
+        if not about and len(mine) == 1:
+            about = mine[0]["issue"]  # one concern: the verdict is about it (as prosecute() records it)
+        # only evidence settles a lead: "intended" (the new result shown right) clears it, a conviction posts it as a
+        # proven bug. A "bug" verdict Witness couldn't show settles nothing: that lead is posted, saying so
+        convicted = any(p and about and about[:80] == p[:80] for p in proven.get(fid, []))
+        settled = about[:80] if about and (verdict == "intended" or (verdict == "bug" and convicted)) else ""
+        mine_all = list(mine)
+        mine = [x for x in mine if not (settled and x["issue"][:80] == settled)
+                and not any(p and x["issue"][:80] == p[:80] for p in proven.get(fid, []))
+                and not any(ln and abs(int(x["line"]) - ln) <= 2 for ln in claimed.get(fid, []))]
+        if not mine:
+            continue
+        if settled or (fid in proven and len(mine_all) > len(mine)):
+            verdict, why = "different", ""  # what's left wasn't the concern the experiment tested
+        issues = [C.clip(x["issue"], 500) for x in mine]
+        found = issues[0] if len(issues) == 1 else "\n" + "\n".join("- " + x for x in issues[:6])
+        also = ("Also raised by the AI reviewer" if fid in proven else "Possible bug") if len(issues) == 1 else \
+            ("Also raised by the AI reviewer" if fid in proven else "Possible bugs")
+        body = ("🟠 **%s (AI review, not proven)** in `%s`: %s\n\nWitness tried to show %s by running the old and new "
+                "code and couldn't: %s%s. Check %s yourself.") % (
+                    also, l["function"], found,
+                    "it" if len(issues) == 1 else "them", LEAD_WHY.get(verdict, verdict),
+                    " (%s)" % C.clip(why, 300) if why and verdict in ("unsure", "bug") else "",
+                    "it" if len(issues) == 1 else "them")
+        # keyed on the function and where, not the AI's wording, which changes each push: posted once, not per push
+        key = "%s::%s::lead" % (l["path"], l["function"])  # one per function: a push that moves lines reposts nothing
+        out.append({"path": l["path"], "line": int(mine[0]["line"]), "side": "RIGHT", "body": body, "key": key,
                     "risk": P.AI_OPEN, "claim": True, "kind": "ai-unproven"})
     for l in ctx.get("loose_leads") or []:
         body = ("🟠 **Possible bug (AI review, not proven)**: %s\n\nThis isn't in a function Witness can run, so it "
-                "couldn't check it. Check it yourself.") % l["issue"][:600]
+                "couldn't check it. Check it yourself.") % C.clip(l["issue"], 900)
         key = "%s::%d::lead::%s" % (l["path"], l["line"], hashlib.sha1(l["issue"].encode()).hexdigest()[:8])
         out.append({"path": l["path"], "line": int(l["line"]), "side": "RIGHT", "body": body, "key": key,
                     "risk": P.AI_OPEN, "claim": True, "kind": "ai-unproven"})
     return out
+
+
+def _lead_text(body):
+    """The finding itself, out of a "Possible bug (AI review, not proven)" comment (its bullets, if several)."""
+    bullets = [x[2:] for x in body.split("\n\n", 1)[0].split("\n")[1:] if x.startswith("- ")]
+    if bullets:
+        return "; ".join(bullets)
+    first = body.split("\n", 1)[0]
+    return re.sub(r"^.*?\*\*(?:Possible bugs?|Also raised by the AI reviewer) \(AI review, not proven\)\*\*(?: in `[^`]+`)?:?\s*",
+                  "", first)
 
 
 def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
@@ -802,8 +852,11 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
                    if kind_of(c) in hush else c for c in ordered]
     loud = [c for c in ordered if c.get("claim", c.get("risk", QUIET) >= QUIET) or c.get("blocking")]
     quiet = [c for c in ordered if c not in loud and (c.get("risk", 0) > UNTESTED_ONLY or c.get("hushed"))]  # untested-only: guidance says it
-    inline = loud[:max_inline] + [c for c in loud[max_inline:] if c.get("blocking")]
-    rest = [c for c in loud[max_inline:] if not c.get("blocking")] + quiet
+    # a bug shown by running code always gets its own line: a cap that pushed two proven bugs (an authorisation
+    # bypass, a cross-tenant delete) into a summary line hid the review's most important findings
+    must = lambda c: c.get("blocking") or kind_of(c) in NEVER_QUIET
+    inline = loud[:max_inline] + [c for c in loud[max_inline:] if must(c)]
+    rest = [c for c in loud[max_inline:] if not must(c)] + quiet
     S = []
     if ai or (ctx or {}).get("leads") is not None:
         ai = ai or {"proven": [], "unproven": [], "edges": [], "loose": []}
@@ -833,14 +886,19 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     if ai and ai.get("edges"):
         S.append("\n**Behaviour changed for inputs nothing is known to pass** (proven with a test, but no caller or "
                  "test passes these, so they're not posted as bugs):")
-        S += ["- `%s` · %s: %s" % (e["fn"]["name"], e["trigger"], e["consequence"][:140]) for e in ai["edges"]]
-    if ai and (ai["unproven"][1:] or ai.get("loose")):
+        S += ["- `%s` · %s: %s" % (e["fn"]["name"], e["trigger"], C.clip(e["consequence"], 200)) for e in ai["edges"]]
+    extra = [c for c in rest if kind_of(c) == "ai-unproven"]
+    rest = [c for c in rest if kind_of(c) != "ai-unproven"]
+    if ai and (ai["unproven"][1:] or ai.get("loose") or extra):
         S.append("\n**Possible bugs the AI reviewer raised, not proven** (Witness couldn't confirm these by running "
                  "code; check them yourself):")
-        S += ["- `%s:%s` · %s" % (u["fn"]["path"], u.get("line"), str(u.get("consequence"))[:160])
+        S += ["- `%s:%s` · %s" % (u["fn"]["path"], u.get("line"), C.clip(u.get("consequence"), 240))
               for u in ai["unproven"][1:]]
-        S += ["- `%s:%s` · %s" % (u.get("file"), u.get("line"), str(u.get("consequence") or u.get("issue"))[:160])
+        S += ["- `%s:%s` · %s" % (u.get("file"), u.get("line"), C.clip(u.get("consequence") or u.get("issue"), 240))
               for u in ai.get("loose") or []]
+        listed = {tuple(x.split("`")[1].rsplit(":", 1)) for x in S if x.startswith("- `")}
+        S += ["- `%s:%s` · %s" % (c["path"], c["line"], C.clip(_lead_text(c["body"]), 240)) for c in extra
+              if (c["path"], str(c["line"])) not in listed]
     if seen_change:
         from .diffexec import say_pair
         S.append("\n**Behaviour changes Witness saw by running the old and new code** (no AI; check each is what this "
@@ -853,9 +911,9 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     if meant:
         S.append("\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the "
                  "point of the change):")
-        S += ["- `%s`: %s" % (d["call"][:120], d["judge"]["why"][:160]) for d in meant]
+        S += ["- `%s`: %s" % (d["call"][:120], C.clip(d["judge"]["why"], 240)) for d in meant]
     said = {x for c in inline for x in c.get("fn") or []}
-    rest = [c for c in rest if not (set(c.get("fn") or []) & said and c.get("risk", 0) < QUIET)]
+    rest = [c for c in rest if c.get("hushed") or not (set(c.get("fn") or []) & said and c.get("risk", 0) < QUIET)]
     # every finding gets its own line: one line per function, picked by position, once hid a removed admin check
     # behind another finding of the same function
     lines = []
@@ -863,10 +921,10 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         found = [x.strip() for x in c["body"].split("\n") if x.strip().startswith(FINDING_MARKS)]
         head = c["body"].split("\n", 1)[0].strip()[:80] if found and c["body"].startswith("**`") else ""
         if found:
-            lines += ["- `%s:%d` %s%s" % (c["path"], c["line"], head + " · " if head else "", x[:200]) for x in found]
+            lines += ["- `%s:%d` %s%s" % (c["path"], c["line"], head + " · " if head else "", C.clip(x, 260)) for x in found]
         else:
             g = _gist(c["body"])
-            if " · " in g:  # a bare function name tells the reader nothing
+            if " · " in g or c.get("hushed"):  # a bare function name tells the reader nothing
                 lines.append("- `%s:%d` %s" % (c["path"], c["line"], g))
     if lines:
         S.append("\n**Also worth a look:**")
@@ -955,7 +1013,7 @@ def learned(ctx, slug, token, api="https://api.github.com", pr=None):
     from . import learn as L
     try:
         r = L.rates(L.history(lambda p: _api("GET", api + p, token), slug))
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except Exception as e:  # noqa: BLE001 - learning must never stop the review being posted
         print("witness: could not read past review comments to learn from (%s)" % e, file=sys.stderr)
         return
     ctx["learned"] = r
@@ -965,6 +1023,9 @@ def learned(ctx, slug, token, api="https://api.github.com", pr=None):
 
 def ai_mode(a, ctx, backend):
     """Turn the AI review on by default when a model is reachable (a sets run, judge and ai), or note why not."""
+    if os.environ.get("WITNESS_IN_BEHAVIOUR_CHECK"):  # started by another Witness command: never a model call
+        a.ai = a.judge = False
+        return
     if a.no_ai or os.environ.get("WITNESS_AI", "").lower() in ("off", "0", "false", "no"):
         return
     # a split run (WITNESS_EXPLAIN=queue) has no model here but queues its questions for another machine
@@ -1008,14 +1069,24 @@ def main(argv):
     ctx = {}
     from . import explain as X
     ai_mode(a, ctx, X.backend())
+    # said on every run, so a model call is never a surprise
+    if a.ai or ctx.get("leads_only"):
+        print("witness: AI review on (%s, via %s): the diff and the changed code are sent to Anthropic%s" % (
+            os.environ.get("WITNESS_LEAD_MODEL", "claude-opus-5-5"), X.backend() or "the split-run queue",
+            "; nothing from the pull request is run" if ctx.get("leads_only") else ""), file=sys.stderr)
+    else:
+        print("witness: AI off: exact checks only, nothing is sent to a model", file=sys.stderr)
     allc = comments(root, a.base, a.slug, sha, ctx)
     ai, diffs, spent, costs = None, None, 0.0, {}
-    if a.run and not os.environ.get("WITNESS_ALLOW_UNSANDBOXED"):
+    if (a.run or a.ai) and not os.environ.get("WITNESS_ALLOW_UNSANDBOXED"):
         from . import sandbox as SB
         if SB.kind() == "guard":  # don't run the pull request's code with only the in-process guard unless asked
             print("witness: behaviour check skipped: no OS sandbox here (bubblewrap missing or not allowed)",
                   file=sys.stderr)
             a.run = False
+            if a.ai:  # the AI still reviews, but its experiments run code too: review only, as on a fork
+                a.ai = a.judge = False
+                ctx["leads_only"] = True
             ctx["skipped_run"] = ("No code was run: no OS sandbox here (bubblewrap missing or not allowed). Inside a "
                                   "container that is already isolated, set WITNESS_ALLOW_UNSANDBOXED=1.")
     if a.post and (a.run or a.ai):
@@ -1080,8 +1151,13 @@ def main(argv):
                        diffs=diffs)
     if ai:  # the summary's cost covers every AI stage (explore, judge, prosecute, refute), not only the proofs
         ai["total_cost"] = round(spent + (ai.get("cost") or 0), 4)
-    if a.post and a.slug and os.environ.get("GITHUB_TOKEN") and os.environ.get("WITNESS_LEARN", "").lower() != "off":
+    learn = os.environ.get("WITNESS_LEARN", "").lower()
+    if a.post and a.slug and os.environ.get("GITHUB_TOKEN") and learn in ("on", "report"):
         learned(ctx, a.slug, os.environ["GITHUB_TOKEN"], pr=a.pr)
+        if learn == "report" and "learned" in ctx:
+            from . import learn as L
+            ctx.pop("learned_quiet", None)
+            ctx["learned_line"] = L.summary_line(ctx["learned"], set())
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
         summary += "\n\n" + ctx["skipped_run"]

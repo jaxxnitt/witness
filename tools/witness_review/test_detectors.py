@@ -299,6 +299,30 @@ class OldTestPlacementTest(unittest.TestCase):
         self.assertIn("params changed", out[0]["body"])
 
 
+class CallFitsTest(unittest.TestCase):
+    """A call is left behind by a signature change only if it binds differently, or misses a required parameter."""
+
+    def test_calls_checked_one_by_one(self):
+        from witness_review.agent import call_fits as f
+        o, n = "(total_cents, percent, cap_cents=None)", "(total_cents, percent, rounding='half_up', cap_cents=None)"
+        self.assertTrue(f("apply_discount(10000, 10)", "apply_discount", o, n))
+        self.assertFalse(f("x = apply_discount(100, 101, 500)", "apply_discount", o, n))  # 500 now means rounding
+        self.assertTrue(f("apply_discount(1, 2, cap_cents=5)", "apply_discount", o, n))
+        self.assertFalse(f("apply_discount(1, 2)", "apply_discount", "(a, b)", "(a, c, b)"))
+        self.assertFalse(f("apply_discount(*xs)", "apply_discount", o, n))  # can't tell: kept
+        self.assertTrue(f("obj.m(1)", "m", "(self, a)", "(self, a, b=2)"))
+        self.assertFalse(f("apply_discount(1, 2)", "apply_discount", "(a, b)", "(a, b, c)"))
+
+
+class NoSilentAiTest(unittest.TestCase):
+    def test_the_review_behaviour_check_never_turns_the_ai_on(self):
+        # pr-comments reviews with AI by default; the CLI review, demo and pre-commit hook promise no AI
+        import inspect
+        from witness_review import __main__ as M
+        src = inspect.getsource(M.behaviour_check)
+        self.assertIn('"pr-comments", "--base", base, "--run", "--json", "--no-ai"', src)
+
+
 class LearnTest(unittest.TestCase):
     """Learning, per repository, which kinds of Witness comment developers act on."""
 
@@ -343,15 +367,17 @@ class LearnTest(unittest.TestCase):
 
     def test_a_quiet_kind_is_still_sampled(self):
         from witness_review import learn as L
-        r = {"facts": (0, 10)}
+        r = {"facts": (0, 14)}
         self.assertEqual(L.quiet_kinds(r, pr=13), {"facts"})
         self.assertEqual(L.quiet_kinds(r, pr=12), set())  # one pull request in four keeps measuring it
 
     def test_rarely_acted_on_kinds_go_quiet_but_proven_bugs_never(self):
         from witness_review import learn as L
-        r = {"facts": (0, 10), "params-changed": (1, 7), "ai-proven": (0, 9), "ai-unproven": (5, 10)}
-        self.assertEqual(L.quiet_kinds(r), {"facts"})  # params-changed: too few seen to judge
-        self.assertIn("facts (0 of 10)", L.summary_line(r, {"facts"}))
+        r = {"facts": (0, 14), "params-changed": (1, 8), "ai-proven": (0, 30), "ai-unproven": (0, 30),
+             "old-test-fails": (0, 30), "detector:x": (1, 25)}
+        # 1 of 8 happens by chance at a healthy rate; exact evidence and AI findings are never quieted
+        self.assertEqual(L.quiet_kinds(r), {"facts", "detector:x"})
+        self.assertIn("facts (0 of 14)", L.summary_line(r, {"facts"}))
 
     def test_a_quiet_kind_moves_from_the_line_to_the_summary(self):
         from witness_review import prcomments as P
@@ -392,7 +418,7 @@ class AiModeTest(unittest.TestCase):
         a = argparse.Namespace(**dict(dict(no_ai=False, ai=False, judge=False, run=False), **flags))
         ctx, old = {}, dict(os.environ)
         try:
-            for k in ("WITNESS_AI", "WITNESS_EXPLAIN", "WITNESS_NO_RUN"):
+            for k in ("WITNESS_AI", "WITNESS_EXPLAIN", "WITNESS_NO_RUN", "WITNESS_IN_BEHAVIOUR_CHECK"):
                 os.environ.pop(k, None)
             os.environ.update(env)
             P.ai_mode(a, ctx, backend)
@@ -419,6 +445,11 @@ class AiModeTest(unittest.TestCase):
         a, ctx = self.mode(None, {}, ai=True, judge=True, run=True)  # --ai --judge --run, as older workflows pass
         self.assertTrue(a.ai and a.judge and a.run)
         self.assertNotIn("no_ai", ctx)
+
+    def test_a_run_started_by_another_witness_command_never_calls_a_model(self):
+        a, ctx = self.mode("api", {"WITNESS_IN_BEHAVIOUR_CHECK": "1"}, ai=True, judge=True)
+        self.assertFalse(a.ai or a.judge)
+        self.assertNotIn("leads_only", ctx)
 
     def test_off_and_fork_pull_requests(self):
         a, _ = self.mode("api", {"WITNESS_AI": "off"})

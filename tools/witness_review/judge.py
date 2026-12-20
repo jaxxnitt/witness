@@ -74,7 +74,7 @@ def judge(ctx, d, ask=X.ask, model=None):
     except ValueError:
         return {"verdict": "unsure", "why": "unreadable answer", "cost": r.get("cost") or 0}
     v = j.get("verdict") if j.get("verdict") in ("bug", "intended", "unsure") else "unsure"
-    return {"verdict": v, "why": str(j.get("why") or "")[:300], "cost": r.get("cost") or 0}
+    return {"verdict": v, "why": C.clip(j.get("why"), 600), "cost": r.get("cost") or 0}
 
 
 SYSTEM_ALL = SYSTEM.replace(
@@ -83,7 +83,9 @@ SYSTEM_ALL = SYSTEM.replace(
     "(a fix in one method changes what a second method returns).").replace(
     'Answer with JSON only: {"verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check>"}',
     'Answer with JSON only: a list with one object per change, in order: '
-    '[{"change": <n>, "verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check>"}]')
+    '[{"change": <n>, "verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check>"}]. '
+    'Each why is shown to the developer on its own, next to that change only: never refer to another change by its '
+    'number ("same as change 3"); name the function or say what it does instead.')
 
 
 def judge_all(ctx, diffs, ask=X.ask, model=None):
@@ -120,7 +122,7 @@ def judge_all(ctx, diffs, ask=X.ask, model=None):
     for k, d in enumerate(diffs):
         v = next((x for x in verdicts if isinstance(x, dict) and x.get("change") == k + 1), {})
         verdict = v.get("verdict") if v.get("verdict") in ("bug", "intended", "unsure") else "unsure"
-        d["judge"] = {"verdict": verdict, "why": str(v.get("why") or r.get("error") or "")[:300]}
+        d["judge"] = {"verdict": verdict, "why": C.clip(v.get("why") or r.get("error"), 600)}
     return r.get("cost") or 0
 
 
@@ -216,10 +218,10 @@ def refute(ctx, diffs, ask=X.ask, model=None, python=None):
                     verdict = None
                 break
             if verdict and verdict.get("verdict") in ("intended", "unsure"):
-                d["judge"] = {"verdict": verdict["verdict"], "why": str(verdict.get("why") or "")[:300],
+                d["judge"] = {"verdict": verdict["verdict"], "why": C.clip(verdict.get("why"), 600),
                               "refuted": d["judge"]["why"]}
             elif verdict and verdict.get("verdict") == "bug":
-                d["judge"]["why"] = str(verdict.get("why") or d["judge"]["why"])[:300]
+                d["judge"]["why"] = C.clip(verdict.get("why") or d["judge"]["why"], 600)
                 d["judge"]["checked"] = True
         return cost
     finally:
@@ -280,6 +282,8 @@ Reply with one ```probe block that defines PROBE(), a zero-argument function ret
 exceptions and return them as strings, e.g. "AttributeError: ..."); you will see its result on the old and the new
 version. You may run up to three probes. When you are done, answer with JSON only:
 {"verdict": "bug" | "intended" | "unsure", "why": "<one sentence a reviewer can check, citing what the probe showed>",
+  "lead": <the number of the concern this verdict is about (the one your probe tested)>,
+  "shown": <for a bug: the number of the recorded call that shows it, from CALLS ... WITNESS RECORDED; else 0>,
   "call": "<the use that shows it, as one short line of code>"}"""
 
 
@@ -322,16 +326,40 @@ def leads(ctx, ask=X.ask, model=None):
             ln = P._int(b.get("line"))
             f = next((f for f in ctx["facts"] if f["path"] == b.get("file") and
                       ctx["g"].nodes[f["id"]]["line"] <= ln <= ctx["g"].nodes[f["id"]]["end"]), None)
-            issue = str(b.get("issue") or "")[:400]
-            if f and (f["id"], issue[:80]) not in seen:
-                seen.add((f["id"], issue[:80]))
+            issue = C.clip(b.get("issue"), 700)
+            # the passes word the same bug differently: one finding per function and spot (within two lines)
+            if f and not any(o["fn"]["id"] == f["id"] and abs(o["line"] - ln) <= 2 for o in out):
                 out.append({"fn": f, "line": ln, "issue": issue})
-            elif not f and b.get("file") and ln and issue and (b["file"], ln) not in seen:
+            elif not f and b.get("file") and ln and issue and not any(
+                    x["path"] == b["file"] and abs(x["line"] - ln) <= 2 for x in ctx.get("loose_leads") or []):
                 # outside any changed function Witness can run (module level, a workflow, config): nothing to prove
                 # it with, but the finding is still the reviewer's and is posted, marked not proven
                 seen.add((b["file"], ln))
                 ctx.setdefault("loose_leads", []).append({"path": b["file"], "line": ln, "issue": issue})
     return out, cost
+
+
+def P_int(x):
+    try:
+        return int(x)
+    except (TypeError, ValueError):
+        return 0
+
+
+def observed(olds, news, every=False):
+    """(arguments, old outcome, new outcome) for a call into the changed function that Witness itself recorded
+    (explore's tracer) with the same arguments in both versions, giving the same outcome in both runs of each version
+    and a different outcome between versions; None if there is none. This, not what an AI-written probe returns, is
+    what "shown by running code" rests on."""
+    def stable(runs):
+        maps = [{} for _ in runs]
+        for m, o in zip(maps, runs):
+            for c in o.get("__calls__") or []:
+                m.setdefault(c["args"], tuple(c["out"]))
+        return {a: v for a, v in maps[0].items() if all(m.get(a) == v for m in maps[1:])}
+    old, new = stable(olds), stable(news)
+    got = [(a, v, new[a]) for a, v in old.items() if a in new and new[a] != v]
+    return got if every else (got[0] if got else None)
 
 
 def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os.environ.get("WITNESS_PROSECUTE_MAX", "6"))):
@@ -354,6 +382,8 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
         if fid in bug_fns or fid in seen:
             continue
         seen.add(fid)
+        if not str(l["fn"].get("path", "")).endswith(".py"):
+            continue  # nothing to run it with: posted as not proven, saying why, without paying for probes
         targets.append((l["fn"], [x["issue"] for x in ls if x["fn"]["id"] == fid]))
     # a behaviour change Witness ran and saw, but judged intended without any probe, is a concern too: the judge
     # reads only the code, and the code of a broken edit always looks like it means its own result
@@ -384,8 +414,16 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
                     d["call"], D._say(d["before"]), D._say(d["after"]), jd.get("verdict", "unsure"), jd.get("why", ""))
                 if d.get("code"):
                     prompt += "\n\nTHE INPUTS WITNESS TRIED:\n%s" % d["code"][:3000]
-            system = PROSECUTE.replace("{lead}", "\n  ".join(issues))  # the prompt has literal braces: no .format
-            verdict, last = None, None
+            system = PROSECUTE.replace("{lead}", "\n  ".join("%d. %s" % (k + 1, x) for k, x in enumerate(issues)))
+            verdict, last, recorded = None, None, []  # recorded: every difference Witness saw, across all probes
+            # a probe counts as running the changed code only if Witness traced it into that function, in both
+            # versions; a probe that reads source text, or code Witness can't run (not Python), proves nothing
+            runnable = f["path"].endswith(".py")
+            r_old = E._range(root, ctx["base"], f["path"], qual) if runnable else (0, 0, [])
+            r_new = E._range(root, None, f["path"], qual) if runnable else (0, 0, [])
+            if runnable and not r_old[1]:
+                tried[f["id"]] = ("new", "", "")  # no old version to compare it with: no probes paid for
+                continue
             for step in range(4):
                 r = ask(root, prompt, system=system, model=model or MODEL)
                 cost += r.get("cost") or 0
@@ -395,12 +433,22 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
                 pm = re.search(r"```probe\n(.*?)```", t, re.S)
                 if pm and step < 3:
                     code = pm.group(1) + "\nCASES = [('probe', PROBE)]\n"
-                    po = E._run(wt, code, python, probe=True) or {}
-                    pn = E._run(root, code, python, probe=True) or {}
+                    short = qual.split(".")[-1]
+                    runs = [E._run(d, code, python, r, f["path"], probe=True, name=short) or {} if runnable else {}
+                            for d, r in ((wt, r_old), (wt, r_old), (root, r_new), (root, r_new))]
+                    po, pn = runs[0], runs[2]
                     show = lambda o: str(o.get("probe") or o.get("__error__") or "didn't run")[:3000]
                     last = (pm.group(1), show(po), show(pn))
+                    for x in observed(runs[:2], runs[2:], every=True) if r_old[1] and r_new[1] else []:
+                        if x not in [y[:3] for y in recorded]:
+                            recorded.append(x + (pm.group(1),))
                     prompt += "\n\nYOUR PROBE:\n%s\nRESULT ON THE OLD VERSION: %s\nRESULT ON THE NEW VERSION: %s" % (
                         pm.group(1)[:2000], last[1], last[2])
+                    prompt += "\n\nCALLS OF %s THAT WITNESS RECORDED GIVING A DIFFERENT RESULT (same arguments, stable " \
+                              "across two runs of each version; a bug verdict must cite one of these by number):\n%s" % (
+                                  short, "\n".join("%d. %s(%s): old %s, new %s" % (
+                                      k + 1, short, a[:300], " ".join(o)[:300], " ".join(n)[:300])
+                                      for k, (a, o, n, _) in enumerate(recorded)) or "none")
                     if step == 2:
                         prompt += "\n\nThat was your last probe: answer now with the JSON only."
                     continue
@@ -411,26 +459,35 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
                 break
             # a conviction needs an execution that behaves differently, its own probe or the run Witness already
             # showed for this function: the claim alone is never enough
-            shown = bool(last and last[1] != last[2])
+            # convicted only on a recorded difference the verdict cites: the evidence shown is the one the claim
+            # rests on, not whichever call happened to differ (an intended change touched on the way)
+            cite = P_int((verdict or {}).get("shown"))
+            seen_pair = recorded[cite - 1][:3] if 0 < cite <= len(recorded) else None
+            shown = seen_pair is not None
             print("witness: prosecuted %s: %s, probe %s (%s)" % (
                 qual, (verdict or {}).get("verdict", "no answer"), "differs" if shown else "same or none",
                 str((verdict or {}).get("why") or "")[:200]), file=sys.stderr)
-            tried[f["id"]] = ((verdict or {}).get("verdict") or "no answer", str((verdict or {}).get("why") or "")[:300])
-            if not (verdict and verdict.get("verdict") == "bug" and (shown or mine)):
+            n_lead = P_int((verdict or {}).get("lead"))
+            about = issues[n_lead - 1] if 0 < n_lead <= len(issues) else issues[0] if len(issues) == 1 else ""
+            tried[f["id"]] = ((verdict or {}).get("verdict") or "no answer", C.clip((verdict or {}).get("why"), 600),
+                              about)
+            if not (verdict and verdict.get("verdict") == "bug" and shown):
                 continue
-            call = str(verdict.get("call") or "the probe")[:200]
-            judge = {"verdict": "bug", "why": str(verdict.get("why") or "")[:300], "prosecuted": issues[0][:300]}
-            ex = (call, ("returns", last[1][:500]), ("returns", last[2][:500]), "", "") if shown else None
+            call = "%s(%s)" % (qual.split(".")[-1], seen_pair[0]) if shown else ""
+            judge = {"verdict": "bug", "why": C.clip(verdict.get("why"), 600), "prosecuted": about}
+            ex = (call, tuple(seen_pair[1]), tuple(seen_pair[2]), "", "") if shown else None
             if mine:
                 d = mine[0]
                 d["judge"] = judge
                 if ex:
                     d["examples"] = [ex] + list(d.get("examples") or [(d["call"], d["before"], d["after"], "", "")])[:2]
                     d["call"], d["before"], d["after"] = ex[0], ex[1], ex[2]
+                    d["how"] = "an experiment Witness ran to check a reviewer's concern (an input the AI wrote)"
+                    d["variant"] = False
             else:
                 diffs.append({"fn": f, "call": call, "before": ex[1], "after": ex[2], "examples": [ex],
-                              "how": "an experiment Witness ran to check a reviewer's concern", "tried": 1,
-                              "by": "prosecute", "code": last[0][:3000], "judge": judge})
+                              "how": "an experiment Witness ran to check a reviewer's concern (an input the AI wrote)",
+                              "tried": 1, "by": "prosecute", "code": recorded[cite - 1][3][:3000], "judge": judge})
         return cost
     finally:
         C.worktree_remove(root, wt)
