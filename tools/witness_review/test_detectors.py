@@ -13,6 +13,8 @@ import tempfile
 import textwrap
 import unittest
 
+os.environ.setdefault("WITNESS_AI", "off")  # pr-comments reviews with AI by default; tests never call a model
+
 from witness_review.__main__ import main
 
 
@@ -2714,8 +2716,27 @@ class ProofsTest(unittest.TestCase):
         inline, summary = prcomments.plan([], ctx, r)
         self.assertIn("Proven bug", inline[0]["body"])
         self.assertIn("passes on the base branch and fails", inline[0]["body"])
-        self.assertIn("proved 1 bug", summary)
+        self.assertIn("1 bug shown by running", summary)
         self.assertIn("Reached from:** `app/cart.py:4`", inline[0]["body"])
+
+    def test_ai_findings_not_proven_are_posted_and_cleared_ones_dropped(self):
+        """The evaluator's case: the AI found a swapped isinstance exactly, no experiment confirmed it, and Witness
+        kept it out of the review. A finding goes only when the evidence shows the new result is right."""
+        from witness_review import prcomments
+        ctx = self.ctx()
+        f = ctx["facts"][0]
+        ctx["leads"] = [{"function": f["name"], "path": f["path"], "id": f["id"], "line": 3,
+                         "issue": "isinstance arguments are swapped"}]
+        ctx["loose_leads"] = [{"path": ".github/scripts/release.py", "line": 4, "issue": "reads the wrong env var"}]
+        inline, summary = prcomments.plan([], ctx, None, 3, [])
+        bodies = [c["body"] for c in inline]
+        self.assertTrue(any("isinstance arguments are swapped" in b and "not proven" in b for b in bodies), bodies)
+        self.assertTrue(any("reads the wrong env var" in b for b in bodies), bodies)
+        self.assertIn("2 possible bugs it couldn't confirm", summary)
+        ctx["lead_verdicts"] = {f["id"]: ("intended", "the new result is the right one")}
+        inline, _ = prcomments.plan([], ctx, None, 3, [])
+        self.assertFalse(any("isinstance" in c["body"] for c in inline))
+        self.assertTrue(any("wrong env var" in c["body"] for c in inline))
 
     def test_a_proof_for_an_input_nothing_passes_is_only_summarised(self):
         from witness_review import proofs, prcomments
