@@ -8,3 +8,7 @@ out/
 .venv/
 __pycache__/
 *.egg-info/
+
+# raw benchmark runs: a release download (python eval/proofs/fetch.py), not part of the code
+/eval/proofs/*/
+!/eval/proofs/fresh-set/
