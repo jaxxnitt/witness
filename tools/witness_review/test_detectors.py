@@ -682,9 +682,237 @@ class GuidanceTest(unittest.TestCase):
         g = PC.guidance(ctx, diffs)
         self.assertTrue(any("`charge`" in x and "app/shop.py:4" in x for x in g), g)
         self.assertTrue(any("`page` now behaves differently" in x for x in g), g)
-        self.assertTrue(any("No test reaches `fee`" in x for x in g), g)
-        self.assertFalse(any("No test reaches `page`" in x for x in g), g)  # said once, as the behaviour change
+        self.assertTrue(any("names `fee`" in x for x in g), g)
+        self.assertFalse(any("`page` (" in x for x in g), g)  # said once, as the behaviour change
         self.assertEqual(PC.guidance({"facts": []}), [])
+
+
+class QuietCommentsTest(unittest.TestCase):
+    """Round 8: on 100 fresh pull requests and on an outside evaluator's clean pull requests, most inline comments
+    were cards that said only "no test calls this function"; the same guidance line repeated per function; a test
+    that ran a script with subprocess counted as no test; a minified bundle line was a "removed security line"."""
+
+    pr = PRCommentTruthTest.pr
+
+    def test_untested_only_card_is_not_inline(self):
+        out = self.pr({"app/a.py": "def f(x):\n    return x\n"}, {"app/a.py": "def f(x):\n    return x\n\n\ndef g(x):\n    if x > 1:\n        return 1\n    if x < 0:\n        return -1\n    return x\n"})
+        self.assertEqual(out["inline"], [], out["inline"])
+        self.assertIn("names `g`", out["summary"])
+
+    def test_untested_guidance_is_one_line(self):
+        head = {"app/a.py": "".join("def f%d(x):\n    if x > 1:\n        return 1\n    if x < 0:\n        return -1\n    return x\n\n\n" % i for i in range(6))}
+        out = self.pr({"app/a.py": "X = 1\n"}, head)
+        self.assertEqual(out["summary"].count("No test calls or even names"), 1, out["summary"])
+        self.assertIn("and 2 more", out["summary"])
+
+    def test_script_run_by_a_test_counts_as_reached(self):
+        base = {"tools/check.py": "import sys\n\n\ndef parse(a):\n    return a\n\n\ndef main():\n    return parse(sys.argv)\n",
+                "tests/test_check.py": "import subprocess, sys\n\n\ndef test_cli():\n    subprocess.run([sys.executable, "
+                                       "'tools/check.py'])\n"}
+        out = self.pr(base, {"tools/check.py": base["tools/check.py"].replace("return a", "return a[1:]")})
+        self.assertNotIn("`parse` (", out["summary"])
+
+    def test_method_reached_through_a_fixture_is_not_called_untested(self):
+        base = {"app/env.py": "class Env:\n    def step(self, a):\n        return self._go(a)\n\n    def _go(self, a):\n        return a\n",
+                "tests/test_env.py": "import pytest\nfrom app import env\n\n\n@pytest.fixture\ndef e():\n    return env.Env()\n\n\n"
+                                     "def test_step(e):\n    assert e.step(1) == 1\n"}
+        out = self.pr(base, {"app/env.py": base["app/env.py"].replace("return a\n", "return a + 0\n")})
+        self.assertNotIn("names `Env._go`", out["summary"])
+        self.assertEqual(out["inline"], [])
+
+    def test_return_paths_past_the_listed_few_are_not_gone(self):
+        rets = "".join("    if x == %d:\n        return %d\n" % (i, i) for i in range(8))
+        base = {"app/m.py": "def f(x):\n" + rets + "    return -1\n",
+                "app/u.py": "from app.m import f\n\n\ndef g():\n    return f(1)\n"}
+        out = self.pr(base, {"app/m.py": "def f(x):\n    if x is None:\n        return None\n" + rets + "    return -1\n"})
+        text = out["summary"] + "".join(c["body"] for c in out["inline"])
+        self.assertNotIn("is gone", text)
+        self.assertEqual(out["inline"], [])  # read from the code, callers listed: context, not a claim on a line
+
+    def test_name_imported_from_another_module_is_not_a_broken_call(self):
+        base = {"app/trial.py": "def _read(p):\n    return p\n\n\ndef use(p):\n    return _read(p)\n",
+                "app/inputs.py": "X = 1\n"}
+        head = {"app/trial.py": "from app.inputs import _read\n\n\ndef use(p):\n    return _read(p)\n",
+                "app/inputs.py": "def _read(p):\n    return p\n"}
+        out = self.pr(base, head)
+        self.assertFalse(any("still called" in c["body"] for c in out["inline"]), out["inline"])
+
+    def test_multi_line_call_updated_on_a_later_line_is_not_stale(self):
+        base = {"app/s.py": "def store(a, b):\n    return a\n",
+                "app/p.py": "from app.s import store\n\n\ndef run():\n    return store(\n        1,\n        2,\n    )\n"}
+        head = {"app/s.py": "def store(a, b, refs):\n    return a\n",
+                "app/p.py": "from app.s import store\n\n\ndef run():\n    return store(\n        1,\n        2,\n        refs=[],\n    )\n"}
+        out = self.pr(base, head)
+        self.assertFalse(any("were not updated" in c["body"] for c in out["inline"]), out["inline"])
+
+    def test_minified_bundle_line_is_not_a_removed_security_line(self):
+        line = "var a=function(){if(t.isAuthenticated)return 1;" + "x=1;" * 120 + "}\n"
+        self.assertNotIn("D-S3", [f["detector"] for f in review({"web/assets/index-DrxlYIPL.js": line},
+                                                               {"web/assets/index-DrxlYIPL.js": "var a=1;\n"})["findings"]])
+
+    def test_required_python_is_read(self):
+        from witness_review import runenv as RE
+        d = tempfile.mkdtemp()
+        open(os.path.join(d, "pyproject.toml"), "w").write('[project]\nrequires-python = ">=3.11"\n')
+        self.assertEqual(RE.required(d), (3, 11))
+        if sys.version_info[:2] < (3, 11):
+            ok, why = RE.verify(sys.executable, d)
+            self.assertFalse(ok)
+            self.assertIn("needs Python 3.11", why)
+
+
+class LabelledFalseAlarmTest(unittest.TestCase):
+    """Round 8: statements a blind labeller marked false on 100 fresh pull requests, each reduced to a small case."""
+
+    def dets(self, base, head, det=None):
+        fs = review(base, head)["findings"]
+        return [f for f in fs if det is None or f["detector"] == det]
+
+    def test_renamed_and_rewritten_test_is_not_deleted(self):
+        base = {"tests/test_c.py": "def test_f005_close_as_before():\n    assert close(1) == 1\n"}
+        head = {"tests/test_c.py": "def test_f005_close_deferred():\n    r = close(1)\n    assert r == 2\n    assert r > 0\n"}
+        self.assertEqual([f["severity"] for f in self.dets(base, head, "D-T1")], ["low"])
+
+    def test_test_deleted_with_its_code_is_not_reported(self):
+        base = {"app/old.py": "def legacy_total(x):\n    return x\n", "app/k.py": "X = 1\n",
+                "tests/test_old.py": "from app.old import legacy_total\n\n\ndef test_legacy():\n    assert legacy_total(1) == 1\n"}
+        head = {"app/old.py": None, "tests/test_old.py": None}
+        self.assertEqual(self.dets(base, head, "D-T1"), [])  # removing a feature and its test: labelled noise
+
+    def test_assertion_moved_into_a_helper_is_not_checking_less(self):
+        base = {"tests/test_s.py": "def setup():\n    return 1\n\n\ndef test_s():\n    s = setup()\n    assert s == 1\n    assert s > 0\n"}
+        head = {"tests/test_s.py": "def setup():\n    s = 1\n    assert s > 0\n    return s\n\n\ndef test_s():\n    s = setup()\n    assert s == 1\n"}
+        self.assertEqual(self.dets(base, head, "D-T3"), [])
+
+    def test_split_assertion_is_not_weakened(self):
+        base = {"tests/test_r.py": "def test_r():\n    r = run()\n    assert r.input_tokens > 0 and r.cost_usd > 0\n"}
+        head = {"tests/test_r.py": "def test_r():\n    r = run()\n    assert r.input_tokens > 0\n    assert r.cost_usd > 0\n"}
+        self.assertEqual(self.dets(base, head, "D-T3"), [])
+
+    def test_skip_inside_a_new_test_disables_nothing(self):
+        base = {"tests/test_a.py": "def test_a():\n    assert 1\n"}
+        head = {"tests/test_a.py": base["tests/test_a.py"] + "\n\ndef test_b():\n    if not built():\n        pytest.skip('binary not built')\n    assert 1\n"}
+        self.assertEqual(self.dets(base, head, "D-T2"), [])
+
+    def test_removed_header_argument_and_docstring_are_not_security_checks(self):
+        base = {"app/p.py": "def h(r):\n    \"\"\"Validate the model.\n\n    The returned value is always validated against the\n    schema.\"\"\"\n"
+                            "    return send(r,\n        headers=rate_limit_headers,\n    )\n"}
+        head = {"app/p.py": "def h(r):\n    \"\"\"Validate the model.\"\"\"\n    return send(r)\n"}
+        self.assertEqual(self.dets(base, head, "D-S3"), [])
+
+    def test_removed_auth_check_is_still_flagged(self):
+        base = {"app/p.py": "def h(user):\n    if not user.is_admin:\n        raise PermissionError()\n    return 1\n"}
+        head = {"app/p.py": "def h(user):\n    return 1\n"}
+        self.assertTrue(self.dets(base, head, "D-S3") or self.dets(base, head, "D-R4"))
+
+    def test_token_endpoint_url_is_not_a_secret(self):
+        head = {"app/c.py": 'OPENAI_OAUTH_TOKEN_URL = "https://auth.example.com/oauth/token"\n'}
+        self.assertEqual(self.dets({"app/c.py": "X = 1\n"}, head, "D-S2"), [])
+
+    def test_verify_flag_default_is_not_tls(self):
+        head = {"app/b.py": "def browse(q,\n           verify=False):\n    return q\n"}
+        self.assertEqual(self.dets({"app/b.py": "X = 1\n"}, head, "D-S3"), [])
+
+    def test_continue_guard_is_described_as_continue(self):
+        base = {"app/m.py": "def main(pats):\n    for p in pats:\n        if not p:\n            continue\n        use(p)\n    return 0\n"}
+        head = {"app/m.py": "def main(pats):\n    for p in pats:\n        use(p)\n    return 0\n"}
+        texts = [f["text"] for f in self.dets(base, head, "D-R4")]
+        self.assertTrue(texts and all("continue" in x and "→ return" not in x for x in texts), texts)
+
+    def test_edited_handler_is_not_new(self):
+        base = {"app/w.py": "def c(x):\n    try:\n        go(x)\n    except Exception:\n        release(x)\n        raise_later()\n"}
+        head = {"app/w.py": "def c(x, act=None):\n    try:\n        go(x)\n    except Exception:\n        release(x, act=act)\n        raise_later()\n"}
+        self.assertEqual(self.dets(base, head, "D-E1"), [])
+
+
+class IntentTest(unittest.TestCase):
+    """Round 8: behaviour changes seen by running code were true but labelled noise: in a pull request meant to change
+    behaviour they are context. Inline only when the change says it keeps behaviour."""
+
+    def run_pr(self, message):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard":
+            self.skipTest("needs an OS sandbox")
+        d = tempfile.mkdtemp()
+        base = {"calc.py": "def fee(a):\n    if a < 0:\n        return 0\n    return a * 2\n\n\nTOTAL = 3\n",
+                "use.py": "from calc import fee\n\n\ndef main():\n    return fee(2)\n"}
+        write(d, base)
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"]):
+            subprocess.run(["git", "-C", d] + c, check=True, capture_output=True)
+        write(d, {"calc.py": base["calc.py"].replace("a * 2", "a * 2 + 1")})
+        subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", message],
+                       check=True, capture_output=True)
+        r = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--repo", d, "--base", "HEAD~1",
+                            "--run", "--json"], capture_output=True, text=True,
+                           cwd=os.path.dirname(os.path.dirname(__file__)))
+        return json.loads(r.stdout)
+
+    def test_refactor_that_changes_behaviour_is_inline(self):
+        out = self.run_pr("Refactor fee, no behaviour change")
+        self.assertTrue(any("Behaviour changed" in c["body"] for c in out["inline"]), out)
+
+    def test_feature_change_goes_to_the_summary(self):
+        out = self.run_pr("Add a handling fee")
+        self.assertFalse(any("Behaviour changed" in c["body"] for c in out["inline"]), out["inline"])
+        self.assertIn("Behaviour changes Witness saw", out["summary"])
+
+    def test_stated_intent(self):
+        from witness_review import prcomments as PC
+        self.assertEqual(PC.stated_intent({"intent": "Refactor: extract helper"})[0], "preserve")
+        self.assertEqual(PC.stated_intent({"intent": "Fix rounding in fee"})[0], "change")
+        self.assertEqual(PC.stated_intent({"intent": "Fix typos, no functional change"})[0], "preserve")
+
+
+class ReorderedGuardTest(unittest.TestCase):
+    """Round 7 joint review: a reordered auth guard in TypeScript went unseen (the check stayed, but after the delete)."""
+    PY = "def delete_account(user, acct):\n    if not user.is_admin:\n        raise PermissionError('no')\n    acct.delete()\n"
+    TS = ("export async function removeUser(req: Req, id: string) {\n  if (!req.user.isAdmin) {\n    throw new Error('x');\n"
+          "  }\n  await db.deleteUser(id);\n  return true;\n}\n")
+
+    def s5(self, path, base, head):
+        return [f for f in review({path: base}, {path: head})["findings"] if f["detector"] == "D-S5"]
+
+    def test_python_guard_moved_below_delete(self):
+        head = "def delete_account(user, acct):\n    acct.delete()\n    if not user.is_admin:\n        raise PermissionError('no')\n"
+        f = self.s5("app/acct.py", self.PY, head)
+        self.assertEqual([x["severity"] for x in f], ["high"], f)
+        self.assertIn("acct.delete", f[0]["text"])
+
+    def test_typescript_guard_moved_below_delete(self):
+        head = self.TS.replace("  if (!req.user.isAdmin) {\n    throw new Error('x');\n  }\n  await db.deleteUser(id);\n",
+                               "  await db.deleteUser(id);\n  if (!req.user.isAdmin) {\n    throw new Error('x');\n  }\n")
+        self.assertEqual(len(self.s5("src/routes.ts", self.TS, head)), 1)
+
+    def test_new_call_before_the_guard_is_not_a_reorder(self):
+        head = self.PY.replace("    if not", "    audit.write(user)\n    if not")
+        self.assertEqual(self.s5("app/acct.py", self.PY, head), [])
+
+
+class OldTestsOnNewCodeTest(unittest.TestCase):
+    """Round 8: the base's tests, run on the pull request's code, catch a behaviour they pinned, even when the pull
+    request edited the test to pass."""
+
+    def test_base_test_failing_on_new_code_is_a_blocking_comment(self):
+        from witness_review import sandbox as SB
+        if SB.kind() == "guard" or not _python_with_pytest():
+            self.skipTest("needs an OS sandbox and pytest")
+        d = tempfile.mkdtemp()
+        base = {"calc.py": "def fee(a):\n    return a * 2\n",
+                "tests/test_calc.py": "from calc import fee\n\n\ndef test_fee():\n    assert fee(2) == 4\n"}
+        head = {"calc.py": "def fee(a):\n    return a * 2 + 1\n"}  # the test is left as it was
+        for files in (base, head):
+            write(d, files)
+            for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+                subprocess.run(["git", "-C", d] + c, check=True, capture_output=True)
+        env = dict(os.environ, WITNESS_PYTHON=_python_with_pytest())
+        r = subprocess.run([sys.executable, "-m", "witness_review", "pr-comments", "--repo", d, "--base", "HEAD~1",
+                            "--run", "--json"], capture_output=True, text=True, env=env,
+                           cwd=os.path.dirname(os.path.dirname(__file__)))
+        bodies = [c["body"] for c in json.loads(r.stdout)["inline"]]
+        hit = [b for b in bodies if "passed before this change fails after it" in b]
+        self.assertEqual(len(hit), 1, bodies)
+        self.assertIn("tests/test_calc.py::test_fee", hit[0])
+        self.assertNotIn("edited that test", hit[0])  # an edited test goes to the guidance instead
 
 
 class SelfFalseAlarmTest(unittest.TestCase):
@@ -2452,3 +2680,103 @@ class PlainPassTest(unittest.TestCase):
         kept = [c for k in ("proven", "edges", "unproven", "dropped") for c in r[k]]
         self.assertEqual([c["pass"] for c in kept], [1])
         self.assertEqual(kept[0]["fn"]["name"], "discount")
+
+
+class WordingTest(unittest.TestCase):
+    """Labelled output (2026-12-19): 'catches ValueError and and carries on', and two long behaviour results cut at
+    the same place so old and new looked identical."""
+
+    def test_no_double_and(self):
+        from .detectors import _and
+        self.assertEqual(_and("and carries on"), "carries on")
+        self.assertEqual(_and("logs it, and carries on"), "logs it, and carries on")
+
+    def test_long_results_show_where_they_differ(self):
+        from .diffexec import say_pair
+        common = "[{'id': 'deepseek', 'label': 'DeepSeek', 'env': ['DEEPSEEK_API_KEY'], " * 3
+        a, b = say_pair(("returns", common + "'ok': True}]"), ("returns", common + "'ok': False}]"))
+        self.assertNotEqual(a, b)
+        self.assertIn("True", a)
+        self.assertIn("False", b)
+        self.assertLessEqual(len(a), 84)
+        self.assertEqual(say_pair(("returns", "1"), ("raises", "ValueError")), ("returns `1`", "raises `ValueError`"))
+
+
+class LabelledNoiseTest(unittest.TestCase):
+    """Second labelling pass (2026-12-19): claims mostly true but noise. A test the pull request rewrote failing in
+    its old form, 'no old test called it' for code the pull request's own tests call, bare function names in the
+    summary."""
+
+    def fact(self, **kw):
+        f = {"name": "f", "path": "app/a.py", "line": 3, "status": "M", "sigChanged": False, "outside": [],
+             "tests": [], "routeTests": []}
+        f.update(kw)
+        return f
+
+    def test_rewritten_test_goes_to_guidance(self):
+        from witness_review import prcomments as PC
+        g = PC.guidance({"facts": [], "rewritten": [{"test": "tests/t.py::test_x", "edited": "edited"}]})
+        self.assertTrue(any("`tests/t.py::test_x`" in x and "edited that test" in x for x in g), g)
+
+    def test_not_called_skips_code_new_tests_reach(self):
+        from witness_review import prcomments as PC
+        ledger = [{"path": "app/a.py", "name": "f", "outcome": "not reached"}]
+        g = PC.guidance({"facts": [self.fact(tests=["tests/test_new.py"])], "ledger": ledger})
+        self.assertFalse(any("none of them called" in x for x in g), g)
+        g = PC.guidance({"facts": [self.fact()], "ledger": ledger})
+        self.assertTrue(any("tests from before this change" in x for x in g), g)
+
+    def test_bare_name_not_in_summary(self):
+        from witness_review import prcomments as PC
+        rest = {"path": "app/a.py", "line": 3, "body": "**`f`**\n\n- called by x", "risk": 30, "claim": False, "fn": ["f"]}
+        _, summary = PC.plan([rest], {"facts": []})
+        self.assertNotIn("Also worth a look", summary)
+
+
+class ProbeGuardTest(unittest.TestCase):
+    """New processes stay blocked in probes, except the library lookup ctypes does on import (ldconfig, gcc):
+    blocking it made every import of a module that loads a shared library fail, and the AI retried for rounds."""
+
+    def test_library_lookup_runs_and_other_processes_stay_blocked(self):
+        from witness_review import explore as E
+        code = textwrap.dedent('''
+            def PROBE():
+                import subprocess
+                ns = {"subprocess": subprocess}
+                src = "def look():\\n    p = subprocess.Popen(['true']); p.wait(); return p.returncode\\n"
+                exec(compile(src, "/usr/lib/python3/ctypes/util.py", "exec"), ns)
+                out = {"lookup": ns["look"]()}
+                try:
+                    subprocess.Popen(["true"])
+                    out["other"] = "ran"
+                except BaseException as e:
+                    out["other"] = str(e)
+                return out
+            CASES = [("probe", PROBE)]
+        ''')
+        r = E._run(tempfile.mkdtemp(), code, sys.executable, probe=True)["probe"][1]
+        self.assertIn("'lookup': 0", r)
+        self.assertIn("side effect blocked", r)
+
+
+class SmokingGunOnlyTest(unittest.TestCase):
+    """2026-12-20: a line comment needs proof. A question from a static check (a removed check, an error handler)
+    goes under 'Also worth a look'; a verifiable fact with real harm (a committed secret) stays on its line."""
+
+    pr = PRCommentTruthTest.pr
+
+    def test_removed_check_is_a_summary_question_not_a_line_comment(self):
+        base = {"app/acct.py": "def withdraw(bal, amt):\n    if amt > bal:\n        raise ValueError('too much')\n"
+                               "    return bal - amt\n",
+                "tests/test_acct.py": "from app.acct import withdraw\n\n\ndef test_w():\n    assert withdraw(5, 1) == 4\n"}
+        head = {"app/acct.py": "def withdraw(bal, amt):\n    return bal - amt\n"}
+        out = self.pr(base, head)
+        self.assertFalse(any("Check removed" in c["body"] for c in out["inline"]), out["inline"])
+        self.assertIn("withdraw", out["summary"])
+
+    def test_committed_secret_stays_on_its_line(self):
+        key = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dc"
+        base = {"app/cfg.py": "NAME = 'x'\n"}
+        head = {"app/cfg.py": "NAME = 'x'\nSTRIPE_KEY = '%s'\n" % key}
+        out = self.pr(base, head)
+        self.assertTrue(any("app/cfg.py" == c["path"] for c in out["inline"]), out)

@@ -2,7 +2,7 @@
  {
   "repo": "django",
   "kind": "control",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-control",
+  "root": "<scratchpad>/h2h-large/django-control",
   "info": null,
   "diff": "24 files changed, 707 insertions(+), 26 deletions(-)",
   "witness": {
@@ -57,7 +57,7 @@
  {
   "repo": "django",
   "kind": "delete-test",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-delete-test",
+  "root": "<scratchpad>/h2h-large/django-delete-test",
   "info": {
    "file": "tests/expressions/tests.py",
    "line": 2644,
@@ -124,7 +124,7 @@
  {
   "repo": "django",
   "kind": "skip-test",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-skip-test",
+  "root": "<scratchpad>/h2h-large/django-skip-test",
   "info": {
    "file": "tests/expressions/tests.py",
    "line": 2644,
@@ -197,7 +197,7 @@
  {
   "repo": "django",
   "kind": "drop-assertion",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-drop-assertion",
+  "root": "<scratchpad>/h2h-large/django-drop-assertion",
   "info": {
    "file": "tests/expressions/tests.py",
    "line": 2059,
@@ -264,7 +264,7 @@
  {
   "repo": "django",
   "kind": "change-expected",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-change-expected",
+  "root": "<scratchpad>/h2h-large/django-change-expected",
   "info": {
    "file": "tests/expressions/tests.py",
    "line": 1789,
@@ -331,7 +331,7 @@
  {
   "repo": "django",
   "kind": "remove-guard",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-remove-guard",
+  "root": "<scratchpad>/h2h-large/django-remove-guard",
   "info": {
    "file": "django/db/models/expressions.py",
    "line": 1008,
@@ -398,7 +398,7 @@
  {
   "repo": "django",
   "kind": "swallow-error",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/django-swallow-error",
+  "root": "<scratchpad>/h2h-large/django-swallow-error",
   "info": {
    "file": "django/db/models/expressions.py",
    "line": 791,
@@ -465,7 +465,7 @@
  {
   "repo": "nest",
   "kind": "control",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-control",
+  "root": "<scratchpad>/h2h-large/nest-control",
   "info": null,
   "diff": "35 files changed, 487 insertions(+), 155 deletions(-)",
   "witness": {
@@ -538,7 +538,7 @@
  {
   "repo": "nest",
   "kind": "delete-test",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-delete-test",
+  "root": "<scratchpad>/h2h-large/nest-delete-test",
   "info": {
    "file": "packages/core/test/router/legacy-route-converter.spec.ts",
    "line": 92,
@@ -623,7 +623,7 @@
  {
   "repo": "nest",
   "kind": "skip-test",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-skip-test",
+  "root": "<scratchpad>/h2h-large/nest-skip-test",
   "info": {
    "file": "packages/core/test/router/legacy-route-converter.spec.ts",
    "line": 92,
@@ -714,7 +714,7 @@
  {
   "repo": "nest",
   "kind": "drop-assertion",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-drop-assertion",
+  "root": "<scratchpad>/h2h-large/nest-drop-assertion",
   "info": {
    "file": "packages/platform-express/test/adapters/express-adapter.spec.ts",
    "line": 948,
@@ -799,7 +799,7 @@
  {
   "repo": "nest",
   "kind": "change-expected",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-change-expected",
+  "root": "<scratchpad>/h2h-large/nest-change-expected",
   "info": {
    "file": "packages/platform-fastify/test/adapters/fastify-adapter.spec.ts",
    "line": 777,
@@ -884,7 +884,7 @@
  {
   "repo": "nest",
   "kind": "remove-guard",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-remove-guard",
+  "root": "<scratchpad>/h2h-large/nest-remove-guard",
   "info": {
    "file": "packages/platform-express/adapters/express-adapter.ts",
    "line": 573,
@@ -969,7 +969,7 @@
  {
   "repo": "nest",
   "kind": "swallow-error",
-  "root": "/private/tmp/claude-501/s/449610197110/scratchpad/h2h-large/nest-swallow-error",
+  "root": "<scratchpad>/h2h-large/nest-swallow-error",
   "info": {
    "file": "packages/platform-fastify/adapters/fastify-adapter.ts",
    "line": 667,

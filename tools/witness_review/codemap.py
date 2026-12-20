@@ -186,7 +186,12 @@ def _cache_dir():
 
 def _cache_path(root):
     import hashlib
-    key = hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:16]
+    try:  # parses from a different parser setup (none, or another version) must not be reused
+        from importlib.metadata import version
+        parser = version("tree-sitter-language-pack")
+    except Exception:  # noqa: BLE001 - not installed (or no metadata): its own cache
+        parser = "none"
+    key = hashlib.sha256((os.path.realpath(root) + "\0" + parser).encode()).hexdigest()[:16]
     return os.path.join(_cache_dir(), "%s-v%d.pickle" % (key, CACHE_VERSION))
 
 
