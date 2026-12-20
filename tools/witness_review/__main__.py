@@ -13,6 +13,7 @@ old versus new results (Python), and advisory checks for AI-agent shortcuts.
   witness-review impact FILE[:FUNCTION]        who calls it, up to three steps away, and which tests reach it
   witness-review context [--base REF]          a short review brief for an AI reviewer
   witness-review pr-comments --base REF        review comments for a pull request's changed lines (--post to post)
+  witness-review answer-queue CACHE            answer the model questions a split run queued (WITNESS_EXPLAIN=queue)
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
@@ -761,6 +762,10 @@ def cli(argv=None):
     if argv[:1] == ["codemap"]:
         from . import codemap
         codemap.main(argv[1:])
+        return
+    if argv[:1] == ["answer-queue"]:
+        from . import explain
+        explain.answer_queue_main(argv[1:])
         return
     if argv[:1] == ["pr-comments"]:
         from . import prcomments

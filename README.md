@@ -123,14 +123,16 @@ Once the comment is on your base branch, the finding stays in the review and on 
 
 Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/workflows/`. The check is advisory by default (`fail-on: none`): it reports and comments but doesn't fail; set `fail-on: high` and make it required only after you've seen its findings on your own pull requests. For the behaviour check, install your project's dependencies (and pytest) in an earlier step; Witness runs in its own environment and uses the job's `python3`, or the `python` input, for your code. It runs the pull request's code only under an OS sandbox: On GitHub's Ubuntu runners the Action installs bubblewrap and allows the user namespaces it needs for that job, so the check runs isolated; where no sandbox works, it is skipped with a note (`run: force` runs it anyway with only an in-process guard). Findings appear as annotations on the changed lines and as a table in the job summary.
 
-Witness also posts review comments on the changed functions, with what the diff doesn't show.
+Witness also posts a review on the pull request. A comment goes on a changed line only when it says something specific:
 
-- **Behaviour changed:** what the function now throws, needs or returns, compared with the base branch.
-- **Used outside this pull request:** the exact lines elsewhere that call it, with links. If its parameters changed and those callers weren't updated, the comment says so.
-- **Removed but still called:** the calls that will fail.
-- **Tests:** the tests that reach it, through calls or through its URLs (MockMvc, test clients), with the ones this pull request added listed first. Or a warning that no test does.
+- **Old tests fail on the new code:** with `run`, Witness runs the base branch's own tests against the pull request's code, twice, in the sandbox. A test that passed before and fails now is posted on the changed function it calls, with the failure, and with a note when the pull request also edited or deleted that test.
+- **Callers left behind:** parameters changed and calls elsewhere weren't updated, or a function was removed and is still called. The comment lists the exact lines.
+- **Behaviour changed when the pull request says it shouldn't:** if the title, description or commits say the change keeps behaviour (a refactor, a rename, "no functional change"), a result that differs when old and new code run on the same input is posted on the line.
+- **The static checks:** removed or weakened checks, a check moved after the call it protects, deleted or weakened tests, swallowed errors, secrets.
 
-The comments are read from the code, without AI. A function that's tested and used only inside the pull request gets no comment, and a comment is never posted twice. To preview them locally:
+Everything else is context and goes in the review summary: behaviour changes in a pull request meant to change behaviour (listed with the old and new result, for the author to confirm), what the function now throws or returns read from the code, the callers outside the pull request, and the changed functions with real logic that no test calls or even names. Witness says a function is untested only when no test file names it, its class or its module, because a call through a fixture or a framework can't be followed from the code.
+
+The comments use no AI, and a comment is never posted twice. To preview them locally:
 
 ```bash
 witness-review pr-comments --base main
@@ -157,6 +159,8 @@ Locally, it uses your Claude Code login if there's no key:
 ```bash
 witness-review pr-comments --base main --ai
 ```
+
+To keep untrusted code and model access on different machines, set `WITNESS_EXPLAIN=queue` and `WITNESS_EXPLAIN_CACHE=<shared folder>` where the code runs, for example in a container with no network. Witness then writes each question for the model to that folder instead of asking it. On a machine with model access, `witness-review answer-queue <shared folder>` sends each question to the model as plain text, with no tools, and saves the answer. Run Witness again and it reads the saved answers. Repeat until it writes no new questions; that usually takes a few rounds.
 
 ### In your editor (prototypes)
 

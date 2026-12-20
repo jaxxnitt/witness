@@ -10,6 +10,7 @@ the exact prompt, so a file is explained again only when it (or what it connects
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -108,7 +109,8 @@ def backend():
 
 
 def _cache_dir(root):
-    d = os.path.join(root, ".witness", "explain")
+    # WITNESS_EXPLAIN_CACHE: a folder shared with another machine, for the split run (see answer_queue)
+    d = os.environ.get("WITNESS_EXPLAIN_CACHE") or os.path.join(root, ".witness", "explain")
     os.makedirs(d, exist_ok=True)
     ig = os.path.join(d, ".gitignore")
     if not os.path.exists(ig):  # cached answers never belong in the repository
@@ -171,14 +173,34 @@ def _ask_local(prompt, system=None, model=None):
     return (out.get("message") or {}).get("content", "").strip(), 0.0, model
 
 
-def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, effort=None):
-    """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
+def _key(prompt, system, model, eff):
     seed = SYSTEM + "\0" + prompt if system is None and model is None else \
         system + "\0" + (model or "") + "\0" + prompt  # saved explanations keep their old key
-    eff = effort or os.environ.get("WITNESS_EXPLAIN_EFFORT", "low")
     if eff != "low":
         seed = eff + "\0" + seed  # an answer at one effort is not reused for another
-    key = hashlib.sha256(seed.encode()).hexdigest()[:32]
+    return hashlib.sha256(seed.encode()).hexdigest()[:32]
+
+
+_TMP = re.compile(r"""[^\s"'(<>]*?/((?:witness-[a-z]+(?:-[a-z]+)*-)|tmp)[a-z0-9_]{8}(?=[/\s"':),>]|$)""")
+_ADDR = re.compile(r"\b0x[0-9a-fA-F]{6,}\b")
+
+
+def _stable(prompt, root):
+    """The prompt without what changes from one run to the next: temporary folders, memory addresses, this machine's
+    path to the repository. The same question then has the same cache key every run (a split run converges), and no
+    local path is sent to the model."""
+    for r in sorted({os.path.realpath(root), os.path.abspath(root)}, key=len, reverse=True):
+        if len(r) > 1:
+            prompt = prompt.replace(r + os.sep, "")
+    prompt = _TMP.sub(lambda m: "<%stmp>" % m.group(1), prompt)
+    return _ADDR.sub("0x…", prompt)
+
+
+def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, effort=None):
+    """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
+    eff = effort or os.environ.get("WITNESS_EXPLAIN_EFFORT", "low")
+    prompt = _stable(prompt, root)
+    key = _key(prompt, system, model, eff)
     path = os.path.join(_cache_dir(root), key + ".json")
     if not refresh and os.path.exists(path):
         with open(path) as fh:
@@ -187,6 +209,14 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, 
         return d
     if saved_only:
         return {"none": True}
+    if os.environ.get("WITNESS_EXPLAIN", "").lower() == "queue":
+        # split run: this machine has no model access (a sandbox running untrusted code). Leave the question for
+        # `witness-review answer-queue` on a machine that has it; the next run here reads the answer from the cache.
+        q = os.path.join(_cache_dir(root), "queue")
+        os.makedirs(q, exist_ok=True)
+        with open(os.path.join(q, key + ".json"), "w") as fh:
+            json.dump({"prompt": prompt, "system": system, "model": model, "effort": eff}, fh)
+        return {"error": "question queued for the model (split run)"}
     b = "local" if (model or "").startswith("local:") else backend()
     if b is None:
         return {"error": "No AI available. Install Claude Code (the `claude` command) and sign in, "
@@ -205,6 +235,70 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, 
         json.dump(d, fh)
     d["cached"] = False
     return d
+
+
+QUEUE_MAX_CHARS = 400_000
+
+
+def answer_queue(cache, limit=200, budget=None, log=print):
+    """Answer the questions a split run queued in CACHE/queue, writing each answer where `ask` looks for it.
+    Runs no code from the queue: each question is sent as text to the model with no tools, so a question written by
+    untrusted code can at most spend model time, which `limit` and `budget` cap. Returns (answered, cost)."""
+    q = os.path.join(cache, "queue")
+    names = sorted(f for f in os.listdir(q) if f.endswith(".json")) if os.path.isdir(q) else []
+    done, spent = 0, 0.0
+    b = backend()
+    if b is None:
+        raise RuntimeError("no model access here: install Claude Code and sign in, or set ANTHROPIC_API_KEY")
+    for name in names:
+        if done >= limit or (budget is not None and spent >= budget):
+            log("witness: stopped at the limit (%d answered, $%.2f)" % (done, spent))
+            break
+        src = os.path.join(q, name)
+        try:
+            with open(src) as fh:
+                r = json.load(fh)
+            prompt, system, model, eff = r["prompt"], r.get("system"), r.get("model"), r.get("effort") or "low"
+            ok = isinstance(prompt, str) and len(prompt) <= QUEUE_MAX_CHARS and \
+                all(x is None or isinstance(x, str) for x in (system, model)) and \
+                eff in ("low", "medium", "high", "xhigh", "max") and (system or "").__len__() <= QUEUE_MAX_CHARS
+        except (ValueError, KeyError, OSError, TypeError):
+            ok = False
+        key = name[:-5]
+        if not ok or _key(prompt, system, model, eff) != key:  # a file named for one question holding another
+            log("witness: skipped %s (not a well-formed question)" % name)
+            os.remove(src)
+            continue
+        if model and model.startswith("local:"):
+            model = None
+        t0 = time.time()
+        try:
+            text, cost, used = _ask_api(prompt, system, model, eff) if b == "api" else \
+                _ask_claude(prompt, system, model, eff)
+        except Exception as e:  # noqa: BLE001 - left in the queue; the next pass retries it
+            log("witness: %s: %s" % (name, str(e)[:200]))
+            continue
+        with open(os.path.join(cache, key + ".json"), "w") as fh:
+            json.dump({"text": text, "cost": cost, "model": used, "backend": b, "seconds": round(time.time() - t0, 1),
+                       "created": time.strftime("%Y-%m-%d %H:%M")}, fh)
+        os.remove(src)
+        done += 1
+        spent += cost or 0
+    return done, round(spent, 4)
+
+
+def answer_queue_main(argv):
+    import argparse
+    ap = argparse.ArgumentParser(prog="witness-review answer-queue", description="Answer the model questions a "
+                                 "split run left in CACHE/queue (run it where you have model access).")
+    ap.add_argument("cache", help="the folder given to the split run as WITNESS_EXPLAIN_CACHE")
+    ap.add_argument("--limit", type=int, default=200, help="most questions to answer in this pass")
+    ap.add_argument("--budget", type=float, help="stop once this many dollars are spent")
+    a = ap.parse_args(argv)
+    n, cost = answer_queue(a.cache, a.limit, a.budget)
+    left = len([f for f in os.listdir(os.path.join(a.cache, "queue")) if f.endswith(".json")]) \
+        if os.path.isdir(os.path.join(a.cache, "queue")) else 0
+    print(json.dumps({"answered": n, "cost": cost, "left": left}))
 
 
 # ---- prompts built from the code map -----------------------------------------------------------

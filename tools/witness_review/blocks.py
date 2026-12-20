@@ -593,9 +593,16 @@ MATCHER = re.compile(r"\.(is[A-Z]\w*|has[A-Z]\w*|contains\w*|toBe\w*|toEqual|toS
                      r"startsWith|endsWith|isTrue|isFalse|isNull|isNotNull|isEmpty|isNotEmpty|eq|to)\s*\(")
 
 
+# calls that change something outside the function: a check meant to stop them must run before them
+EFFECT = re.compile(r"^(save|write\w*|delete\w*|remove|destroy|update\w*|insert\w*|commit|send\w*|post|put|patch|"
+                    r"charge|pay\w*|refund|transfer\w*|withdraw|deposit|execute|exec|run_sql|grant\w*|revoke|publish|"
+                    r"emit|upload|unlink|rmtree|drop\w*|create\w*|add_?user|set_?password|setPassword|persist|"
+                    r"store|flush|enqueue|dispatch|approve|apply)$", re.I)
+
+
 def facts(p, f):
     """Facts the detectors compare between base and head."""
-    out = {"asserts": [], "catches": [], "guards": [], "conditions": []}
+    out = {"asserts": [], "catches": [], "guards": [], "conditions": [], "effects": []}
 
     def walk(n, in_nested_fn=False):
         t = n.type
@@ -605,6 +612,8 @@ def facts(p, f):
             c = p.callee(n) or ""
             nm = c[:-2] if c.endswith("()") else c
             txt = p.text(n)
+            if EFFECT.search(nm.split(".")[-1]):
+                out["effects"].append(dict(line=n.start_point[0] + 1, callee=nm))
             if L.ASSERT_CALL.match(nm) or nm.startswith(("assert", "expect", "XCTAssert")) or ".assert" in nm \
                     or nm.startswith(("t.Error", "t.Fatal", "require.", "assert.")) or CHAIN_ASSERT.search(txt):
                 # a fluent chain (expectStatus().isOk().expectBody().jsonPath(..).isEqualTo(..)) checks several things
