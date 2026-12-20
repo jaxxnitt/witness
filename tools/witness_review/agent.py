@@ -114,6 +114,9 @@ def _still_called(g, n, changed_files):
             continue
         if defs and any(p == f or p in g.imported.get(f, ()) for p in defs["file"]):
             continue  # another definition of this name is in reach: the call may be to that one
+        if any(re.search(r"\bimport\b[^#]*\b%s\b" % re.escape(name), t) and
+                             not re.search(r"\b%s\b" % re.escape(stem), t) for t in info.get("all_imports", ())):
+            continue  # the file imports this name from another module, which still defines it
         for fn in info["funcs"]:
             for callee, line in fn["calls"]:
                 nm, recv, _new = C._callee_name(callee)

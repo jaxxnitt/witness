@@ -12,14 +12,26 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def code_near(work, rec, path, line):
+def code_near(work, rec, path, line, commit=None):
     if not path or not line:
         return ""
     d = os.path.join(work, rec["repo"].replace("/", "__") + "-%d" % rec["number"])
-    r = subprocess.run(["git", "-C", d, "show", "%s:%s" % (rec["head"], path)], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", d, "show", "%s:%s" % (commit or rec["head"], path)], capture_output=True, text=True)
     lines = r.stdout.split("\n")
     lo, hi = max(0, line - 6), min(len(lines), line + 5)
     return "\n".join("%5d  %s" % (k + 1, lines[k]) for k in range(lo, hi))
+
+
+def clean(text):
+    """Remove reviewer names and bot markup so the labeller can't tell which reviewer wrote an item."""
+    t = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    t = re.sub(r"<details>\s*<summary>(?:(?!</summary>).)*?(Prompt to fix|Review info|Run configuration)(?:(?!</details>).)*?</details>", "", t, flags=re.S | re.I)
+    t = re.sub(r"<details>\s*<summary>(?:(?!</summary>).)*Prompt to fix.*", "", t, flags=re.S | re.I)
+    t = re.sub(r"<picture>.*?</picture>|<img[^>]*>", "", t, flags=re.S)
+    t = re.sub(r"</?(details|summary|dl|dd|dt|br|sub|h6|div|p|ol|ul|li)[^>]*>", "", t)
+    t = re.sub(r"(?i)coderabbit(ai)?(\[bot\])?|\bwitness\b(?!-)", "the reviewer", t)
+    t = re.sub(r"✅ Addressed in commit \w+", "", t)
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
 
 
 def items(results, work):
@@ -28,20 +40,26 @@ def items(results, work):
         if rec.get("error"):
             continue
         for c in rec.get("inline", []):
-            out.append(("witness", rec, c["path"], c["line"], re.sub(r"\n*<!-- witness:.*?-->", "", c["body"])))
+            out.append(("witness", rec, c["path"], c["line"], re.sub(r"\n*<!-- witness:.*?-->", "", c["body"]), None))
         summary = rec.get("summary", "")
         if "**To make this pull request easier to trust:**" in summary:
             for ln in summary.split("**To make this pull request easier to trust:**", 1)[1].split("\n"):
                 if ln.startswith("- "):
-                    out.append(("witness-guidance", rec, None, None, ln[2:]))
+                    out.append(("witness-guidance", rec, None, None, ln[2:], None))
         for b in rec.get("bots", []):
-            out.append((b["by"], rec, b["file"], b["line"], b["text"]))
+            if b["kind"] == "review" and "Actionable comments" in b["text"]:
+                continue  # an index of the bot's own inline comments, already items
+            out.append((b["by"], rec, b["file"], b["line"], b["text"], b.get("commit")))
     random.Random(20261218).shuffle(out)
     rows, key = [], {}
-    for n, (src, rec, path, line, text) in enumerate(out, 1):
+    for n, (src, rec, path, line, text, commit) in enumerate(out, 1):
         key[n] = {"source": src, "url": rec["url"]}
+        # a comment written on an earlier commit is judged as of that commit: a later push may have fixed what it found
+        early = commit and commit != rec["head"]
         rows.append({"id": n, "url": rec["url"], "files": rec["url"] + "/files", "path": path, "line": line,
-                     "code": code_near(work, rec, path, line), "text": text})
+                     "code": code_near(work, rec, path, line, commit if early else None),
+                     "text": ("[Written on commit %s, before the final version: judge it as of that commit.]\n\n" %
+                              commit[:10] if early else "") + clean(text), "commit": commit if early else None})
     return rows, key
 
 

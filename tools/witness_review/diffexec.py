@@ -33,7 +33,15 @@ def _no(*a, **k):
     raise RuntimeError("witness: side effect blocked")
 socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.socket.bind = _no
 socket.create_connection = _no
-subprocess.Popen = _no; os.system = _no
+_Popen = subprocess.Popen
+def _popen(*a, **k):  # ctypes.util.find_library looks up a shared library with ldconfig or gcc: read-only, allowed
+    f = sys._getframe(1)
+    while f is not None:
+        if f.f_code.co_filename.replace("\\", "/").endswith("ctypes/util.py"):
+            return _Popen(*a, **k)
+        f = f.f_back
+    _no()
+subprocess.Popen = _popen; os.system = _no
 for _f in ("remove", "unlink", "rmdir", "rename", "replace", "makedirs", "mkdir"):
     setattr(os, _f, _no)
 _open = builtins.open
@@ -352,6 +360,18 @@ def _say(r):
     return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % r[1]
 
 
+def say_pair(before, after, n=80):
+    """The two results, cut to n characters around where they first differ: cutting both at the same place can make
+    a real difference look like none."""
+    a, b = _say(before), _say(after)
+    if len(a) <= n and len(b) <= n:
+        return a, b
+    i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
+    lo = max(0, i - n // 3)
+    cut = lambda t: ("…" if lo else "") + t[lo:lo + n] + ("…" if len(t) > lo + n else "")
+    return cut(a), cut(b)
+
+
 def comment_for(ctx, d):
     import hashlib
     f = d["fn"]
@@ -369,4 +389,5 @@ def comment_for(ctx, d):
     if d.get("via"):
         body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
     key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "risk": 8000}
+    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "risk": 8000,
+            "fn": sorted({f["name"], f["name"].split(".")[-1]})}

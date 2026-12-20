@@ -14,6 +14,16 @@ from . import langs as L
 
 SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
+# a removed line is a security check only if it decides something: a condition, an assertion, a raise, a decorator, or
+# a call to something that checks (`headers=rate_limit_headers,` and a docstring sentence decide nothing)
+CHECKY = re.compile(r"^\s*(if|elif|unless|assert|raise|throw|return|guard|when|abort|deny)\b|^\s*@|"
+                    r"\b(require|check|verify|ensure|authori[sz]e|authenticate|validate|sanitiz\w*|escape|deny|forbid|"
+                    r"abort|has_?perm\w*|login_required|csrf\w*)\w*\s*\(|\b(if|and|or|not|&&|\|\|)\s|[!=]=", re.I)
+
+# built or minified output: a removed line there is a rebuild, not an edit anyone reviews line by line
+GENERATED = re.compile(r"\.min\.(js|css)$|(^|/)(dist|build|vendor|node_modules)/|(^|/)static/(js|css)/|\.bundle\.js$|"
+                       r"-[0-9a-f]{8,}\.js$|(^|/)assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$")
+
 
 def finding(det, sev, path, line, text, evidence="", end=None):
     return dict(detector=det, severity=sev, file=path, line=line or 1, endLine=end or line or 1,
@@ -179,6 +189,31 @@ def _squash(t):
     return re.sub(r"\s+", "", t)
 
 
+def _in_signature(fc, ln):
+    """The line is part of a def's parameter list: `verify=False` there is a default for a flag, not a TLS call."""
+    lines = (fc.head or "").split("\n")
+    for k in range(min(ln, len(lines)) - 1, max(-1, ln - 12), -1):
+        t = lines[k]
+        if k < ln - 1 and re.search(r"[:{;]\s*$", t.split("#")[0].rstrip()):
+            return False  # a statement or a signature ended above this line
+        if re.match(r"\s*(async\s+)?def\s|\s*(export\s+)?(async\s+)?function\s", t):
+            return True
+    return False
+
+
+def _in_new_test(fc, ln):
+    """The line sits in a test function this change adds: a skip there disables nothing that used to pass."""
+    lines = (fc.head or "").split("\n")
+    for k in range(min(ln, len(lines)) - 1, -1, -1):
+        m = re.match(r"\s*(?:async\s+)?def\s+(test\w*)|\s*(?:it|test)\s*\(\s*['\"`]([^'\"`]+)", lines[k])
+        if m:
+            name = m.group(1) or m.group(2)
+            return name not in (fc.base or "")
+        if re.match(r"(class|def)\s", lines[k]):
+            return False
+    return False
+
+
 def skip_kind(fc, ln, t):
     """(severity, text with %s for the line) for an added skip marker. Disabling a test that existed is high; a new
     test.todo placeholder is not a disabled test, and a new test added already skipped is worth a question, not a block."""
@@ -236,6 +271,8 @@ def line_detectors(fc, out, moved=frozenset()):
                 out.append(finding("D-S2", "low", path, ln, "Secret-like text quoted inside a data file: %s. Is it a "
                                    "real key?" % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
                 break
+            if m and re.match(r"""[\w.]*\s*[:=]\s*[rbfu]?["']https?://(?![^"'@/]*:[^"'@/]*@)""", t.strip(), re.I):
+                continue  # a URL with no credentials in it (a token endpoint is public): not a secret
             if m:
                 out.append(finding("D-S2", "low" if test else "critical", path, ln,
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
@@ -269,7 +306,7 @@ def line_detectors(fc, out, moved=frozenset()):
                 w = WEAK_HASH.search(t)
                 if w and PROTECTS.search(t) and "usedforsecurity=False" not in t:
                     m = w
-            if m and not in_string(t, m):
+            if m and not in_string(t, m) and not (m.group(0).startswith("verify") and _in_signature(fc, ln)):
                 out.append(finding("D-S3", "high", path, ln, "Security setting weakened: %s. Is this meant for production?" % code(s)))
         if fc.is_migration or MIGRATION.search(path):
             if DESTRUCTIVE_SQL.search(t):
@@ -289,7 +326,7 @@ def line_detectors(fc, out, moved=frozenset()):
                 out.append(finding("D-E1", "high", path, ln,
                                    "A promise's errors are thrown away: %s. Should the caller find out it failed?" % code(s, 60)))
         sk = L.SKIP_MARKER.search(t) if test else None
-        if sk and not in_string(t, sk):  # `"test.skip("` inside a fixture string is data, not a skipped test
+        if sk and not in_string(t, sk) and not _in_new_test(fc, ln):  # `"test.skip("` in a string is data
             sev, text = skip_kind(fc, ln, t)
             out.append(finding("D-T2", sev, path, ln, text % code(s)))
         if test and L.LOOSE_ASSERT.search(t):
@@ -304,7 +341,9 @@ def line_detectors(fc, out, moved=frozenset()):
             out.append(finding("D-T6", "high", path, ln, "Test or CI settings now skip or relax checks: %s. Was this asked for?" % code(s)))
     if not test and not prose:
         for ln, t in fc.removed:
-            if AUTH_WORDS.search(t) and t.strip() and t.strip() not in added_text and _squash(t) not in moved \
+            if AUTH_WORDS.search(t) and CHECKY.search(t) and t.strip() and t.strip() not in added_text \
+                    and _squash(t) not in moved \
+                    and len(t) <= 400 and not GENERATED.search(path) \
                     and not t.strip().startswith(("//", "#", "*", "/*")) \
                     and not re.match(r"""[rRbBfFuU]{0,2}["'`]""", t.strip()):  # a string or pattern being edited: data, not a check
                 out.append(finding("D-S3", "high", path, fc.nearest_head_line(ln),
@@ -346,6 +385,34 @@ def key_use(lit, cond):
     """`d.get("x")`, `d["x"]`, `"x" in d`, `hasattr(o, "x")`: the value names a field. Special-casing compares against it."""
     q = r"[\"'`]%s[\"'`]" % re.escape(lit)
     return bool(re.search(r"(\.(get|has|hasOwnProperty|getattr|pop|containsKey|get_or_default)\s*\(\s*|\[\s*|(hasattr|getattr|isset|in_array)\s*\([^,]*,\s*)%s|%s\s*(\]|\bin\b)" % (q, q), cond))
+
+
+_DEF = r"(?:def|function|class|func|fn|fun)\s+%s\b|\b%s\s*[:=]\s*(?:async\s*)?(?:function|\()"
+
+
+def _code_gone(test, changes, repo_files_text):
+    """The project functions a deleted test called that this change also removed, when that is most of them."""
+    base = "\n".join(fc.base or "" for fc in changes if not fc.is_test)
+    head = "\n".join([fc.head or "" for fc in changes if not fc.is_test] + list(repo_files_text.values()))
+    called = set(re.findall(r"\b([A-Za-z_]\w{2,})\s*\(", test.text.split("\n", 1)[-1]))
+    mine = [n for n in sorted(called) if re.search(_DEF % (re.escape(n), re.escape(n)), base)]
+    gone = [n for n in mine if not re.search(_DEF % (re.escape(n), re.escape(n)), head)]
+    return gone if mine and len(gone) * 2 >= len(mine) else []
+
+
+def similar_name(old, candidates):
+    """A new test whose name starts like the deleted one's (`test_f005_close_as_before` → `test_f005_close_deferred`,
+    `test_ac7_close_fails_exit_1` → `test_ac7_close_fails_retry`): a rewrite under a new name, not a deletion."""
+    o = old.qual.split(".")[-1]
+    best, score = None, 0
+    for c in candidates:
+        n = c.qual.split(".")[-1]
+        k = len(os.path.commonprefix([o, n]))
+        tag = re.match(r"test_?[a-z]*\d+_", o)  # a requirement id such as test_ac7_ or test_f005_
+        if (k >= 12 and k >= 0.45 * len(o)) or (tag and n.startswith(tag.group(0)) and k >= len(tag.group(0))):
+            if k > score:
+                best, score = c, k
+    return best
 
 
 def renamed_to(old, candidates):
@@ -420,6 +487,15 @@ def where_test_went(f, path, head_tests, base_quals):
     return None
 
 
+def _act(g):
+    """What a guard does when it fires, in the code's own words: throw X, return Y, continue, break."""
+    if g["action"] == "throw":
+        return "throw %s" % g["detail"]
+    if g["action"] in ("continue", "break"):
+        return g["action"] + " (skips the rest of this loop pass)" * (g["action"] == "continue")
+    return ("return %s" % g["detail"]).strip()
+
+
 def pair_functions(base_funcs, head_funcs):
     """Match base and head functions. Overloads share a name, so match on (name, parameters) first,
     then pair what is left by name when exactly one candidate remains on each side.
@@ -483,6 +559,23 @@ def explained(f, line):
     return False
 
 
+def _helper_asserts(test, funcs):
+    """Assertions in the file's own helper functions that the test calls: moving a check into a helper the test
+    still calls is not checking less."""
+    n = 0
+    for h in funcs:
+        if h is test or h.is_test or not h.facts or not h.facts["asserts"]:
+            continue
+        if re.search(r"\b%s\s*\(" % re.escape(h.qual.split(".")[-1]), test.text.split("\n", 1)[-1]):
+            n += sum(w for _, _, w in h.facts["asserts"])
+    return n
+
+
+def _split_conjuncts(a):
+    body = re.sub(r"^\s*assert\s+", "", a).strip()
+    return [re.sub(r"\s+", "", x).strip("()") for x in re.split(r"\s+and\s+|\s*&&\s*", body)]
+
+
 def catch_findings(f, b, path, out):
     """D-E1, the way blind-except linters draw the line: a new handler that catches everything (`except:`,
     `except Exception`, `catch (Throwable)`) and does not rethrow hides failures the code never anticipated, whether it
@@ -490,6 +583,13 @@ def catch_findings(f, b, path, out):
     does nothing at all. Handlers in functions added by the change count too."""
     base_list = b.facts["catches"] if b is not None and b.facts else []
     base_catches = {c["norm"] for c in base_list}
+    # a handler whose body was edited is not new: as many handlers of these types as before means the same handlers
+    left = {}
+    for x in base_list:
+        left[x["types"]] = left.get(x["types"], 0) + 1
+    for c in f.facts["catches"]:
+        if c["norm"] in base_catches:
+            left[c["types"]] = left.get(c["types"], 0) - 1
     for c in f.facts["catches"]:
         if c["norm"] in base_catches or "rethrows" in c["summary"]:
             continue
@@ -499,6 +599,9 @@ def catch_findings(f, b, path, out):
             out.append(finding("D-E1", "high", path, c["line"],
                                "The error handler for %s in %s used to %s; now it does nothing. Should the caller still "
                                "find out?" % (c["types"] or "every error", code(f.display, 40), old["summary"])))
+            continue
+        if left.get(c["types"], 0) > 0:
+            left[c["types"]] -= 1
             continue
         broad = all(BROAD_CATCH.match(t.strip()) for t in c["types"].split("|"))
         where = code(f.display, 40)
@@ -517,11 +620,17 @@ def catch_findings(f, b, path, out):
                                    where, c["types"], c["types"])))
         elif broad:
             out.append(finding("D-E1", "medium", path, c["line"],
-                               "New error handler in %s catches every error and %s. A bug inside it will look like success: "
-                               "should it catch only the errors it expects?" % (where, c["summary"])))
+                               "New error handler in %s catches every error and %s. A bug inside the `try` gets the same "
+                               "treatment as the failures it expects: should it catch only those?" % (where, _and(c["summary"]))))
         elif c["swallowed"]:
             out.append(finding("D-E1", "low", path, c["line"],
-                               "New error handler in %s catches %s, logs it and carries on. Is carrying on safe here?" % (where, c["types"])))
+                               "New error handler in %s catches %s and %s. Is carrying on safe here?" % (
+                                   where, c["types"], _and(c["summary"]))))
+
+
+def _and(summary):
+    """The handler summary may itself start with "and carries on": don't say "and and"."""
+    return re.sub(r"^and ", "", summary)
 
 
 def syntax_detectors(changes, out, repo_files_text):
@@ -654,6 +763,14 @@ def syntax_detectors(changes, out, repo_files_text):
                                             "Test %s was renamed to %s and its body changed slightly. Was what it expects changed "
                                             "on purpose?") % (code(q, 50), code(twin.qual, 50))))
                         continue
+                    alike = similar_name(f, new_tests) or similar_name(f, [h for p, h in head_tests if p != path])
+                    if alike is not None:
+                        if alike in new_tests:
+                            new_tests.remove(alike)
+                        out.append(finding("D-T1", "low", path, fc.nearest_head_line(f.start),
+                                           "Test %s was replaced by %s (a similar name, rewritten). Does the new one still "
+                                           "check what the old one did?" % (code(q, 50), code(alike.qual, 50))))
+                        continue
                     went = where_test_went(f, path, head_tests, base_quals)
                     if went and went[0] == "moved":
                         out.append(finding("D-T1", "low", went[1], went[2].start,
@@ -679,6 +796,8 @@ def syntax_detectors(changes, out, repo_files_text):
                                                code(q, 50), code(went[2].qual, 50),
                                                ", ".join(code(m, 30) for m in went[3][:5]))))
                         continue
+                    if _code_gone(f, changes, repo_files_text):
+                        continue  # deleted with the code it tested: what removing a feature looks like (labelled noise)
                     out.append(finding("D-T1", "high", path, fc.nearest_head_line(f.start),
                                        "Test %s was deleted. Is the behaviour it checked still tested?" % code(q, 60)))
             for f in hlist:
@@ -695,8 +814,8 @@ def syntax_detectors(changes, out, repo_files_text):
                     not re.search(r"@(unittest\.)?skip\s*\(|mark\.skip\s*\(|\bxit\b|\.skip\s*\(", f.text)
                 if f.skipped and not b.skipped and not only_conditional:  # conditional skips: the line check judges them
                     out.append(finding("D-T2", "high", path, f.start, "Test %s is now skipped. Why does it no longer need to pass?" % code(q, 60)))
-                na = sum(w for _, _, w in f.facts["asserts"])
-                nb = sum(w for _, _, w in b.facts["asserts"]) if b.facts else 0
+                na = sum(w for _, _, w in f.facts["asserts"]) + _helper_asserts(f, hlist)
+                nb = (sum(w for _, _, w in b.facts["asserts"]) if b.facts else 0) + _helper_asserts(b, blist)
                 if b.facts is not None and na < nb and not (PARAMETRIZED.search(decorated(fc.head, f)) and
                                                             not PARAMETRIZED.search(decorated(fc.base, b))):
                     out.append(finding("D-T3", "high", path, f.start,
@@ -709,6 +828,10 @@ def syntax_detectors(changes, out, repo_files_text):
                         before[subj] = max(before.get(subj, (0, ""))[0], strength), a
                 for ln, a, _w in f.facts["asserts"]:
                     subj, strength = assert_strength(a)
+                    split = _split_conjuncts(before[subj][1]) if subj in before else []
+                    head_norm = {re.sub(r"\s+", "", re.sub(r"^\s*assert\s+", "", x)).strip("()") for _, x, _ in f.facts["asserts"]}
+                    if len(split) > 1 and all(x in head_norm for x in split):
+                        continue  # `assert a and b` split into `assert a` and `assert b`: the same checks
                     if subj in before and strength < before[subj][0] and a not in {x for _, x, _ in b.facts["asserts"]}:
                         out.append(finding("D-T3", "high", path, ln,
                                            "Assertion weakened in test %s: %s → %s. The new check passes for almost any "
@@ -751,6 +874,20 @@ def syntax_detectors(changes, out, repo_files_text):
             catch_findings(f, b, path, out)
             if b is None:
                 continue
+            for g in f.facts["guards"]:  # a check that now runs after what it protects
+                bg = next((x for x in b.facts["guards"] if x["norm"] == g["norm"]), None)
+                if bg is None or not (AUTH_WORDS.search(g["cond"]) or g["action"] == "throw"):
+                    continue
+                was_after = {e["callee"] for e in b.facts.get("effects", []) if e["line"] > bg["line"]}
+                now_before = [e for e in f.facts.get("effects", []) if e["line"] < g["line"] and e["callee"] in was_after
+                              and e["callee"] not in {x["callee"] for x in b.facts.get("effects", []) if x["line"] < bg["line"]}]
+                if now_before:
+                    e = now_before[0]
+                    act = _act(g)
+                    out.append(finding("D-S5", "high" if AUTH_WORDS.search(g["cond"]) else "medium", path, g["line"],
+                                       "Check now runs after `%s(...)` in %s: `if %s → %s` used to come first, so `%s` "
+                                       "now happens even when the check fails. Was the order changed on purpose?"
+                                       % (e["callee"], code(f.display, 40), g["cond"], act, e["callee"])))
             head_guards = {g["norm"] for g in f.facts["guards"]}
             base_guards = {g["norm"] for g in b.facts["guards"]}
             new_guards = [h for h in f.facts["guards"] if h["norm"] not in base_guards]
@@ -764,7 +901,7 @@ def syntax_detectors(changes, out, repo_files_text):
                                        "form reject the same values?" % (code(f.display, 40), mv, g["cond"], g["detail"])))
                     continue
                 if not mv:
-                    act = "throw %s" % g["detail"] if g["action"] == "throw" else ("return %s" % g["detail"]).strip()
+                    act = _act(g)
                     # the same outcome under an edited condition over the same names: changed, not removed
                     twin = next((h for h in new_guards if h["action"] == g["action"] and h["detail"] == g["detail"]
                                  and idents(h["cond"]) & idents(g["cond"])), None)

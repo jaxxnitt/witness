@@ -39,6 +39,6 @@ if "--common" in sys.argv:
     ONLY = set.intersection(*sets) if sets else set()
 for label, fn, d in [(a.split("=")[0], model if a.split("=")[1].startswith("m:") else witness, a.split("=")[1][2:]) for a in args]:
     if not os.path.isdir(os.path.join(P, d)):
-        print(label, "missing", d); continue
+        print(label, "missing", d, "(download the runs: python eval/proofs/fetch.py)"); continue
     c, n, al, cost = fn(d)
     print("%-28s caught %2d/%-2d  fixes with alarms %2d/%-2d  $%.2f/case" % (label, c, n, al, n, cost))

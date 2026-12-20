@@ -45,3 +45,20 @@ The first numbers are published as measured. Fixes made after seeing them are me
 One labeller built Witness. Item-level precision, not recall: a pull request with no comments counts as no items.
 The other reviewers' comments are whatever those projects got; their configuration is unknown. An agent signature
 does not prove a human didn't edit the pull request.
+
+## Amendment, 2026-12-18, before any labelling
+
+- Reviewer names ("Witness", "CodeRabbit") and bot markup (HTML comments, images, "Prompt to fix" blocks) are removed
+  from item text so the source is not named. Writing style can still hint at the source; that is a known limit.
+- A bot's review body that only lists its own inline comments ("Actionable comments") is not an item, because each
+  listed comment is already an item.
+- 2 of the 100 pull requests timed out (20 minutes) and have no Witness output; they are reported as timeouts.
+- Result: 570 items from 82 pull requests (16 of the 98 reviewed pull requests got no comments).
+
+## Amendment 2, 2026-12-19
+
+- A reviewer's comment written on an earlier commit of the pull request is judged as of that commit, because a later
+  push may have fixed what it found. The sheet shows that commit, and the code excerpt is taken from it. 22 of the 23
+  CodeRabbit items were written on earlier commits. The item ids and order are unchanged.
+- The model labeller's first pass judged those 23 items against the final commit; they were labelled again against
+  their own commits, and only the second pass counts. Both passes are kept.

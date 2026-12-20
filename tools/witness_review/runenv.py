@@ -48,11 +48,59 @@ def resolve(root, flag=None):
         if source.startswith("the repository") and _tracked(root, p):
             continue  # committed by the change under review, maybe: never run it
         return p, source
+    need = required(root)
+    if need and sys.version_info[:2] < need:  # Witness's own Python is too old for this project: find one that isn't
+        p = newer_python(need)
+        if p:
+            return p, "%s (the project needs Python %d.%d or newer)" % (os.path.basename(p), need[0], need[1])
     return sys.executable, "Witness's own Python"
+
+
+def required(root):
+    """The lowest Python version the project says it needs, as (major, minor), or None: requires-python in
+    pyproject.toml, python_requires in setup.cfg or setup.py, or a .python-version file."""
+    texts = []
+    for f in ("pyproject.toml", "setup.cfg", "setup.py", ".python-version"):
+        try:
+            texts.append((f, open(os.path.join(root, f), encoding="utf-8", errors="replace").read()))
+        except OSError:
+            pass
+    for f, t in texts:
+        if f == ".python-version":
+            m = re.match(r"\s*(?:python-|cpython-)?(3)\.(\d+)", t)
+        else:
+            m = re.search(r"""(?:requires-python|python_requires)\s*[=:]\s*["']?\s*(?:>=|~=|==)\s*(3)\.(\d+)""", t)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+    return None
+
+
+def version(python):
+    try:
+        r = subprocess.run([python, "-c", "import sys; print(*sys.version_info[:2])"], capture_output=True,
+                           text=True, timeout=30)
+        a, b = r.stdout.split()
+        return int(a), int(b)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def newer_python(need):
+    """A python3.X on PATH (or in ~/.local/bin, where uv puts them) that meets the project's minimum version."""
+    import shutil
+    path = os.environ.get("PATH", "") + os.pathsep + os.path.expanduser("~/.local/bin")
+    for minor in range(14, need[1] - 1, -1):
+        p = shutil.which("python3.%d" % minor, path=path)
+        if p:
+            return p
+    return None
 
 
 def verify(python, root):
     """(ok, reason): can this interpreter run the project's tests? Checked inside the sandbox."""
+    need, have = required(root), version(python)
+    if need and have and have < need:
+        return False, "the project needs Python %d.%d or newer; this one is %d.%d" % (need + have)
     try:
         r = subprocess.run(SB.wrap([python, "-c", "import pytest"], read=[root]), cwd=root, capture_output=True,
                            text=True, timeout=60, env=SB.env())
