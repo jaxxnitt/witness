@@ -905,6 +905,21 @@ def guidance(ctx, diffs=None):
     return out[:10]
 
 
+def ai_mode(a, ctx, backend):
+    """Turn the AI review on by default when a model is reachable (a sets run, judge and ai), or note why not."""
+    if a.no_ai or os.environ.get("WITNESS_AI", "").lower() in ("off", "0", "false", "no"):
+        return
+    # a split run (WITNESS_EXPLAIN=queue) has no model here but queues its questions for another machine
+    has_ai = backend or os.environ.get("WITNESS_EXPLAIN", "").lower() == "queue"
+    if has_ai and os.environ.get("WITNESS_NO_RUN"):  # e.g. a fork's pull request: review, run nothing
+        ctx["leads_only"] = True
+    elif has_ai:  # AI first: the review is the model's, and Witness checks it against the code
+        a.run = a.judge = a.ai = True
+    elif not (a.ai or a.judge):  # asked for by name: keep it, each question reports why it got no answer
+        ctx["no_ai"] = ("No AI model was available (no Claude login or ANTHROPIC_API_KEY), so this review has "
+                        "only Witness's exact checks, which miss most bugs.")
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="witness-review pr-comments", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -934,15 +949,7 @@ def main(argv):
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {}
     from . import explain as X
-    if not a.no_ai and os.environ.get("WITNESS_AI", "").lower() not in ("off", "0", "false", "no"):
-        if X.backend() and os.environ.get("WITNESS_NO_RUN"):  # e.g. a fork's pull request: review, run nothing
-            ctx["leads_only"] = True
-        elif X.backend():  # AI first: the review is the model's, and Witness checks it against the code
-            a.run = a.judge = a.ai = True
-        else:
-            a.ai = a.judge = False
-            ctx["no_ai"] = ("No AI model was available (no Claude login or ANTHROPIC_API_KEY), so this review has "
-                            "only Witness's exact checks, which miss most bugs.")
+    ai_mode(a, ctx, X.backend())
     allc = comments(root, a.base, a.slug, sha, ctx)
     ai, diffs, spent, costs = None, None, 0.0, {}
     if a.run and not os.environ.get("WITNESS_ALLOW_UNSANDBOXED"):

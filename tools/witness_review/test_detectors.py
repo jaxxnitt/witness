@@ -254,6 +254,51 @@ class SandboxTest(unittest.TestCase):
                 os.remove(target)
 
 
+class AiModeTest(unittest.TestCase):
+    """When pr-comments turns the AI review on by itself, and when it leaves an explicit request alone."""
+
+    def mode(self, backend, env, **flags):
+        import argparse
+        from witness_review import prcomments as P
+        a = argparse.Namespace(**dict(dict(no_ai=False, ai=False, judge=False, run=False), **flags))
+        ctx, old = {}, dict(os.environ)
+        try:
+            for k in ("WITNESS_AI", "WITNESS_EXPLAIN", "WITNESS_NO_RUN"):
+                os.environ.pop(k, None)
+            os.environ.update(env)
+            P.ai_mode(a, ctx, backend)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        return a, ctx
+
+    def test_a_model_turns_the_ai_review_on(self):
+        a, ctx = self.mode("api", {})
+        self.assertTrue(a.ai and a.judge and a.run)
+        self.assertNotIn("no_ai", ctx)
+
+    def test_a_split_run_counts_as_having_a_model(self):
+        # no key in the container, questions are queued for the host: the review must still be the AI one
+        a, ctx = self.mode(None, {"WITNESS_EXPLAIN": "queue"})
+        self.assertTrue(a.ai and a.judge and a.run)
+        self.assertNotIn("no_ai", ctx)
+
+    def test_no_model_says_so_but_keeps_an_explicit_request(self):
+        a, ctx = self.mode(None, {})
+        self.assertFalse(a.ai or a.judge)
+        self.assertIn("no_ai", ctx)
+        a, ctx = self.mode(None, {}, ai=True, judge=True, run=True)  # --ai --judge --run, as older workflows pass
+        self.assertTrue(a.ai and a.judge and a.run)
+        self.assertNotIn("no_ai", ctx)
+
+    def test_off_and_fork_pull_requests(self):
+        a, _ = self.mode("api", {"WITNESS_AI": "off"})
+        self.assertFalse(a.ai or a.judge or a.run)
+        a, ctx = self.mode("api", {"WITNESS_NO_RUN": "1"})
+        self.assertTrue(ctx.get("leads_only"))
+        self.assertFalse(a.run)
+
+
 class OldTestFailsTest(unittest.TestCase):
     BASE = {"ship.py": "def shipping(n):\n    return 5 * n\n",
             "tests/test_ship.py": "from ship import shipping\n\n\ndef test_shipping():\n    assert shipping(1) == 5\n"}
