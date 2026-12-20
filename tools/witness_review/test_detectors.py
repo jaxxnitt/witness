@@ -857,7 +857,12 @@ class IntentTest(unittest.TestCase):
         self.assertIn("Behaviour changes Witness saw", out["summary"])
 
     def test_stated_intent(self):
+        from unittest import mock
         from witness_review import prcomments as PC
+        env = mock.patch.dict(os.environ)  # in GitHub Actions the event names the pull request running these tests
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("GITHUB_EVENT_PATH", None)
         self.assertEqual(PC.stated_intent({"intent": "Refactor: extract helper"})[0], "preserve")
         self.assertEqual(PC.stated_intent({"intent": "Fix rounding in fee"})[0], "change")
         self.assertEqual(PC.stated_intent({"intent": "Fix typos, no functional change"})[0], "preserve")
