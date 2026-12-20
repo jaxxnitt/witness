@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0          # Witness compares against the base branch
-      - uses: jaxxnitt/witness@v0.5.0
+      - uses: jaxxnitt/witness@v0.6.0
         with:
           fail-on: none           # advisory; set high to block once you trust the findings
           # accept-label: witness-accepted
