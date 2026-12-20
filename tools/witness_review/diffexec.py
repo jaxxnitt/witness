@@ -433,5 +433,5 @@ def comment_for(ctx, d):
     if d.get("via"):
         body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
     key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "risk": 8000,
+    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "kind": "behaviour-bug" if (d.get("judge") or {}).get("verdict") == "bug" else "behaviour-change", "risk": 8000,
             "fn": sorted({f["name"], f["name"].split(".")[-1]})}

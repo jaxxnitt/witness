@@ -254,6 +254,71 @@ class SandboxTest(unittest.TestCase):
                 os.remove(target)
 
 
+class LearnTest(unittest.TestCase):
+    """Learning, per repository, which kinds of Witness comment developers act on."""
+
+    def api(self):
+        pulls = [{"number": 1, "merged_at": "2026-12-01"}, {"number": 2, "merged_at": None}]
+        mk = lambda key, kind=None, **kw: dict({"body": "x\n<!-- witness:%s -->" % key + (
+            "\n<!-- witness-kind:%s -->" % kind if kind else ""), "line": 3, "original_line": 3}, **kw)
+        comments = {1: [mk("a.py::f::1", "params-changed", line=None),            # lines changed: acted on
+                        mk("a.py::g::2", "params-changed"),                       # merged unchanged: dismissed
+                        mk("a.py::h::proof::3"),                                  # old marker, kind from key
+                        mk("a.py::k::4", "facts", reactions={"+1": 1}),          # 👍
+                        mk("a.py::m::5", "facts", reactions={"-1": 1}, line=None),  # 👎 beats a changed line
+                        mk("a.py::n::6", "facts", in_reply_to_id=9),              # a reply: not a comment of ours
+                        {"body": "a human comment", "line": 3}],
+                    2: [mk("b.py::f::7", "facts")]}                               # closed unmerged: left out
+
+        def get(path):
+            if "/pulls?" in path:
+                return pulls
+            return comments[int(path.split("/pulls/")[1].split("/")[0])]
+        return get
+
+    def test_history_counts_changed_lines_and_reactions(self):
+        from witness_review import learn as L
+        h = L.history(self.api(), "o/r")
+        self.assertEqual(sorted(h), sorted([("params-changed", "acted"), ("params-changed", "dismissed"),
+                                            ("ai-proven", "dismissed"), ("facts", "acted"), ("facts", "dismissed")]))
+        self.assertEqual(L.rates(h)["params-changed"], (1, 2))
+
+    def test_rarely_acted_on_kinds_go_quiet_but_proven_bugs_never(self):
+        from witness_review import learn as L
+        r = {"facts": (0, 10), "params-changed": (1, 4), "ai-proven": (0, 9), "ai-unproven": (5, 10)}
+        self.assertEqual(L.quiet_kinds(r), {"facts"})  # params-changed: too few seen to judge
+        self.assertIn("facts (0 of 10)", L.summary_line(r, {"facts"}))
+
+    def test_a_quiet_kind_moves_from_the_line_to_the_summary(self):
+        from witness_review import prcomments as P
+        cs = [{"path": "a.py", "line": 3, "side": "RIGHT", "key": "a.py::f::1", "kind": "params-changed",
+               "body": "**`f`** \u2014 parameters changed\n\ud83d\udd34 2 calls still pass the old arguments", "risk": 600,
+               "claim": True, "blocking": True, "fn": ["f"]},
+              {"path": "a.py", "line": 9, "side": "RIGHT", "key": "a.py::g::proof::2", "kind": "ai-proven",
+               "body": "\ud83d\udd34 **Bug** in `g`", "risk": 10000, "claim": True, "fn": ["g"]}]
+        inline, _ = P.plan([dict(c) for c in cs], {})
+        self.assertEqual(len(inline), 2)
+        ctx = {"learned_quiet": {"params-changed", "ai-proven"}, "learned_line": "Witness learned from 12 comments."}
+        inline, summary = P.plan([dict(c) for c in cs], ctx)
+        self.assertEqual([c["key"] for c in inline], ["a.py::g::proof::2"])  # a proven bug stays on the line
+        self.assertIn("a.py:3", summary)
+        self.assertIn("Witness learned from 12 comments.", summary)
+
+    def test_posted_comments_carry_their_kind(self):
+        from witness_review import prcomments
+        calls = []
+        def fake(method, url, token, data=None):
+            calls.append((method, data))
+            return [] if method == "GET" else {}
+        real, prcomments._api = prcomments._api, fake
+        try:
+            prcomments.post([{"path": "a.py", "line": 5, "side": "RIGHT", "body": "y", "key": "a.py::g::q::2"}],
+                            "o/r", 7, "abc", "t")
+        finally:
+            prcomments._api = real
+        self.assertIn("<!-- witness-kind:ai-unproven -->", [d for m, d in calls if m == "POST"][0]["comments"][0]["body"])
+
+
 class AiModeTest(unittest.TestCase):
     """When pr-comments turns the AI review on by itself, and when it leaves an explicit request alone."""
 

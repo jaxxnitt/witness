@@ -606,7 +606,7 @@ def comment_for(ctx, cl):
     import hashlib
     key = "%s::%s::proof::%s" % (f["path"], f["name"], hashlib.sha1(
         (str(cl.get("trigger")) + str(cl.get("consequence"))).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": 10000}
+    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": 10000, "kind": "ai-proven"}
 
 
 def _where_from(cl):
@@ -628,7 +628,7 @@ def question_for(ctx, cl):
                                                            cl["proof"].get("why") or cl["proof"]["verdict"])
     import hashlib
     key = "%s::%s::q::%s" % (f["path"], f["name"], hashlib.sha1(str(cl.get("consequence")).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": AI_OPEN,
+    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "kind": "ai-unproven", "risk": AI_OPEN,
             "claim": True}
 
 

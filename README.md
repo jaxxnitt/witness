@@ -150,6 +150,8 @@ Everything else is context in the review summary: behaviour changes the pull req
 
 The AI review needs the project's test dependencies installed before the Witness step, so it can run the code. On a pull request from a fork, Witness runs none of its code: the AI still reviews, and its findings are posted as not proven. `ai: "false"` turns the AI off. The cost is printed in the review summary; reviews take a few minutes.
 
+Witness learns from your repository which kinds of comment your team acts on. Before posting, it reads its own comments on the last 30 closed pull requests. A comment counts as acted on if someone reacted 👍 or the lines it was on changed before the merge. It counts as dismissed if someone reacted 👎 or the pull request merged with those lines unchanged. A kind of comment acted on less than 15% of the time, once Witness has posted at least 5 of them, goes in the summary instead of on the line. A bug Witness showed by running the code always stays on the line. Nothing is stored; set `WITNESS_LEARN=off` to turn this off. To see the rates, run `witness-review learned --slug OWNER/REPO` with `GITHUB_TOKEN` set.
+
 To preview the review locally (it uses your Claude Code login if there's no key; `--no-ai` for the exact checks only):
 
 ```bash

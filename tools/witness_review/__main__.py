@@ -14,6 +14,7 @@ old versus new results (Python), and advisory checks for AI-agent shortcuts.
   witness-review context [--base REF]          a short review brief for an AI reviewer
   witness-review pr-comments --base REF        review comments for a pull request's changed lines (--post to post)
   witness-review answer-queue CACHE            answer the model questions a split run queued (WITNESS_EXPLAIN=queue)
+  witness-review learned --slug OWNER/REPO     how often developers acted on each kind of Witness comment
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
@@ -789,6 +790,9 @@ def cli(argv=None):
         from . import explain
         explain.answer_queue_main(argv[1:])
         return
+    if argv[:1] == ["learned"]:
+        from . import learn
+        sys.exit(learn.report_main(argv[1:]))
     if argv[:1] == ["pr-comments"]:
         from . import prcomments
         sys.exit(prcomments.main(argv[1:]))

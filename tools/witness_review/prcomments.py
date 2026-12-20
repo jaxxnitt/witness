@@ -461,6 +461,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
                     "fn": sorted({name, n.get("qual") or name}),
                     # a claim: a finding, changed parameters with calls left behind, a removed function still called
                     "claim": any(_proof(f) for f in fs) or sig_changed or st == "D",
+                    "kind": "removed-still-called" if st == "D" else "params-changed" if sig_changed else next(
+                        ("detector:%s" % f.get("detector") for f in fs if _proof(f)), "facts"),
                     "blocking": any(_proof(f) for f in fs)})
         posted.add(i)
     out += _loose_findings(g, root, base, changed_files, hunks, posted)
@@ -501,7 +503,7 @@ def old_test_comment(ctx, b):
     if called:
         body += "\n\nThe test calls `%s`, changed here." % at["name"]
     path, line = (at["path"], at["line"]) if at else (b["path"], 1)
-    return {"path": path, "line": line, "side": "RIGHT", "body": body, "key": "oldtest::%s" % b["test"],
+    return {"path": path, "line": line, "side": "RIGHT", "body": body, "key": "oldtest::%s" % b["test"], "kind": "old-test-fails",
             "risk": 900, "blocking": True, "fn": [name] + ([at["name"]] if called else [])}
 
 
@@ -531,9 +533,10 @@ def _loose_findings(g, root, base, changed_files, hunks, posted):
             key = "%s::%d::%s" % (path, line, hashlib.sha1(f["text"].encode()).hexdigest()[:8])
             if _proof(f):
                 out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "blocking": True,
-                            "risk": 600 if f["severity"] == "critical" else 400})
+                            "kind": "detector:%s" % f.get("detector"), "risk": 600 if f["severity"] == "critical" else 400})
             else:  # a question: listed under "Also worth a look", not posted on the line
                 out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "claim": False,
+                            "kind": "detector:%s" % f.get("detector"),
                             "risk": 50})
     return out
 
@@ -570,7 +573,9 @@ def post(cs, slug, pr, sha, token, api="https://api.github.com", summary=None):
     if not new:
         return 0
     def one(c):
-        return {"path": c["path"], "line": c["line"], "side": c["side"], "body": c["body"] + "\n\n" + MARK % c["key"]}
+        from .learn import kind_of
+        return {"path": c["path"], "line": c["line"], "side": c["side"],
+                "body": c["body"] + "\n\n" + MARK % c["key"] + "\n<!-- witness-kind:%s -->" % kind_of(c)}
     body = summary or "**Witness** found %d thing%s worth checking outside the diff. Read from the code, without AI." % (
         len(new), "" if len(new) == 1 else "s")
     try:
@@ -706,13 +711,13 @@ def open_leads(ctx, diffs, ai):
                     " (%s)" % why if why and verdict in ("unsure", "bug") else "")
         key = "%s::%s::lead::%s" % (l["path"], l["function"], hashlib.sha1(issues[0].encode()).hexdigest()[:8])
         out.append({"path": l["path"], "line": int(l["line"]), "side": "RIGHT", "body": body, "key": key,
-                    "risk": P.AI_OPEN, "claim": True})
+                    "risk": P.AI_OPEN, "claim": True, "kind": "ai-unproven"})
     for l in ctx.get("loose_leads") or []:
         body = ("🟠 **Possible bug (AI review, not proven)**: %s\n\nThis isn't in a function Witness can run, so it "
                 "couldn't check it. Check it yourself.") % l["issue"][:600]
         key = "%s::%d::lead::%s" % (l["path"], l["line"], hashlib.sha1(l["issue"].encode()).hexdigest()[:8])
         out.append({"path": l["path"], "line": int(l["line"]), "side": "RIGHT", "body": body, "key": key,
-                    "risk": P.AI_OPEN, "claim": True})
+                    "risk": P.AI_OPEN, "claim": True, "kind": "ai-unproven"})
     return out
 
 
@@ -758,8 +763,14 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     # a comment on a line must say something specific: a finding, a broken caller, a behaviour seen by running code.
     # A card that only says "no test reaches this" or "these return paths changed" (read, not run) goes in the
     # summary: on a clean pull request such cards were most of what was posted, and readers learn to skip them
+    # what this repository's developers rarely act on goes in the summary, not on the line (see learn.py)
+    from .learn import NEVER_QUIET, kind_of
+    hush = set((ctx or {}).get("learned_quiet") or ()) - NEVER_QUIET
+    if hush:
+        ordered = [dict(c, claim=False, blocking=False, risk=min(c.get("risk", 0), QUIET - 1), hushed=True)
+                   if kind_of(c) in hush else c for c in ordered]
     loud = [c for c in ordered if c.get("claim", c.get("risk", QUIET) >= QUIET) or c.get("blocking")]
-    quiet = [c for c in ordered if c not in loud and c.get("risk", 0) > UNTESTED_ONLY]  # untested-only: guidance says it
+    quiet = [c for c in ordered if c not in loud and (c.get("risk", 0) > UNTESTED_ONLY or c.get("hushed"))]  # untested-only: guidance says it
     inline = loud[:max_inline] + [c for c in loud[max_inline:] if c.get("blocking")]
     rest = [c for c in loud[max_inline:] if not c.get("blocking")] + quiet
     S = []
@@ -829,6 +840,8 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     if lines:
         S.append("\n**Also worth a look:**")
         S += lines
+    if (ctx or {}).get("learned_line"):
+        S.append("\n_%s_" % ctx["learned_line"])
     G = guidance(ctx, diffs)
     if G:
         S.append("\n**To make this pull request easier to trust:**")
@@ -903,6 +916,20 @@ def guidance(ctx, diffs=None):
             names, more, "it" if len(untested) == 1 else "the riskiest of these",
             " and Witness's behaviour diff" if py else "", "it" if len(untested) == 1 else "them"))
     return out[:10]
+
+
+def learned(ctx, slug, token, api="https://api.github.com"):
+    """Read how often this repository's developers acted on each kind of Witness comment (learn.py) into ctx.
+    Best effort: a history that can't be read changes nothing."""
+    from . import learn as L
+    try:
+        r = L.rates(L.history(lambda p: _api("GET", api + p, token), slug))
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        print("witness: could not read past review comments to learn from (%s)" % e, file=sys.stderr)
+        return
+    ctx["learned"] = r
+    ctx["learned_quiet"] = L.quiet_kinds(r)
+    ctx["learned_line"] = L.summary_line(r, ctx["learned_quiet"])
 
 
 def ai_mode(a, ctx, backend):
@@ -1022,6 +1049,8 @@ def main(argv):
                        diffs=diffs)
     if ai:  # the summary's cost covers every AI stage (explore, judge, prosecute, refute), not only the proofs
         ai["total_cost"] = round(spent + (ai.get("cost") or 0), 4)
+    if a.post and a.slug and os.environ.get("GITHUB_TOKEN") and os.environ.get("WITNESS_LEARN", "").lower() != "off":
+        learned(ctx, a.slug, os.environ["GITHUB_TOKEN"])
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
         summary += "\n\n" + ctx["skipped_run"]
