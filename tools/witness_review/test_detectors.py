@@ -2757,3 +2757,26 @@ class ProbeGuardTest(unittest.TestCase):
         r = E._run(tempfile.mkdtemp(), code, sys.executable, probe=True)["probe"][1]
         self.assertIn("'lookup': 0", r)
         self.assertIn("side effect blocked", r)
+
+
+class SmokingGunOnlyTest(unittest.TestCase):
+    """2026-12-20: a line comment needs proof. A question from a static check (a removed check, an error handler)
+    goes under 'Also worth a look'; a verifiable fact with real harm (a committed secret) stays on its line."""
+
+    pr = PRCommentTruthTest.pr
+
+    def test_removed_check_is_a_summary_question_not_a_line_comment(self):
+        base = {"app/acct.py": "def withdraw(bal, amt):\n    if amt > bal:\n        raise ValueError('too much')\n"
+                               "    return bal - amt\n",
+                "tests/test_acct.py": "from app.acct import withdraw\n\n\ndef test_w():\n    assert withdraw(5, 1) == 4\n"}
+        head = {"app/acct.py": "def withdraw(bal, amt):\n    return bal - amt\n"}
+        out = self.pr(base, head)
+        self.assertFalse(any("Check removed" in c["body"] for c in out["inline"]), out["inline"])
+        self.assertIn("withdraw", out["summary"])
+
+    def test_committed_secret_stays_on_its_line(self):
+        key = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dc"
+        base = {"app/cfg.py": "NAME = 'x'\n"}
+        head = {"app/cfg.py": "NAME = 'x'\nSTRIPE_KEY = '%s'\n" % key}
+        out = self.pr(base, head)
+        self.assertTrue(any("app/cfg.py" == c["path"] for c in out["inline"]), out)

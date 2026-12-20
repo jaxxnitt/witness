@@ -343,7 +343,9 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         except Exception:  # noqa: BLE001 - routes are optional context; comments are still posted without them
             pass
     rv = C.review(g, base)
-    if not rv["changedFns"]:
+    # no function changed can still mean a committed secret or a new dependency at module level: keep going if any
+    # file changed, so those findings are posted
+    if not rv["changedFns"] and not C.git(root, "diff", "--name-only", base, "--").strip():
         return []
     if not behaviour_only:
         C.attach_findings(g, base)
@@ -472,8 +474,8 @@ def comments(root, base, slug=None, sha=None, ctx=None):
         out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "risk": risk,
                     "fn": sorted({name, n.get("qual") or name}),
                     # a claim: a finding, changed parameters with calls left behind, a removed function still called
-                    "claim": bool(fs) or sig_changed or st == "D",
-                    "blocking": any(f.get("severity") in ("critical", "high") and not f.get("allowed") for f in fs)})
+                    "claim": any(_proof(f) for f in fs) or sig_changed or st == "D",
+                    "blocking": any(_proof(f) for f in fs)})
         posted.add(i)
     out += _loose_findings(g, root, base, changed_files, hunks, posted)
     out.sort(key=lambda c: -c["risk"])
@@ -541,8 +543,12 @@ def _loose_findings(g, root, base, changed_files, hunks, posted):
                 continue
             body = "%s %s" % (SEV[f["severity"]], f["text"])
             key = "%s::%d::%s" % (path, line, hashlib.sha1(f["text"].encode()).hexdigest()[:8])
-            out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "blocking": True,
-                        "risk": 600 if f["severity"] == "critical" else 400})
+            if _proof(f):
+                out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "blocking": True,
+                            "risk": 600 if f["severity"] == "critical" else 400})
+            else:  # a question: listed under "Also worth a look", not posted on the line
+                out.append({"path": path, "line": line, "side": side, "body": body, "key": key, "claim": False,
+                            "risk": 50})
     return out
 
 
@@ -652,6 +658,18 @@ def _gist(body):
         next((x for x in lines[1:] if not x.startswith(("- ", "✅"))), "")
     first = re.sub(r"\*\*|\s*\(read from the code.*?\)", "", first).rstrip(":")
     return (head + (" · " + first[:110] if first and head.startswith("**`") else ""))[:200]
+
+
+# Static checks whose finding is a fact anyone can verify in the diff or a registry, with a concrete harm: a committed
+# secret, a weakened security setting, a dependency that doesn't exist, a removed function still called, a destructive
+# schema change, a test deleted, skipped or loosened. Only these go on a line without a run behind them. The rest are
+# questions (error handlers, a removed check, special-casing, injection-prone calls): labelled mostly noise when posted
+# inline (moved checks, deliberate fallbacks), so they go to "Also worth a look" unless running the code shows harm.
+PROOF_DETECTORS = {"D-S2", "D-S3", "D-H1", "D-R3", "D-O3", "D-T1", "D-T2", "D-T3", "D-T6"}
+
+
+def _proof(f):
+    return f.get("detector") in PROOF_DETECTORS and f.get("severity") in ("critical", "high") and not f.get("allowed")
 
 
 QUIET = 100  # below this a per-function card holds only context (reach, static return paths, callers), no claim
