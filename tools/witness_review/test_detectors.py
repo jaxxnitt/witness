@@ -1331,6 +1331,38 @@ class EveryFindingShownTest(unittest.TestCase):
         self.assertIn("Check removed", shown)
         self.assertIn("error handler", shown)
 
+
+class ExactValuesTest(unittest.TestCase):
+    """Round 8: Witness printed Decimal('1') for Decimal('1.00'), let 2.00 -> 2.000 compare equal, and cut values at 300
+    characters before comparing them, so a change further on was missed."""
+
+    def test_decimal_shown_as_returned(self):
+        from decimal import Decimal
+        from witness_review import diffexec as D
+        ns = {}
+        exec(D.RUNNER[D.RUNNER.index("def _repr("):D.RUNNER.index("spec = json")], {"re": __import__("re")}, ns)
+        self.assertEqual(ns["_repr"](Decimal("1.00")), "Decimal('1.00')")
+        self.assertNotEqual(ns["_repr"](Decimal("2.00")), ns["_repr"](Decimal("2.000")))
+        a, b = "x" * 350 + "a" + "y" * 50, "x" * 350 + "b" + "y" * 50
+        self.assertNotEqual(ns["_repr"](a), ns["_repr"](b))
+        self.assertEqual(ns["_repr"]([Decimal("1.00")]), "[Decimal('1.00')]")
+
+    def test_precision_only_change_goes_to_the_summary(self):
+        from unittest import mock
+        from witness_review import prcomments as PC
+        env = mock.patch.dict(os.environ)  # in GitHub Actions the event names the pull request running these tests
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("GITHUB_EVENT_PATH", None)
+        d = {"fn": {"name": "total", "path": "app/m.py", "line": 1, "id": None}, "call": "total(2)", "how": "recorded",
+             "tried": 1, "before": ["returns", "Decimal('2.00')"], "after": ["returns", "Decimal('2.000')"]}
+        inline, summary = PC.plan([], {"intent": "Refactor: no functional change"}, None, 3, [d])
+        self.assertEqual(inline, [])
+        self.assertIn("different number of decimal places", summary)
+        d2 = dict(d, after=["returns", "Decimal('2.10')"])
+        inline, summary = PC.plan([], {"intent": "Refactor: no functional change"}, None, 3, [d2])
+        self.assertEqual(len(inline), 1)
+
 if __name__ == "__main__":
     unittest.main()
 

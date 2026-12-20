@@ -54,10 +54,9 @@ def _alarm(*a):
     raise TimeoutError("witness: call took too long")
 signal.signal(signal.SIGALRM, _alarm)
 def _repr(v):
-    if type(v).__name__ == "Decimal" and v.is_finite():  # equal values, equal text
-        v = type(v)(format(v.normalize(), "f"))
-    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))
-    return s if len(s) <= 300 else s[:300] + "…"
+    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))  # exactly what the code returned (Decimal('1.00') stays so)
+    # past 300 characters keep a fingerprint of the rest, so values differing further on don't compare equal
+    return s if len(s) <= 300 else s[:300] + "…#%08x" % (hash(s) & 0xffffffff)
 spec = json.loads(sys.argv[1])
 out = []
 try:
@@ -372,6 +371,25 @@ def redact(text):
         text = rx.sub(REDACTED, text)
     text = CRED_URL.sub(lambda m: m.group(0).replace(":" + m.group(2) + "@", ":" + REDACTED + "@"), text)
     return _SECRET_ASSIGN.sub(lambda m: m.group(0).replace(m.group(2), REDACTED), text)
+
+
+_DEC = re.compile(r"Decimal\('(-?)(\d*)(?:\.(\d*?))?0*'\)")
+
+
+def _dec_norm(text):
+    """Decimal('2.000') and Decimal('2.00') as one text: for telling a precision-only change from a real one."""
+    def n(m):
+        sign, whole, frac = m.group(1), m.group(2) or "0", m.group(3) or ""
+        whole = whole.lstrip("0") or "0"
+        return "Decimal('%s%s%s')" % (sign, whole, "." + frac if frac else "")
+    return _DEC.sub(n, text)
+
+
+def precision_only(d):
+    """The old and new results differ only in how many decimal places a Decimal carries: same value, different
+    text. Worth knowing (it changes what gets serialised) but not a wrong result."""
+    a, b = str(d.get("before")), str(d.get("after"))
+    return a != b and _dec_norm(a) == _dec_norm(b)
 
 
 def _say(r):

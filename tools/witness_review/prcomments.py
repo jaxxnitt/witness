@@ -709,7 +709,9 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         # the author's intent called it a bug; in a change meant to change behaviour it is context for the summary
         intent, said = stated_intent(ctx)
         for d in shown:
-            if intent == "preserve" or (d.get("judge") or {}).get("verdict") in ("bug", "unsure"):
+            if D.precision_only(d):  # same value, more or fewer decimal places: worth knowing, not a wrong result
+                seen_change.append(d)
+            elif intent == "preserve" or (d.get("judge") or {}).get("verdict") in ("bug", "unsure"):
                 c = D.comment_for(ctx, d)
                 if intent == "preserve":
                     c["body"] += "\n\nThis pull request says it keeps behaviour (\"%s\")." % said
@@ -765,8 +767,10 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         from .diffexec import say_pair
         S.append("\n**Behaviour changes Witness saw by running the old and new code** (no AI; check each is what this "
                  "pull request means to do):")
-        S += ["- `%s`: the old code %s, the new code %s" % ((d["call"][:120],) + say_pair(d["before"], d["after"]))
-              for d in seen_change[:6]]
+        from .diffexec import precision_only
+        S += ["- `%s`: the old code %s, the new code %s%s" % ((d["call"][:120],) + say_pair(d["before"], d["after"]) + (
+            " (same value, different number of decimal places: what gets serialised or shown changes)"
+            if precision_only(d) else "",)) for d in seen_change[:6]]
     meant = [d for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "intended"]
     if meant:
         S.append("\n**Behaviour changes that look intended** (Witness ran both versions; an AI judged these as the "

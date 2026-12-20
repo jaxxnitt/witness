@@ -216,9 +216,12 @@ def canon(x, depth=0):
     if depth > 4:
         return "…"
     if x is None or isinstance(x, (bool, int, float, complex, str, bytes)):
-        return re.sub(r" at 0x[0-9a-fA-F]+", "", repr(x))[:400]
-    if type(x).__name__ == "Decimal" and x.is_finite():  # Decimal('90') == Decimal('90.0'): compare values
-        return "Decimal('%s')" % format(x.normalize(), "f")
+        s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(x))
+        # past 400 characters keep a fingerprint of the rest: two values differing at character 401 must not compare
+        # equal (hash() is stable here: PYTHONHASHSEED=0)
+        return s if len(s) <= 400 else s[:400] + "…#%08x" % (hash(s) & 0xffffffff)
+    if type(x).__name__ == "Decimal":  # exactly what the code returned: Decimal('1.00'), not Decimal('1')
+        return repr(x)
     if isinstance(x, (list, tuple)):
         return "%s[%s]" % (type(x).__name__, ", ".join(canon(v, depth + 1) for v in x[:50]))
     if isinstance(x, (set, frozenset)):
