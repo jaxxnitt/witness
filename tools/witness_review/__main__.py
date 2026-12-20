@@ -250,21 +250,28 @@ def behaviour_check(a, root, base, changes, findings):
     except ValueError:
         return "behaviour check could not run: %s" % ((se or "").strip().splitlines() or ["no output"])[-1][:160]
     from .diffexec import _say
-    # a removed check, guard or security line in a function whose old and new versions agreed on every recorded input,
-    # including inputs that made the old code raise, still behaves as before: say so, and don't block on it
+    # a removed check in a function whose old and new versions agreed on the recorded inputs: say what was run, but
+    # keep the severity. Agreement says nothing about the check unless an input made it fire, and that isn't
+    # recorded (three admin users agree whether or not the admin check is there)
     agreed = {(x["path"], x["name"].split(".")[-1]): x for x in d.get("agreed") or []}
     for f in findings:
         if f["detector"] not in ("D-R4", "D-S3") or "Witness ran the old and new" in f["text"]:
-            continue  # low ones too: "moved and rewritten" is answered by the run
+            continue
         m = re.search(r"from `([\w.]+)", f["text"])
         ag = agreed.get((f["file"], m.group(1).split(".")[-1])) if m else None
-        # a dropped throw needs inputs that made the old code raise; a dropped early return needs a few inputs
-        if ag and (ag["raised_same"] if "→ throw" in f["text"] else ag["inputs"] >= 3):
+        if not ag:
+            continue
+        thrown = re.search(r"→ throw (\w+)", f["text"])
+        same = [r for r in ag.get("raised") or [] if thrown and r.startswith(thrown.group(1))]
+        if same:  # an input made the old code raise this check's error, and the new code raises the same one
             f["severity"] = "low"
-            f["text"] += " Witness ran the old and new versions on %d recorded input%s: same results%s." % (
-                ag["inputs"], "" if ag["inputs"] == 1 else "s",
-                ", including %d that made the old code raise, so the check still fires" % ag["raised_same"]
-                if ag["raised_same"] else "")
+            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same results, "
+                          "including one where both raise `%s` as this check did, so an equivalent check still "
+                          "fires." % (ag["inputs"], "" if ag["inputs"] == 1 else "s", same[0][:80]))
+        else:
+            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same results, but "
+                          "can't tell whether any of them made this check fire." % (
+                              ag["inputs"], "" if ag["inputs"] == 1 else "s"))
     changed = set(subprocess.run(["git", "diff", "--name-only", base], cwd=root, capture_output=True,
                                  text=True).stdout.split())
     tried = 0

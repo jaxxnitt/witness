@@ -668,8 +668,21 @@ def _gist(body):
 PROOF_DETECTORS = {"D-S2", "D-S3", "D-H1", "D-R3", "D-O3", "D-T1", "D-T2", "D-T3", "D-T6"}
 
 
+FINDING_MARKS = ("🔴", "🟠")  # high and medium: low ones stay out of the summary
+
+
 def _proof(f):
-    return f.get("detector") in PROOF_DETECTORS and f.get("severity") in ("critical", "high") and not f.get("allowed")
+    if f.get("allowed"):
+        return False
+    if f.get("detector") == "D-R4" and f.get("severity") in ("critical", "high") and _removed_access(f):
+        return True  # a removed access check lets the wrong person in: missing it costs far more than one comment
+    return f.get("detector") in PROOF_DETECTORS and f.get("severity") in ("critical", "high")
+
+
+def _removed_access(f):
+    from .detectors import guards_access
+    m = re.search(r"Check removed from .*?`if (.+?) → ", f.get("text") or "")
+    return bool(m) and guards_access(m.group(1))
 
 
 QUIET = 100  # below this a per-function card holds only context (reach, static return paths, callers), no claim
@@ -761,11 +774,21 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S += ["- `%s`: %s" % (d["call"][:120], d["judge"]["why"][:160]) for d in meant]
     said = {x for c in inline for x in c.get("fn") or []}
     rest = [c for c in rest if not (set(c.get("fn") or []) & said and c.get("risk", 0) < QUIET)]
-    gists = [(c, _gist(c["body"])) for c in rest]
-    gists = [(c, g) for c, g in gists if " · " in g]  # a bare function name tells the reader nothing
-    if gists:
+    # every finding gets its own line: one line per function, picked by position, once hid a removed admin check
+    # behind another finding of the same function
+    lines = []
+    for c in rest:
+        found = [x.strip() for x in c["body"].split("\n") if x.strip().startswith(FINDING_MARKS)]
+        head = c["body"].split("\n", 1)[0].strip()[:80] if found and c["body"].startswith("**`") else ""
+        if found:
+            lines += ["- `%s:%d` %s%s" % (c["path"], c["line"], head + " · " if head else "", x[:200]) for x in found]
+        else:
+            g = _gist(c["body"])
+            if " · " in g:  # a bare function name tells the reader nothing
+                lines.append("- `%s:%d` %s" % (c["path"], c["line"], g))
+    if lines:
         S.append("\n**Also worth a look:**")
-        S += ["- `%s:%d` %s" % (c["path"], c["line"], g) for c, g in gists]
+        S += lines
     G = guidance(ctx, diffs)
     if G:
         S.append("\n**To make this pull request easier to trust:**")

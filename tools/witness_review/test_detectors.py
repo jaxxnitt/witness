@@ -1300,6 +1300,37 @@ class GateTest(unittest.TestCase):
         self.assertEqual(hits[0]["severity"], "high")
 
 
+
+class EveryFindingShownTest(unittest.TestCase):
+    """Round 8: a removed admin check vanished from the pull request review. The summary showed one line per function,
+    picked by position, so a second finding on the same function hid it; and a removed access check was never posted
+    on its line. Every high or medium finding must appear somewhere, and a removed access check goes on the line."""
+
+    pr = PRCommentTruthTest.pr
+    TEST = "from app.perm import can_delete\n\n\nclass U:\n    def __init__(s, i, r, e='x'):\n        s.id, s.role, " \
+           "s.email = i, r, e\n\n\ndef test_c():\n    assert can_delete(U(1, 'admin'), U(2, 'member'))\n"
+
+    def test_removed_access_check_goes_on_the_line(self):
+        base = {"app/perm.py": "def can_delete(actor, target):\n    if actor.role != 'admin':\n        return False\n"
+                               "    return actor.id != target.id\n", "tests/test_perm.py": self.TEST}
+        head = {"app/perm.py": "def can_delete(actor, target):\n    try:\n        int(actor.email)\n    except Exception:\n"
+                               "        pass\n    return actor.id != target.id\n"}
+        out = self.pr(base, head)
+        posted = "\n".join(c["body"] for c in out["inline"])
+        self.assertIn("Check removed", posted)
+        self.assertIn("admin", posted)
+
+    def test_two_findings_on_one_function_both_shown(self):
+        base = {"app/acct.py": "def withdraw(bal, amt):\n    if amt > bal:\n        raise ValueError('too much')\n"
+                               "    return bal - amt\n",
+                "tests/test_acct.py": "from app.acct import withdraw\n\n\ndef test_w():\n    assert withdraw(5, 1) == 4\n"}
+        head = {"app/acct.py": "def withdraw(bal, amt):\n    try:\n        int(str(amt))\n    except Exception:\n"
+                               "        pass\n    return bal - amt\n"}
+        out = self.pr(base, head)
+        shown = out["summary"] + "\n".join(c["body"] for c in out["inline"])
+        self.assertIn("Check removed", shown)
+        self.assertIn("error handler", shown)
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1801,6 +1832,12 @@ class SemanticBlockTest(unittest.TestCase):
                          "def apply_discount(price, pct):\n    _check(pct)\n    return price * (100 - pct) / 100\n")
         self.assertEqual([f["severity"] for f in r4], ["low"])
         self.assertIn("still fires", r4[0]["text"])
+
+    def test_agreement_without_the_check_firing_keeps_severity(self):
+        """Round 8: three admin users agree whether or not the admin check is there; agreement on inputs that never
+        made the check fire is not evidence (it used to lower the severity)."""
+        r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
+        self.assertNotIn("still fires", r4[0]["text"])
 
     def test_really_removed_check_still_blocks(self):
         r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
