@@ -265,12 +265,12 @@ def behaviour_check(a, root, base, changes, findings):
         same = [r for r in ag.get("raised") or [] if thrown and r.startswith(thrown.group(1))]
         if same:  # an input made the old code raise this check's error, and the new code raises the same one
             f["severity"] = "low"
-            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same results, "
-                          "including one where both raise `%s` as this check did, so an equivalent check still "
+            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
+                          "(other side effects aren't compared), including one where both raise `%s` as this check did, so an equivalent check still "
                           "fires." % (ag["inputs"], "" if ag["inputs"] == 1 else "s", same[0][:80]))
         else:
-            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same results, but "
-                          "can't tell whether any of them made this check fire." % (
+            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
+                          "(other side effects aren't compared), but can't tell whether any of them made this check fire." % (
                               ag["inputs"], "" if ag["inputs"] == 1 else "s"))
     changed = set(subprocess.run(["git", "diff", "--name-only", base], cwd=root, capture_output=True,
                                  text=True).stdout.split())

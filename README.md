@@ -60,7 +60,9 @@ witness-review --repo .
 
 ## Checking changes
 
-### What it catches
+### What it checks
+
+**What has evidence behind it:** callers a change left behind, functions deleted but still called, and (Python) behaviour changes seen by running the old and new code. **What doesn't yet:** the static checks in the table below. On 100 real agent pull requests they wrongly blocked 23 and correctly blocked none, and in a blind labelling of v0.5.0's comments 97% were false or not worth reading ([results](eval/comment_precision/RESULTS.md)), so they are advisory: they never block by default, and only a removed access check, a committed secret and a few other verifiable facts go on a line without a run behind them.
 
 | Area | Examples |
 |---|---|
@@ -74,7 +76,7 @@ witness-review --repo .
 | Leftovers | Placeholders, stubs, debug output |
 | Risky actions | `rm -rf`, `git reset --hard`, force pushes, reading `.env` files, skipping git hooks |
 
-27 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
+28 checks are built, for 19 languages. [`docs/detectors.md`](docs/detectors.md) lists each one, how it works, and which further checks are planned.
 
 Every run that tries the behaviour check ends with one line saying what it compared, for example `Behaviour check: compared 2 of 3 changed Python functions; save: no inputs (no call with literal arguments in the code). Python: .venv/bin/python (the repository's .venv folder)`. If the change itself stops a module from importing (a package that doesn't exist, a syntax error), that is reported as a finding rather than quietly comparing less.
 
@@ -304,25 +306,36 @@ We publish what we measure, including where Witness doesn't come out ahead.
 
 **On real bugs.** We replayed real bugs from open-source Python projects as pull requests: one pull request that adds the bug, and one with the project's own fix. Every reviewer saw both. "Caught" means it pointed at the bug on the pull request that adds it. "Fixes it flagged" counts the project's own fixes it raised a problem with. That's usually a false alarm, but not always: 3 of Bugbot's 4 comments on fixes were real problems the fix introduced.
 
+Each Witness-with-AI row comes in two versions: its **first run** on that set, and its **latest run**, after Witness was changed using what the earlier runs on the same bugs showed. Only the first run says anything about bugs Witness hasn't seen; the latest is a training score. "Fixes it flagged" uses the same rule for every reviewer: any bug it claimed on the fix. (Before 2026-12-20, Witness counted only its red and orange line comments; the numbers below did not change under the new rule.) The folder each row comes from is in brackets.
+
 Set 1: 20 bugs from six libraries (boltons, dateutil, packaging, pygments, tomlkit, toolz).
 
 | Reviewer | Bugs caught | Fixes it flagged | AI cost per bug |
 |---|---|---|---|
-| Witness without AI (the default) | 8 of 20 | 8 of 20 | $0 |
-| Witness with AI (`--judge`, experimental) | 20 of 20 | 1 of 20 | about $0.72 |
-| Claude Opus 5.5 alone | 20 of 20 | 3 of 20 | about $0.08 |
-| Claude Sonnet 5.5 alone | 15 of 20 | 2 of 20 | about $0.03 |
+| Witness without AI (the default) [`fresh-noai-n2`] | 8 of 20 | 8 of 20 | $0 |
+| Witness with AI, first run [`r9-fresh`] | 19 of 20 | 6 of 20 | not recorded |
+| Witness with AI, latest run, tuned on this set [`fresh-r19`] | 20 of 20 | 1 of 20 | about $0.72 |
+| Claude Opus 5.5 alone [`fresh-baseline-opus-high`] | 20 of 20 | 3 of 20 | about $0.08 |
+| Claude Sonnet 5.5 alone [`fresh-baseline-sonnet`] | 15 of 20 | 2 of 20 | about $0.03 |
 | Cursor Bugbot | 19 of 20 | 2 of 20 | subscription |
 
 Set 2: 28 bugs from BugsInPy (thefuck, youtube-dl).
 
 | Reviewer | Bugs caught | Fixes it flagged | AI cost per bug |
 |---|---|---|---|
-| Witness without AI | 0 of 28 | 2 of 28 | $0 |
-| Witness with AI | 27 of 28 | 7 of 28 | about $0.70 |
-| Claude Opus 5.5 alone | 26 of 28 | 5 of 28 | about $0.05 |
+| Witness without AI [`u2-noai-n2`] | 0 of 28 | 2 of 28 | $0 |
+| Witness with AI, first run [`u2-witness`] | 22 of 28 | 8 of 28 | not recorded |
+| Witness with AI, latest run, tuned on this set [`u2-r17`] | 27 of 28 | 7 of 28 | about $0.70 |
+| Claude Opus 5.5 alone [`u2-baseline-opus-high`] | 26 of 28 | 5 of 28 | about $0.05 |
 
-What this means: without AI, Witness is not a bug finder for logic errors. It catches a bug only when the project's own tests or code happen to call the changed function with an input where the old and new code differ. With AI it catches about as many bugs as Opus alone, at about ten times the cost. Witness was tuned on both sets, so these numbers say little about bugs it hasn't seen. The models were each asked once to review the diff, with no tools or repository access. To reproduce: download the raw runs with `python eval/proofs/fetch.py` (a 1 MB [release download](https://github.com/jaxxnitt/witness/releases/tag/eval-runs-2026-12-20), checked against a pinned checksum), then run `python eval/proofs/compare.py --common` on the run folders; Bugbot's comments and our labels are in [`eval/head_to_head/market/`](eval/head_to_head/market/).
+Set 3: 23 bugs from BugsInPy, run once.
+
+| Reviewer | Bugs caught | Fixes it flagged | AI cost per bug |
+|---|---|---|---|
+| Witness with AI, first run [`u1-witness`] | 18 of 23 | 7 of 23 | not recorded |
+| Claude Opus 5.5 alone [`u1-baseline-opus-high`] | 22 of 23 | 8 of 23 | about $0.05 |
+
+What this means: without AI, Witness is not a bug finder for logic errors. It catches a bug only when the project's own tests or code happen to call the changed function with an input where the old and new code differ. With AI, on its first run on each set it caught fewer bugs than Opus alone (19 against 20, 22 against 26, 18 against 22); after tuning on the same bugs it matches Opus, at about ten times the cost. "Caught" is scored by a script: any finding Witness would post as a bug, or any bug a model names, on a function the project's fix changed. The models were each asked once to review the diff, with no tools or repository access. To reproduce: download the raw runs with `python eval/proofs/fetch.py` (a 1 MB [release download](https://github.com/jaxxnitt/witness/releases/tag/eval-runs-2026-12-20), checked against a pinned checksum), then, for example, `python eval/proofs/compare.py --common "opus=m:fresh-baseline-opus-high" "witness=w:fresh-r19"`. Bugbot's comments and our labels are in [`eval/head_to_head/market/`](eval/head_to_head/market/).
 
 - **On pull requests written by AI agents.** We pre-registered a test on 100 merged pull requests from public Python repositories (Claude Code, Codex, Copilot's coding agent, Devin and others) and published the first number as measured: Witness blocked 33, and 23 of those blocks rested on something false, according to both of two labellers (Witness's builder and a separate model; no outside person has labelled them yet). Neither labeller judged any blocking finding clearly correct. On real agent pull requests that humans accepted, the blocking line is drawn far too low today. Every finding, with both labels: [`eval/agent_prs/results.md`](eval/agent_prs/results.md).
 - **False alarms.** On the 50 most recent commits to Django, Nest, Spring PetClinic, Gin and Tokio (17 December, default options), Witness first raised 5 findings and all 5 were wrong or inaccurate, 3 of them blocking. Each was fixed with a test; the same commits now give one medium and one low finding, both fair questions, and nothing blocks. These are the commits the fixes were made on, so a fresh sample is still owed. Every finding is labelled in [`eval/results/perf-findings.md`](eval/results/perf-findings.md). Median time per commit: 0.1–0.2 s for Java, Go and Rust, 1.5 s for Nest, 2.8 s for Django (up to 27 s when the behaviour check tries Django's own tests). Details: [`eval/results/perf.md`](eval/results/perf.md). Replayed over Witness's own last 40 commits, it blocks 4 at `fail-on: high`: a `pickle.loads`, fake keys in a results file, a test skipped when no sandbox is available, and a string the code compares that also appears in a test. Each is listed in [`eval/results/self-check.md`](eval/results/self-check.md), produced by `eval/results/self_check.py`.
