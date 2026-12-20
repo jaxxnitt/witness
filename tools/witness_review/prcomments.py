@@ -702,7 +702,8 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
         S.append("**Witness** proved %d bug%s with a test%s. Facts are read from the code; bugs are proposed by AI "
                  "and posted only when a test Witness ran proves them." % (
                      len(ai["proven"]), "" if len(ai["proven"]) == 1 else "s",
-                     " (AI cost $%.2f)" % ai["cost"] if ai.get("cost") else ""))
+                     " (AI cost $%.2f)" % ai.get("total_cost", ai.get("cost"))
+                     if ai.get("total_cost", ai.get("cost")) else ""))
     elif diffs is not None:
         led = (ctx or {}).get("ledger") or []
         ran = sorted({x["name"] for x in led if x.get("outcome") in ("same", "differs")})
@@ -910,6 +911,8 @@ def main(argv):
         from . import proofs as P
         ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []},
                        diffs=diffs)
+    if ai:  # the summary's cost covers every AI stage (explore, judge, prosecute, refute), not only the proofs
+        ai["total_cost"] = round(spent + (ai.get("cost") or 0), 4)
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
         summary += "\n\n" + ctx["skipped_run"]

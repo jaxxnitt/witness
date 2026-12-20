@@ -191,7 +191,15 @@ def _run_one(args, d, timeout):
 builtins.REAL, builtins.SCRATCH = REAL, SCRATCH
 socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.socket.bind = _no
 socket.create_connection = _no
-subprocess.Popen = _no; os.system = _no
+_Popen = subprocess.Popen
+def _popen(*a, **k):  # ctypes.util.find_library looks up a shared library with ldconfig or gcc: read-only, allowed
+    f = sys._getframe(1)
+    while f is not None:
+        if f.f_code.co_filename.replace("\\", "/").endswith("ctypes/util.py"):
+            return _Popen(*a, **k)
+        f = f.f_back
+    _no()
+subprocess.Popen = _popen; os.system = _no
 for _f in ("remove", "unlink", "rmdir", "rename", "replace", "makedirs", "mkdir"):
     setattr(os, _f, _no)
 _open = builtins.open

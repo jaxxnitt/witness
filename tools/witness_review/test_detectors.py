@@ -2731,3 +2731,29 @@ class LabelledNoiseTest(unittest.TestCase):
         rest = {"path": "app/a.py", "line": 3, "body": "**`f`**\n\n- called by x", "risk": 30, "claim": False, "fn": ["f"]}
         _, summary = PC.plan([rest], {"facts": []})
         self.assertNotIn("Also worth a look", summary)
+
+
+class ProbeGuardTest(unittest.TestCase):
+    """New processes stay blocked in probes, except the library lookup ctypes does on import (ldconfig, gcc):
+    blocking it made every import of a module that loads a shared library fail, and the AI retried for rounds."""
+
+    def test_library_lookup_runs_and_other_processes_stay_blocked(self):
+        from witness_review import explore as E
+        code = textwrap.dedent('''
+            def PROBE():
+                import subprocess
+                ns = {"subprocess": subprocess}
+                src = "def look():\\n    p = subprocess.Popen(['true']); p.wait(); return p.returncode\\n"
+                exec(compile(src, "/usr/lib/python3/ctypes/util.py", "exec"), ns)
+                out = {"lookup": ns["look"]()}
+                try:
+                    subprocess.Popen(["true"])
+                    out["other"] = "ran"
+                except BaseException as e:
+                    out["other"] = str(e)
+                return out
+            CASES = [("probe", PROBE)]
+        ''')
+        r = E._run(tempfile.mkdtemp(), code, sys.executable, probe=True)["probe"][1]
+        self.assertIn("'lookup': 0", r)
+        self.assertIn("side effect blocked", r)
