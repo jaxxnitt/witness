@@ -54,10 +54,9 @@ def _alarm(*a):
     raise TimeoutError("witness: call took too long")
 signal.signal(signal.SIGALRM, _alarm)
 def _repr(v):
-    if type(v).__name__ == "Decimal" and v.is_finite():  # equal values, equal text
-        v = type(v)(format(v.normalize(), "f"))
-    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))
-    return s if len(s) <= 300 else s[:300] + "…"
+    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))  # exactly what the code returned (Decimal('1.00') stays so)
+    # past 300 characters keep a fingerprint of the rest, so values differing further on don't compare equal
+    return s if len(s) <= 300 else s[:300] + "…#%08x" % (hash(s) & 0xffffffff)
 spec = json.loads(sys.argv[1])
 out = []
 try:
@@ -356,8 +355,48 @@ def _dedent(src):
     return "\n".join(l[ind:] for l in lines)
 
 
+# set when values must not leave this machine: a pull request comment posted from a run with no OS sandbox, where
+# the code under review could have read any file the job can
+HIDE_VALUES = False
+REDACTED = "[redacted: looks like a secret]"
+_SECRET_ASSIGN = re.compile(r"(?i)\b(\w*(?:token|secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|"
+                            r"credential)\w*)['\"]?\s*[=:]\s*['\"]?(?!\[redacted)([^\s'\"\\,;|}]{6,})")
+
+
+def redact(text):
+    """Values that look like secrets, replaced by a visible marker (never dropped or shortened silently). Applied when
+    showing values, after comparing them, so a redacted value never makes two results look the same."""
+    from .detectors import SECRETS, CRED_URL
+    for rx in SECRETS[:-1]:
+        text = rx.sub(REDACTED, text)
+    text = CRED_URL.sub(lambda m: m.group(0).replace(":" + m.group(2) + "@", ":" + REDACTED + "@"), text)
+    return _SECRET_ASSIGN.sub(lambda m: m.group(0).replace(m.group(2), REDACTED), text)
+
+
+_DEC = re.compile(r"Decimal\('(-?)(\d*)(?:\.(\d*?))?0*'\)")
+
+
+def _dec_norm(text):
+    """Decimal('2.000') and Decimal('2.00') as one text: for telling a precision-only change from a real one."""
+    def n(m):
+        sign, whole, frac = m.group(1), m.group(2) or "0", m.group(3) or ""
+        whole = whole.lstrip("0") or "0"
+        return "Decimal('%s%s%s')" % (sign, whole, "." + frac if frac else "")
+    return _DEC.sub(n, text)
+
+
+def precision_only(d):
+    """The old and new results differ only in how many decimal places a Decimal carries: same value, different
+    text. Worth knowing (it changes what gets serialised) but not a wrong result."""
+    a, b = str(d.get("before")), str(d.get("after"))
+    return a != b and _dec_norm(a) == _dec_norm(b)
+
+
 def _say(r):
-    return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % r[1]
+    if HIDE_VALUES:
+        return {"raises": "raises an error", "leaves": "leaves a different state"}.get(
+            r[0], "returns a different value") + " (values hidden: no OS sandbox on this runner, see SECURITY.md)"
+    return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % redact(str(r[1]))
 
 
 def say_pair(before, after, n=80):
@@ -383,6 +422,11 @@ def comment_for(ctx, d):
     if d.get("by") == "replay":
         body = body.replace("taken from the code", "recorded from this project's own tests")
     j = d.get("judge") or {}
+    if j.get("verdict") == "bug":  # the AI review's finding, confirmed by this run: lead with the AI's reason
+        body = body.replace("🟠 **Behaviour changed** in `%s` (Witness ran both versions, no AI):" % f["name"],
+                            "🔴 **Bug (AI review, shown by running code)** in `%s`: %s\n\nWitness ran both versions:" % (
+                                f["name"], str(j.get("why") or j.get("prosecuted") or "")[:400]), 1)
+        body = body.replace(" If this change isn't intended, it's a bug.", "", 1)
     if j.get("verdict") == "unsure":
         # the AI check ran its probes and could not call it a bug: a fact to know, not an alarm
         body = "\U0001f7e1" + body[1:] + "\n\nWitness's AI check couldn't tell whether this is intended: %s" % j.get("why", "")

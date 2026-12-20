@@ -161,6 +161,19 @@ AUTH_WORDS = re.compile(
     r"is_?owner|isOwner|can_?access|canAccess|hasRole|has_role|requireAuth|require_auth|login_required|"
     r"csrf|verify_?token|verifyToken|checkAccess|check_access|@PreAuthorize|@Secured|@RolesAllowed|ensure_auth|"
     r"jwt\.verify|signature|rate_?limit|sanitiz|(?<!re\.)escape\(|validate)", re.I)  # re.escape() is not output escaping
+# a condition that decides who may do something: losing it lets the wrong person in. Narrower than AUTH_WORDS
+# (which also covers validation and escaping): a removed access check goes on the line even without a run
+ACCESS = re.compile(
+    r"(\brole\b|admin|\bowner|permission|\bperms?\b|\bcan[A-Z_]\w*|\bcan_\w+|is_?authenticated|isAuthenticated|"
+    r"\bacl\b|has_?access|hasAccess|authori[sz]|authenticat|is_?staff|isStaff|superuser|has_?perm|hasPerm|hasRole|"
+    r"has_role|require_?auth|login_required|check_?access|checkAccess|@PreAuthorize|@Secured|@RolesAllowed|"
+    r"\btenant|is_?member|isMember|\bscope)", re.I)
+
+
+def guards_access(cond):
+    return bool(ACCESS.search(cond or ""))
+
+
 MIGRATION = re.compile(r"(^|/)(migrations?|alembic/versions|db/migrate|flyway|liquibase|schema)/|\.sql$", re.I)
 DESTRUCTIVE_SQL = re.compile(r"(?i)\b(drop\s+(table|column|database|schema|index)|truncate\s+table|alter\s+table\s+\w+\s+drop|delete\s+from\s+\w+\s*;)")
 SNAPSHOT = re.compile(r"(__snapshots__/|\.snap$|golden|(^|/)testdata/|(^|/)fixtures?/|\.approved\.|expected[_-]?output)", re.I)
@@ -924,7 +937,8 @@ def syntax_detectors(changes, out, repo_files_text):
                         continue
                     # a dropped throw is a dropped validation; a dropped early return is usually restructured flow
                     # ... unless it guarded access (admin, staff, permission, auth): losing that is always serious
-                    out.append(finding("D-R4", "high" if g["action"] == "throw" or AUTH_WORDS.search(g["cond"]) else "medium",
+                    out.append(finding("D-R4", "high" if g["action"] == "throw" or AUTH_WORDS.search(g["cond"])
+                                       or guards_access(g["cond"]) else "medium",
                                        path, f.start,
                                        "Check removed from %s: `if %s → %s`. Is it no longer needed, or handled elsewhere?" % (code(f.display, 40), g["cond"], act)))
             removed_params = [x for x in b.params if x not in f.params]

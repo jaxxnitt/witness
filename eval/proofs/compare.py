@@ -26,7 +26,10 @@ def witness(d):
     cases = [r for r in rows if r.get("truth") and not r.get("error")]
     t = lambda r: {x.split("::")[-1] for x in r["truth"]}
     caught = sum(1 for r in cases if any(N.on(x["function"], t(r)) for x in N.flagged(r.get("bug") or {})))
-    alarms = sum(1 for r in cases if any(re.search("🔴|🟠", c.get("body", "")) for c in (r.get("clean") or {}).get("inline") or []))
+    # the same rule as a model's: a fix counts as flagged if Witness claimed any bug on it (a finding it would post as a
+    # bug, or a red or orange line comment), not only line comments
+    alarms = sum(1 for r in cases if N.flagged(r.get("clean") or {}) or
+                 any(re.search("🔴|🟠", c.get("body", "")) for c in (r.get("clean") or {}).get("inline") or []))
     cost = sum(((r.get("bug") or {}).get("cost") or 0) + ((r.get("clean") or {}).get("cost") or 0) for r in cases) / max(1, len(cases))
     return caught, len(cases), alarms, cost
 args = [a for a in sys.argv[1:] if a != "--common"]

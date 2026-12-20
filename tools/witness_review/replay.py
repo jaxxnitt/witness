@@ -216,9 +216,12 @@ def canon(x, depth=0):
     if depth > 4:
         return "…"
     if x is None or isinstance(x, (bool, int, float, complex, str, bytes)):
-        return re.sub(r" at 0x[0-9a-fA-F]+", "", repr(x))[:400]
-    if type(x).__name__ == "Decimal" and x.is_finite():  # Decimal('90') == Decimal('90.0'): compare values
-        return "Decimal('%s')" % format(x.normalize(), "f")
+        s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(x))
+        # past 400 characters keep a fingerprint of the rest: two values differing at character 401 must not compare
+        # equal (hash() is stable here: PYTHONHASHSEED=0)
+        return s if len(s) <= 400 else s[:400] + "…#%08x" % (hash(s) & 0xffffffff)
+    if type(x).__name__ == "Decimal":  # exactly what the code returned: Decimal('1.00'), not Decimal('1')
+        return repr(x)
     if isinstance(x, (list, tuple)):
         return "%s[%s]" % (type(x).__name__, ", ".join(canon(v, depth + 1) for v in x[:50]))
     if isinstance(x, (set, frozenset)):
@@ -498,7 +501,7 @@ def _tests_from(wt, base, rev):
 
 
 def _run(cwd, script, args, timeout, python):
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, dir=SB.scratch()) as fh:  # readable inside the sandbox
         fh.write(script)
     env = SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
     try:
@@ -605,7 +608,7 @@ def check(ctx, python=None):
             A = {x["id"]: x for x in a["res"]}
             B = {x["id"]: x for x in b["res"]}
             H2 = {x["id"]: x for x in h2.get("res", [])}
-            differs, compared, raised_same = [], 0, 0
+            differs, compared, raised_same, raised = [], 0, 0, set()
             for z in h["res"]:
                 x, y = A.get(z["id"]), B.get(z["id"])
                 if not x or not y or x != y or x["r"][0] == "skip" or z["r"][0] == "skip" or H2.get(z["id"]) != z:
@@ -616,12 +619,14 @@ def check(ctx, python=None):
                     differs.append((x, z))
                 elif x["r"][0] == "raises" and not x["variant"]:
                     raised_same += 1
+                    raised.add(str(x["r"][1])[:120])
             if not differs:
                 # evidence for the other side: old and new agreed on every input both ran, including any that made
                 # the old code raise (a check that still fires the same way)
                 if compared and not t["opaque"]:
                     ctx.setdefault("agreed", []).append({"path": t["fact"]["path"], "name": t["fact"]["name"],
-                                                         "inputs": compared, "raised_same": raised_same})
+                                                         "inputs": compared, "raised_same": raised_same,
+                                                         "raised": sorted(raised)})
                 log(t, "same" if compared else "not run", ("%d recorded input%s" % (compared, "" if compared == 1 else "s")
                     + ("; body only, decorators not applied (%s)" % ", ".join("@" + d for d in t["opaque"])
                        if t["opaque"] else ""))

@@ -1,0 +1,1541 @@
+{
+ "labeller": "model (8 fresh blind agents, same brief)",
+ "labels": {
+  "1": {
+   "note": "load_panels is imported by two unchanged scripts (dynamic_carry, funding_persistence); the new parameter is optional and keeps old behaviour, so no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "10": {
+   "note": "The try/except around run_llm that falls back to local_brain.run already existed at base; it is not a new handler.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "100": {
+   "note": "vormerken swallows exceptions, matching the existing merken pattern of a never-throwing hook.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "101": {
+   "note": "Tests (test_pr_qa_regressions, test_scholarships_gate_d_contract) call gate_deployment_safety directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "102": {
+   "note": "Test deleted along with the deliberately removed zero-trace git shim.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "103": {
+   "note": "Line was a duplicated model_validate merged into _image_tool_request, not a security check; validation still runs.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "104": {
+   "note": "The check was not moved into _login; it was rewritten in place in validate_fixture_transport and _login is a new login_home check.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "105": {
+   "note": "New tests in test_proxy_utils.py call service.proxy_responses_websocket directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "106": {
+   "note": "tests/test_quota_adapters.py calls qa.collect_direct_cards.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "107": {
+   "note": "Test deleted along with the removed git_zero_trace_guard module.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "108": {
+   "note": "Ignoring localStorage write failures is a correct, trivial pattern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "109": {
+   "note": "Repository has no tests at all; generic note.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "11": {
+   "note": "tools/selftests.txt runs float_int_census.py --selftest, which calls selftest() and census().",
+   "truth": "false",
+   "use": "noise"
+  },
+  "110": {
+   "note": "Bare header with no claim beyond the function location.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "111": {
+   "note": "Test deleted along with the removed git guard feature.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "112": {
+   "note": "Test deleted with the agent image build (package.json/lock/Dockerfile) the PR removes.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "113": {
+   "note": "FixtureRelay.__init__ gains backend_sink kwarg; bare label.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "114": {
+   "note": "Broad except only wraps the browser opener call and falls back to printing the link; reasonable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "115": {
+   "note": "Bare header for Agent.__init__ at line 35; no content.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "116": {
+   "note": "suppress calls exist but only guard timestamp parsing returning empty string; harmless.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "117": {
+   "note": "Test deleted because local image tag resolution was replaced by pinned images, with new tests covering it.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "118": {
+   "note": "A new test (test_foreign_rss_channel_is_rejected) already pins the new parse_rss behaviour.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "119": {
+   "note": "The escaped h2 line was replaced by one that still escapes slug and heading; alarm is moot.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "12": {
+   "note": "Both did change, but tests already cover the --no-browser flag; generic advice.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "120": {
+   "note": "Existing tests call S3Bucket.put_directory and AzureBlobStorageContainer.upload_from_path/put_directory.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "121": {
+   "note": "Signature change and new return values are accurate and all 3 caller files (cue.py, script.py, test) pass object_id; nothing to act on.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "122": {
+   "note": "None of the four functions is named in tests/test_marl.py; evaluate() holds real aggregation logic.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "123": {
+   "note": "Bare pointer to the new credential() function with no claim or concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "124": {
+   "note": "_project_name does swallow all exceptions and return \"\", but it is a trivial display helper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "125": {
+   "note": "The new clipboard catch block does set copiedDeviceCode false; trivial UI handler.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "126": {
+   "note": "tests/test_generation_server.py calls cli.build_parser(), and the line numbers given are wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "127": {
+   "note": "Only change is a new optional parameter passed through; vague header with no concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "128": {
+   "note": "Signature did drop image; the sole caller and the test were updated.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "129": {
+   "note": "The nums check was not removed; it became `if nums else None`, with the same effect.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "13": {
+   "note": "Ya is Vue's bundled callWithErrorHandling; it builds no HTML from strings and has no placeholder.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "130": {
+   "note": "Old test was rewritten into one that asserts the opposite (no re-read, no notice), so the old legacy-plan behaviour is no longer tested.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "131": {
+   "note": "suppress(OSError) only wraps unlinking the temp file before re-raising, which is plainly safe.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "132": {
+   "note": "_step does gain a refining parameter and a new -1 return path; bare header with no concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "133": {
+   "note": "Test was deleted, but this PR removes the whole git shim feature it tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "134": {
+   "note": "Test was deleted, but this PR removes the whole git shim feature it tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "135": {
+   "note": "Test was deleted, but this PR removes the whole git shim feature it tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "136": {
+   "note": "Check did gain the retired_setting_problems condition; generic question with no concrete risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "137": {
+   "note": "The try/except Exception around one ex_date parse does skip silently; low-stakes, and the try body is one line.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "138": {
+   "note": "Condition did change to add the verify and _applied_predicate check; generic question.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "139": {
+   "note": "Tests do call save_agent_connection (fixtures, test_agent_checks) and launcher.runner_env (test_local_output).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "14": {
+   "note": "main gained an SSH branch and now delegates to a new run(); the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "140": {
+   "note": "_renditions_for now also filters by source parts; bare header.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "141": {
+   "note": "_rendered_names now also filters by source parts; bare header.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "142": {
+   "note": "first_line gained a same-day fallback return path; bare header with no concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "143": {
+   "note": "The new tests/test_npm_aliases.py calls publish.check_assets directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "144": {
+   "note": "Test was removed with the trailer leftovers; granted-branch success is still covered by other go tests.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "145": {
+   "note": "Bare pointer to _prepare_isolated_oauth_dir with no claim.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "146": {
+   "note": "No test references run_isolated_cli_login or _run_oauth_login_job, and both gained substantial OAuth login logic.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "147": {
+   "note": "Depends on running the test; no code path found that breaks it (STORY.md looks parseable and the captures exist).",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "148": {
+   "note": "central.take_answer is called directly in test_updates.py and test_model_updates.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "149": {
+   "note": "_plain gained operation_omissions and a new retrieval_text path; bare header.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "15": {
+   "note": "finish_search gained a typed branch and a legacy fallback; the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "150": {
+   "note": "Depends on running the test; render_page and public_pages show no evident break for the About page.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "151": {
+   "note": "The repo name does appear in tests, but it is a real repo the policy engine gates by name, not test special-casing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "152": {
+   "note": "Test was deleted along with with_git_shim, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "153": {
+   "note": "Depends on running the test; no evident reason for it to fail found in the code.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "154": {
+   "note": "Depends on running the test; the privacy h2 has no share anchor on the About page, so no evident break.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "155": {
+   "note": "_mqtt_connected gained an applied_zones parameter; bare header.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "156": {
+   "note": "Error branches only gained a passed-through downstream_activity argument; bare header.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "157": {
+   "note": "local_setup_proxy_command now builds its args via proxy_program; bare header.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "158": {
+   "note": "Old assertion 0.007-0.005 fails now that the hedge uses equal units (0.010), and the test was edited to match: a core accounting change.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "159": {
+   "note": "\"shown\" is an operation reference enum value, not a test input being special-cased.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "16": {
+   "note": "Swallowing OSError/TimeoutExpired is normal in best-effort kill cleanup, and timeout tests reach it.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "160": {
+   "note": "test_apply_rules_stale_player_line_move_and_shaded_under calls apply_rules with con, which calls first_line.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "161": {
+   "note": "Tests in the repo call these functions directly, e.g. test_agent_oauth_ladder.py calls agent_oauth_from_section and validate_auth_section.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "162": {
+   "note": "main does gain new return-2 and return-0 paths, but the comment names no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "163": {
+   "note": "The function was rewritten to compute block size from groupings; the comment gives no specifics.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "164": {
+   "note": "The asserted href is still present and the test is unchanged; whether write_launch_files now fails can only be settled by running it.",
+   "truth": "unsure",
+   "use": "useful"
+  },
+  "165": {
+   "note": "The prefix was widened from 'Generate tiles/v2' to 'Generate tiles/', but truncation makes before and after look identical.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "166": {
+   "note": "The new 'try' verb needs args the old test lacked; the test is built to need exactly this update.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "167": {
+   "note": "No snapshot or expected-output file changed in this PR.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "168": {
+   "note": "Memoria-backed test_lectura_contrato calls consultas.evaluacion, which reaches ConsultasLecturaMemoria._detalle.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "169": {
+   "note": "Only a function name and location; no finding.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "17": {
+   "note": "The repository has no tests; the function is a thin endpoint wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "170": {
+   "note": "The new vormerken swallows Exception, matching the existing never-throw hook pattern (merken).",
+   "truth": "true",
+   "use": "noise"
+  },
+  "171": {
+   "note": "Output changes (print-only img and permalink), but the truncated values look identical and say nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "172": {
+   "note": "The drive refusal now hinges on a flag, and the TODO saying Windows drive fixes are unverified was removed; worth confirming.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "173": {
+   "note": "There are new frozen_input_changed return paths; the comment gives no specifics.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "174": {
+   "note": "The signature changed; the only other caller is test_sample.py, which this PR updates.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "175": {
+   "note": "New return-1 paths for --exclude-part; generic note.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "176": {
+   "note": "Only a downstream_activity kwarg was added and passed through; return and error paths are unchanged.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "177": {
+   "note": "No test calls _pack_write, but the PR changed only a comment in it.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "178": {
+   "note": "The new function swallows lookup errors and falls back to a default executable, which looks intentional.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "179": {
+   "note": "Only an optional observe callback was added; no return or raise path changed.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "18": {
+   "note": "The selftest run by tools/selftests.txt calls freestanding_flags with a changed Makefile copy.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "180": {
+   "note": "The test was deleted because worker_loop no longer takes a URL; the new test_slurm_worker_fails_when_no_manager_answers covers the replacement.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "181": {
+   "note": "The functions do change output (Story link and page), but the PR adds test_story_page; generic advice.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "182": {
+   "note": "The payload gains new keys; the truncated old and new values are identical and say nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "183": {
+   "note": "A non-fatal startup sync with a broad catch-and-log, matching the neighbouring pattern and marked noqa on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "184": {
+   "note": "The test was deleted with the tag/digest resolution logic it checked; images now come from AGENT_IMAGES, with new tests.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "185": {
+   "note": "Output now includes 'Did you mean' suggestions; the truncated values say nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "186": {
+   "note": "The repo has no tests at all; per-function untested notes are generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "187": {
+   "note": "The test was deleted along with the whole zero-trace git guard it tested, on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "188": {
+   "note": "The test compares two head computations, so it fails only if public_pages raises; that needs running.",
+   "truth": "unsure",
+   "use": "useful"
+  },
+  "189": {
+   "note": "The new test_draws_and_traces_are_desktops calls Generator.generate and Generator.trace.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "19": {
+   "note": "The 'if not inputs' check stayed in run (now skipped for validation_unit); it was not moved into input_entries.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "190": {
+   "note": "Only a function name and location; no finding.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "191": {
+   "note": "Only a forwarded downstream_activity kwarg was added; returns None as before.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "192": {
+   "note": "The f-string SQL uses an internal config path, not user input; a CWE-89 framing is alarmist.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "193": {
+   "note": "The repo has no tests at all, which is obvious from the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "194": {
+   "note": "A minified built JS bundle; testing it is meaningless.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "195": {
+   "note": "Untested, but the repo has no tests and this is a small helper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "196": {
+   "note": "The new tests/test_global_after_use.py calls lower_source directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "197": {
+   "note": "The check gained `or \"operations\" in output`, but the comment is truncated and says nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "198": {
+   "note": "Only an optional note param and timeout were added; return and error paths are unchanged.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "199": {
+   "note": "A thin route wrapper in a repo with no tests; generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "2": {
+   "note": "_content at line 568 gained missing_ok and a swallowed ArtifactNotFoundError; the comment only names the function.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "20": {
+   "note": "The old test's expectations predate the intended derived load lines, and the PR updated the test to match; deliberate.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "200": {
+   "note": "load_pair has 6 outside callers, not 5; validate_binance_dynamic_allocation.py:196 also calls it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "201": {
+   "note": "build_parser did gain --no-browser and epilog text, but the truncated identical reprs tell a reviewer nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "202": {
+   "note": "_structured_menu is new with a broad except that logs and returns None, but its docstring says it is designed never to raise.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "203": {
+   "note": "Sources.__init__ only gained a usage parameter; no return or error path changed.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "204": {
+   "note": "The test was deleted along with the whole git_zero_trace_guard module, so the behaviour it checked no longer exists.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "205": {
+   "note": "The old fixture had no channel <link>, so the new validate_rss_channel raises; the test was deliberately updated for that intended requirement.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "206": {
+   "note": "A truncated fragment with no real claim; the function did change.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "207": {
+   "note": "The drop check left translate_lines but moved, unchanged, into Translator._feed, so it is handled elsewhere.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "208": {
+   "note": "Deleted along with the removed guard feature, so the behaviour is gone, not untested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "209": {
+   "note": "The handlers it describes do exist, but they are in a minified generated bundle and the comment is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "21": {
+   "note": "The market_validated return line was only rewritten to use a source-aware key; nothing security-related was removed.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "210": {
+   "note": "log_preds is called by many tests, including a new one in this PR.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "211": {
+   "note": "Tests call all three: test_process_guards, test_selftest and test_try_turn.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "212": {
+   "note": "_configuration's output changed and _PROVIDERS[mode] can raise, but the comment is vague.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "213": {
+   "note": "Can't run it; the only new failure point in public_pages is reading docs/STORY.md, which exists at head, so the failure may be a sandbox artifact.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "214": {
+   "note": "The condition's arguments did change as quoted, but the question is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "215": {
+   "note": "Deleted along with the removed guard feature.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "216": {
+   "note": "The new best-effort poll scheduler catches Exception and logs at debug; that is reasonable for a fire-and-forget poll.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "217": {
+   "note": "_dedupe gained the printed_preferred removal path, but the comment is vague.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "218": {
+   "note": "Same as 213: the cause can't be confirmed from code, and it is likely the STORY.md read in the sandbox.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "219": {
+   "note": "worker_loop gained reconnect and raise paths, but the comment is vague.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "22": {
+   "note": "The origin check was moved verbatim into _same_origin, not rewritten.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "220": {
+   "note": "Only a function name, no claim.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "221": {
+   "note": "The diff has no reordering of a current_task cancelling check before send_text; it only wraps send_text in try/except.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "222": {
+   "note": "The new tests post to /chat and explain-region, which go through _start_stream.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "223": {
+   "note": "_hardened_git gained new ValueError raises, but the comment is vague.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "224": {
+   "note": "Only an optional body parameter was added; no return or error path changed.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "225": {
+   "note": "The test was deleted along with agent/build.py, so the feature was removed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "226": {
+   "note": "_commit_turn gained an early-return path for operations, but the comment is vague.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "227": {
+   "note": "The check was rewritten in place (AGENT_IMAGE dropped), not moved into validate_agent_auth.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "228": {
+   "note": "The end_line check moved to SecretRow.__post_init__, so it is still enforced.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "229": {
+   "note": "The test was replaced by test_scope_precedes_typed_conditions for the intended new behaviour.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "23": {
+   "note": "The test was deleted together with the agent image Dockerfile it checked, so the behaviour is gone on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "230": {
+   "note": "The except OSError has a comment calling cache writes best-effort; that is intentional and fine.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "231": {
+   "note": "public_pages output did change (story page added), but the truncated identical prefixes say nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "232": {
+   "note": "The send catches Exception, logs it with exception() and returns a failure SkillResult; that is a reasonable boundary for a user-facing skill.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "233": {
+   "note": "Isolating listener exceptions in _notify is a standard pattern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "234": {
+   "note": "test_atlas_page and test_atlas_page_v4 call atlas_page.run and patch save_ledger.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "235": {
+   "note": "fetch_codex catches Exception around _codex_snapshot and returns an error card; this is intentional degradation.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "236": {
+   "note": "_preview now filters by source parts, but the comment is vague.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "237": {
+   "note": "The tests call cleanup_overrides directly, and test_script tests the StageDirectionStyle pre_delete hook.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "238": {
+   "note": "The signature change and return path are accurate, but every caller (manager.py, loop.py, tests) is already updated.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "239": {
+   "note": "test_menu_notes uses note_is_one_line, and test_menu_instance calls handle_agent_menu_capture.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "24": {
+   "note": "An optional round_brief parameter was added; the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "240": {
+   "note": "Deleted along with the removed guard feature.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "241": {
+   "note": "The new test_1495 file calls verifier.verify and cf._dedupe directly, so the claim they are uncalled is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "242": {
+   "note": "The function was removed but its validation is consolidated into validate_image_payload called from api.py, so the question is answered by the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "243": {
+   "note": "tests/test_conversation.py calls Agent.run many times (make_agent(...).run), so the 'none called' claim is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "244": {
+   "note": "read_one does catch Exception and return an error row, but this is deliberate and documented (reader bugs shown by type, never crash collect).",
+   "truth": "true",
+   "use": "noise"
+  },
+  "245": {
+   "note": "build_slate_payload does change (new days_rest/line_move/consensus_line fields), but that is the obvious intended feature; the comment is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "246": {
+   "note": "New tests/test_cli.py runs main with --agent scripted, which calls ScriptedAgent.describe(); also changes are type annotations only.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "247": {
+   "note": "The loop does skip candidates on OSError from is_file/access, which is a harmless and sensible fallback; nothing risky.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "248": {
+   "note": "_file_count does catch Exception and return a fallback phrase, but it only feeds a cosmetic status string; low risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "249": {
+   "note": "_finalize_image_reservation only gained a pass-through wait_for_settlement parameter; its return and error paths did not change.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "25": {
+   "note": "Only names _unknown at line 379, which did change; makes no point.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "250": {
+   "note": "float_int_census_plants.py names flags_for, and selftests.txt runs float_int_census.py --selftest (CI also runs --check), so 'no test names it or its module' is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "251": {
+   "note": "The test was deleted, but container_gateway_host itself is unchanged and no remaining test checks its rule that the bridge is only used when this host owns it.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "252": {
+   "note": "The test was deleted along with the whole git_zero_trace_guard module it tested; the deletion is obvious from the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "253": {
+   "note": "tests/test_slurm_backend.py and test_worker_run.py call Manager.serve directly, so the 'none called' claim is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "254": {
+   "note": "validate_edits_payload was removed but merged into validate_image_payload (is_edit via isinstance), still called in the route.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "255": {
+   "note": "The _before_planning gate did change: _result_contents and the operation proposal now run before it and can skip the mixed-edit, filter and empty-query gates, a real reordering worth checking.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "256": {
+   "note": "The test was deleted, but the configurable AGENT_IMAGE it guarded is gone; the new test_each_cli_runs_in_its_pinned_image checks the images are digest-pinned.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "257": {
+   "note": "The validate_fixture_transport call moved into _admit, which returns the route to run_cohort, so the check is still done before the run.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "258": {
+   "note": "/responses is the real Responses API path the stub upstream serves, not a test input being special-cased; a false alarm in substance.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "259": {
+   "note": "SlurmWorkers.__init__ only renamed its parameter and added fields; it has no return or error path that changed.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "26": {
+   "note": "The repository has no tests at all; __init__ only passes oauth_store through.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "260": {
+   "note": "tileFolders did gain a new early-return path for a non-Chicago root, but the comment only says paths changed and gives no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "261": {
+   "note": "codex_login does catch Exception and return None, but for an optional read-only token lookup that is a reasonable choice; the comment is also repeated twice.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "262": {
+   "note": "Both values are right (checked by hand), but the gap is a last-digit float rounding from reordering the formula; it does not matter.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "263": {
+   "note": "The report-dir exemption moved into _write_target_decision, which evaluate now returns for write tools; it is a plain refactor.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "264": {
+   "note": "The output does differ, but only because of the intended intro-text change adding a Story link; it is obvious from the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "265": {
+   "note": "The probe's ASGI app checks for the real /responses API path to tee the request body; this is no test special-casing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "266": {
+   "note": "provider_status now lists a codex row because PROVIDERS gained codex, which is the intended feature; the comment is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "267": {
+   "note": "http.request is the standard ASGI message type, not a test-specific value; no special-casing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "268": {
+   "note": "The line was split into nested checks (not t3, then source or stat market_validated), so the check remains; it is also a calibration gate, not a security one.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "269": {
+   "note": "review_context's returned dict did gain keys (parts, human_bytes, format_file_modified...), but the comment is a vague summary with no risk named.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "27": {
+   "note": "The removed assertion checked the query of the planning backend call, which this PR deliberately removes.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "270": {
+   "note": "tests/deployment/test_steps.py TestRunShellScript calls run_shell_script directly, and the PR adds tests that reach it through run_step.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "271": {
+   "note": "The checkpoint/changes/project/payment/creation branches were not removed; run's old body moved into _route, which run still calls, so those results are still returned.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "272": {
+   "note": "Ignoring ValueError from URL parsing and falling back to scanning the line is harmless here.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "273": {
+   "note": "The skip condition did gain an artifact_matches_source_parts filter, but the comment's truncated before/after look the same and it only asks a generic question.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "274": {
+   "note": "layers.CHICAGO is 'tiles/v2', so the check is the same with a named constant; nothing changed in behaviour.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "275": {
+   "note": "The PR's new unit tests call codex_control_request (app/core/clients/proxy.py) directly and construct ProxyResponseError, so the 'none called' claim is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "276": {
+   "note": "capture_segment's excluded-project return now happens before the transcript is read, so the paths did shift, but the comment names no concrete risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "277": {
+   "note": "The repo name does appear in tests, but this is a deliberate policy branch for a real repository (like the Scholarships one above it), not test special-casing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "278": {
+   "note": "The skip was dropped because the loop now walks the fixed OLD_PATTERNS list instead of filtering scenario patterns; it is handled by design.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "279": {
+   "note": "The condition was deliberately loosened for queued entries (#1074) and the PR adds test_dirigent_schliessen_ruhe_1074.py; the question is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "28": {
+   "note": "No test runs loadevents_proof.main, but it is a measurement script run against a store of recorded runs.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "280": {
+   "note": "Only the Identificacion entry moved in _ETIQUETAS; the one shared code 'unconfirmed' maps to 'No confirmada' in both tables, so etiqueta returns the same values.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "281": {
+   "note": "Bare heading naming submit_oauth_code at that line; no claim beyond its existence, nothing actionable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "282": {
+   "note": "Repo has no tests and the three broad excepts exist, but they deliberately turn credential failures into error strings.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "283": {
+   "note": "Test was deleted, but together with the whole git zero-trace guard feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "284": {
+   "note": "main gained new return paths for --from-ssh, but the heading says nothing concrete and the PR adds tests for them.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "285": {
+   "note": "The check was not moved into account_lock (it is still in _save_account before the lock), and EWS forces password auth anyway.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "286": {
+   "note": "render_page output for 'about' does change (Story nav link, CSS), but the truncated diff shows only an intended change.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "287": {
+   "note": "Minified built JS bundle; a 'no test' note on generated code is not useful.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "288": {
+   "note": "Condition widened to _NOT_TWO_PRINTS on purpose, and the PR's new test pins it.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "289": {
+   "note": "That sha256 condition line is unchanged in the diff; only a comment moved.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "29": {
+   "note": "Events.__init__ gained a roots parameter and a loads tracker; the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "290": {
+   "note": "Control flow changed (continue removed, pooled_val_cal paths), but the heading has no concrete point.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "291": {
+   "note": "localStorage read falls back to default on purpose; trivial.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "292": {
+   "note": "In the base, Identificacion was already in _ETIQUETAS, so etiqueta('confirmed') already returned 'Confirmada'; the entry only moved.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "293": {
+   "note": "Test was replaced by one asserting the opposite; the persistent cue-read failure / retrieval_pipeline warning path is now untested.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "294": {
+   "note": "test_branchleft_edge_entry.py calls bee.main many times, including new --from-ssh tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "295": {
+   "note": "Bare heading for SecretRow.__post_init__; nothing actionable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "296": {
+   "note": "Assertions drop from 5 to 3, but the test was refactored to synthetic components; the check is not really weaker.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "297": {
+   "note": "No tests in repo at all; a generic 'no test' note on a save helper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "298": {
+   "note": "Catch-all around webbrowser.open returning False is a reasonable, intended fallback.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "299": {
+   "note": "Broad except returning True is documented in the docstring (retry next run); generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "3": {
+   "note": "Only names _abgleich at line 156, which did change; makes no point.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "30": {
+   "note": "require_agent_configuration now takes a backend and returns a pinned image; the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "300": {
+   "note": "Test deleted on purpose because the trailer rule was removed (commit message says so); low risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "301": {
+   "note": "Functions do change on purpose, and the PR adds tests that pin the new results; generic advice.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "302": {
+   "note": "test_session_host.py calls session_host directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "303": {
+   "note": "ValueError handler yields (None, raw), which the caller reports as a missing condition; handled on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "304": {
+   "note": "The three handlers exist, but they are ordinary data-lookup fallbacks; generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "305": {
+   "note": "clients/web has no tests at all; generic 'add a test' for UI components.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "306": {
+   "note": "The new test calls update_camera_zones on a real AppManager, which also reaches _mqtt_connected and worker creation.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "307": {
+   "note": "conftest's app fixture calls create_app, and the new API tests use client fixtures and POST predictions.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "31": {
+   "note": "The removed validate_model_access line was never in record, and the merged _proxy_image_request still calls it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "32": {
+   "note": "The nsrdb fixture is used by test_nsrdb tests, reference_source calls reference_frame, and test_missing_column calls the real nsrdb_weather.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "33": {
+   "note": "Catching every error and returning True is documented as deliberate: on a query failure the next run asks again.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "34": {
+   "note": "_store_files gained source_part_refs and preview filtering; the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "35": {
+   "note": "A broad except around a best-effort sleeper fetch, documented as never failing pricing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "36": {
+   "note": "The test file is unchanged and still matches the about captures; whether it fails needs running it.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "37": {
+   "note": "The test was deleted with the whole git guard feature it tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "38": {
+   "note": "The instance-mismatch refusal now has a fallback that accepts a structured-menu key: a real loosening of a guard.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "39": {
+   "note": "Those lines were removed during consolidation, but the merged function still runs validate_image_payload and validate_model_access.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "4": {
+   "note": "Added an optional wait_for_settlement pass-through parameter; trivial and obvious.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "40": {
+   "note": "Minified vendored Vue runtime (trustedTypes innerHTML, patchDOMProp's empty catch); not PR-authored logic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "41": {
+   "note": "github_read_only now returns a _process_wide context manager instead of being a generator; bare heading names no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "42": {
+   "note": "Only change is threading downstream_activity and routing the 401 retry via _call_with_supported_optional_kwargs; heading has no concrete concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "43": {
+   "note": "The TimeoutExpired catch is the normal wait-poll loop and kill escalation; carrying on is clearly intended.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "44": {
+   "note": "stop_process_group does ignore ProcessLookupError and tests load the script; ignoring an already-exited process on kill is standard.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "45": {
+   "note": "secret:x:a:1 is no longer checked, but the missing-report folder case is still covered (now expected to raise) with another value.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "46": {
+   "note": "The source-parts filter was added and the new parameters exist; the question is generic and names no concrete risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "47": {
+   "note": "parse_rss now raises when the channel has no link; this is the PR's intended validation and the tests were updated to add links.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "48": {
+   "note": "Bare heading pointing at _stage_checkout (sample param added); no content.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "49": {
+   "note": "Bare heading pointing at _pruefen, which did change; no content.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "5": {
+   "note": "except ValueError around relative_to on glob results under repo_root is harmless; nothing to act on.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "50": {
+   "note": "OSError when resolving a symlink is caught and the file skipped; this is benign handling in a snapshot copy.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "51": {
+   "note": "Claim is based on running the test, which I cannot do; there is no obvious static cause, but a reviewer would want to check a reported test regression.",
+   "truth": "unsure",
+   "use": "useful"
+  },
+  "52": {
+   "note": "restore now raises RepositoryError when parts differ; bare heading with no specific concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "53": {
+   "note": "test_chat_import drives the CLI import-chats through patched urlopen, which calls Brain._multipart_request; the PR is only a version bump.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "54": {
+   "note": "test_branchleft_edge_entry.py calls bee.main(...) in many tests, including --from-ssh cases.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "55": {
+   "note": "ValueError from URL parsing is caught and returns None/continues; benign parsing fallback.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "56": {
+   "note": "Test was deleted, but the PR removes the whole zero-trace git guard feature, so there is nothing left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "57": {
+   "note": "Bare heading pointing at _pruefen, which did change; no content.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "58": {
+   "note": "Repo has no tests, and Na is a symbol in a minified build bundle; not worth reviewing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "59": {
+   "note": "SlurmWorkers.__init__ only renamed its parameter and moved the directory computation; it has no return or error path changes.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "6": {
+   "note": "tests/test_binance_portfolio_margin_carry.py calls evaluate_symbol directly, so the claim that no test called it is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "60": {
+   "note": "formatWindowName's return logic was rewritten; bare heading with no concern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "61": {
+   "note": "Truncated fragment that makes no checkable claim or point.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "62": {
+   "note": "The validation was not moved into `packed`; it stays in tileSource with path constants swapped.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "63": {
+   "note": "CodexClient.__init__ only adds two optional callback attributes; no return or error paths changed.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "64": {
+   "note": "test_merge_ready_shell.py runs merge_ready.py as a script, and main() calls lane_file().",
+   "truth": "false",
+   "use": "noise"
+  },
+  "65": {
+   "note": "Nested ifs merged into one condition; logically equivalent refactor.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "66": {
+   "note": "The result_contents check was moved into the new _result_contents, which still runs (earlier); it was not dropped.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "67": {
+   "note": "Repo has no tests at all; generic untested remark about a small init change.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "68": {
+   "note": "Test was deleted along with the retired git guard feature it covered.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "69": {
+   "note": "Test was deleted along with the retired git guard feature it covered.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "7": {
+   "note": "The repository has no tests at all; create_adapter only gained a small oauth branch.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "70": {
+   "note": "worker_tempdir now returns a shared _process_wide context manager; bare heading.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "71": {
+   "note": "The ignored Exception is a best-effort shutdown request, followed by wait/terminate in finally; benign.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "72": {
+   "note": "The _stand condition gained `and not eintrag.get('zu')`; generic question with no concrete risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "73": {
+   "note": "OSError while probing PATH entries is skipped; benign.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "74": {
+   "note": "version_page_files does change (print image/permalink), but intentionally, and the PR adds tests/test_site_print.py covering it.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "75": {
+   "note": "Repo has no tests; generic untested remark.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "76": {
+   "note": "public_pages output does differ (story page added) as intended; truncated diff shows nothing actionable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "77": {
+   "note": "suppress(Exception) wraps an explicitly commented best-effort model catalog fetch after successful auth.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "78": {
+   "note": "tests/test_pr_qa_regressions.py and test_scholarships_gate_d_contract.py call engine.gate_deployment_safety directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "79": {
+   "note": "_hand_out gains a new early return None for busy Slurm pools; bare heading.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "8": {
+   "note": "provider_status now includes the new codex entry; expected and obvious from the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "80": {
+   "note": "Test was deleted along with the retired git guard feature it covered.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "81": {
+   "note": "causal_timestamp does catch Exception and return None, but the try only wraps pd.Timestamp parsing; low risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "82": {
+   "note": "New validate_rss_channel raises without channel <link>, so base test fails; PR deliberately added the link to the test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "83": {
+   "note": "unverified_focus is a real production reason code, not a test special case; the broad except only guards a best-effort mirror resolve.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "84": {
+   "note": "plan's returns did change (_plan_reply, typed_error), but the bare label gives no actionable point.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "85": {
+   "note": "No tests touch bankgen generators; generic advice on question-template code.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "86": {
+   "note": "Signature did change, but all callers (agents.py, tests) were updated in the PR.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "87": {
+   "note": "route_shown_record gains a new early return; bare label with no actionable content.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "88": {
+   "note": "Test deleted together with the zero-trace git feature the PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "89": {
+   "note": "_delete gains a tell parameter and central.forget call; bare label, nothing actionable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "9": {
+   "note": "upward_liquidation_return gained unit_ratio and new formula; the comment just says paths changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "90": {
+   "note": "Base test lacks channel <link> required by new validation; PR intentionally updated the test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "91": {
+   "note": "Test file is identical at head and nothing in the diff evidently breaks render_history equality; cannot confirm without running.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "92": {
+   "note": "tests/test_secrets_gate.py calls secret_waiver_id directly in several tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "93": {
+   "note": "add_revision gains source_part_refs param and lookups; bare label.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "94": {
+   "note": "model_plan_schema gains typed_conditions which changes returned branches; bare label.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "95": {
+   "note": "These functions are untested, but generic boilerplate test advice for research script code.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "96": {
+   "note": "Base test lacks channel link so new parse_rss raises; PR deliberately edited the test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "97": {
+   "note": "tests/test_slurm_backend.py constructs SlurmWorkers and calls workers.add.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "98": {
+   "note": "Function gains downstream_activity param; bare label, nothing actionable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "99": {
+   "note": "load_resources gains new ValueError paths for validation_unit; bare label.",
+   "truth": "true",
+   "use": "noise"
+  }
+ },
+ "version": "73b8e67 (fixes made after seeing the v0.5.0 labels: not a fresh sample)"
+}

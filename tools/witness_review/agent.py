@@ -204,13 +204,16 @@ def brief(root, base="HEAD"):
             continue
         outside = [(c, ln) for c in n.get("callers") or [] if g.nodes[c]["path"] not in changed_files
                    for ln in C._call_sites(g, c, i)[:2]]
-        if not outside:
-            continue
         before = C._show(root, "%s:%s" % (base, n["path"])) or ""
         old = _params(before.splitlines(), _base_line(before, n), n["name"]) if before else None
         new = _params(C._lines(root, n["path"]), n["line"], n["name"])
         if old and new and old != new and not compatible(old, new):
-            sig.append((i, old, new, outside))
+            stale = C.stale_calls(g, root, base, i, changed_files)  # edited files too: the call's own lines decide
+            if stale:
+                sig.append((i, old, new, stale))
+            continue
+        if not outside:
+            continue
         else:
             body.append((i, outside, "parameters %s -> %s; existing calls still fit" % (old, new)
                          if old and new and old != new else None))
@@ -241,7 +244,7 @@ def brief(root, base="HEAD"):
             if len(calls) > MAX_PER_FN:
                 L.append("    … and %d more" % (len(calls) - MAX_PER_FN))
     if sig:
-        L.append("\nPARAMETERS CHANGED, CALLERS NOT UPDATED (files you did not edit):")
+        L.append("\nPARAMETERS CHANGED, CALLS NOT UPDATED (calls whose lines you did not edit, in any file):")
         for i, old, new, outside in sig:
             L.append("- %s: %s -> %s" % (C._where(g, i), old[:120], new[:120]))
             L += ["    " + _site(g, c, ln) for c, ln in outside[:MAX_PER_FN]]
@@ -398,6 +401,23 @@ def _state_path(root):
     return os.path.join(root, ".witness", "cache", STATE)
 
 
+CLAIM_SECTIONS = ("REMOVED BUT STILL CALLED", "PARAMETERS CHANGED", "ROUTE REMOVED OR CHANGED",
+                  "YOUR CALLS TO OTHER SERVICES THAT REACH NO ROUTE")
+
+
+def claim_lines(text):
+    """The brief's lines that state something will fail (a removed function still called, calls not updated, a route
+    gone), each without its line number. Only these stop the agent."""
+    out, on = [], False
+    for ln in text.splitlines():
+        if ln and not ln.startswith((" ", "-")):
+            on = ln.startswith(CLAIM_SECTIONS)
+            continue
+        if on and ln.strip():
+            out.append(re.sub(r":\d+\b", ":", ln.strip()))
+    return out
+
+
 def hook(stdin):
     """Claude Code Stop hook. Asks the agent to look once per distinct brief, so it can never loop."""
     try:
@@ -414,7 +434,11 @@ def hook(stdin):
         return None
     if not text:
         return None
-    key = hashlib.sha256(text.encode()).hexdigest()
+    claims = claim_lines(text)
+    if not claims:  # context only (body changed, also called here; other services call it): printed, never blocks
+        return None
+    # remember the claims, not the text: a line shift or a re-worded note must not stop the agent again
+    key = hashlib.sha256("\n".join(sorted(claims)).encode()).hexdigest()
     path = _state_path(root)
     try:
         with open(path) as fh:

@@ -293,6 +293,11 @@ LEAD_ASKS = ["Pull request diff:\n\n",
              "callers):\n\n"]
 
 
+def record_leads(ctx, ls):
+    ctx["leads"] = [{"function": l["fn"]["name"], "path": l["fn"].get("path"), "id": l["fn"]["id"], "line": l["line"],
+                     "issue": l["issue"]} for l in ls]
+
+
 def leads(ctx, ask=X.ask, model=None):
     """[{fn, line, issue}]: what a strong model reviewing the diff alone flags, over LEAD_PASSES independent passes,
     tied to the changed function each line falls in. Returns (leads, cost)."""
@@ -321,6 +326,11 @@ def leads(ctx, ask=X.ask, model=None):
             if f and (f["id"], issue[:80]) not in seen:
                 seen.add((f["id"], issue[:80]))
                 out.append({"fn": f, "line": ln, "issue": issue})
+            elif not f and b.get("file") and ln and issue and (b["file"], ln) not in seen:
+                # outside any changed function Witness can run (module level, a workflow, config): nothing to prove
+                # it with, but the finding is still the reviewer's and is posted, marked not proven
+                seen.add((b["file"], ln))
+                ctx.setdefault("loose_leads", []).append({"path": b["file"], "line": ln, "issue": issue})
     return out, cost
 
 
@@ -335,7 +345,8 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
     from . import diffexec as D
     from . import explore as E
     ls, cost = leads(ctx, ask)
-    ctx["leads"] = [{"function": l["fn"]["name"], "line": l["line"], "issue": l["issue"]} for l in ls]
+    record_leads(ctx, ls)
+    tried = ctx.setdefault("lead_verdicts", {})  # fn id -> (verdict, why): which leads the evidence cleared
     bug_fns = {d["fn"]["id"] for d in diffs if (d.get("judge") or {}).get("verdict") == "bug"}
     targets, seen = [], set()
     for l in ls:
@@ -404,6 +415,7 @@ def prosecute(ctx, diffs, ask=X.ask, model=None, python=None, max_targets=int(os
             print("witness: prosecuted %s: %s, probe %s (%s)" % (
                 qual, (verdict or {}).get("verdict", "no answer"), "differs" if shown else "same or none",
                 str((verdict or {}).get("why") or "")[:200]), file=sys.stderr)
+            tried[f["id"]] = ((verdict or {}).get("verdict") or "no answer", str((verdict or {}).get("why") or "")[:300])
             if not (verdict and verdict.get("verdict") == "bug" and (shown or mine)):
                 continue
             call = str(verdict.get("call") or "the probe")[:200]
