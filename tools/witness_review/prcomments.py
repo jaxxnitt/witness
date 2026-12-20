@@ -1,8 +1,11 @@
 """Review comments on a pull request's changed lines, for the human reviewing it.
 
-For each changed function, the facts a reviewer can't see in the diff: the code outside the pull request that calls
-it (with links to the exact lines), whether its parameters changed under those callers, whether it was removed
-while still called, the routes it serves, and which tests reach it. Read from the code, without AI.
+With a model available (a Claude Code login or ANTHROPIC_API_KEY), Claude Opus reviews the change and Witness checks
+each finding by running the old and new code where it can: shown bugs are marked so, the rest "not proven".
+Always, and with --no-ai only: the facts a reviewer can't see in the diff, read from the code: the code outside the
+pull request that calls each changed function (with links to the exact lines), parameters changed under those
+callers, functions removed while still called, the routes they serve, which tests reach them, and (with --run) old
+tests that fail on the new code.
 
   witness-review pr-comments --base REF                          print the comments
   witness-review pr-comments --base REF --json                   as JSON
@@ -470,7 +473,7 @@ def comments(root, base, slug=None, sha=None, ctx=None):
     return out[:MAX_COMMENTS]
 
 
-def old_test_comment(ctx, b):
+def old_test_comment(ctx, b, diffs=None):
     """A test that passed on the base fails when the base's version of it runs on this change's code. Placed on the
     changed function the test calls (the test's own line is usually not part of the diff)."""
     root, base = ctx["root"], ctx["base"]
@@ -493,18 +496,46 @@ def old_test_comment(ctx, b):
     body_text = "\n".join(src)
     facts = [f for f in ctx.get("facts", []) if f.get("status") in ("A", "M")]
     called = [f for f in facts if re.search(r"\b%s\b" % re.escape(f["name"].split(".")[-1]), body_text)]
+    called += [f for f in facts if b["path"] in (f.get("tests") or []) and f not in called]  # reached, not named
+    # where the failure went: its traceback first, then a reached function Witness saw return a different value
+    went = [fn for _, _, fn in b.get("frames") or []]
+    traced = sorted((f for f in called if f["name"].split(".")[-1] in went),
+                    key=lambda f: -max(k for k, fn in enumerate(went) if fn == f["name"].split(".")[-1]))
+    if not traced and len(called) > 1 and diffs:
+        from .diffexec import precision_only
+        moved = {d["fn"].get("id") for d in diffs if not precision_only(d)}
+        traced = [f for f in called if f["id"] in moved][:1]
+    called = traced + [f for f in called if f not in traced]
     at = (called or facts or [None])[0]
     edited = {"edited": "\n\nThis pull request also **edited that test**. Was it changed to match new behaviour "
                         "that the old version caught as wrong?",
               "deleted": "\n\nThis pull request also **deleted that test**."}.get(b["edited"], "")
     body = ("🔴 **A test that passed before this change fails after it.** Witness ran `%s` from the base branch "
             "against this pull request's code (in a sandbox, twice, no AI): it passes on the base and fails on the "
-            "new code%s.%s" % (b["test"], (": `%s`" % b["message"][:240]) if b["message"] else "", edited))
-    if called:
-        body += "\n\nThe test calls `%s`, changed here." % at["name"]
+            "new code%s.%s" % (b["test"], (": `%s`" % b["message"][:300]) if b["message"] else "", edited))
+    if traced and b.get("frames") and at["name"].split(".")[-1] in [fn for _, _, fn in b["frames"]]:
+        body += "\n\nThe failure goes through `%s`, changed here." % at["name"]
+    elif traced:
+        body += "\n\nThe test reaches `%s`, changed here, which Witness saw return a different value when run." % at["name"]
+    elif called:
+        body += "\n\nThe test reaches `%s`, changed here." % at["name"]
     path, line = (at["path"], at["line"]) if at else (b["path"], 1)
     return {"path": path, "line": line, "side": "RIGHT", "body": body, "key": "oldtest::%s" % b["test"], "kind": "old-test-fails",
             "risk": 900, "blocking": True, "fn": [name] + ([at["name"]] if called else [])}
+
+
+def merge_same_line(first, rest):
+    """One comment per line: a failing old test placed on a function that already has its card absorbs the card, so
+    the reader gets the failure and its likely cause (changed parameters, broken callers) together, once."""
+    out, at = list(first), {(c["path"], c["line"]): c for c in first}
+    for c in rest:
+        f = at.get((c["path"], c["line"]))
+        if f is None:
+            out.append(c)
+            continue
+        f["body"] += "\n\n" + c["body"]
+        f["fn"] = sorted(set(f.get("fn") or []) | set(c.get("fn") or []))
+    return out
 
 
 def say(f):
@@ -918,7 +949,7 @@ def guidance(ctx, diffs=None):
     return out[:10]
 
 
-def learned(ctx, slug, token, api="https://api.github.com"):
+def learned(ctx, slug, token, api="https://api.github.com", pr=None):
     """Read how often this repository's developers acted on each kind of Witness comment (learn.py) into ctx.
     Best effort: a history that can't be read changes nothing."""
     from . import learn as L
@@ -928,7 +959,7 @@ def learned(ctx, slug, token, api="https://api.github.com"):
         print("witness: could not read past review comments to learn from (%s)" % e, file=sys.stderr)
         return
     ctx["learned"] = r
-    ctx["learned_quiet"] = L.quiet_kinds(r)
+    ctx["learned_quiet"] = L.quiet_kinds(r, pr)
     ctx["learned_line"] = L.summary_line(r, ctx["learned_quiet"])
 
 
@@ -1008,7 +1039,7 @@ def main(argv):
         notes += onotes
         # a test this pull request rewrote is expected to fail in its old form: say so in the guidance, not on a line
         ctx["rewritten"] = [b for b in broke if b["edited"]]
-        allc[:0] = [old_test_comment(ctx, b) for b in broke if not b["edited"]]
+        allc[:] = merge_same_line([old_test_comment(ctx, b, diffs) for b in broke if not b["edited"]], allc)
         for m in notes:
             print("witness: %s" % m, file=sys.stderr)
         overrule(allc, ctx.get("ledger") or [])
@@ -1050,7 +1081,7 @@ def main(argv):
     if ai:  # the summary's cost covers every AI stage (explore, judge, prosecute, refute), not only the proofs
         ai["total_cost"] = round(spent + (ai.get("cost") or 0), 4)
     if a.post and a.slug and os.environ.get("GITHUB_TOKEN") and os.environ.get("WITNESS_LEARN", "").lower() != "off":
-        learned(ctx, a.slug, os.environ["GITHUB_TOKEN"])
+        learned(ctx, a.slug, os.environ["GITHUB_TOKEN"], pr=a.pr)
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
         summary += "\n\n" + ctx["skipped_run"]

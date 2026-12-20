@@ -254,38 +254,102 @@ class SandboxTest(unittest.TestCase):
                 os.remove(target)
 
 
+class OldTestPlacementTest(unittest.TestCase):
+    """A failing old test goes on the changed function that caused it, with its assertion in full, once."""
+
+    def test_traceback_parsed(self):
+        from witness_review import replay as R
+        out = ("____ test_invoice ____\ntests/test_p.py:7: in test_invoice\n    x()\nbilling/p.py:21: in prorate\n"
+               "    return y\nE   AssertionError: assert Decimal('60.00') == Decimal('15.00')\n____ test_b ____\n"
+               "E   assert 1 == 2\n")
+        d = R.failure_detail(out)
+        self.assertEqual(d["test_invoice"][0][-1], ("billing/p.py", 21, "prorate"))
+        self.assertEqual(d["test_invoice"][1], "AssertionError: assert Decimal('60.00') == Decimal('15.00')")
+        self.assertEqual(d["test_b"], ([], "assert 1 == 2"))
+
+    def ctx(self):
+        return {"root": "/nonexistent", "base": "HEAD", "facts": [
+            {"id": 1, "name": "tier_discount", "path": "p.py", "line": 4, "status": "M", "tests": ["t.py"]},
+            {"id": 2, "name": "prorate", "path": "p.py", "line": 11, "status": "M", "tests": ["t.py"]}]}
+
+    def test_placed_on_the_reached_function_that_returned_a_different_value(self):
+        from witness_review import prcomments as P
+        b = {"test": "t.py::test_invoice", "path": "t.py", "message": "assert 60 == 15", "edited": "", "frames": []}
+        diffs = [{"fn": {"id": 1}, "before": ["returns", "Decimal('0')"], "after": ["returns", "Decimal('0.00')"]},
+                 {"fn": {"id": 2}, "before": ["returns", "Decimal('15.00')"], "after": ["returns", "Decimal('60.00')"]}]
+        c = P.old_test_comment(self.ctx(), b, diffs)
+        self.assertEqual(c["line"], 11)
+        self.assertIn("reaches `prorate`", c["body"])
+
+    def test_traceback_beats_everything(self):
+        from witness_review import prcomments as P
+        b = {"test": "t.py::test_invoice", "path": "t.py", "message": "", "edited": "",
+             "frames": [("t.py", 7, "test_invoice"), ("p.py", 5, "tier_discount")]}
+        c = P.old_test_comment(self.ctx(), b, [])
+        self.assertEqual(c["line"], 4)
+        self.assertIn("goes through `tier_discount`", c["body"])
+
+    def test_same_line_comments_merge(self):
+        from witness_review import prcomments as P
+        a = {"path": "p.py", "line": 11, "body": "test fails", "fn": ["t"]}
+        b = {"path": "p.py", "line": 11, "body": "params changed", "fn": ["prorate"]}
+        c = {"path": "p.py", "line": 4, "body": "other", "fn": ["x"]}
+        out = P.merge_same_line([a], [b, c])
+        self.assertEqual(len(out), 2)
+        self.assertIn("params changed", out[0]["body"])
+
+
 class LearnTest(unittest.TestCase):
     """Learning, per repository, which kinds of Witness comment developers act on."""
 
     def api(self):
-        pulls = [{"number": 1, "merged_at": "2026-12-01"}, {"number": 2, "merged_at": None}]
-        mk = lambda key, kind=None, **kw: dict({"body": "x\n<!-- witness:%s -->" % key + (
-            "\n<!-- witness-kind:%s -->" % kind if kind else ""), "line": 3, "original_line": 3}, **kw)
-        comments = {1: [mk("a.py::f::1", "params-changed", line=None),            # lines changed: acted on
-                        mk("a.py::g::2", "params-changed"),                       # merged unchanged: dismissed
-                        mk("a.py::h::proof::3"),                                  # old marker, kind from key
-                        mk("a.py::k::4", "facts", reactions={"+1": 1}),          # 👍
-                        mk("a.py::m::5", "facts", reactions={"-1": 1}, line=None),  # 👎 beats a changed line
-                        mk("a.py::n::6", "facts", in_reply_to_id=9),              # a reply: not a comment of ours
-                        {"body": "a human comment", "line": 3}],
-                    2: [mk("b.py::f::7", "facts")]}                               # closed unmerged: left out
+        pulls = [{"number": 1, "merged_at": "2026-12-01", "head": {"sha": "h1"}},
+                 {"number": 2, "merged_at": None, "head": {"sha": "h2"}}]
+        mk = lambda id_, key, kind=None, **kw: dict({"id": id_, "body": "x\n<!-- witness:%s -->" % key + (
+            "\n<!-- witness-kind:%s -->" % kind if kind else ""), "path": "a.py", "line": 30, "original_line": 30,
+            "original_commit_id": "c1"}, **kw)
+        comments = {1: [mk(1, "a.py::f::1", "params-changed", original_line=10),  # its lines changed: acted on
+                        mk(2, "a.py::g::2", "params-changed", original_line=60),  # untouched: dismissed
+                        mk(3, "a.py::h::3", "params-changed", original_line=80,   # fixed at the call it points to
+                           body="calls left behind:\n- `b.py:4` in `x`\n<!-- witness:a.py::h::3 -->\n"
+                                "<!-- witness-kind:params-changed -->"),
+                        mk(4, "a.py::h::proof::4"),                                # old marker, kind from key
+                        mk(5, "a.py::k::5", "facts", reactions={"+1": 1}),       # a person's thumbs-up
+                        mk(6, "a.py::m::6", "facts", reactions={"-1": 1}, original_line=10),  # a bot's 👎: ignored
+                        mk(7, "a.py::n::7", "facts", in_reply_to_id=9),           # a reply: not a comment of ours
+                        {"id": 8, "body": "a human comment", "line": 3}],
+                    2: [mk(9, "b.py::f::9", "facts")]}                            # closed unmerged: left out
+        compare = {"files": [{"filename": "a.py", "patch": "@@ -9,3 +9,3 @@\n ctx\n-old\n+new\n ctx"},
+                             {"filename": "b.py", "patch": "@@ -4 +4 @@\n-x(1, 2)\n+x(2, 1)"}]}
+        reactions = {5: [{"content": "+1", "user": {"type": "User"}}], 6: [{"content": "-1", "user": {"type": "Bot"}}]}
 
         def get(path):
             if "/pulls?" in path:
                 return pulls
+            if "/compare/c1...h1" in path:
+                return compare
+            if "/reactions" in path:
+                return reactions[int(path.split("/comments/")[1].split("/")[0])]
             return comments[int(path.split("/pulls/")[1].split("/")[0])]
         return get
 
-    def test_history_counts_changed_lines_and_reactions(self):
+    def test_history_counts_changed_lines_call_sites_and_peoples_reactions(self):
         from witness_review import learn as L
         h = L.history(self.api(), "o/r")
         self.assertEqual(sorted(h), sorted([("params-changed", "acted"), ("params-changed", "dismissed"),
-                                            ("ai-proven", "dismissed"), ("facts", "acted"), ("facts", "dismissed")]))
-        self.assertEqual(L.rates(h)["params-changed"], (1, 2))
+                                            ("params-changed", "acted"), ("ai-proven", "dismissed"),
+                                            ("facts", "acted"), ("facts", "acted")]))
+        self.assertEqual(L.rates(h)["params-changed"], (2, 3))
+
+    def test_a_quiet_kind_is_still_sampled(self):
+        from witness_review import learn as L
+        r = {"facts": (0, 10)}
+        self.assertEqual(L.quiet_kinds(r, pr=13), {"facts"})
+        self.assertEqual(L.quiet_kinds(r, pr=12), set())  # one pull request in four keeps measuring it
 
     def test_rarely_acted_on_kinds_go_quiet_but_proven_bugs_never(self):
         from witness_review import learn as L
-        r = {"facts": (0, 10), "params-changed": (1, 4), "ai-proven": (0, 9), "ai-unproven": (5, 10)}
+        r = {"facts": (0, 10), "params-changed": (1, 7), "ai-proven": (0, 9), "ai-unproven": (5, 10)}
         self.assertEqual(L.quiet_kinds(r), {"facts"})  # params-changed: too few seen to judge
         self.assertIn("facts (0 of 10)", L.summary_line(r, {"facts"}))
 

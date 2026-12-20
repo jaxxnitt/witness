@@ -75,8 +75,11 @@ runs:
         if [ "${{ runner.os }}" = "Linux" ]; then
           command -v bwrap >/dev/null || sudo apt-get install -y -qq bubblewrap >/dev/null 2>&1 || true
           # Ubuntu 24.04 (GitHub's ubuntu-latest) stops unprivileged user namespaces through AppArmor, which is what
-          # bubblewrap needs; allow them for this job's VM so the code under review runs isolated
-          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          # bubblewrap needs. Allowed only on GitHub's own runners, whose VM is thrown away after the job: on a
+          # self-hosted runner that would weaken the host for good, so there it's left to whoever runs the machine
+          if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
+            sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          fi
         fi
 
     - name: Review the change
@@ -167,7 +170,7 @@ runs:
         if [ "$AI" = "false" ]; then
           extra+=(--no-ai)
         elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-          python -m pip install --quiet anthropic
+          python -m pip install --quiet anthropic==0.125.0
         elif [ "$AI" = "true" ]; then
           echo "::warning::Witness: ai is on but no ANTHROPIC_API_KEY was passed; reviewing without AI."
         fi

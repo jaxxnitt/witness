@@ -1,10 +1,10 @@
 """Learn, per repository, which kinds of Witness comment developers act on.
 
 A Witness comment on a pull request that was later merged counts as:
-- acted on: someone reacted 👍, or the lines it was on changed before the merge (GitHub then marks the comment
-  outdated: its `line` is null);
-- dismissed: someone reacted 👎, or the pull request merged with those lines unchanged.
-Comments on pull requests closed without merging are left out.
+- acted on: a person reacted 👍, or after the comment the pull request changed the lines it was on (within 3 lines)
+  or a file the comment points to (a caller left behind is fixed at the call, not at the definition);
+- dismissed: a person reacted 👎, or the pull request merged without either change.
+Reactions from bots don't count. Comments on pull requests closed without merging are left out.
 
 Nothing is stored: the history is read from the repository's recent pull requests on each run, with the token the
 review already has. A kind of comment developers rarely act on goes into the summary instead of on the line. A bug
@@ -17,7 +17,9 @@ import urllib.error
 
 MARK = re.compile(r"<!-- witness:(.*?) -->")
 KIND = re.compile(r"<!-- witness-kind:(.*?) -->")
-MIN_SEEN = 5  # comments of a kind before its rate is trusted
+MIN_SEEN = 8  # comments of a kind before its rate is trusted
+NEAR = 3  # lines either side of the comment that count as "its lines"
+SAMPLE_EVERY = 4  # a quiet kind still goes on the line on one pull request in this many, so its rate stays current
 QUIET_BELOW = 0.15  # acted on less often than this: summary only
 NEVER_QUIET = {"ai-proven", "behaviour-bug"}  # shown by running code: the evidence outranks habit
 
@@ -39,18 +41,54 @@ def kind_from_key(key):
         tag, "facts")
 
 
-def outcome(c, merged):
-    """'acted', 'dismissed' or None (not counted) for one past Witness review comment (a GitHub API object)."""
-    r = c.get("reactions") or {}
-    if r.get("-1"):
+def _touched(patch):
+    """Old-side line numbers a unified diff patch changes or deletes."""
+    out, old = set(), 0
+    for ln in (patch or "").splitlines():
+        m = re.match(r"@@ -(\d+)", ln)
+        if m:
+            old = int(m.group(1))
+        elif ln.startswith("-"):
+            out.add(old)
+            old += 1
+        elif ln.startswith("+"):
+            out.add(old)  # an insertion at this point
+        else:
+            old += 1
+    return out
+
+
+POINTS = re.compile(r"`([\w./-]+\.\w+):\d+`|/blob/[0-9a-f]+/([\w./-]+\.\w+)#L\d+")
+
+
+def outcome(c, merged, later=None, people=None):
+    """'acted', 'dismissed' or None (not counted) for one past Witness review comment (a GitHub API object).
+    later: {path: patch} of what the pull request changed after the comment (None if unknown: then GitHub's
+    outdated mark stands in). people(c): (thumbs up, thumbs down) from people, not bots; default the raw counts."""
+    up, down = people(c) if people else ((c.get("reactions") or {}).get("+1", 0), (c.get("reactions") or {}).get("-1", 0))
+    if down:
         return "dismissed"
-    if r.get("+1"):
+    if up:
         return "acted"
     if not merged:
         return None
-    if c.get("line") is None and c.get("original_line") is not None:  # outdated: the lines changed afterwards
+    if later is None:
+        return "acted" if c.get("line") is None and c.get("original_line") is not None else "dismissed"
+    at = c.get("original_line") or c.get("line") or 0
+    if any(abs(n - at) <= NEAR for n in _touched(later.get(c.get("path")))):
         return "acted"
-    return "dismissed"
+    pointed = {a or b for a, b in POINTS.findall(c.get("body") or "")} - {c.get("path")}
+    return "acted" if pointed & set(later) else "dismissed"
+
+
+def _pages(api_get, path, most=3):
+    out = []
+    for page in range(1, most + 1):
+        got = api_get("%s&page=%d" % (path, page)) or []
+        out += got
+        if len(got) < 100:
+            break
+    return out
 
 
 def history(api_get, slug, prs=30):
@@ -61,18 +99,39 @@ def history(api_get, slug, prs=30):
     for p in pulls:
         merged = bool(p.get("merged_at"))
         try:
-            cs = api_get("/repos/%s/pulls/%d/comments?per_page=100" % (slug, p["number"])) or []
+            cs = _pages(api_get, "/repos/%s/pulls/%d/comments?per_page=100" % (slug, p["number"]))
         except urllib.error.HTTPError:
             continue
-        for c in cs:
+        ours = [c for c in cs if MARK.search(c.get("body") or "") and not c.get("in_reply_to_id")]
+        later = {}  # what changed after each commit a comment was made on, read once per commit
+
+        def changed_after(sha):
+            if sha not in later:
+                head = (p.get("head") or {}).get("sha")
+                try:
+                    got = api_get("/repos/%s/compare/%s...%s" % (slug, sha, head)) if sha and head else None
+                    later[sha] = {f["filename"]: f.get("patch") or "@@ -1 +1 @@\n-" for f in (got or {}).get("files") or []}
+                except urllib.error.HTTPError:
+                    later[sha] = None
+            return later[sha]
+
+        def people(c):
+            r = c.get("reactions") or {}
+            if not (r.get("+1") or r.get("-1")):
+                return 0, 0
+            try:
+                rs = api_get("/repos/%s/pulls/comments/%d/reactions?per_page=100" % (slug, c["id"])) or []
+            except (urllib.error.HTTPError, KeyError):
+                return r.get("+1", 0), r.get("-1", 0)
+            human = [x for x in rs if (x.get("user") or {}).get("type") != "Bot"]
+            return sum(x.get("content") == "+1" for x in human), sum(x.get("content") == "-1" for x in human)
+
+        for c in ours:
             body = c.get("body") or ""
-            m = MARK.search(body)
-            if not m or c.get("in_reply_to_id"):
-                continue
             k = KIND.search(body)
-            o = outcome(c, merged)
+            o = outcome(c, merged, changed_after(c.get("original_commit_id")) if merged else None, people)
             if o:
-                out.append((k.group(1) if k else kind_from_key(m.group(1)), o))
+                out.append((k.group(1) if k else kind_from_key(MARK.search(body).group(1)), o))
     return out
 
 
@@ -85,8 +144,11 @@ def rates(hist):
     return r
 
 
-def quiet_kinds(r):
-    """Kinds this repository's developers rarely act on."""
+def quiet_kinds(r, pr=None):
+    """Kinds this repository's developers rarely act on. On one pull request in SAMPLE_EVERY (by number) nothing is
+    quiet, so those kinds keep being measured instead of falling silent for good."""
+    if pr is not None and int(pr) % SAMPLE_EVERY == 0:
+        return set()
     return {k for k, (a, n) in r.items() if n >= MIN_SEEN and a / n < QUIET_BELOW and k not in NEVER_QUIET}
 
 
