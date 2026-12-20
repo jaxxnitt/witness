@@ -12,3 +12,8 @@ __pycache__/
 # raw benchmark runs: a release download (python eval/proofs/fetch.py), not part of the code
 /eval/proofs/*/
 !/eval/proofs/fresh-set/
+
+# generated demo output: a release download (python demo/fetch.py), made again by eval/run.sh and tools/record_sessions.sh
+/demo/sessions/session-*/
+/examples/demo-vbe/
+.witness/

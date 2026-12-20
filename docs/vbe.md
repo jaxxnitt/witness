@@ -4,9 +4,9 @@ Before `witness-review`, Witness started as a research prototype for Java. Given
 
 This engine contains the semantic engine, claims, evidence levels, differential execution, an independent auditor, ingestion of real agent session traces, and the mutation-sensitivity harness used to measure whether the explanation actually reflects the behaviour it claims to describe.
 
-**Example output:** [`examples/demo-vbe/vbe.html`](../examples/demo-vbe/vbe.html) (open in a browser), plus [`vbe.md`](../examples/demo-vbe/vbe.md) and [`vbe.json`](../examples/demo-vbe/vbe.json).
+**Example output:** `examples/demo-vbe/vbe.html` (open in a browser), plus `vbe.md` and `vbe.json`. Generated files are not kept in the repository: make them with `eval/run.sh`, or download them with `python demo/fetch.py`.
 
-**Block view:** [`examples/demo-vbe/blockview.html`](../examples/demo-vbe/blockview.html) shows each changed file as its own code, split into labelled blocks (guards, retry loops, try/catch, steps), with Witness's evidence next to the lines it covers. Generate one with `tools/blockview.py --base BASE --head HEAD --vbe vbe.json --out blockview.html`.
+**Block view:** `examples/demo-vbe/blockview.html` shows each changed file as its own code, split into labelled blocks (guards, retry loops, try/catch, steps), with Witness's evidence next to the lines it covers. Generate one with `tools/blockview.py --base BASE --head HEAD --vbe vbe.json --out blockview.html`.
 
 ## What a VBE looks like
 
@@ -126,7 +126,7 @@ tools/import_claude_code.py     converts a real Claude Code session transcript i
   render/Renderer.java          Markdown and HTML review views
   eval/MutationHarness.java     mutation-sensitivity experiment
 demo/                           base and head versions of an order service, its tests, an agent trace
-examples/demo-vbe/              generated VBE for the demo change
+examples/demo-vbe/              generated VBE for the demo change (eval/run.sh, or python demo/fetch.py)
 eval/results/                   mutation-sensitivity results
 ```
 
