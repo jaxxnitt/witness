@@ -106,6 +106,22 @@ class SplitRunTest(unittest.TestCase):
             else:
                 os.environ[k] = v
 
+    def test_same_question_each_run(self):
+        """A probe's error names the temporary folder it ran in and memory addresses: both change every run. Without
+        removing them, each split-run round asked a new question and never reused an answer."""
+        X = self.X
+        os.environ["WITNESS_EXPLAIN"] = "queue"
+        q = 'PROBE RESULT: File "%s/lib/m.py", line 4: bad <Row object at %s> in %s/lib/n.py'
+        X.ask("/work/repo", q % ("/tmp/witness-explore-base-ab12cd34", "0x7f9a1c2b3d40", "/work/repo"), system="s")
+        X.ask("/work/repo", q % ("/var/folders/x/T/witness-explore-base-zz99yy88", "0x10fe2c4b8a90", "/work/repo"),
+              system="s")
+        queued = os.listdir(os.path.join(self.cache, "queue"))
+        self.assertEqual(len(queued), 1)
+        import json
+        sent = json.load(open(os.path.join(self.cache, "queue", queued[0])))["prompt"]
+        self.assertNotIn("/work/repo", sent)
+        self.assertIn("<witness-explore-base-tmp>/lib/m.py", sent)
+
     def test_queue_answer_and_reuse(self):
         X = self.X
         os.environ["WITNESS_EXPLAIN"] = "queue"

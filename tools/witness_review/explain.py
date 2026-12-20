@@ -10,6 +10,7 @@ the exact prompt, so a file is explained again only when it (or what it connects
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -180,9 +181,25 @@ def _key(prompt, system, model, eff):
     return hashlib.sha256(seed.encode()).hexdigest()[:32]
 
 
+_TMP = re.compile(r"""[^\s"'(<>]*?/((?:witness-[a-z]+(?:-[a-z]+)*-)|tmp)[a-z0-9_]{8}(?=[/\s"':),>]|$)""")
+_ADDR = re.compile(r"\b0x[0-9a-fA-F]{6,}\b")
+
+
+def _stable(prompt, root):
+    """The prompt without what changes from one run to the next: temporary folders, memory addresses, this machine's
+    path to the repository. The same question then has the same cache key every run (a split run converges), and no
+    local path is sent to the model."""
+    for r in sorted({os.path.realpath(root), os.path.abspath(root)}, key=len, reverse=True):
+        if len(r) > 1:
+            prompt = prompt.replace(r + os.sep, "")
+    prompt = _TMP.sub(lambda m: "<%stmp>" % m.group(1), prompt)
+    return _ADDR.sub("0x…", prompt)
+
+
 def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, effort=None):
     """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
     eff = effort or os.environ.get("WITNESS_EXPLAIN_EFFORT", "low")
+    prompt = _stable(prompt, root)
     key = _key(prompt, system, model, eff)
     path = os.path.join(_cache_dir(root), key + ".json")
     if not refresh and os.path.exists(path):
