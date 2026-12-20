@@ -675,6 +675,47 @@ QUIET = 100  # below this a per-function card holds only context (reach, static 
 UNTESTED_ONLY = 20
 
 
+LEAD_WHY = {"unsure": "its experiments neither showed it nor ruled it out",
+            "bug": "the model judged it a bug, but no experiment showed the two versions differ",
+            "no answer": "the check didn't finish",
+            "not tried": "it checks the riskiest functions first and didn't reach this one",
+            "no run": "running this pull request's code isn't allowed here"}
+
+
+def open_leads(ctx, diffs, ai):
+    """The AI reviewer's findings (leads) that running code neither proved nor cleared, one comment per function.
+    A function already carrying a proven bug, or one where the evidence showed the new result is right, gets none."""
+    from . import proofs as P
+    import hashlib
+    done = {d["fn"]["id"] for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "bug"}
+    done |= {cl["fn"].get("id") for cl in (ai or {}).get("proven", []) + (ai or {}).get("unproven", [])[:1]}
+    tried = ctx.get("lead_verdicts") or {}
+    out, seen = [], set()
+    for l in ctx.get("leads") or []:
+        fid = l.get("id")
+        if fid in done or fid in seen or not l.get("path"):
+            continue
+        verdict, why = tried.get(fid, ("not tried", ""))
+        if verdict == "intended":
+            continue
+        seen.add(fid)
+        issues = [x["issue"] for x in ctx["leads"] if x.get("id") == fid]
+        body = ("🟠 **Possible bug (AI review, not proven)** in `%s`: %s\n\nWitness tried to show it by running the old "
+                "and new code and couldn't: %s%s. Check it yourself.") % (
+                    l["function"], " ".join(issues[:2])[:600], LEAD_WHY.get(verdict, verdict),
+                    " (%s)" % why if why and verdict in ("unsure", "bug") else "")
+        key = "%s::%s::lead::%s" % (l["path"], l["function"], hashlib.sha1(issues[0].encode()).hexdigest()[:8])
+        out.append({"path": l["path"], "line": int(l["line"]), "side": "RIGHT", "body": body, "key": key,
+                    "risk": P.AI_OPEN, "claim": True})
+    for l in ctx.get("loose_leads") or []:
+        body = ("🟠 **Possible bug (AI review, not proven)**: %s\n\nThis isn't in a function Witness can run, so it "
+                "couldn't check it. Check it yourself.") % l["issue"][:600]
+        key = "%s::%d::lead::%s" % (l["path"], l["line"], hashlib.sha1(l["issue"].encode()).hexdigest()[:8])
+        out.append({"path": l["path"], "line": int(l["line"]), "side": "RIGHT", "body": body, "key": key,
+                    "risk": P.AI_OPEN, "claim": True})
+    return out
+
+
 def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     """(inline comments, review summary). Proven bugs first, then the strongest facts, then at most one unproven
     question; past the budget, one line each in the summary, with the risky changed code no test reaches."""
@@ -704,9 +745,14 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
                 ordered.append(c)
             else:
                 seen_change.append(d)
-    ordered += [c for c in cs if c.get("risk", 0) < 500]
+    # the AI's findings that running code didn't confirm still go on the line, marked "not proven": a filter that
+    # posts only proven bugs threw away correct findings a model alone would have posted. Only a finding the
+    # evidence cleared (the new result shown to be right) is dropped.
     if ai and ai["unproven"]:
         ordered.append(P.question_for(ctx, ai["unproven"][0]))
+    leads = open_leads(ctx or {}, diffs, ai)
+    ordered += leads
+    ordered += [c for c in cs if c.get("risk", 0) < 500]
     # past the budget, serious static findings (a secret, a removed check, a deleted test) still go inline:
     # in a summary line they are easy to miss, and they are what blocks the merge
     # a comment on a line must say something specific: a finding, a broken caller, a behaviour seen by running code.
@@ -717,12 +763,16 @@ def plan(cs, ctx=None, ai=None, max_inline=3, diffs=None):
     inline = loud[:max_inline] + [c for c in loud[max_inline:] if c.get("blocking")]
     rest = [c for c in loud[max_inline:] if not c.get("blocking")] + quiet
     S = []
-    if ai:
-        S.append("**Witness** proved %d bug%s with a test%s. Facts are read from the code; bugs are proposed by AI "
-                 "and posted only when a test Witness ran proves them." % (
-                     len(ai["proven"]), "" if len(ai["proven"]) == 1 else "s",
-                     " (AI cost $%.2f)" % ai.get("total_cost", ai.get("cost"))
-                     if ai.get("total_cost", ai.get("cost")) else ""))
+    if ai or (ctx or {}).get("leads") is not None:
+        ai = ai or {"proven": [], "unproven": [], "edges": [], "loose": []}
+        shown_n = len(ai["proven"]) + sum(1 for d in diffs or [] if (d.get("judge") or {}).get("verdict") == "bug")
+        open_n = (1 if ai["unproven"] else 0) + len(leads)
+        cost = ai.get("total_cost", ai.get("cost"))
+        S.append("**Witness** reviewed this pull request with AI and checked what it found against the code: %d "
+                 "bug%s shown by running the old and new code, %d possible bug%s it couldn't confirm (marked \"not "
+                 "proven\": check those yourself). Callers and tests are read from the code%s." % (
+                     shown_n, "" if shown_n == 1 else "s", open_n, "" if open_n == 1 else "s",
+                     " (AI cost $%.2f)" % cost if cost else ""))
     elif diffs is not None:
         led = (ctx or {}).get("ledger") or []
         ran = sorted({x["name"] for x in led if x.get("outcome") in ("same", "differs")})
@@ -865,8 +915,9 @@ def main(argv):
     ap.add_argument("--pr", help="pull request number, with --post")
     ap.add_argument("--post", action="store_true", help="post as a review; the token is read from $GITHUB_TOKEN")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--ai", action="store_true", help="have an AI propose bugs; post only those a test proves "
-                                                      "(uses your Claude login or ANTHROPIC_API_KEY)")
+    ap.add_argument("--no-ai", action="store_true", help="exact checks only, no AI (also WITNESS_AI=off). By "
+                    "default Witness reviews with AI when it finds your Claude login or ANTHROPIC_API_KEY")
+    ap.add_argument("--ai", action="store_true", help=argparse.SUPPRESS)  # on by default now; kept for old workflows
     ap.add_argument("--judge", action="store_true", help="with --run: have an AI judge each behaviour change "
                     "found by running code, a bug or intended; only bugs are posted on the line")
     ap.add_argument("--intent", help="with --judge: a file holding what the change is meant to do, in the author's "
@@ -882,6 +933,16 @@ def main(argv):
         return 1
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {}
+    from . import explain as X
+    if not a.no_ai and os.environ.get("WITNESS_AI", "").lower() not in ("off", "0", "false", "no"):
+        if X.backend() and os.environ.get("WITNESS_NO_RUN"):  # e.g. a fork's pull request: review, run nothing
+            ctx["leads_only"] = True
+        elif X.backend():  # AI first: the review is the model's, and Witness checks it against the code
+            a.run = a.judge = a.ai = True
+        else:
+            a.ai = a.judge = False
+            ctx["no_ai"] = ("No AI model was available (no Claude login or ANTHROPIC_API_KEY), so this review has "
+                            "only Witness's exact checks, which miss most bugs.")
     allc = comments(root, a.base, a.slug, sha, ctx)
     ai, diffs, spent, costs = None, None, 0.0, {}
     if a.run and not os.environ.get("WITNESS_ALLOW_UNSANDBOXED"):
@@ -925,9 +986,15 @@ def main(argv):
         diffs += more
         for m in enotes:
             print("witness: %s" % m, file=sys.stderr)
+    if ctx.get("leads_only") and ctx.get("facts") is not None:
+        from . import judge as J
+        ls, costs["review"] = J.leads(ctx)
+        J.record_leads(ctx, ls)
+        ctx["lead_verdicts"] = {l["fn"]["id"]: ("no run", "") for l in ls}
+        spent += costs["review"]
     if a.intent and os.path.exists(a.intent):
         ctx["intent"] = open(a.intent, errors="replace").read()
-    if a.judge and diffs is not None and ctx.get("facts"):
+    if a.judge and diffs is not None and ctx.get("facts") is not None:
         from . import judge as J
         costs["judge"] = J.judge_all(ctx, diffs) or 0
         costs["prosecute"] = J.prosecute(ctx, diffs) or 0  # leads from a model reviewing the diff alone, proven by running code or dropped
@@ -951,6 +1018,8 @@ def main(argv):
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
     if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
         summary += "\n\n" + ctx["skipped_run"]
+    if ctx.get("no_ai"):
+        summary += "\n\n" + ctx["no_ai"]
     if a.post:
         token = os.environ.get("GITHUB_TOKEN")
         if not (token and a.slug and a.pr):

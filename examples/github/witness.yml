@@ -18,7 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0          # Witness compares against the base branch
+      # install your project's dependencies and pytest here, so Witness can run the old and new code
       - uses: jaxxnitt/witness@v0.6.0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the AI review; without it, exact checks only
         with:
           fail-on: none           # advisory; set high to block once you trust the findings
           # accept-label: witness-accepted

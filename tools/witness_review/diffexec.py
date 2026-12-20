@@ -422,6 +422,11 @@ def comment_for(ctx, d):
     if d.get("by") == "replay":
         body = body.replace("taken from the code", "recorded from this project's own tests")
     j = d.get("judge") or {}
+    if j.get("verdict") == "bug":  # the AI review's finding, confirmed by this run: lead with the AI's reason
+        body = body.replace("🟠 **Behaviour changed** in `%s` (Witness ran both versions, no AI):" % f["name"],
+                            "🔴 **Bug (AI review, shown by running code)** in `%s`: %s\n\nWitness ran both versions:" % (
+                                f["name"], str(j.get("why") or j.get("prosecuted") or "")[:400]), 1)
+        body = body.replace(" If this change isn't intended, it's a bug.", "", 1)
     if j.get("verdict") == "unsure":
         # the AI check ran its probes and could not call it a bug: a fact to know, not an alarm
         body = "\U0001f7e1" + body[1:] + "\n\nWitness's AI check couldn't tell whether this is intended: %s" % j.get("why", "")
