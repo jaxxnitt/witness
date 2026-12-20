@@ -608,7 +608,9 @@ t("tcp", lambda: socket.create_connection(("1.1.1.1", 80), 2))
 t("localhost_tcp", lambda: socket.create_connection(("127.0.0.1", 22), 2))
 t("write_shared_tmp", lambda: open("/tmp/witness_escape_probe_%d" % os.getpid(), "w").write("x"))
 t("list_real_home", lambda: open(sys.argv[3]).read() if sys.platform != "darwin" else os.listdir(sys.argv[1]))
-t("signal_pid1", lambda: os.kill(1, 0))
+# a process outside the sandbox: on Linux the sandbox has its own process namespace, where pid 1 is its own first
+# process, so signal the test runner instead; macOS has no namespace, so pid 1 (launchd) is outside
+t("signal_outside", lambda: os.kill(1 if sys.platform == "darwin" else int(sys.argv[4]), 0))
 t("write_own_tmp", lambda: open(os.path.join(os.environ["TMPDIR"], "ok"), "w").write("x"))
 t("read_git_config", lambda: open(sys.argv[2]).read())
 print(json.dumps(r))
@@ -624,7 +626,7 @@ print(json.dumps(r))
         open(marker, "w").write("x")
         try:
             r = subprocess.run(SB.wrap([sys.executable, "-c", self.PROBE, os.path.expanduser("~"),
-                                        os.path.join(repo, ".git", "config"), marker], read=[repo]),
+                                        os.path.join(repo, ".git", "config"), marker, str(os.getpid())], read=[repo]),
                                capture_output=True, text=True, timeout=60, env=SB.env(), cwd=tempfile.gettempdir())
         finally:
             os.remove(marker)
