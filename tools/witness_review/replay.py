@@ -498,7 +498,7 @@ def _tests_from(wt, base, rev):
 
 
 def _run(cwd, script, args, timeout, python):
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, dir=SB.scratch()) as fh:  # readable inside the sandbox
         fh.write(script)
     env = SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
     try:

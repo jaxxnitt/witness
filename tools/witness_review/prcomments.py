@@ -879,6 +879,10 @@ def main(argv):
             a.run = False
             ctx["skipped_run"] = ("No code was run: no OS sandbox here (bubblewrap missing or not allowed). Inside a "
                                   "container that is already isolated, set WITNESS_ALLOW_UNSANDBOXED=1.")
+    if a.post and (a.run or a.ai):
+        from . import sandbox as SB, diffexec as D
+        if SB.kind() == "guard":  # only the in-process guard: run values could hold any file the job can read
+            D.HIDE_VALUES = True
     if (a.run or a.ai) and ctx.get("facts") is not None and not os.environ.get("WITNESS_PYTHON"):
         from . import runenv as RE  # the project's own environment if there is one, else a new enough Python
         py, src = RE.resolve(root)

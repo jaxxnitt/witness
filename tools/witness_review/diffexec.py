@@ -356,8 +356,29 @@ def _dedent(src):
     return "\n".join(l[ind:] for l in lines)
 
 
+# set when values must not leave this machine: a pull request comment posted from a run with no OS sandbox, where
+# the code under review could have read any file the job can
+HIDE_VALUES = False
+REDACTED = "[redacted: looks like a secret]"
+_SECRET_ASSIGN = re.compile(r"(?i)\b(\w*(?:token|secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|"
+                            r"credential)\w*)['\"]?\s*[=:]\s*['\"]?(?!\[redacted)([^\s'\"\\,;|}]{6,})")
+
+
+def redact(text):
+    """Values that look like secrets, replaced by a visible marker (never dropped or shortened silently). Applied when
+    showing values, after comparing them, so a redacted value never makes two results look the same."""
+    from .detectors import SECRETS, CRED_URL
+    for rx in SECRETS[:-1]:
+        text = rx.sub(REDACTED, text)
+    text = CRED_URL.sub(lambda m: m.group(0).replace(":" + m.group(2) + "@", ":" + REDACTED + "@"), text)
+    return _SECRET_ASSIGN.sub(lambda m: m.group(0).replace(m.group(2), REDACTED), text)
+
+
 def _say(r):
-    return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % r[1]
+    if HIDE_VALUES:
+        return {"raises": "raises an error", "leaves": "leaves a different state"}.get(
+            r[0], "returns a different value") + " (values hidden: no OS sandbox on this runner, see SECURITY.md)"
+    return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(r[0], "returns `%s`") % redact(str(r[1]))
 
 
 def say_pair(before, after, n=80):

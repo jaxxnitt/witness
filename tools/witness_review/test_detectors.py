@@ -2738,6 +2738,36 @@ class LabelledNoiseTest(unittest.TestCase):
         self.assertNotIn("Also worth a look", summary)
 
 
+class SandboxReachTest(unittest.TestCase):
+    """Round 8: reviewed code read a file outside the repository and home and Witness printed it in a finding; on
+    Linux, without a process namespace, a CI job's environment (its tokens) was readable through /proc."""
+
+    def test_linux_allowlist_and_own_processes(self):
+        from witness_review import sandbox as SB
+        cmd = SB._wrap_as("bwrap", ["python3", "-c", "pass"], ["/srv/work/repo"])
+        self.assertIn("--unshare-pid", cmd)
+        pairs = list(zip(cmd, cmd[1:], cmd[2:]))
+        self.assertNotIn(("--ro-bind", "/", "/"), pairs)  # not the whole filesystem
+        self.assertIn(("--ro-bind", "/srv/work/repo", "/srv/work/repo"), pairs)
+        self.assertNotIn("/opt", [b for a, b, c in pairs if a == "--ro-bind"])
+
+    def test_values_redacted_visibly(self):
+        from witness_review import diffexec as D
+        tok = "ghp_" + "a1B2" * 9
+        said = D._say(("returns", "MYTOKEN=%s|PATH=/usr/bin" % tok))
+        self.assertNotIn(tok, said)
+        self.assertIn(D.REDACTED, said)
+        self.assertEqual(D._say(("returns", "[3, 4, 5]")), "returns `[3, 4, 5]`")
+
+    def test_values_hidden_when_posting_without_os_sandbox(self):
+        from witness_review import diffexec as D
+        D.HIDE_VALUES = True
+        try:
+            self.assertNotIn("secret-value", D._say(("returns", "'secret-value'")))
+        finally:
+            D.HIDE_VALUES = False
+
+
 class ProbeGuardTest(unittest.TestCase):
     """New processes stay blocked in probes, except the library lookup ctypes does on import (ldconfig, gcc):
     blocking it made every import of a module that loads a shared library fail, and the AI retried for rounds."""

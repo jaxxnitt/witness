@@ -2,6 +2,8 @@
 
 **Witness reviews pull requests, especially ones written by AI coding agents, and backs what it says with evidence the diff doesn't show: who else calls the changed code, which tests reach it, and what the old and new code actually return.**
 
+> **This README describes the `main` branch, which is ahead of the latest release (v0.5.0).** Some commands and options below (for example `answer-queue`) are not in v0.5.0, and its pull request comments are laid out differently. To get what this README describes before the next release, install from `main`: `pipx install git+https://github.com/jaxxnitt/witness@main`.
+
 - **Review with evidence.** On a pull request (or before a commit), Witness comments on each changed function with facts from the whole repository: callers outside the pull request that weren't updated, functions deleted but still called, the tests that reach the change, and, for Python, the result of running the old and new version on inputs from your own tests (`page(items, 2)` used to return `[5, 6, 7, 8, 9]` and now returns `[10, 11, 12, 13, 14]`). Every behaviour statement comes from a run in a sandbox; when Witness couldn't run something, it says so and why.
 - **Help to improve the pull request.** Besides problems, Witness points at what would make the change easier to trust: callers to update, changed code no test reaches, behaviour changes worth stating in the description.
 - **Inside the agent's loop.** `agent-check` gives a coding agent the same facts before it finishes, so it fixes broken callers before a pull request exists.

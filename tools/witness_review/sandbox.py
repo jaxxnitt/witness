@@ -3,9 +3,10 @@
 What the code gets:
 - no network;
 - file writes only in the temporary folder;
-- no reading of files under your home folder, except the repository being reviewed, Witness itself, and the Python
-  installation running the code (a virtualenv and the interpreter it was made from, which pyenv, conda or pipx keep
-  under your home folder); so ~/.ssh, ~/.aws, other repositories, shell history and the like are out of reach;
+- reads: on Linux only the system folders Python needs, the repository being reviewed, Witness itself and the Python
+  installation running the code, with its own process namespace and /proc (other processes' environments are out of
+  reach); on macOS nothing under your home folder except those (a virtualenv and the interpreter it was made from,
+  which pyenv, conda or pipx keep under your home folder), but files outside home stay readable there;
 - an environment built from an allowlist (`env()`): PATH, locale, temporary-folder and Python settings, with HOME
   pointed at an empty temporary folder. Tokens and keys in your shell or CI job are not passed on; WITNESS_PASS_ENV
   (comma-separated names) passes extra variables a test suite needs.
@@ -102,6 +103,10 @@ def _prefixes(cmd):
     return out
 
 
+# what executed code may read on Linux besides the repository, Witness and the Python installation
+SYSTEM_DIRS = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc")
+
+
 def _readable(cmd, read):
     return sorted({os.path.realpath(p) for p in list(read) + [HERE] if p} | _prefixes(cmd))
 
@@ -146,11 +151,18 @@ def _wrap_as(k, cmd, read):
     if k == "sandbox-exec":
         return ["sandbox-exec", "-p", profile(cmd, read)] + _limited(cmd)
     if k == "bwrap":
-        home = os.path.realpath(os.path.expanduser("~"))
-        out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-net", "--die-with-parent",
-               "--tmpfs", home, "--tmpfs", "/run"]  # /run: host sockets (docker, dbus) out of reach. / is read-only, so shared /tmp is too; only this run's folder is writable
+        # an allowlist: a new, empty root with only the system folders Python needs, the Python installation, the
+        # repository and Witness (read-only) and this run's folder (writable). Its own process namespace and /proc, so
+        # other processes' environments (a CI job's tokens) are out of reach; no network
+        out = ["bwrap", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-net", "--die-with-parent",
+               "--dev", "/dev", "--proc", "/proc"]
+        for d in SYSTEM_DIRS:
+            if os.path.islink(d):  # /bin -> usr/bin on merged-/usr systems
+                out += ["--symlink", os.readlink(d), d]
+            elif os.path.isdir(d):
+                out += ["--ro-bind", d, d]
         for d in _readable(cmd, read):
-            if d.startswith(home + os.sep):
+            if not any(d == s or d.startswith(s + os.sep) for s in SYSTEM_DIRS):
                 out += ["--ro-bind", d, d]
         for d in _tmp_dirs():
             out += ["--bind", d, d]
@@ -158,7 +170,5 @@ def _wrap_as(k, cmd, read):
             for c in (os.path.join(d, ".git", "config"),):
                 if os.path.isfile(c):
                     out += ["--ro-bind", "/dev/null", c]
-        # the empty home is made read-only once the folders inside it are mounted: nothing writes there either
-        writable_in_home = any(d.startswith(home + os.sep) for d in _tmp_dirs())
-        return out + ([] if writable_in_home else ["--remount-ro", home]) + ["--"] + _limited(cmd)
+        return out + ["--remount-ro", "/", "--"] + _limited(cmd)
     return list(cmd)
