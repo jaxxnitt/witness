@@ -1363,6 +1363,24 @@ class ExactValuesTest(unittest.TestCase):
         inline, summary = PC.plan([], {"intent": "Refactor: no functional change"}, None, 3, [d2])
         self.assertEqual(len(inline), 1)
 
+
+class OldTestAttributionTest(unittest.TestCase):
+    """Round 8: a test that recorded an input for apply_discount failed on the new code because for_customer changed,
+    and the failure was quoted in apply_discount's finding."""
+    OUT = """    def test_for_customer_pages():
+        apply_discount(Decimal('10'), 5)
+>       assert for_customer(rows, 'c1', page=1) == [3, 4, 5]
+E       assert [] == [3, 4, 5]
+E        +  where [] = for_customer([...], 'c1', page=1)
+
+tests/test_billing.py:22: AssertionError"""
+
+    def test_failure_belongs_to_the_function_it_involves(self):
+        from witness_review.__main__ import involves
+        self.assertTrue(involves(self.OUT, "billing/invoices.py::for_customer"))
+        self.assertFalse(involves(self.OUT, "billing/pricing.py::apply_discount"))
+        self.assertTrue(involves("billing/pricing.py:9: in apply_discount\n    raise TypeError", "apply_discount"))
+
 if __name__ == "__main__":
     unittest.main()
 

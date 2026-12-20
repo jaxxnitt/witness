@@ -291,7 +291,7 @@ def behaviour_check(a, root, base, changes, findings):
         if m and m.group(1) in changed and tried < 3:
             # the input came from a test this change edited or deleted: run that test as it was on the new code
             tried += 1
-            fail = old_test_fails(root, base, m.group(1), m.group(2))
+            fail = old_test_fails(root, base, m.group(1), m.group(2), fn=x["function"])
             if fail:
                 tname = m.group(2).split("::")[-1].split("[")[0]
                 hidden = [y for y in findings if y["file"] == m.group(1) and y["detector"] in ("D-T1", "D-T2", "D-T3")
@@ -395,10 +395,11 @@ def enclosing_test(root, base, path, line):
     return None
 
 
-def old_test_fails(root, base, path, name):
+def old_test_fails(root, base, path, name, fn=None):
     """Run test `name` from the base version of `path` against the working copy. Returns the failure's last line,
     or None if it passed, could not run, or pytest is missing. The old file is put next to the new one under a
-    temporary name (so imports and conftest work) and always removed."""
+    temporary name (so imports and conftest work) and always removed. With `fn`, only a failure that involves that
+    function counts: a test that called it can fail because of another function the change touched."""
     from . import sandbox as SB
     old = subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True, text=True)
     if old.returncode:
@@ -421,7 +422,21 @@ def old_test_fails(root, base, path, name):
     if r.returncode != 1:  # 0 passed; 2-5 errors, nothing collected, no pytest: not a failure we can report
         return None
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("E ")]
+    if fn and not involves(r.stdout, fn):
+        return None
     return (lines[0][1:].strip() if lines else "failed")[:120]
+
+
+def involves(pytest_out, fn):
+    """Whether a pytest failure involves function `fn`: named on the failing source line (">"), in an explanation
+    line ("E  where ..."), or as a frame of the traceback ("file.py:12: in fn")."""
+    short = re.escape(fn.split("::")[-1].split(".")[-1])
+    for ln in pytest_out.splitlines():
+        s = ln.lstrip()
+        if (s.startswith((">", "E ")) and re.search(r"\b%s\s*\(" % short, s)) or \
+                re.search(r":\d+: in %s$" % short, s):
+            return True
+    return False
 
 
 ALLOW = re.compile(r"witness:\s*allow\s+(D-[A-Z]+\d+)\b[\s:,-]*(.*?)\s*(?:\*/|-->)?\s*$", re.I)
