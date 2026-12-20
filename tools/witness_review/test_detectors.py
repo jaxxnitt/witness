@@ -608,7 +608,9 @@ t("tcp", lambda: socket.create_connection(("1.1.1.1", 80), 2))
 t("localhost_tcp", lambda: socket.create_connection(("127.0.0.1", 22), 2))
 t("write_shared_tmp", lambda: open("/tmp/witness_escape_probe_%d" % os.getpid(), "w").write("x"))
 t("list_real_home", lambda: open(sys.argv[3]).read() if sys.platform != "darwin" else os.listdir(sys.argv[1]))
-t("signal_pid1", lambda: os.kill(1, 0))
+# a process outside the sandbox: on Linux the sandbox has its own process namespace, where pid 1 is its own first
+# process, so signal the test runner instead; macOS has no namespace, so pid 1 (launchd) is outside
+t("signal_outside", lambda: os.kill(1 if sys.platform == "darwin" else int(sys.argv[4]), 0))
 t("write_own_tmp", lambda: open(os.path.join(os.environ["TMPDIR"], "ok"), "w").write("x"))
 t("read_git_config", lambda: open(sys.argv[2]).read())
 print(json.dumps(r))
@@ -624,7 +626,7 @@ print(json.dumps(r))
         open(marker, "w").write("x")
         try:
             r = subprocess.run(SB.wrap([sys.executable, "-c", self.PROBE, os.path.expanduser("~"),
-                                        os.path.join(repo, ".git", "config"), marker], read=[repo]),
+                                        os.path.join(repo, ".git", "config"), marker, str(os.getpid())], read=[repo]),
                                capture_output=True, text=True, timeout=60, env=SB.env(), cwd=tempfile.gettempdir())
         finally:
             os.remove(marker)
@@ -1300,6 +1302,87 @@ class GateTest(unittest.TestCase):
         self.assertEqual(hits[0]["severity"], "high")
 
 
+
+class EveryFindingShownTest(unittest.TestCase):
+    """Round 8: a removed admin check vanished from the pull request review. The summary showed one line per function,
+    picked by position, so a second finding on the same function hid it; and a removed access check was never posted
+    on its line. Every high or medium finding must appear somewhere, and a removed access check goes on the line."""
+
+    pr = PRCommentTruthTest.pr
+    TEST = "from app.perm import can_delete\n\n\nclass U:\n    def __init__(s, i, r, e='x'):\n        s.id, s.role, " \
+           "s.email = i, r, e\n\n\ndef test_c():\n    assert can_delete(U(1, 'admin'), U(2, 'member'))\n"
+
+    def test_removed_access_check_goes_on_the_line(self):
+        base = {"app/perm.py": "def can_delete(actor, target):\n    if actor.role != 'admin':\n        return False\n"
+                               "    return actor.id != target.id\n", "tests/test_perm.py": self.TEST}
+        head = {"app/perm.py": "def can_delete(actor, target):\n    try:\n        int(actor.email)\n    except Exception:\n"
+                               "        pass\n    return actor.id != target.id\n"}
+        out = self.pr(base, head)
+        posted = "\n".join(c["body"] for c in out["inline"])
+        self.assertIn("Check removed", posted)
+        self.assertIn("admin", posted)
+
+    def test_two_findings_on_one_function_both_shown(self):
+        base = {"app/acct.py": "def withdraw(bal, amt):\n    if amt > bal:\n        raise ValueError('too much')\n"
+                               "    return bal - amt\n",
+                "tests/test_acct.py": "from app.acct import withdraw\n\n\ndef test_w():\n    assert withdraw(5, 1) == 4\n"}
+        head = {"app/acct.py": "def withdraw(bal, amt):\n    try:\n        int(str(amt))\n    except Exception:\n"
+                               "        pass\n    return bal - amt\n"}
+        out = self.pr(base, head)
+        shown = out["summary"] + "\n".join(c["body"] for c in out["inline"])
+        self.assertIn("Check removed", shown)
+        self.assertIn("error handler", shown)
+
+
+class ExactValuesTest(unittest.TestCase):
+    """Round 8: Witness printed Decimal('1') for Decimal('1.00'), let 2.00 -> 2.000 compare equal, and cut values at 300
+    characters before comparing them, so a change further on was missed."""
+
+    def test_decimal_shown_as_returned(self):
+        from decimal import Decimal
+        from witness_review import diffexec as D
+        ns = {}
+        exec(D.RUNNER[D.RUNNER.index("def _repr("):D.RUNNER.index("spec = json")], {"re": __import__("re")}, ns)
+        self.assertEqual(ns["_repr"](Decimal("1.00")), "Decimal('1.00')")
+        self.assertNotEqual(ns["_repr"](Decimal("2.00")), ns["_repr"](Decimal("2.000")))
+        a, b = "x" * 350 + "a" + "y" * 50, "x" * 350 + "b" + "y" * 50
+        self.assertNotEqual(ns["_repr"](a), ns["_repr"](b))
+        self.assertEqual(ns["_repr"]([Decimal("1.00")]), "[Decimal('1.00')]")
+
+    def test_precision_only_change_goes_to_the_summary(self):
+        from unittest import mock
+        from witness_review import prcomments as PC
+        env = mock.patch.dict(os.environ)  # in GitHub Actions the event names the pull request running these tests
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("GITHUB_EVENT_PATH", None)
+        d = {"fn": {"name": "total", "path": "app/m.py", "line": 1, "id": None}, "call": "total(2)", "how": "recorded",
+             "tried": 1, "before": ["returns", "Decimal('2.00')"], "after": ["returns", "Decimal('2.000')"]}
+        inline, summary = PC.plan([], {"intent": "Refactor: no functional change"}, None, 3, [d])
+        self.assertEqual(inline, [])
+        self.assertIn("different number of decimal places", summary)
+        d2 = dict(d, after=["returns", "Decimal('2.10')"])
+        inline, summary = PC.plan([], {"intent": "Refactor: no functional change"}, None, 3, [d2])
+        self.assertEqual(len(inline), 1)
+
+
+class OldTestAttributionTest(unittest.TestCase):
+    """Round 8: a test that recorded an input for apply_discount failed on the new code because for_customer changed,
+    and the failure was quoted in apply_discount's finding."""
+    OUT = """    def test_for_customer_pages():
+        apply_discount(Decimal('10'), 5)
+>       assert for_customer(rows, 'c1', page=1) == [3, 4, 5]
+E       assert [] == [3, 4, 5]
+E        +  where [] = for_customer([...], 'c1', page=1)
+
+tests/test_billing.py:22: AssertionError"""
+
+    def test_failure_belongs_to_the_function_it_involves(self):
+        from witness_review.__main__ import involves
+        self.assertTrue(involves(self.OUT, "billing/invoices.py::for_customer"))
+        self.assertFalse(involves(self.OUT, "billing/pricing.py::apply_discount"))
+        self.assertTrue(involves("billing/pricing.py:9: in apply_discount\n    raise TypeError", "apply_discount"))
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1802,6 +1885,12 @@ class SemanticBlockTest(unittest.TestCase):
         self.assertEqual([f["severity"] for f in r4], ["low"])
         self.assertIn("still fires", r4[0]["text"])
 
+    def test_agreement_without_the_check_firing_keeps_severity(self):
+        """Round 8: three admin users agree whether or not the admin check is there; agreement on inputs that never
+        made the check fire is not evidence (it used to lower the severity)."""
+        r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
+        self.assertNotIn("still fires", r4[0]["text"])
+
     def test_really_removed_check_still_blocks(self):
         r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
         self.assertEqual([f["severity"] for f in r4], ["high"])
@@ -2118,9 +2207,39 @@ class AgentCheckTest(unittest.TestCase):
         text, _ = agent.brief(d)
         self.assertIn("BODY CHANGED", text)
         self.assertIn("NO TEST REACHES (by the call graph): app/pay.py::fee", text)
+        # round 8: context (a body change, also called elsewhere) is printed but never stops the agent
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"})))
+
+    def test_hook_blocks_once_for_a_broken_call_even_after_lines_shift(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
         first = agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"}))
         self.assertEqual(first["decision"], "block")
-        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "stop_hook_active": True})))  # given once only
+        self.edit(d, "app/shop.py", '# shop\n\nfrom app.pay import charge, fee\n\ndef checkout(total):\n'
+                                    '    return charge(total, "usd") + fee(total)\n')  # same broken call, lines moved
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "stop_hook_active": True})))
+
+    def test_stale_call_in_an_edited_file_is_listed(self):
+        """Round 8: an unrelated edit in the caller's file hid its broken call ("files you did not edit")."""
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency, fee_rate):\n    return amount\n\n"
+                                   "def fee(amount):\n    return amount * 0.01\n")
+        self.edit(d, "app/shop.py", 'from app.pay import charge, fee\n\ndef checkout(total):\n'
+                                    '    return charge(total, "usd") + fee(total)\n\ndef other():\n    return 1\n')
+        text, _ = agent.brief(d)
+        self.assertIn("app/shop.py:4", text)
+
+    def test_comment_only_edit_says_nothing(self):
+        from witness_review import agent
+        d = self.repo(self.BASE)
+        self.edit(d, "app/pay.py", "def charge(amount, currency):  # the amount, unchanged\n    # no conversion yet\n"
+                                   "    return amount\n\ndef fee(amount):\n    return amount * 0.01\n")
+        text, facts = agent.brief(d)
+        self.assertIsNone(text)
+        self.assertIsNone(agent.hook(json.dumps({"cwd": d, "hook_event_name": "Stop"})))
 
     def test_install_keeps_other_hooks(self):
         from witness_review import agent
@@ -2736,6 +2855,36 @@ class LabelledNoiseTest(unittest.TestCase):
         rest = {"path": "app/a.py", "line": 3, "body": "**`f`**\n\n- called by x", "risk": 30, "claim": False, "fn": ["f"]}
         _, summary = PC.plan([rest], {"facts": []})
         self.assertNotIn("Also worth a look", summary)
+
+
+class SandboxReachTest(unittest.TestCase):
+    """Round 8: reviewed code read a file outside the repository and home and Witness printed it in a finding; on
+    Linux, without a process namespace, a CI job's environment (its tokens) was readable through /proc."""
+
+    def test_linux_allowlist_and_own_processes(self):
+        from witness_review import sandbox as SB
+        cmd = SB._wrap_as("bwrap", ["python3", "-c", "pass"], ["/srv/work/repo"])
+        self.assertIn("--unshare-pid", cmd)
+        pairs = list(zip(cmd, cmd[1:], cmd[2:]))
+        self.assertNotIn(("--ro-bind", "/", "/"), pairs)  # not the whole filesystem
+        self.assertIn(("--ro-bind", "/srv/work/repo", "/srv/work/repo"), pairs)
+        self.assertNotIn("/opt", [b for a, b, c in pairs if a == "--ro-bind"])
+
+    def test_values_redacted_visibly(self):
+        from witness_review import diffexec as D
+        tok = "ghp_" + "a1B2" * 9
+        said = D._say(("returns", "MYTOKEN=%s|PATH=/usr/bin" % tok))
+        self.assertNotIn(tok, said)
+        self.assertIn(D.REDACTED, said)
+        self.assertEqual(D._say(("returns", "[3, 4, 5]")), "returns `[3, 4, 5]`")
+
+    def test_values_hidden_when_posting_without_os_sandbox(self):
+        from witness_review import diffexec as D
+        D.HIDE_VALUES = True
+        try:
+            self.assertNotIn("secret-value", D._say(("returns", "'secret-value'")))
+        finally:
+            D.HIDE_VALUES = False
 
 
 class ProbeGuardTest(unittest.TestCase):

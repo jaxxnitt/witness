@@ -1,0 +1,2282 @@
+{
+ "1": {
+  "source": "witness",
+  "url": "https://github.com/oscolv/smol-frontier/pull/155"
+ },
+ "2": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "3": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "4": {
+  "source": "witness-guidance",
+  "url": "https://github.com/dreamteamprod/DigiScript/pull/1605"
+ },
+ "5": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "6": {
+  "source": "witness",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "7": {
+  "source": "witness",
+  "url": "https://github.com/unified-systems-com/tap/pull/2032"
+ },
+ "8": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "9": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "10": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "11": {
+  "source": "witness",
+  "url": "https://github.com/hermabr/furu/pull/702"
+ },
+ "12": {
+  "source": "witness-guidance",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/27"
+ },
+ "13": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "14": {
+  "source": "witness",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "15": {
+  "source": "witness",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "16": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "17": {
+  "source": "witness-guidance",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/623"
+ },
+ "18": {
+  "source": "witness",
+  "url": "https://github.com/hermabr/furu/pull/702"
+ },
+ "19": {
+  "source": "witness",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "20": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InstigatorX/SurvNG/pull/538"
+ },
+ "21": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "22": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "23": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fernando-maron/us-power-weather/pull/10"
+ },
+ "24": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "25": {
+  "source": "witness",
+  "url": "https://github.com/ItsJazii/Annabot/pull/30"
+ },
+ "26": {
+  "source": "witness",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "27": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "28": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "29": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1181"
+ },
+ "30": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "31": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "32": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "33": {
+  "source": "witness-guidance",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "34": {
+  "source": "witness-guidance",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "35": {
+  "source": "witness-guidance",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "36": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "37": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "38": {
+  "source": "witness",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "39": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "40": {
+  "source": "witness",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/27"
+ },
+ "41": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "42": {
+  "source": "witness",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "43": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1183"
+ },
+ "44": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1181"
+ },
+ "45": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10080"
+ },
+ "46": {
+  "source": "witness",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "47": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "48": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "49": {
+  "source": "witness-guidance",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "50": {
+  "source": "witness-guidance",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "51": {
+  "source": "witness-guidance",
+  "url": "https://github.com/yasutoshi-lab/ablator/pull/1012"
+ },
+ "52": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "53": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "54": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "55": {
+  "source": "witness",
+  "url": "https://github.com/hermabr/furu/pull/707"
+ },
+ "56": {
+  "source": "witness",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "57": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "58": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "59": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "60": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "61": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "62": {
+  "source": "witness-guidance",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/28"
+ },
+ "63": {
+  "source": "witness-guidance",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "64": {
+  "source": "witness",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "65": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "66": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "67": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "68": {
+  "source": "witness",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "69": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "70": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "71": {
+  "source": "witness",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "72": {
+  "source": "witness-guidance",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "73": {
+  "source": "witness",
+  "url": "https://github.com/hermabr/furu/pull/707"
+ },
+ "74": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "75": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "76": {
+  "source": "witness",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/28"
+ },
+ "77": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "78": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "79": {
+  "source": "witness",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "80": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "81": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "82": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "83": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "84": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "85": {
+  "source": "witness-guidance",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "86": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "87": {
+  "source": "witness-guidance",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "88": {
+  "source": "witness",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/27"
+ },
+ "89": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "90": {
+  "source": "witness-guidance",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "91": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "92": {
+  "source": "witness-guidance",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "93": {
+  "source": "witness",
+  "url": "https://github.com/dreamteamprod/DigiScript/pull/1605"
+ },
+ "94": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "95": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "96": {
+  "source": "witness-guidance",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "97": {
+  "source": "witness-guidance",
+  "url": "https://github.com/dmbartender91/docker-vuln-healing/pull/1"
+ },
+ "98": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "99": {
+  "source": "witness",
+  "url": "https://github.com/braintrustdata/braintrust-sdk-python/pull/1326"
+ },
+ "100": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "101": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "102": {
+  "source": "witness",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "103": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "104": {
+  "source": "witness",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "105": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "106": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "107": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "108": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "109": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "110": {
+  "source": "witness-guidance",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "111": {
+  "source": "witness-guidance",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "112": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "113": {
+  "source": "witness",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "114": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "115": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "116": {
+  "source": "witness",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "117": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "118": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InstigatorX/SurvNG/pull/538"
+ },
+ "119": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "120": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "121": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "122": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "123": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "124": {
+  "source": "witness",
+  "url": "https://github.com/fernando-maron/us-power-weather/pull/9"
+ },
+ "125": {
+  "source": "witness",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "126": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "127": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "128": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "129": {
+  "source": "witness",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "130": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "131": {
+  "source": "witness",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "132": {
+  "source": "witness",
+  "url": "https://github.com/anilandcode/open-intelligence-brain/pull/28"
+ },
+ "133": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "134": {
+  "source": "witness",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "135": {
+  "source": "witness",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "136": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "137": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "138": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "139": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "140": {
+  "source": "witness-guidance",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "141": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "142": {
+  "source": "witness",
+  "url": "https://github.com/fernando-maron/us-power-weather/pull/10"
+ },
+ "143": {
+  "source": "witness",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "144": {
+  "source": "witness",
+  "url": "https://github.com/walidboulanouar/freefall/pull/1607"
+ },
+ "145": {
+  "source": "witness",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "146": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "147": {
+  "source": "witness",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "148": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "149": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "150": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "151": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "152": {
+  "source": "witness-guidance",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "153": {
+  "source": "witness",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "154": {
+  "source": "witness-guidance",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "155": {
+  "source": "witness",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "156": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "157": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "158": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hermabr/furu/pull/707"
+ },
+ "159": {
+  "source": "witness-guidance",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "160": {
+  "source": "witness",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "161": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "162": {
+  "source": "witness",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "163": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "164": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "165": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "166": {
+  "source": "witness",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "167": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "168": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "169": {
+  "source": "witness",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "170": {
+  "source": "witness",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "171": {
+  "source": "witness-guidance",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "172": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1183"
+ },
+ "173": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "174": {
+  "source": "witness",
+  "url": "https://github.com/Synergie-ITCI/.github/pull/1023"
+ },
+ "175": {
+  "source": "witness-guidance",
+  "url": "https://github.com/oscolv/smol-frontier/pull/155"
+ },
+ "176": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "177": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "178": {
+  "source": "witness",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "179": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "180": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "181": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "182": {
+  "source": "witness",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "183": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "184": {
+  "source": "witness",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "185": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "186": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "187": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "188": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "189": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "190": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "191": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "192": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "193": {
+  "source": "witness",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "194": {
+  "source": "witness",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "195": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1183"
+ },
+ "196": {
+  "source": "witness",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "197": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "198": {
+  "source": "witness-guidance",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "199": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "200": {
+  "source": "witness-guidance",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "201": {
+  "source": "witness",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "202": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "203": {
+  "source": "witness",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "204": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "205": {
+  "source": "witness-guidance",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "206": {
+  "source": "witness",
+  "url": "https://github.com/fazedordecodigo/bob/pull/340"
+ },
+ "207": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "208": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "209": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1181"
+ },
+ "210": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "211": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "212": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "213": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "214": {
+  "source": "witness",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "215": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "216": {
+  "source": "witness-guidance",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "217": {
+  "source": "witness",
+  "url": "https://github.com/branchLeft/shared-infra/pull/1582"
+ },
+ "218": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "219": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "220": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hermabr/furu/pull/702"
+ },
+ "221": {
+  "source": "witness",
+  "url": "https://github.com/hermabr/furu/pull/707"
+ },
+ "222": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fazedordecodigo/bob/pull/340"
+ },
+ "223": {
+  "source": "witness",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "224": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "225": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "226": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "227": {
+  "source": "witness",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "228": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "229": {
+  "source": "witness",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "230": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "231": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "232": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "233": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "234": {
+  "source": "witness",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "235": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "236": {
+  "source": "witness-guidance",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "237": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "238": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "239": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "240": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "241": {
+  "source": "witness",
+  "url": "https://github.com/Tulum-DAO/orchestraos/pull/952"
+ },
+ "242": {
+  "source": "witness-guidance",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "243": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "244": {
+  "source": "witness",
+  "url": "https://github.com/yasutoshi-lab/ablator/pull/1012"
+ },
+ "245": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ItsJazii/Annabot/pull/30"
+ },
+ "246": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "247": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "248": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "249": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1183"
+ },
+ "250": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "251": {
+  "source": "witness-guidance",
+  "url": "https://github.com/dreamteamprod/DigiScript/pull/1605"
+ },
+ "252": {
+  "source": "witness",
+  "url": "https://github.com/miniontechnology/email-sync/pull/49"
+ },
+ "253": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "254": {
+  "source": "witness-guidance",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "255": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "256": {
+  "source": "witness-guidance",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "257": {
+  "source": "witness-guidance",
+  "url": "https://github.com/dmbartender91/docker-vuln-healing/pull/1"
+ },
+ "258": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "259": {
+  "source": "witness",
+  "url": "https://github.com/Tulum-DAO/orchestraos/pull/952"
+ },
+ "260": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "261": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "262": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "263": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "264": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "265": {
+  "source": "witness",
+  "url": "https://github.com/tamaratran/rl-starter/pull/29"
+ },
+ "266": {
+  "source": "witness",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "267": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "268": {
+  "source": "witness-guidance",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "269": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "270": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1183"
+ },
+ "271": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "272": {
+  "source": "witness",
+  "url": "https://github.com/unified-systems-com/tap/pull/2032"
+ },
+ "273": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "274": {
+  "source": "witness",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "275": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "276": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InstigatorX/SurvNG/pull/538"
+ },
+ "277": {
+  "source": "witness",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "278": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "279": {
+  "source": "witness",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "280": {
+  "source": "witness-guidance",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/27"
+ },
+ "281": {
+  "source": "witness",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "282": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "283": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "284": {
+  "source": "witness",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "285": {
+  "source": "witness",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "286": {
+  "source": "witness",
+  "url": "https://github.com/walidboulanouar/freefall/pull/1607"
+ },
+ "287": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "288": {
+  "source": "witness",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "289": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "290": {
+  "source": "witness-guidance",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "291": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "292": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "293": {
+  "source": "witness-guidance",
+  "url": "https://github.com/dreamteamprod/DigiScript/pull/1605"
+ },
+ "294": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "295": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "296": {
+  "source": "witness",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "297": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "298": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "299": {
+  "source": "witness-guidance",
+  "url": "https://github.com/MatrixBOX-dev/matrixbox-apps/pull/40"
+ },
+ "300": {
+  "source": "witness-guidance",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "301": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1181"
+ },
+ "302": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "303": {
+  "source": "witness",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "304": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "305": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "306": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "307": {
+  "source": "witness",
+  "url": "https://github.com/Synergie-ITCI/.github/pull/1025"
+ },
+ "308": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fazedordecodigo/bob/pull/340"
+ },
+ "309": {
+  "source": "witness-guidance",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "310": {
+  "source": "witness",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "311": {
+  "source": "witness",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "312": {
+  "source": "witness",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "313": {
+  "source": "witness",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "314": {
+  "source": "witness-guidance",
+  "url": "https://github.com/walidboulanouar/freefall/pull/1607"
+ },
+ "315": {
+  "source": "witness-guidance",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "316": {
+  "source": "witness",
+  "url": "https://github.com/dreamteamprod/DigiScript/pull/1605"
+ },
+ "317": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "318": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "319": {
+  "source": "witness",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "320": {
+  "source": "witness",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "321": {
+  "source": "witness-guidance",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "322": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hermabr/furu/pull/707"
+ },
+ "323": {
+  "source": "witness",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "324": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "325": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "326": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "327": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "328": {
+  "source": "witness",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "329": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "330": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "331": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "332": {
+  "source": "witness-guidance",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "333": {
+  "source": "witness",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/28"
+ },
+ "334": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "335": {
+  "source": "witness-guidance",
+  "url": "https://github.com/foolzzz/looper/pull/2518"
+ },
+ "336": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "337": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hermabr/furu/pull/707"
+ },
+ "338": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "339": {
+  "source": "witness-guidance",
+  "url": "https://github.com/miniontechnology/email-sync/pull/49"
+ },
+ "340": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10080"
+ },
+ "341": {
+  "source": "witness-guidance",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "342": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "343": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "344": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "345": {
+  "source": "witness-guidance",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "346": {
+  "source": "witness",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "347": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "348": {
+  "source": "witness-guidance",
+  "url": "https://github.com/yasutoshi-lab/ablator/pull/1012"
+ },
+ "349": {
+  "source": "witness-guidance",
+  "url": "https://github.com/anilandcode/open-intelligence-brain/pull/28"
+ },
+ "350": {
+  "source": "witness",
+  "url": "https://github.com/sushiHex/mainframe-mcp/pull/93"
+ },
+ "351": {
+  "source": "witness",
+  "url": "https://github.com/helgobert8-sketch/agent-ticker/pull/88"
+ },
+ "352": {
+  "source": "witness-guidance",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "353": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/512"
+ },
+ "354": {
+  "source": "witness",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "355": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "356": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "357": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/29"
+ },
+ "358": {
+  "source": "witness",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "359": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "360": {
+  "source": "witness-guidance",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "361": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "362": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "363": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "364": {
+  "source": "witness-guidance",
+  "url": "https://github.com/walidboulanouar/freefall/pull/1607"
+ },
+ "365": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "366": {
+  "source": "witness",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "367": {
+  "source": "witness-guidance",
+  "url": "https://github.com/leithsalim09-oss/Arete/pull/134"
+ },
+ "368": {
+  "source": "witness",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "369": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "370": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "371": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "372": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "373": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "374": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "375": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "376": {
+  "source": "witness-guidance",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "377": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "378": {
+  "source": "witness",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "379": {
+  "source": "witness",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "380": {
+  "source": "witness-guidance",
+  "url": "https://github.com/anantduggal/code-intel/pull/214"
+ },
+ "381": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "382": {
+  "source": "witness",
+  "url": "https://github.com/Tulum-DAO/orchestraos/pull/952"
+ },
+ "383": {
+  "source": "witness-guidance",
+  "url": "https://github.com/MatrixBOX-dev/matrixbox-apps/pull/40"
+ },
+ "384": {
+  "source": "witness",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/27"
+ },
+ "385": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/29"
+ },
+ "386": {
+  "source": "witness-guidance",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "387": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "388": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "389": {
+  "source": "witness",
+  "url": "https://github.com/peter-fusek/oncofiles/pull/1499"
+ },
+ "390": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "391": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1181"
+ },
+ "392": {
+  "source": "witness-guidance",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "393": {
+  "source": "witness",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "394": {
+  "source": "witness",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/28"
+ },
+ "395": {
+  "source": "witness-guidance",
+  "url": "https://github.com/walidboulanouar/freefall/pull/1607"
+ },
+ "396": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "397": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "398": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "399": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "400": {
+  "source": "witness-guidance",
+  "url": "https://github.com/swarm-ax/agent-orchestration/pull/1099"
+ },
+ "401": {
+  "source": "witness",
+  "url": "https://github.com/fazedordecodigo/bob/pull/340"
+ },
+ "402": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "403": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "404": {
+  "source": "witness",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "405": {
+  "source": "witness-guidance",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "406": {
+  "source": "witness-guidance",
+  "url": "https://github.com/XanC/georg/pull/122"
+ },
+ "407": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "408": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "409": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "410": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "411": {
+  "source": "witness",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "412": {
+  "source": "witness",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "413": {
+  "source": "witness",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "414": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "415": {
+  "source": "witness-guidance",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "416": {
+  "source": "witness-guidance",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "417": {
+  "source": "witness-guidance",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "418": {
+  "source": "witness",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "419": {
+  "source": "witness",
+  "url": "https://github.com/anilandcode/open-intelligence-brain/pull/28"
+ },
+ "420": {
+  "source": "witness",
+  "url": "https://github.com/ottapav/nppro/pull/26"
+ },
+ "421": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "422": {
+  "source": "witness-guidance",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "423": {
+  "source": "witness",
+  "url": "https://github.com/miniontechnology/email-sync/pull/49"
+ },
+ "424": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "425": {
+  "source": "witness-guidance",
+  "url": "https://github.com/vllm-project/vllm-metal/pull/1625"
+ },
+ "426": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "427": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "428": {
+  "source": "witness",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "429": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "430": {
+  "source": "witness",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "431": {
+  "source": "witness",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "432": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "433": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "434": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "435": {
+  "source": "witness",
+  "url": "https://github.com/peter-fusek/oncofiles/pull/1499"
+ },
+ "436": {
+  "source": "witness-guidance",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "437": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "438": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "439": {
+  "source": "witness-guidance",
+  "url": "https://github.com/jjrm2004mx/Offer-Intelligence-Platform-OIP/pull/141"
+ },
+ "440": {
+  "source": "witness",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "441": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Cognition-Partner-Workshops-mirror/daiwt-02-lakehouse-migration/pull/92"
+ },
+ "442": {
+  "source": "witness-guidance",
+  "url": "https://github.com/miniontechnology/email-sync/pull/49"
+ },
+ "443": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "444": {
+  "source": "witness-guidance",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "445": {
+  "source": "witness",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "446": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1183"
+ },
+ "447": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "448": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "449": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Tulum-DAO/orchestraos/pull/952"
+ },
+ "450": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "451": {
+  "source": "witness",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "452": {
+  "source": "witness-guidance",
+  "url": "https://github.com/helgobert8-sketch/agent-ticker/pull/88"
+ },
+ "453": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rjeskuri/Harness/pull/726"
+ },
+ "454": {
+  "source": "witness",
+  "url": "https://github.com/MatrixBOX-dev/matrixbox-apps/pull/40"
+ },
+ "455": {
+  "source": "witness",
+  "url": "https://github.com/hermabr/furu/pull/702"
+ },
+ "456": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "457": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "458": {
+  "source": "witness-guidance",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "459": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/178"
+ },
+ "460": {
+  "source": "witness",
+  "url": "https://github.com/henemm/agent-os-openspec/pull/1181"
+ },
+ "461": {
+  "source": "witness-guidance",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "462": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/29"
+ },
+ "463": {
+  "source": "witness",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "464": {
+  "source": "witness",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "465": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2897"
+ },
+ "466": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "467": {
+  "source": "witness",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "468": {
+  "source": "witness-guidance",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "469": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tangentcode/tangentswarm/pull/325"
+ },
+ "470": {
+  "source": "witness",
+  "url": "https://github.com/rjeskuri/Harness/pull/726"
+ },
+ "471": {
+  "source": "witness",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "472": {
+  "source": "witness",
+  "url": "https://github.com/branchLeft/shared-infra/pull/1584"
+ },
+ "473": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/3"
+ },
+ "474": {
+  "source": "witness-guidance",
+  "url": "https://github.com/miniontechnology/email-sync/pull/49"
+ },
+ "475": {
+  "source": "witness",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "476": {
+  "source": "witness-guidance",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "477": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "478": {
+  "source": "witness",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "479": {
+  "source": "witness",
+  "url": "https://github.com/fazedordecodigo/bob/pull/340"
+ },
+ "480": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "481": {
+  "source": "witness-guidance",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "482": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/gym/pull/166"
+ },
+ "483": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "484": {
+  "source": "witness",
+  "url": "https://github.com/hv2znbvdy9-glitch/ava-neuro-node/pull/2"
+ },
+ "485": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "486": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "487": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "488": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "489": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "490": {
+  "source": "witness",
+  "url": "https://github.com/iocrazy/nous-engine/pull/854"
+ },
+ "491": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "492": {
+  "source": "witness",
+  "url": "https://github.com/itsreverence/ha-codex-assist/pull/102"
+ },
+ "493": {
+  "source": "witness",
+  "url": "https://github.com/Vinix24/vnx-orchestration/pull/3465"
+ },
+ "494": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "495": {
+  "source": "witness-guidance",
+  "url": "https://github.com/anilandcode/open-intelligence-brain/pull/28"
+ },
+ "496": {
+  "source": "witness",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "497": {
+  "source": "witness",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/623"
+ },
+ "498": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "499": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Railgun19457/astrbot_plugin_image_generation/pull/81"
+ },
+ "500": {
+  "source": "witness-guidance",
+  "url": "https://github.com/unified-systems-com/tap/pull/2032"
+ },
+ "501": {
+  "source": "witness",
+  "url": "https://github.com/walidboulanouar/freefall/pull/1607"
+ },
+ "502": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "503": {
+  "source": "witness-guidance",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "504": {
+  "source": "witness",
+  "url": "https://github.com/EricSpencer00/earthcraft/pull/199"
+ },
+ "505": {
+  "source": "witness",
+  "url": "https://github.com/miniontechnology/email-sync/pull/49"
+ },
+ "506": {
+  "source": "witness",
+  "url": "https://github.com/InstigatorX/SurvNG/pull/538"
+ },
+ "507": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "508": {
+  "source": "witness",
+  "url": "https://github.com/ThreeMonth03/depositarAI/pull/972"
+ },
+ "509": {
+  "source": "witness-guidance",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10080"
+ },
+ "510": {
+  "source": "witness",
+  "url": "https://github.com/Open-EnB/EnB-TestBench/pull/65"
+ },
+ "511": {
+  "source": "witness",
+  "url": "https://github.com/fernando-maron/us-power-weather/pull/9"
+ },
+ "512": {
+  "source": "witness-guidance",
+  "url": "https://github.com/berkeley-humanoids/lite-motion-retargeting/pull/18"
+ },
+ "513": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PrefectHQ/prefect/pull/24481"
+ },
+ "514": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "515": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "516": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "517": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "518": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "519": {
+  "source": "witness",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "520": {
+  "source": "witness",
+  "url": "https://github.com/stevencarpenter/hippo/pull/365"
+ },
+ "521": {
+  "source": "witness-guidance",
+  "url": "https://github.com/ANORAK-MATTFLY/tala-health/pull/58"
+ },
+ "522": {
+  "source": "witness",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/623"
+ },
+ "523": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10080"
+ },
+ "524": {
+  "source": "witness",
+  "url": "https://github.com/bertpl/sunnbear/pull/513"
+ },
+ "525": {
+  "source": "witness",
+  "url": "https://github.com/vllm-project/vllm-metal/pull/1625"
+ },
+ "526": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "527": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "528": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Charcot-AI/clinical-state-protocol/pull/24"
+ },
+ "529": {
+  "source": "witness",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "530": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "531": {
+  "source": "witness-guidance",
+  "url": "https://github.com/iqbal1999-tiger/AGU-26/pull/2"
+ },
+ "532": {
+  "source": "witness",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "533": {
+  "source": "witness-guidance",
+  "url": "https://github.com/fernando-maron/us-power-weather/pull/9"
+ },
+ "534": {
+  "source": "witness",
+  "url": "https://github.com/piotrekno1/second-shift/pull/590"
+ },
+ "535": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Soju06/codex-lb/pull/2789"
+ },
+ "536": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/29"
+ },
+ "537": {
+  "source": "witness",
+  "url": "https://github.com/InstigatorX/SurvNG/pull/538"
+ },
+ "538": {
+  "source": "witness",
+  "url": "https://github.com/anantduggal/code-intel/pull/214"
+ },
+ "539": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "540": {
+  "source": "witness",
+  "url": "https://github.com/oscolv/smol-frontier/pull/155"
+ },
+ "541": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Joe-Heffer/dark-souls-bench/pull/2"
+ },
+ "542": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3636"
+ },
+ "543": {
+  "source": "witness",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "544": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/4444J99/tool-video-loop-compositor/pull/661"
+ },
+ "545": {
+  "source": "witness",
+  "url": "https://github.com/camdenl48799-create/ALLINAGENT/pull/10"
+ },
+ "546": {
+  "source": "witness",
+  "url": "https://github.com/InauguralSystems/EigenScript/pull/2657"
+ },
+ "547": {
+  "source": "witness",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "548": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "549": {
+  "source": "witness-guidance",
+  "url": "https://github.com/coe0718/diaktoros/pull/2895"
+ },
+ "550": {
+  "source": "witness",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "551": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/30"
+ },
+ "552": {
+  "source": "witness",
+  "url": "https://github.com/eudoxys/weather/pull/27"
+ },
+ "553": {
+  "source": "witness-guidance",
+  "url": "https://github.com/criscanales/cs2-prop-intelligence/pull/27"
+ },
+ "554": {
+  "source": "witness-guidance",
+  "url": "https://github.com/escoffier-labs/brigadestack/pull/3640"
+ },
+ "555": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "556": {
+  "source": "witness-guidance",
+  "url": "https://github.com/Vigil-SOC/vigil/pull/6443"
+ },
+ "557": {
+  "source": "witness-guidance",
+  "url": "https://github.com/tamaratran/rl-starter/pull/29"
+ },
+ "558": {
+  "source": "witness",
+  "url": "https://github.com/fgvilches/hermes-quota-live/pull/3"
+ },
+ "559": {
+  "source": "witness",
+  "url": "https://github.com/rexonce/marketzero/pull/37"
+ },
+ "560": {
+  "source": "witness-guidance",
+  "url": "https://github.com/unified-systems-com/tap/pull/2032"
+ },
+ "561": {
+  "source": "witness-guidance",
+  "url": "https://github.com/PatrickCaramico/IA_Jarvis/pull/165"
+ },
+ "562": {
+  "source": "witness",
+  "url": "https://github.com/aroien/hijackscope/pull/3"
+ },
+ "563": {
+  "source": "witness-guidance",
+  "url": "https://github.com/rexonce/marketzero/pull/38"
+ },
+ "564": {
+  "source": "witness",
+  "url": "https://github.com/MatrixBOX-dev/matrixbox-apps/pull/40"
+ },
+ "565": {
+  "source": "witness",
+  "url": "https://github.com/swarm-ax/agent-orchestration/pull/1099"
+ },
+ "566": {
+  "source": "coderabbitai[bot]",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "567": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "568": {
+  "source": "witness",
+  "url": "https://github.com/zhiyuan-zhang0206/Meiva/pull/10070"
+ },
+ "569": {
+  "source": "witness",
+  "url": "https://github.com/Soju06/codex-lb/pull/2848"
+ },
+ "570": {
+  "source": "witness",
+  "url": "https://github.com/unified-systems-com/tap/pull/2032"
+ }
+}

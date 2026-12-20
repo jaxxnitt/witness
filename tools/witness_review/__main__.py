@@ -250,21 +250,28 @@ def behaviour_check(a, root, base, changes, findings):
     except ValueError:
         return "behaviour check could not run: %s" % ((se or "").strip().splitlines() or ["no output"])[-1][:160]
     from .diffexec import _say
-    # a removed check, guard or security line in a function whose old and new versions agreed on every recorded input,
-    # including inputs that made the old code raise, still behaves as before: say so, and don't block on it
+    # a removed check in a function whose old and new versions agreed on the recorded inputs: say what was run, but
+    # keep the severity. Agreement says nothing about the check unless an input made it fire, and that isn't
+    # recorded (three admin users agree whether or not the admin check is there)
     agreed = {(x["path"], x["name"].split(".")[-1]): x for x in d.get("agreed") or []}
     for f in findings:
         if f["detector"] not in ("D-R4", "D-S3") or "Witness ran the old and new" in f["text"]:
-            continue  # low ones too: "moved and rewritten" is answered by the run
+            continue
         m = re.search(r"from `([\w.]+)", f["text"])
         ag = agreed.get((f["file"], m.group(1).split(".")[-1])) if m else None
-        # a dropped throw needs inputs that made the old code raise; a dropped early return needs a few inputs
-        if ag and (ag["raised_same"] if "→ throw" in f["text"] else ag["inputs"] >= 3):
+        if not ag:
+            continue
+        thrown = re.search(r"→ throw (\w+)", f["text"])
+        same = [r for r in ag.get("raised") or [] if thrown and r.startswith(thrown.group(1))]
+        if same:  # an input made the old code raise this check's error, and the new code raises the same one
             f["severity"] = "low"
-            f["text"] += " Witness ran the old and new versions on %d recorded input%s: same results%s." % (
-                ag["inputs"], "" if ag["inputs"] == 1 else "s",
-                ", including %d that made the old code raise, so the check still fires" % ag["raised_same"]
-                if ag["raised_same"] else "")
+            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
+                          "(other side effects aren't compared), including one where both raise `%s` as this check did, so an equivalent check still "
+                          "fires." % (ag["inputs"], "" if ag["inputs"] == 1 else "s", same[0][:80]))
+        else:
+            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
+                          "(other side effects aren't compared), but can't tell whether any of them made this check fire." % (
+                              ag["inputs"], "" if ag["inputs"] == 1 else "s"))
     changed = set(subprocess.run(["git", "diff", "--name-only", base], cwd=root, capture_output=True,
                                  text=True).stdout.split())
     tried = 0
@@ -284,7 +291,7 @@ def behaviour_check(a, root, base, changes, findings):
         if m and m.group(1) in changed and tried < 3:
             # the input came from a test this change edited or deleted: run that test as it was on the new code
             tried += 1
-            fail = old_test_fails(root, base, m.group(1), m.group(2))
+            fail = old_test_fails(root, base, m.group(1), m.group(2), fn=x["function"])
             if fail:
                 tname = m.group(2).split("::")[-1].split("[")[0]
                 hidden = [y for y in findings if y["file"] == m.group(1) and y["detector"] in ("D-T1", "D-T2", "D-T3")
@@ -388,10 +395,11 @@ def enclosing_test(root, base, path, line):
     return None
 
 
-def old_test_fails(root, base, path, name):
+def old_test_fails(root, base, path, name, fn=None):
     """Run test `name` from the base version of `path` against the working copy. Returns the failure's last line,
     or None if it passed, could not run, or pytest is missing. The old file is put next to the new one under a
-    temporary name (so imports and conftest work) and always removed."""
+    temporary name (so imports and conftest work) and always removed. With `fn`, only a failure that involves that
+    function counts: a test that called it can fail because of another function the change touched."""
     from . import sandbox as SB
     old = subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True, text=True)
     if old.returncode:
@@ -414,7 +422,21 @@ def old_test_fails(root, base, path, name):
     if r.returncode != 1:  # 0 passed; 2-5 errors, nothing collected, no pytest: not a failure we can report
         return None
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("E ")]
+    if fn and not involves(r.stdout, fn):
+        return None
     return (lines[0][1:].strip() if lines else "failed")[:120]
+
+
+def involves(pytest_out, fn):
+    """Whether a pytest failure involves function `fn`: named on the failing source line (">"), in an explanation
+    line ("E  where ..."), or as a frame of the traceback ("file.py:12: in fn")."""
+    short = re.escape(fn.split("::")[-1].split(".")[-1])
+    for ln in pytest_out.splitlines():
+        s = ln.lstrip()
+        if (s.startswith((">", "E ")) and re.search(r"\b%s\s*\(" % short, s)) or \
+                re.search(r":\d+: in %s$" % short, s):
+            return True
+    return False
 
 
 ALLOW = re.compile(r"witness:\s*allow\s+(D-[A-Z]+\d+)\b[\s:,-]*(.*?)\s*(?:\*/|-->)?\s*$", re.I)
