@@ -11,6 +11,8 @@
 
 The evidence is deterministic and computed on your machine or CI runner; no code leaves it unless you turn on the optional AI review (`--judge`, experimental). Witness also has static checks for agent shortcuts (deleted or weakened tests, removed checks, swallowed errors, secrets); they are **advisory**, because on 100 real agent pull requests they wrongly blocked 23 and correctly blocked none, so nothing blocks by default.
 
+**How useful its comments are, measured:** on 100 fresh agent pull requests, a blind model labeller judged 97% of Witness v0.5.0's line comments false or not worth reading, against 22% for CodeRabbit's ([results](eval/comment_precision/RESULTS.md)). Later versions have fewer false statements on those same pull requests, but are not yet measured on new ones.
+
 ## Contents
 
 - [Install](#install)

@@ -1,0 +1,2856 @@
+{
+ "labeller": "model (8 blind agents, read-only git at each comment's commit; amendment 2)",
+ "labels": {
+  "1": {
+   "note": "The PR's test_classify_s1.py runs `s1 classify` through typer CliRunner in three tests, which call s1_classify.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "10": {
+   "note": "main is untested but is just argparse wiring.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "100": {
+   "note": "Agent.__init__ runs in every test that builds an Agent.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "101": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach step.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "102": {
+   "note": "The ex_date parse catch-all and test reachability are accurate, but skipping unparsable event rows is a reasonable, low-risk choice.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "103": {
+   "note": "A test calls _try_open_websocket_connect_attempt directly, which calls the _once method.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "104": {
+   "note": "The opt-in route-probe test runs the module as a script; /responses is the real Responses API route, not special-casing a test.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "105": {
+   "note": "The raw_form validate line was removed but validation remains via model_validate(raw_payload); nothing lost.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "106": {
+   "note": "test_listar_contatos runs the list-contacts skill, which calls all_contacts.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "107": {
+   "note": "tests/test_cli.py runs `dsbench run --agent scripted`, which calls agent.describe() in cmd_run.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "108": {
+   "note": "test_try_command drives cmd_try through the real parser, and output passes through _shown.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "109": {
+   "note": "test_deepagents_state_holds_saas_variables calls deep_agent main.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "11": {
+   "note": "It accurately notes the new keyword-only address parameter and that test_worker_run reaches it, which the diff already shows.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "110": {
+   "note": "The refuse callback (a one-line re-raise on walk error) is not hit by the _git_holds_link test; trivial.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "111": {
+   "note": "tests/unit/test_models.py reaches Confidence.rank (test_models.py:159).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "112": {
+   "note": "Bot status block about a failed description pre-merge check; no code claim to verify.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "113": {
+   "note": "The removed guard was 'continue' (skip the pattern), not 'return'; the loop now iterates OLD_PATTERNS and a new check fails on leftover patterns, and the listed tests call their own main(), not this one.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "114": {
+   "note": "Unnamed functions cannot be checked; the named siblings from this tool were wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "115": {
+   "note": "test_frases_de_envio calls registry.match, which runs parse_send.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "116": {
+   "note": "test_alarm.py builds the env via gym.make('Whim/LastAlarm-v0'), which runs __init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "117": {
+   "note": "headers=rate_limit_headers is not a security check, and rate-limit headers are still returned at head.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "118": {
+   "note": "The PR's new test test_zone_update_reaches_worker_and_discovery_but_not_the_published_config builds a real AppManager and calls update_camera_zones, which reaches this.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "119": {
+   "note": "No tests exist and both suppress blocks are in the function, but suppressing timestamp parse errors to return \"\" is deliberate and harmless.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "12": {
+   "note": "Predictor.build_slate is not called by any test and holds the core pricing logic now passing source.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "120": {
+   "note": "run_mutation_probe calls cfg.validate(), and many tests call run_mutation_probe with a BudgetConfig.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "121": {
+   "note": "test_x_dependent_split_power_linear_agrees_with_mpmath and the root test evaluate this formula's function.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "122": {
+   "note": "The call at line 4327 was updated in this PR to pass downstream_activity, and the new parameter is optional anyway.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "123": {
+   "note": "fetch_hourly_weather has real parsing/validation logic (sentinel filtering, timestamp formatting) and no test reaches it.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "124": {
+   "note": "main is untested, but it only sets up logging and calls build_silver.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "125": {
+   "note": "read_one turns an unexpected exception into a row with error \"reader failed: <Type>\", so a bug does not look like success; the catch-all is deliberate and documented.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "126": {
+   "note": "test_scripted_beats_random_on_mock and test_cli run the scripted agent through run_gauntlet, which calls act.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "127": {
+   "note": "This is a newly added test that skips only when the binary is not built; no test was disabled.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "128": {
+   "note": "verify_focused writes report.to_json_dict() for --dag-report, which test_verify_focused_opt_in_dag_flag_and_env exercises.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "129": {
+   "note": "Those branches moved verbatim into _route, which run still calls; flagging them as gone is misleading busywork.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "13": {
+   "note": "Unverifiable aggregate, and the named 'unreached' score.js functions are in fact reached by the browser tests.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "130": {
+   "note": "Unlisted count of unreached functions cannot be checked, and the listed ones in this PR are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "131": {
+   "note": "The line was removed from run_cohort, but validation moved into _admit which returns the route and is rechecked/tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "132": {
+   "note": "No test calls preview_chat_import/import_chats, so this is true, but the PR only bumps a User-Agent version string here.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "133": {
+   "note": "At 90ce0bb usage is captured then gate raises; codex_control awaits _handle_proxy_error before the api finally settles, contrary to AGENTS.md rule.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "134": {
+   "note": "stateFor is called by intake.sync, which central.test.ts exercises.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "135": {
+   "note": "The except KeyError branches just continue/pass; nothing is logged.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "136": {
+   "note": "TestBashWriteTargetsFailClosed calls hook.evaluate on hidden-command cases like `x=tee; ... $x`, which reach _hidden_command_reason.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "137": {
+   "note": "ProxyResponseError is constructed in many tests, so __init__ is reached.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "138": {
+   "note": "refuse is reached by random-action contract tests (non-JSON input) and invalid tool calls.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "139": {
+   "note": "No web tests exist; the only change to MedicScreen is a one-line label tweak, so the note is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "14": {
+   "note": "Correctly lists the two new optional callback parameters, but only restates the diff; nothing risky.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "140": {
+   "note": "No test reaches retargeting_properties, but the change is a one-line field read.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "141": {
+   "note": "test_try_command has token-file/environment tests that go through _token.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "142": {
+   "note": "Accurate but generic: main is an interactive launcher, and the logic in create_views is tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "143": {
+   "note": "commands_doc.parser() calls register_cli and ctx.setup, which registers add_try.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "144": {
+   "note": "The flagged function is itself a unit test, so treating it as untested code misreads it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "145": {
+   "note": "The drop check moved into Translator.feed (self.logged == 'drop'); it is a refactor, not a lost check.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "146": {
+   "note": "db connect runs for every central test that touches the database.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "147": {
+   "note": "selftest() calls freestanding_flags() and freestanding_flags(make_copy) directly (the 'changed argv observed' check).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "148": {
+   "note": "run_validation untested; it now wires dividend_events into load_panels (special-funding exclusion) and new scenarios.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "149": {
+   "note": "test_sem_contato_explica_como_salvar matches whatsapp_sem_contato through parse_unknown.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "15": {
+   "note": "load_resources does now raise ValueError and test_unit_validation.py covers it; this only restates the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "150": {
+   "note": "test_cloud_storage_async_dispatch.py calls 'await gcs_bucket.aput_directory(...)'.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "151": {
+   "note": "Every test_alarm.py test calls env.reset via wake().",
+   "truth": "false",
+   "use": "noise"
+  },
+  "152": {
+   "note": "item is untested since bankgen has no tests, but it is a thin wrapper building Q objects in a generator script.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "153": {
+   "note": "The check really did leave evaluate, but it moved into _write_target_decision, which evaluate calls; the hedged list of test files is mostly unrelated.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "154": {
+   "note": "HA tests call hass.config_entries.async_setup, which runs async_setup_entry; also it is at line 12, not 19.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "155": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach _load_weather_context.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "156": {
+   "note": "receive is reached through POST /api/central/items in test_central.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "157": {
+   "note": "test_message_example_delivers_the_snapshot_and_records_the_turn calls anthropic_messages main.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "158": {
+   "note": "cli.main is not called by any test, but it is a blocking CLI entry point whose change only drops address writing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "159": {
+   "note": "gen.py main is untested, but the only change is adding t_mock161 to the lists.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "16": {
+   "note": "At 6b3b9fb shared print sets only html/body color; p #b9bcc5, .timeline time/section a #b3e2be and .change h2/.iteration-help h2 #d6f7dc stay pale on white.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "160": {
+   "note": "_connect_and_init_db is called by lifespan, which test_lane_k_lifespan_wiring.py drives directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "161": {
+   "note": "tests/test_ava.py calls _validate_matrix directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "162": {
+   "note": "test_candidate_counts builds every candidate of (3,1,1,4), which goes through recipes, and asserts the count.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "163": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "164": {
+   "note": "The new 'Did you mean' suggestion is the intended feature and is already tested; asking for a test is redundant.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "165": {
+   "note": "Test was deleted, but it covered prepare_agent_image, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "166": {
+   "note": "An accurate description of paths, callers and tests, with no risk raised.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "167": {
+   "note": "Migration upgrade runs through alembic in conftest and test_migrations.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "168": {
+   "note": "restore runs when test_process_guards exits github_read_only.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "169": {
+   "note": "The test was renamed and rewritten as test_scope_precedes_typed_conditions for the new typed path, not deleted.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "17": {
+   "note": "_shell_html runs at import time (SHELL_HTML = _shell_html('watch')), and test_browser_shell.py and others import browser_shell.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "170": {
+   "note": "provider_status now also lists codex, which is exactly the intended feature of this PR.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "171": {
+   "note": "tests/unit/test_models.py reaches new_id via Target default_factory.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "172": {
+   "note": "The removed 'agents_von == []' assertion moved into the _bis_geschlossen helper the test now calls, so it does not check less.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "173": {
+   "note": "At 78161c0 edits route base64-encodes images/mask before V1ImagesEditsForm validation; base kept raw bytes until after validation.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "174": {
+   "note": "The string does appear in a test, but it is a real repo name for a PR-specific gate, not test special-casing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "175": {
+   "note": "Three CLI tests in tests/test_classify_s1.py invoke `s1 classify`, reaching s1_classify.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "176": {
+   "note": "complete_flow is untested core auth logic (repo has no tests); the suppress around fetch_models is real though commented as best-effort.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "177": {
+   "note": "The estimate test calls _new_regressor/_new_classifier, which construct _MeanEnsemble.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "178": {
+   "note": "The parser gains the intended --no-browser flag, which test_conversation.py already checks.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "179": {
+   "note": "validate_edits_payload was removed but replaced by validate_image_payload, which head still calls.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "18": {
+   "note": "The parameter rename directory to manager_dir is accurate and visible in the diff, and the only callers were updated.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "180": {
+   "note": "_edited_members is reached via _file_operation in the typed commit-invariant tests (the exclude list is reduced to bz2).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "181": {
+   "note": "run_dag builds FileHashMemo (line 569) and the run_dag tests call it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "182": {
+   "note": "The test toggles the display mode and asserts localStorage is \"used\", so persistQuotaDisplayMode is reached; the ignored error is a deliberate storage fallback.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "183": {
+   "note": "Repo has no tests, but _auth_profile is a one-line wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "184": {
+   "note": "test_formulas.py builds and evaluates candidates of formula (3,1,2,3) against mpmath.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "185": {
+   "note": "Test was deleted, but it covered the agent Dockerfile, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "186": {
+   "note": "test_hf_uncertainty.py calls lab_aggregate_rows directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "187": {
+   "note": "tests/test_ava.py calls HashChain.__init__ directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "188": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "189": {
+   "note": "build_mutation_plan calls c.to_dict() on every candidate, and many tests call build_mutation_plan.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "19": {
+   "note": "The opt-in test test_codex_route_probe.py runs this module as a script, reaching the handler; /responses is the real API path, not a test input.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "190": {
+   "note": "test_candidate_counts builds every candidate of (3,1,1,4), which goes through recipes.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "191": {
+   "note": "json_safe is untested but a trivial serializer.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "192": {
+   "note": "Formula (3,1,2,3) is built and evaluated over its interval in test_formulas.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "193": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches _detalle (via evaluacion()).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "194": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach _dispatch.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "195": {
+   "note": "The precondition assertion moved into the _bis_geschlossen helper, so the checks are unchanged.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "196": {
+   "note": "Untested but trivial CSV writer of constant data.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "197": {
+   "note": "_operation_members is reached by the extensions_exclude withdraw test in test_conversation_commit_invariant.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "198": {
+   "note": "reference_frame is called by the reference_source fixture, which many tests use (e.g. test_cache.py).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "199": {
+   "note": "test_bigquery_async_dispatch.py awaits abigquery_load_file.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "2": {
+   "note": "Tests pass a fake complete, so the real API call is untested, but the PR only bumps a model constant.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "20": {
+   "note": "The PR adds test_zone_update_reaches_worker_and_discovery_but_not_the_published_config, which calls manager.update_camera_zones directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "200": {
+   "note": "test_codex_loopback_callback_replay_and_ssrf_guards calls submit_oauth_code, which calls _replay_loopback_callback.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "201": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach _weather_today.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "202": {
+   "note": "Rate-limit notice from the bot; no review content.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "203": {
+   "note": "tests/test_ava.py calls _validate_matrix directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "204": {
+   "note": "test_codex_credential_is_the_stored_login calls qa.credential('codex') directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "205": {
+   "note": "The loopback test's fake server answers 302, which makes urllib call _NoRedirectHandler.redirect_request.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "206": {
+   "note": "The literal value secret:x:a:1 is gone, but the same missing-report case is still checked with another secret target.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "207": {
+   "note": "_lab_ids is called by lab_task_rows and lab_forecast_rows, which tests call.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "208": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "209": {
+   "note": "The agents_von precondition assertion moved into the _bis_geschlossen helper the test calls; no check was dropped.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "21": {
+   "note": "_delete is reached through the exam DELETE API test in test_central.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "210": {
+   "note": "test_migrations.py downgrades to base, which runs this downgrade.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "211": {
+   "note": "tools/test_e2e.py constructs e2e.Events(...) in many tests, which reaches __init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "212": {
+   "note": "settle_image_api_key_usage is called directly in test_proxy_utils.py and wrapped in test_proxy_images.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "213": {
+   "note": "test_formulas.py parametrizes the new (3,1,2,4) formula and evaluates it against mpmath.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "214": {
+   "note": "cmd_try output printing via _shown is exercised by test_try_command.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "215": {
+   "note": "test_hf_uncertainty.py calls lab_forecast_rows directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "216": {
+   "note": "Doesn't name the functions, so it can't be checked; several of the named reachability claims here are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "217": {
+   "note": "Literally accurate for main's body, but the old return paths only moved into the new run(), which tests reach.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "218": {
+   "note": "Test was deleted, but it covered the digest/tag image check, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "219": {
+   "note": "test_proxy_utils.py calls _try_open_websocket_connect_attempt directly, and _connect_proxy_websocket tests reach it too.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "22": {
+   "note": "test_result_seals_each_gate_the_grader_checked calls SCORE.seals(RUNS[n]) directly through the browser page.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "220": {
+   "note": "tests/test_slurm_backend.py:95 constructs SlurmWorkers(cast(Any, manager), tmp_path).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "221": {
+   "note": "The signature and return-path summary is accurate and the callers (manager.py, loop.py, tests) were updated; nothing actionable.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "222": {
+   "note": "Many tests construct SecretRow, and a new test checks its end-line ValueError.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "223": {
+   "note": "tests/unit/test_models.py reaches new_id via Target default_factory.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "224": {
+   "note": "At 47365ab the .permanent-link::after rule was removed and the http selector excludes studio.pages, so Process permalinks print only the label.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "225": {
+   "note": "_lab_ids is reached through lab_task_rows in tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "226": {
+   "note": "complete is replaced by a lambda in tests, but it is an unchanged thin API wrapper; PR only changes model names.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "227": {
+   "note": "Duplicate of 92: tidy is trivial.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "228": {
+   "note": "test_lane_k_lifespan_wiring.py runs 'async with _lifespan(app)'.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "229": {
+   "note": "The claim that no test calls ScriptedAgent.act is wrong (run_gauntlet tests), and the change is an equivalent merge of nested ifs.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "23": {
+   "note": "main is untested, but it only opens the interactive DuckDB UI; create_views, which holds the logic, is tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "230": {
+   "note": "One ResponsesRequest.model_validate return was removed in the refactor, but the shared builder at head still validates.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "231": {
+   "note": "commands_doc.parser() calls ctx.setup(root), which invokes register_cli.setup.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "232": {
+   "note": "Async test_s3 tests reach aput_directory through async_dispatch.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "233": {
+   "note": "guarded is installed and exercised by the github_read_only tests in test_selftest and test_process_guards.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "234": {
+   "note": "The check is semantically unchanged since layers.CHICAGO equals 'tiles/v2'; question adds nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "235": {
+   "note": "worker_tempdir restore runs on exit in test_process_guards.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "236": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches filtros.dominio_ficha_amazon (via the memoria adapter).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "237": {
+   "note": "Facts about the rebuilt Vue vendor bundle hold (ku has an empty catch) but flagging minified framework code is noise.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "238": {
+   "note": "stateFor runs through intake.sync in central.test.ts, which asserts answer.deleted_exams.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "239": {
+   "note": "Called by the migration's upgrade/downgrade, which the tests run.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "24": {
+   "note": "Unnamed list of 16 functions cannot be checked; the named siblings from the same list are reached by tests.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "240": {
+   "note": "Unverifiable aggregate, and the listed 'unreached' functions are mostly reached.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "241": {
+   "note": "The broad except in _structured_menu is a deliberate, documented fallback ('Never raises') to the scraped menu.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "242": {
+   "note": "Many tests construct Weather(\"CA\", \"Alameda\", ...), e.g. in test_cache.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "243": {
+   "note": "The new Bash redirect tests, through evaluate, reach _write_target_decision and assert its block messages.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "244": {
+   "note": "test_a_server_with_no_completions_endpoint_is_refused_before_the_weights_load reaches _served_generation through cli.main.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "245": {
+   "note": "test_security.py runs save_json and checks its output and file mode.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "246": {
+   "note": "Duplicate: freestanding_flags is called directly in selftest().",
+   "truth": "false",
+   "use": "noise"
+  },
+  "247": {
+   "note": "Untested but __init__ just stores an attribute.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "248": {
+   "note": "The candidate-count test checks signs at each candidate's interval bounds, which reaches interval_bounds.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "249": {
+   "note": "The agents_von assertion moved into _bis_geschlossen, which the test calls, so nothing was dropped.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "25": {
+   "note": "test_security.py pulls save_json out of main.py, runs it, and checks the 0600 mode.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "250": {
+   "note": "test_verify_dag.py asserts r1.cache_misses == 1 and similar directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "251": {
+   "note": "test_overrides.py deletes cue types through the API, reaching pre_delete.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "252": {
+   "note": "test_manager_web.py adds test_localtime_filter_formats_local_and_iso_timestamps, which calls this filter directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "253": {
+   "note": "The except ValueError in _expand_input_spec just continues without logging, and run_dag tests with input paths reach it via memo.expand_spec.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "254": {
+   "note": "tests/unit/test_models.py reaches utc_now via Target default created_at.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "255": {
+   "note": "complete is not called by tests, but it is an unchanged thin API wrapper; PR only changes model names.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "256": {
+   "note": "Tests monkeypatch _fetch_grok_billing, so the real function never runs, but it is a thin urllib wrapper with little logic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "257": {
+   "note": "main is untested but is a thin CLI over tested functions.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "258": {
+   "note": "Unnamed functions; every named one in this batch is actually tested.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "259": {
+   "note": "The 403 refusal and headless paths still exist in handle_agent_key. unverified_focus is a real menu_resume_note reason, not test special-casing.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "26": {
+   "note": "The call at service.py:280 was updated to pass source_part_refs.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "260": {
+   "note": "Agent._remember runs on every conversational reply in test_conversation.py (e.g. the memory recall tests).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "261": {
+   "note": "test_codex_maps_plan_windows goes through fetch_codex -> _codex_reset and asserts resetAt.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "262": {
+   "note": "The cache tests in test_verify_dag.py (cache hit on the second run) do call write_cache_entry; best-effort cache write swallowing is intentional.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "263": {
+   "note": "main is untested argparse wiring.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "264": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach _weather_today.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "265": {
+   "note": "tests/test_shuffle.py uses gym.make('Whim/Shuffle-v0') and reaches Shuffle.__init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "266": {
+   "note": "The new `except Exception: pass` around the runtime lookup is real, but it only falls back to the default executable lookup, so the risk is low.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "267": {
+   "note": "boss is called by rooms() and board(), which the browser result tests reach through result()/told_after_result.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "268": {
+   "note": "Unlisted count of unreached functions cannot be checked, and the tool's other reachability claims here are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "269": {
+   "note": "The parametrized message-example test calls anthropic_messages main.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "27": {
+   "note": "write_catalog is untested but only writes a constant list to CSV; the catalog data itself is tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "270": {
+   "note": "The test was renamed and rewritten for the intended new behaviour (close is deferred), and close failure is covered in the new test_dirigent_schliessen_ruhe_1074.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "271": {
+   "note": "main untested but change is json_safe/allow_nan, and json_safe itself is tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "272": {
+   "note": "test_boot_command.py runs call_command('boot'), and the change is only a docstring hash.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "273": {
+   "note": "Invalid string passed as dividend_events raises in both versions, just a different exception.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "274": {
+   "note": "Formula (3,1,2,3) is built and evaluated in test_formulas.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "275": {
+   "note": "rooms is called in the scoring beats and in board(), which test_result_lists_every_component_the_grader_reported exercises (it checks the later pages).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "276": {
+   "note": "AppManager(loaded) in the new test (and others) builds camera workers through _create_camera_worker.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "277": {
+   "note": "Both versions raise on a nonsensical string dividend_events; exception type change is irrelevant.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "278": {
+   "note": "test_usage.py calls a.handle(\"GET\", \"/api/usage\", ...), which reaches _usage.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "279": {
+   "note": "Duplicate of 152: a thin generator wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "28": {
+   "note": "_now is the timestamp default on LibraryVoice rows, which the voice-library API tests create.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "280": {
+   "note": "_attach_sleeper has real maps parsing and matching logic and no test calls it.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "281": {
+   "note": "codex_login is reached through test_provider_status_reports_names_never_values (credential is not patched there), and the broad except is a deliberate fallback outside the Hermes runtime.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "282": {
+   "note": "The new tests' tee and redirect cases go through evaluate into _bash_write_targets.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "283": {
+   "note": "No placeholder exists in Ya; flags are on minified Vue framework code.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "284": {
+   "note": "provider-login-pool.test.tsx renders ProviderLoginPool.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "285": {
+   "note": "Accurate, but the broad catch is a deliberate non-fatal startup sync with an explicit noqa and a warning log.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "286": {
+   "note": "brain_e2e.rs calls runner::run, which goes through run_with into run_with_output.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "287": {
+   "note": "Unnamed list of 6 functions cannot be checked; most named siblings from the same list are reached by tests.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "288": {
+   "note": "Renamed and rewritten to test_typed_continuation_keeps_civil_period_without_reparsing, not deleted.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "289": {
+   "note": "test_cli.py has a new test_reprocess_can_exclude_a_recording_part calling main(['reprocess',...]).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "29": {
+   "note": "The removed \"agents_von == []\" assertion moved into the shared helper _bis_geschlossen, which the test calls, so the test checks the same things.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "290": {
+   "note": "Cohort run/OAuth tests run FixtureRelay with a backend sink (asserting 36 sink requests), so __init__ is reached.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "291": {
+   "note": "At ddee6d5 the emit marks downstream disconnected but the connect-failure path still continues reading frames; a queued invalid frame triggers another send that raises.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "292": {
+   "note": "Unverifiable aggregate, and most of the named 'unreached' functions are reached.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "293": {
+   "note": "test_stage_direction_style_pre_delete_hook and the new API tests reach StageDirectionStyle.pre_delete.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "294": {
+   "note": "At abc6326 the emit swallows the send error without marking downstream disconnected, so the loop continues and a buffered request can pass the disconnect guard and reach upstream.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "295": {
+   "note": "test_hf_uncertainty.py calls lab_task_rows directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "296": {
+   "note": "suppress(OSError) only wraps unlinking the temp file during cleanup before re-raising, which is safe.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "297": {
+   "note": "Described catch behaviours in the built bundle are accurate but this is generated vendor/build output.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "298": {
+   "note": "The only set_mode test operation has an operand outside its quote, so check_operations rejects it and _operation_mode, which carries mode parsing logic, is never applied.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "299": {
+   "note": "There are no tests in the repo, but _phone_values is a trivial dict comprehension.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "3": {
+   "note": "ClaudeAgent.describe is only called from cli.py with non-Claude agents in tests, so unreached; but the change is a type-hint only and describe is a trivial dict.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "30": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "300": {
+   "note": "Unlisted count of unreached functions cannot be checked, and the listed ones in this PR are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "301": {
+   "note": "The test was renamed to test_f005_ohne_meldung_ein_schliessen_vorgemerkt and updated for the new deferred-close behaviour, not deleted.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "302": {
+   "note": "operation_period is called by standalone_operation and _operation_coverage/_operation_bound, which the typed time 'set' tests reach.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "303": {
+   "note": "The component's useState calls readQuotaDisplayMode, and component tests render it; the ignored storage error is deliberate and harmless.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "304": {
+   "note": "worker_tempdir install runs on entry in test_process_guards.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "305": {
+   "note": "Recipe and candidate tests for (3,1,2,3) run the validity check.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "306": {
+   "note": "The parser change is the intended --no-browser flag, which is already tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "307": {
+   "note": "The string does appear in both, but it is a real repo name in a deliberate per-repo certification branch, not a special-cased test input.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "308": {
+   "note": "Tests construct SecretLedger (test_secrets_gate, test_check_dispatch, report tests).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "309": {
+   "note": "sf is untested, but it is a build-time formatting helper that asserts on itself in a generator whose output is committed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "31": {
+   "note": "Agent.run is exercised by many tests (test_conversation.py, test_cli_features.py).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "310": {
+   "note": "The 'if not inputs' check was not moved into read_csv; it stays in run as 'if not inputs and not validation_unit'.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "311": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches identificadores_leidos.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "312": {
+   "note": "Untested trivial urllib wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "313": {
+   "note": "Duplicate of 159: the change is only list membership.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "314": {
+   "note": "The flagged function is itself a unit test; saying nothing checks it misreads it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "315": {
+   "note": "tests/unit/test_models.py reaches _url_matches_type, the Target validator run on construction.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "316": {
+   "note": "Facts are right, but both callers were updated in this PR to pass self.id, so the question is answered by the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "317": {
+   "note": "No web tests exist; peek is a small file-parsing helper, and the note is generic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "318": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "319": {
+   "note": "The optional observe parameter and the external probe caller are correct; adding an optional parameter keeps that caller working, so this is just a restatement.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "32": {
+   "note": "At b5e97f1 validate_result raises on empty/missing image before copying usage, so reservation is released; base Responses path extracted usage first.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "320": {
+   "note": "The prefix broadening is accurately described but is the obvious intent of the PR (Earth commits).",
+   "truth": "true",
+   "use": "noise"
+  },
+  "321": {
+   "note": "No test reaches read_robot; the change only adds reading the time_scale property.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "322": {
+   "note": "Local pool tests in test_worker_run.py (e.g. the crashing worker_loop monkeypatch) run _run_local_worker.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "323": {
+   "note": "test_the_token_comes_from_a_file_or_the_environment exercises _token.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "324": {
+   "note": "Doesn't name the functions; the tool's other reachability claims here are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "325": {
+   "note": "selftest swaps flags_for for a lambda, so the real one is only run by the CI --check, but the new branch is a one-line delegation to the tested freestanding_flags.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "326": {
+   "note": "Many unit tests call _connect_proxy_websocket, which calls _select_websocket_connect_account.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "327": {
+   "note": "The CLI tests pass --diff-file/--diff-stdin, so _read_git_diff is never run, but it is a thin git-diff wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "328": {
+   "note": "True (no frontend tests exist), but generic for a one-line label change.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "329": {
+   "note": "fill is called by board(), which result() draws whenever the run has components; the browser tests reach that.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "33": {
+   "note": "The nsrdb fixture installs this mock, and test_cache_year_separate (and test_nsrdb.py) use the nsrdb fixture with Weather(year=...), which calls it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "330": {
+   "note": "The new tests assert \"interpreter word 'eval'\" reasons, which come from _hidden_interpreter_reason.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "331": {
+   "note": "test_candidate_counts.py runs (3,1,2,3)'s recipes.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "332": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches _detalle (via evaluacion()).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "333": {
+   "note": "An accurate list of first_line's paths, and apply_rules tests with a con reach it, but it flags no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "334": {
+   "note": "Untested but get_capabilities is a one-line delegate.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "335": {
+   "note": "Tests monkeypatch _fetch_codex_wham_usage, so it is unreached, but it is a thin HTTP wrapper and the parsing is tested separately.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "336": {
+   "note": "Untested trivial urllib wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "337": {
+   "note": "test_slurm_backend.py constructs SlurmWorkers(manager, tmp_path) directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "338": {
+   "note": "Api.handle is called by many tests in test_status_api.py and test_usage.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "339": {
+   "note": "_localtime is tested directly by the new test_localtime_filter test.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "34": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches identificadores_leidos (via _identificadores_de/_detalle).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "340": {
+   "note": "The trailer test was deleted, intentionally, as part of the PR's trailer cleanup.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "341": {
+   "note": "tests/pipeline.mjs calls parseViewerParams with no base, which calls tileBase(FEATURED.tile).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "342": {
+   "note": "Unnamed functions; every named one in this batch is actually tested.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "343": {
+   "note": "At 47365ab sync_playwright().start() runs before browser_executable(), whose Playwright fallback starts a nested sync session that fails and becomes RuntimeError.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "344": {
+   "note": "board is drawn by result()/score_board screens, which told_after_result steps through in the tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "345": {
+   "note": "near is untested, but it is a build-time self-check helper in a question generator.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "346": {
+   "note": "The skip is in a newly added test and only applies on case-sensitive volumes; no test was disabled.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "347": {
+   "note": "Runtime-file tests in test_try_command go through _runtime.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "348": {
+   "note": "test_a_server_that_answers_a_completion_passes_the_check calls accepts_completions directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "349": {
+   "note": "Untested, but the only change is a version-string bump.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "35": {
+   "note": "tests/pipeline.mjs calls publications directly, including a new Earth-root case.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "350": {
+   "note": "That return statement belongs to the new nested read() helper. Accurate but trivial, and capture_segment is tested.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "351": {
+   "note": "Accurate (a test input with no channel link now raises), but this channel validation is the PR's intended change and its tests were updated.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "352": {
+   "note": "No test calls up.start (tests stop before it); the --no-agents path now blanks AGENT_BROKER_URL, which is unverified.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "353": {
+   "note": "test_formulas.py evaluates (3,1,2,3) candidates.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "354": {
+   "note": "test_browser_writes_must_be_same_origin_json POSTs a triage action, which calls _json_body; the origin check moved into _same_origin unchanged.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "355": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "356": {
+   "note": "The removed line is a docstring sentence, not a security check.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "357": {
+   "note": "shuffle preview.main is untested, but it only renders a GIF and holds no real logic.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "358": {
+   "note": "The old bundle file was deleted wholesale as a rebuild; the removed line is theme CSS class code, not a security check.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "359": {
+   "note": "At 15d0718 image requests still went through the previsible unary failover (fixed next commit), and usage was only captured after full schema validation.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "36": {
+   "note": "rate_limit_headers is informational response headers, not a security check, and head still sends them via response_headers.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "360": {
+   "note": "test_ai_task_behavior.py calls entity._async_generate_data directly; line 137 is also wrong (it is at 100).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "361": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "362": {
+   "note": "test_skips_unsafe_and_unparseable_cases_with_reasons checks plan[\"skipped\"], which build_mutation_plan builds with s.to_dict().",
+   "truth": "false",
+   "use": "noise"
+  },
+  "363": {
+   "note": "Doesn't name the functions, so it can't be checked; the named ones here are all tested.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "364": {
+   "note": "The unit test in runner.rs calls parse_args many times, including the new --drive-consent paths.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "365": {
+   "note": "Repository milestones render inside a closed <details class=catalog-section> and print CSS does not open it.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "366": {
+   "note": "The signature change is real and test_sample.py is the other calling file, but both callers were updated.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "367": {
+   "note": "t_mock161.py is a new 392-line generator module with many template functions and no tests, so the count is plausible but adds nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "368": {
+   "note": "test_filesystems.py calls LocalFileSystem.aput_directory with ignore_file, which calls _get_ignore_func.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "369": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "37": {
+   "note": "Service codex_control_request is called directly in tests/unit/test_proxy_utils.py and via native image integration tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "370": {
+   "note": "Test was deleted, but it covered prepare_agent_image, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "371": {
+   "note": "Count of 876 functions in largely minified output cannot be verified meaningfully.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "372": {
+   "note": "gym.make in test_alarm.py and test_contract.py constructs LastAlarm, running __init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "373": {
+   "note": "The call at service.py:280 already passes the new source_part_refs argument.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "374": {
+   "note": "The quoted variant would pass the assertNotIn string check and rendered tests do not inspect evidence links, but this is a minor test-guard nit.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "375": {
+   "note": "test_connect_proxy_websocket_fails_over_after_repeated_401_refresh_retry goes through the real 401 retry path.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "376": {
+   "note": "_CohortAdmission.__init__ is reached via _admit_inputs in cohort admission tests; line 462 is not its __init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "377": {
+   "note": "evaluate_static_carry output does differ (new keys, unit hedge), but comment is vague and change is intended.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "378": {
+   "note": "No snapshot or expected-output file changed in this PR; the guard change matches the new flag's purpose.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "379": {
+   "note": "No test reaches solve_span, which holds the new REAL_TIME_SOURCES time_scale branch.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "38": {
+   "note": "_audio_files is called from the sermon page handler, which test_app.py requests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "380": {
+   "note": "test_invariants.py:82 asserts calls_have_known_tier fires via check_invariants.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "381": {
+   "note": "_codex_snapshot is always patched in tests, but it is a trivial one-line wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "382": {
+   "note": "It says the (rec, current) refusal path is gone, but it remains unchanged. The only change is an extra structured-key acceptance.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "383": {
+   "note": "Untested, but the repo has no test suite and the function is a trivial guard and save.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "384": {
+   "note": "market_validated is calibration gating, not security, and still exists with an optional source.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "385": {
+   "note": "tests/test_shuffle.py uses gym.make('Whim/Shuffle-v0') and reaches Shuffle.__init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "386": {
+   "note": "No test reaches solve_span, which holds the new REAL_TIME_SOURCES time_scale branch.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "387": {
+   "note": "Summary list of inline-comment titles plus a truncated test finding; nothing substantive to check.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "388": {
+   "note": "The PR changes no function bodies, only model-name constants and docs.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "389": {
+   "note": "The guard now also skips the new printed_preferred reason on purpose; and the branch does `continue`, not return as the comment says.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "39": {
+   "note": "test_loadevents.py constructs le.Translator(live=True) directly, and translate_lines also builds a Translator.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "390": {
+   "note": "lab_prompt is called by lab_task_rows, which tests call.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "391": {
+   "note": "The test was renamed/rewritten for the new behaviour, and failed closing is now tested in test_dirigent_schliessen_ruhe_1074.py::test_ac7_schliessen_scheitert_neuer_versuch.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "392": {
+   "note": "Image retry tests in test_ai_task_behavior.py and HA ai_task delivery tests reach _async_generate_image (at line 197, not 232).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "393": {
+   "note": "Tests (test_erro_ao_abrir, test_so_envia_depois_do_sim) run enviar_whatsapp; the handler returns ok=False with an error message, so it does not look like success.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "394": {
+   "note": "No test calls Predictor.build_slate, which gains the new m12 kills-anchoring logic that rescales PMFs.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "395": {
+   "note": "brain_e2e.rs reaches run_with_output through runner::run.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "396": {
+   "note": "Duplicate claim: boss is reached via board/rooms in the browser tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "397": {
+   "note": "Called by the migration's upgrade, which the tests run.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "398": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "399": {
+   "note": "Test was deleted, but it covered build.py main, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "4": {
+   "note": "server/test/registry/test_user_overrides.py calls cleanup_overrides directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "40": {
+   "note": "Untested and a broad except, but the docstring says best-effort on purpose for a network fetch.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "400": {
+   "note": "test_valid_exports/test_invalid_exports call load_npm_manifest, which runs validate_exports and its target helper.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "401": {
+   "note": "SecretLedger is built in many tests; the dropped end-line check moved to SecretRow and is tested there.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "402": {
+   "note": "The except handler is not new; the PR only adds downstream_activity kwargs inside it.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "403": {
+   "note": "Tests build Session via __new__, so __init__ is unreached, but the change there is just passing a roots list.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "404": {
+   "note": "_split is called by parse_send/parse_unknown, which the phrase-matching tests exercise.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "405": {
+   "note": "Building all candidates in test_candidate_counts filters tuples through is_param_tuple_valid.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "406": {
+   "note": "Unnamed functions; every named one in this batch is actually tested.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "407": {
+   "note": "test_lineage_renderer.py runs the script via subprocess, so main runs.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "408": {
+   "note": "Lookup objects are created inside Translator when it processes CreateFileA lines, which the test_loadevents translate tests exercise.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "409": {
+   "note": "test_message.py calls email_send_message many times, including a new test for this change.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "41": {
+   "note": "load_pair now also returns a time_exact column; additive and intended, vague comment.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "410": {
+   "note": "Every new Bash test case goes through _bash_scan via evaluate.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "411": {
+   "note": "Only difference is the added time_exact column in funding frame; intended additive change.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "412": {
+   "note": "tests/test_ava.py calls _multiply directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "413": {
+   "note": "Every new Bash test case goes through _bash_scan via evaluate.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "414": {
+   "note": "The helper accepts either payload shape so misrouting would pass this test, but other /v1 tests that mock only the Responses stream would catch it; minor test tightening.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "415": {
+   "note": "ResponsesRelay._handle (line 351, not 369) is called from __call__, which transport tests drive directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "416": {
+   "note": "tests/unit/test_models.py reaches Severity.rank (test_models.py:158).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "417": {
+   "note": "The listed sibling functions are in fact reached by test_lectura_contrato.py, so the 'more unreached' count is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "418": {
+   "note": "fetch_hourly_weather carries real response-parsing logic and is untested.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "419": {
+   "note": "api/tests/test_cli.py test_cli_status runs the 'status' subcommand (cmd_status).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "42": {
+   "note": "Async tests in test_s3.py 'await s3_bucket.put_directory(...)', which async_dispatch routes to aput_directory.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "420": {
+   "note": "An accurate list of path changes in _step that raises no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "421": {
+   "note": "Unnamed functions; some like build or push may be untested, but the named ones were wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "422": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches ConsultasLecturaMemoria.dominio_ficha_amazon.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "423": {
+   "note": "test_notifications.py GETs and POSTs /settings/notifications, which render through this function.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "424": {
+   "note": "run_mutation_probe returns \"budget\": cfg.to_dict(), and tests call run_mutation_probe.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "425": {
+   "note": "test_hybrid_pool_sizing_bills_the_wired_block_bytes and test_model_adapter call get_cache_block_size_bytes through a real stub runner and assert its value.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "426": {
+   "note": "Test was deleted, but it covered package-lock/package.json, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "427": {
+   "note": "tests/test_ava.py calls HashChain.entries directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "428": {
+   "note": "Renamed and rewritten to test_typed_mixed_edits_do_not_reread_cues_after_retrieval, not deleted.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "429": {
+   "note": "delete_here runs through deleted_elsewhere in test_a_server_restored_from_an_old_backup.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "43": {
+   "note": "The test was renamed to test_f005_ohne_meldung_ein_schliessen_vorgemerkt and updated for the intended deferred close, not deleted.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "430": {
+   "note": "nsrdb is a pytest fixture that tests request by parameter, e.g. test_cache_year_separate(reference_source, nsrdb).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "431": {
+   "note": "An accurate description of paths, callers and tests, with no risk raised.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "432": {
+   "note": "Only a last-digit floating-point difference (1.222...2 vs ...19).",
+   "truth": "true",
+   "use": "noise"
+  },
+  "433": {
+   "note": "build_basis_carry_features (leveraged exclusion, cross-sectional z/rank) carries real logic and no test calls it.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "434": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach _load_weather_context.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "435": {
+   "note": "Both \"gone\" paths (the value/unit comparison and the date_source != \"report\" check) are still in _dedupe at head (lines 437, 443).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "436": {
+   "note": "Agent._route runs for non-conversational prompts in tests, e.g. agent.run('who are you').",
+   "truth": "false",
+   "use": "noise"
+  },
+  "437": {
+   "note": "Integration websocket tests assert the no_security_work_authorized_accounts warning and error this function emits.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "438": {
+   "note": "Unnamed functions; every named one in this batch is actually tested.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "439": {
+   "note": "It's a Protocol stub whose body never runs. The adapters that implement it are tested, so this adds nothing.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "44": {
+   "note": "vormerken does swallow every Exception, but that follows the module's never-throw pattern (merken does the same) for a best-effort bookkeeping hook.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "440": {
+   "note": "No test calls body19_clip, but the PR changes only its docstring.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "441": {
+   "note": "runtime.main is argparse glue that no test calls; the only change is passing --validation-unit through.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "442": {
+   "note": "Reached by the /settings/notifications tests in test_notifications.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "443": {
+   "note": "test_usage.py POSTs /api/usage/refresh, which reaches _usage_refresh.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "444": {
+   "note": "test_smoke.py calls hass.config_entries.async_unload, which runs async_unload_entry (at line 57).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "445": {
+   "note": "The assertion count fell from 5 to 3, but the test was rewritten with synthetic components and still checks the paging behaviour.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "446": {
+   "note": "vormerken does swallow all exceptions, but that matches the existing best-effort merken() right above it by design.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "447": {
+   "note": "Unnamed list of 13 functions cannot be checked; sibling claims from the same list were wrong, and most changes are type hints.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "448": {
+   "note": "Untested trivial session getter.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "449": {
+   "note": "gatewayKey is only regex-checked by tests, but the change is a simple note pass-through plus a timeout.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "45": {
+   "note": "The test was deleted, but on purpose: this PR removes the agent-trailer leftovers.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "450": {
+   "note": "At b5e97f1 math.isfinite runs on ints and raises OverflowError for huge ints; both image paths read cached_tokens.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "451": {
+   "note": "delete_here is reached by the restored-backup test through central.deleted_elsewhere.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "452": {
+   "note": "The behaviour change is the intended channel-host validation; the PR already adds a foreign-host test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "453": {
+   "note": "Council tests run bin/harness-gpt council as a script, which calls council_bundle.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "454": {
+   "note": "Untested, but the repo has no test suite and the function is trivial.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "455": {
+   "note": "The test was renamed to ..._then_serves_a_new_one and extended for the new reconnect behaviour, not deleted.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "456": {
+   "note": "RandomAgent.describe is not reached by tests, but the change is only a return type hint on a trivial dict.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "457": {
+   "note": "The dialog-mode test runs the workflow with library voices, which calls load_references.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "458": {
+   "note": "Unverifiable count of other unreached functions.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "459": {
+   "note": "lab_prompt is reached through lab_task_rows in tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "46": {
+   "note": "_cut_previews is called from the sermon page handler, which test_app.py requests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "460": {
+   "note": "The agents_von assertion moved into the _bis_geschlossen helper the test calls; no check was dropped.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "461": {
+   "note": "Weather(..., year=2019) calls nsrdb_weather, and test_cache_year_separate does that with the nsrdb mock.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "462": {
+   "note": "tests/test_shuffle.py uses gym.make('Whim/Shuffle-v0') and reaches Shuffle.render.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "463": {
+   "note": "plain is called on send/set_alarm, which test_what_the_agent_did_is_read_from_its_calls exercises.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "464": {
+   "note": "The mpmath agreement test evaluates this formula's function.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "465": {
+   "note": "The real parser built in tests registers the try subcommand via add_try.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "466": {
+   "note": "provider_status() in test_provider_status_reports_names_never_values calls credential('codex') -> codex_login unpatched.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "467": {
+   "note": "The tell parameter is new, but _delete is reached through the exam delete tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "468": {
+   "note": "selftest replaces sources(), so only the CI --check runs it; the added git ls-files listing is simple and is exercised on every CI run.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "469": {
+   "note": "The /api/usage route tests in test_usage.py call ctx.src.usage(), so Sources.usage is reached.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "47": {
+   "note": "test_typed_edits_keep_untouched_lists_and_bound sends an extensions_exclude withdraw operation via HTTP and asserts the result, which reaches _file_operation.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "470": {
+   "note": "The new round tests in test_gpt_council_rounds.py run harness-gpt, which calls council_bundle with round_brief.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "471": {
+   "note": "sample is a new optional parameter and tests reach _stage_checkout; a description only.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "472": {
+   "note": "The old return paths moved into the new run() that main delegates to; this describes a refactor that tests reach and names no risk.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "473": {
+   "note": "Count of other unreached changed functions cannot be settled precisely.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "474": {
+   "note": "Many tests POST /accounts, including new tests for this exact change.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "475": {
+   "note": "Agent.describe is a Protocol stub whose body is never run; only the type hint changed.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "476": {
+   "note": "tests/test_ava.py calls _multiply directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "477": {
+   "note": "test_dialog_mode_sends_library_voices_per_speaker runs the tts_suite node.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "478": {
+   "note": "tests/unit/test_models.py reaches Confidence.rank (test_models.py:159).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "479": {
+   "note": "test_secret_row_rejects_an_end_line_before_its_line calls SecretRow.__post_init__ directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "48": {
+   "note": "test_alarm.py calls the weather tool and checks its reading.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "480": {
+   "note": "Unnamed functions, so the claim can't be checked.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "481": {
+   "note": "The browser test checks a cell link built from the tiles/v2 base, exercising blockSource.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "482": {
+   "note": "Duplicate claim: rooms is reached by the browser result tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "483": {
+   "note": "At 90ce0bb the finally awaits _release_image_slot, which can re-raise deferred cancellation and skip _write_request_log while the api finally still settles usage.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "484": {
+   "note": "tests/test_ava.py calls HashChain.entries directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "485": {
+   "note": "Called by lifespan, which the tests run directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "486": {
+   "note": "At b5e97f1 _read_native_image_body raises 502 body_read before either caller checks a 401, so the forced-refresh branch is skipped.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "487": {
+   "note": "Test was deleted, but it covered AGENT_IMAGE content-address handling, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "488": {
+   "note": "Unlisted count of unreached functions cannot be checked, and the listed ones in this PR are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "489": {
+   "note": "NodeResult.to_json_dict is called by DagReport.to_json_dict, which the verify-focused --dag-report test reaches.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "49": {
+   "note": "_bones runs at import (BONES = _bones()), and tests/test_mmd.py imports the mmd module.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "490": {
+   "note": "The voice-library tests create rows, and _now is the column default, so it runs.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "491": {
+   "note": "_plain_same_length is called in _split, which the phrase-matching tests reach.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "492": {
+   "note": "_notify does catch every listener exception and logs at debug, but isolating listener failures is a deliberate, low-risk pattern.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "493": {
+   "note": "The new tests reach _write_target_decision through evaluate, and the old Write/Edit tests do too.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "494": {
+   "note": "test_images_schemas.py tests V1ImageUsage.cached_tokens directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "495": {
+   "note": "test_cli_status calls args.func for 'status', which is cmd_status.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "496": {
+   "note": "refuse is reached through the step path on invalid input in the contract tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "497": {
+   "note": "The h2 line was rewritten, not removed: slug and heading are still escaped, and the share link escapes the slug too.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "498": {
+   "note": "Unnamed functions cannot be checked.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "499": {
+   "note": "Untested trivial URL builder.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "5": {
+   "note": "census() is called many times by selftest(), which tools/selftests.txt runs as 'float_int_census.py --selftest'.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "50": {
+   "note": "test_smoke.py test_periodic_refreshes_are_cancelled_when_entry_unloads asserts the refresh_usage path awaits async_refresh_entry_usage.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "500": {
+   "note": "test_dev_signing_key.py runs the mint command, and the change is only help text.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "501": {
+   "note": "The described path change is accurate; the drive check was replaced by a consent gate that the updated unit test covers.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "502": {
+   "note": "The change is the intended codex addition, and existing tests already assert the provider id list including codex.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "503": {
+   "note": "nsrdb is a fixture that tests request, e.g. test_cache_year_separate.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "504": {
+   "note": "tileSource was not moved into any 'packed'; the rewritten slice is equivalent to the old check.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "505": {
+   "note": "_save_account is tested via POST /accounts, including new tests that pin the changed admin-mode check.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "506": {
+   "note": "The PR's new test test_zone_update_reaches_worker_and_discovery_but_not_the_published_config builds a real AppManager and calls update_camera_zones, which reaches this.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "507": {
+   "note": "test_verify_dag.py asserts cache_hits values directly.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "508": {
+   "note": "verify is a flag for an applied-predicate check, not a security/TLS setting, so 'security setting weakened' is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "509": {
+   "note": "No test runs merge_ready.py's lane_file; the note is generic and misses the actual default-filename change.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "51": {
+   "note": "The new test runs cli.main extract with --generation-server, which calls _served_generation (it is at 586, not 601).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "510": {
+   "note": "It accurately notes the new optional roots parameter and that test_e2e reaches it, which is obvious from the diff.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "511": {
+   "note": "The f-string SQL is real, but the path comes from config or test arguments, not user input.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "512": {
+   "note": "Doesn't name the functions, so it can't be checked.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "513": {
+   "note": "test_bigquery.py calls bigquery_load_file.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "514": {
+   "note": "run_validation is untested but mostly orchestration over file I/O.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "515": {
+   "note": "Test was deleted, but it covered build_agent_image, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "516": {
+   "note": "The new optional parameter is real, but integration tests do reach this function, so the no-test claim is wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "517": {
+   "note": "Deployment cards' only link to the external *.loop-compositor-studio.pages.dev host is .iteration-open, which print hides, and the studio.pages exclusion would also drop it.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "518": {
+   "note": "Rate-limit header lines are not security checks; payload validation is still done via validate_image_payload.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "519": {
+   "note": "test_listar_contatos reaches all_contacts via the list-contacts skill.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "52": {
+   "note": "tests/test_examples.py loads deep_agent via runpy and calls main with a fake model.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "520": {
+   "note": "Cohort OAuth tests send 36 requests to the backend sink, so _sink runs; the http.request check is ASGI protocol, not test special-casing.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "521": {
+   "note": "Unnamed functions; the named ones from the same tool were all reached by tests.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "522": {
+   "note": "_shell_html runs at module import to build SHELL_HTML/ITERATIONS_HTML/PROCESS_HTML, which the browser_shell tests import; the change is copy text only.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "523": {
+   "note": "lane_file has no test caller; generic coverage note on a small path-resolution helper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "524": {
+   "note": "The candidate-count test checks values at each candidate's interval bounds.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "525": {
+   "note": "The return-path summary and the caller are accurate, but it only restates the diff, and the new logic has a dedicated test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "526": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "527": {
+   "note": "A duplicate validate_model_access was removed but head still calls it in _proxy_image_request.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "528": {
+   "note": "Several langchain tests call langchain_tools main with a fake model.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "529": {
+   "note": "The OSError and TimeoutExpired handlers exist, but they are best-effort cleanup during a kill, where ignoring them is normal.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "53": {
+   "note": "known_providers is called in tests/test_plugin_api.py, and the function itself did not change (only FALLBACK_PROVIDERS did).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "530": {
+   "note": "_release_image_slot runs in every native image call through the service, which the integration tests exercise.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "531": {
+   "note": "Sibling claims are wrong: tests construct the env and run reset/step, reaching most changed env functions.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "532": {
+   "note": "True (no frontend tests), but generic for a prop rename.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "533": {
+   "note": "main is untested, but it only sets up logging and calls build_silver.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "534": {
+   "note": "Test was deleted, but it covered tag resolution in require_agent_configuration, which this PR removes on purpose.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "535": {
+   "note": "The only call is inside this PR and was updated; the parameter is optional.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "536": {
+   "note": "tests/test_shuffle.py uses gym.make('Whim/Shuffle-v0') and reaches Shuffle.step.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "537": {
+   "note": "AppManager(...) construction in test_manager_lifecycle.py builds workers through _create_camera_worker, including in the PR's new test.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "538": {
+   "note": "check_invariants in test_invariants.py runs _calls_tier.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "539": {
+   "note": "True, but removeAddon (useMedic.ts) is not even changed in this PR; it is a one-line API wrapper.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "54": {
+   "note": "selftest is run by the tools/selftests.txt row 'python3 tools/float_int_census.py --selftest'.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "540": {
+   "note": "The test file is new in this PR; the skip is a conditional skip when the local data cache is missing, not a disabled test that used to pass.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "541": {
+   "note": "Agent.describe is a Protocol stub; only the type hint changed, nothing to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "542": {
+   "note": "build_mutation_plan calls c.to_dict() on every candidate, and many tests call build_mutation_plan.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "543": {
+   "note": "The quoted sha256 poll check is unchanged between base and head; only a comment moved.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "544": {
+   "note": "On version pages .open-version is the only visible external deployment link and is hidden in print; .print-permalink points to the version page.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "545": {
+   "note": "The output change is the intended 'Did you mean' suggestion, which test_conversation.py covers.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "546": {
+   "note": "The new return path is accurately described and flags_for is patched out in selftest, but it is a trivial delegation.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "547": {
+   "note": "Accurate, but returning None for unparsable timestamps is the intended behaviour.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "548": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "549": {
+   "note": "install runs when tests enter github_read_only.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "55": {
+   "note": "The test was renamed to test_worker_finishes_its_job_after_a_normal_close_then_exits, not deleted, and still checks the behaviour.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "550": {
+   "note": "The mock is called through Weather(year=...) in tests that use the nsrdb fixture.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "551": {
+   "note": "plain is reached by the board post and set_alarm calls in test_alarm.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "552": {
+   "note": "reference_frame is called by the reference_source fixture used throughout the tests.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "553": {
+   "note": "run_slate is not tested and now calls _attach_sleeper, which does a network fetch.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "554": {
+   "note": "Unlisted count of unreached functions cannot be checked, and the listed ones in this PR are wrong.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "555": {
+   "note": "headers=rate_limit_headers is not a security check; head still forwards the headers.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "556": {
+   "note": "The web client has no tests, so this is true, but it is a generic note.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "557": {
+   "note": "tests/test_shuffle.py uses gym.make('Whim/Shuffle-v0') and reaches Shuffle.reset.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "558": {
+   "note": "The except returns an inactive card with an explicit error string, so a failure does not look like success.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "559": {
+   "note": "Verified: 1.222222222222222 vs 1.2222222222222219, pure float rounding, not a bug.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "56": {
+   "note": "The test dropped the assertIn('2022\u5e74', backend.calls[0] query) check, going 9 to 8 assertions.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "560": {
+   "note": "Command.handle for boot is reached by call_command in test_boot_command.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "561": {
+   "note": "_split is reached through registry.match in test_frases_de_envio.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "562": {
+   "note": "tests/unit/test_models.py reaches Severity.rank (test_models.py:158).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "563": {
+   "note": "summarize_time_series computes the headline top-N/liquidity/rank-IC results and is untested.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "564": {
+   "note": "Untested but trivial.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "565": {
+   "note": "test_npm_aliases exercises validate_exports.target through load_npm_manifest with many export targets.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "566": {
+   "note": "At 697ca48 usage is copied only after the image check; native body dumps all set fields including user, which the Responses adapter omits.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "567": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "568": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "569": {
+   "note": "validate_generations_payload was removed but merged into validate_image_payload, which head still calls.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "57": {
+   "note": "_agent_tasks is called by agent_generation_rows and check_synthetic, which tests call.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "570": {
+   "note": "The mint command is run in test_dev_signing_key.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "58": {
+   "note": "The OSError handler around resolving a symlink silently skips that file (continue); it does not log anything.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "59": {
+   "note": "run_validation is untested but its only change here is a description string.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "6": {
+   "note": "No test sends a place operation so _operation_anchor is unreached, and 'shown' does appear in condition-groups.spec.ts; the test special-casing hint is spurious, but the untested new resolver logic matters.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "60": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "61": {
+   "note": "tests/test_ava.py calls evaluate_matrix_polynomial directly or via evaluate_matrix_polynomial/HashChain.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "62": {
+   "note": "No test calls Predictor.build_slate, which gains the new m12 kills-anchoring logic that rescales PMFs.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "63": {
+   "note": "The dashboard browser test drives cell selection, which calls drawCell and thus showCell.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "64": {
+   "note": "tests/test_lectura_contrato.py (memoria fixture) reaches _MotorArticulos.fila (via articulos()).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "65": {
+   "note": "Test deleted while container_gateway_host remains unchanged; its bridge-ownership logic is now untested.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "66": {
+   "note": "Code facts hold (src set only in beforeprint, test dispatches beforeprint and polls decode) but whether Chromium snapshots before the image loads needs a real browser.",
+   "truth": "unsure",
+   "use": "useful"
+  },
+  "67": {
+   "note": "At 78161c0 cached_tokens does int(raw) on any float; inf/NaN raises in the codex_control finally request-log write and the route re-raises.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "68": {
+   "note": "test_candidate_counts.py counts candidates from the recipes of formula (3,1,2,3).",
+   "truth": "false",
+   "use": "noise"
+  },
+  "69": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "7": {
+   "note": "The condition change is described correctly, but the comment only asks a generic question.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "70": {
+   "note": "test_lineage_renderer.py runs render_domain_lineage.py as a script, which calls render.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "71": {
+   "note": "The assertion was split into two separate asserts (input_tokens > 0 and cost_usd > 0), not weakened.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "72": {
+   "note": "tests/pipeline.mjs calls tileFolders, including the new root argument.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "73": {
+   "note": "The old test was removed because worker_loop no longer takes a URL; test_slurm_worker_fails_when_no_manager_answers covers the no-manager case.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "74": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "75": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "76": {
+   "note": "The guard was a `continue`, not a return, and it wasn't removed: sl is now None when nums is empty.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "77": {
+   "note": "The lineage renderer test runs the script end to end, which reaches graph.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "78": {
+   "note": "An OAuth token endpoint URL is public, not a secret.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "79": {
+   "note": "_read_regular is imported from agent_benefit_inputs at line 33, so the calls do not fail.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "8": {
+   "note": "The web client has no test files, so this is true, but it is a generic missing-test note on presentational UI.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "80": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach reset.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "81": {
+   "note": "TestLive in test_loadevents.py calls le.Live(), and test_e2e's Events(...) builds a Live too.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "82": {
+   "note": "Agent._deliver is exercised via make_agent(...).run with FakeOpener in test_conversation.py.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "83": {
+   "note": "tests/test_status_api.py and tests/test_usage.py construct S.Sources(...), so __init__ is reached.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "84": {
+   "note": "The bare except around the best-effort shutdown call exists, but a finally block terminates the process, so swallowing it is harmless.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "85": {
+   "note": "_CohortAdmission is constructed by _admit_inputs which cohort admission tests exercise; also finish is at line 658, not 665.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "86": {
+   "note": "Unverifiable aggregate count, and several of the listed 'unreached' functions are in fact reached by tests.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "87": {
+   "note": "Sibling 'unreached' functions are reached by test_models.py, so the claim is unreliable or wrong.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "88": {
+   "note": "The removed condition is calibration routing, not a security check, and it is still done in the restructured code.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "89": {
+   "note": "Unverifiable count; the tests drive the new command end to end, so the claim is doubtful.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "9": {
+   "note": "tests/test_marl.py constructs the env and calls reset/step, which reach __init__.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "90": {
+   "note": "provider-login-pool.test.tsx renders the component, whose useState calls readQuotaDisplayMode, and checks localStorage.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "91": {
+   "note": "Unnamed functions; the named ones it flags are all tested, so the count is unverifiable and unreliable.",
+   "truth": "unsure",
+   "use": "noise"
+  },
+  "92": {
+   "note": "The repo has no tests for tools/bankgen, but tidy is a trivial double-space replace.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "93": {
+   "note": "New controller tests delete cue types via the API, which runs CueType.pre_delete.",
+   "truth": "false",
+   "use": "noise"
+  },
+  "94": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "95": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "96": {
+   "note": "No test calls body19_clip, but the PR changes only its docstring.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "97": {
+   "note": "The only update_bases test has no FROM matches, so the manifest-digest verification in replace is never exercised.",
+   "truth": "true",
+   "use": "useful"
+  },
+  "98": {
+   "note": "Test was deleted in base->head, but the PR deletes the whole zero-trace git shim feature it tested, so nothing is left to test.",
+   "truth": "true",
+   "use": "noise"
+  },
+  "99": {
+   "note": "The whole script was deleted, and the removed line was an echo printing a usage hint, not a security check.",
+   "truth": "false",
+   "use": "noise"
+  }
+ },
+ "version": "v0.5.0"
+}
