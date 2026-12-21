@@ -517,7 +517,7 @@ def old_test_comment(ctx, b, diffs=None):
               "deleted": "\n\nThis pull request also **deleted that test**."}.get(b["edited"], "")
     body = ("🔴 **A test that passed before this change fails after it.** Witness ran `%s` from the base branch "
             "against this pull request's code (in a sandbox, twice, no AI): it passes on the base and fails on the "
-            "new code%s.%s" % (b["test"], (": `%s`" % b["message"][:300]) if b["message"] else "", edited))
+            "new code%s.%s" % (b["test"], (": `%s`" % C.clip(b["message"], 300)) if b["message"] else "", edited))
     if traced and at_frame(at):
         body += "\n\nThe failure goes through `%s`, changed here." % at["name"]
     elif traced:
