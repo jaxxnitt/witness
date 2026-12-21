@@ -103,6 +103,8 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 | `--require-run` | Fail when the change has Python functions but the behaviour check compared none of them, or its Python can't run the tests |
 | `--run-budget SECONDS` | Give up on the behaviour check after this long (default 60) |
 
+`WITNESS_SANDBOX` (default `on`) controls how the behaviour check runs your code: with it on, the code runs in a child process with network access and file writes outside the temporary folder blocked by the operating system (see [SECURITY.md](SECURITY.md)). Set `WITNESS_SANDBOX=off` (also `0` or `no`) only when that sandbox is unavailable or you are debugging it: the code then runs under a weaker in-process guard that replaces `open`, `os` and `socket`, which determined code can get around, so turn it off only for code you trust. The report says which of the two ran.
+
 ### Before every commit
 
 ```bash
