@@ -14,6 +14,7 @@ old versus new results (Python), and advisory checks for AI-agent shortcuts.
   witness-review context [--base REF]          a short review brief for an AI reviewer
   witness-review pr-comments --base REF        review comments for a pull request's changed lines (--post to post)
   witness-review answer-queue CACHE            answer the model questions a split run queued (WITNESS_EXPLAIN=queue)
+  witness-review learned --slug OWNER/REPO     how often developers acted on each kind of Witness comment
   options: --session auto|PATH|none   --registry (check new dependencies exist; uses the network)   --out review.json
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
@@ -228,7 +229,8 @@ def behaviour_check(a, root, base, changes, findings):
     python, source = RE.resolve(root, a.python)
     ok, why = RE.verify(python, root)
     a.runenv = {"python": python, "source": source, "verified": ok, "problem": why}
-    cmd = [sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json"]
+    # exact checks only: the pre-commit and CLI review is promised to call no model (pr-comments uses AI by default)
+    cmd = [sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json", "--no-ai"]
     env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", WITNESS_PYTHON=python,
                PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.pathsep +
                os.environ.get("PYTHONPATH", ""))
@@ -789,6 +791,9 @@ def cli(argv=None):
         from . import explain
         explain.answer_queue_main(argv[1:])
         return
+    if argv[:1] == ["learned"]:
+        from . import learn
+        sys.exit(learn.report_main(argv[1:]))
     if argv[:1] == ["pr-comments"]:
         from . import prcomments
         sys.exit(prcomments.main(argv[1:]))

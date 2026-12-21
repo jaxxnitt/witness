@@ -19,7 +19,7 @@ jobs:
         with:
           fetch-depth: 0          # Witness compares against the base branch
       # install your project's dependencies and pytest here, so Witness can run the old and new code
-      - uses: jaxxnitt/witness@v0.6.1
+      - uses: jaxxnitt/witness@v0.7.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the AI review; without it, exact checks only
         with:

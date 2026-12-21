@@ -75,8 +75,11 @@ runs:
         if [ "${{ runner.os }}" = "Linux" ]; then
           command -v bwrap >/dev/null || sudo apt-get install -y -qq bubblewrap >/dev/null 2>&1 || true
           # Ubuntu 24.04 (GitHub's ubuntu-latest) stops unprivileged user namespaces through AppArmor, which is what
-          # bubblewrap needs; allow them for this job's VM so the code under review runs isolated
-          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          # bubblewrap needs. Allowed only on GitHub's own runners, whose VM is thrown away after the job: on a
+          # self-hosted runner that would weaken the host for good, so there it's left to whoever runs the machine
+          if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
+            sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          fi
         fi
 
     - name: Review the change
@@ -139,6 +142,16 @@ runs:
         PY
         exit $status
 
+    - name: Reuse model answers from earlier pushes
+      if: always() && inputs.comments == 'true' && github.event.pull_request && inputs.ai != 'false'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+      with:
+        # answers are keyed by a hash of the question, which holds the code it asks about: a push that doesn't
+        # change a function asks the same questions and pays nothing for them again
+        path: ${{ runner.temp }}/witness-answers
+        key: witness-answers-${{ github.event.pull_request.number }}-${{ github.sha }}
+        restore-keys: witness-answers-${{ github.event.pull_request.number }}-
+
     - name: Comment on the changed lines
       if: always() && inputs.comments == 'true' && github.event.pull_request
       shell: bash
@@ -167,11 +180,12 @@ runs:
         if [ "$AI" = "false" ]; then
           extra+=(--no-ai)
         elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-          python -m pip install --quiet anthropic
+          python -m pip install --quiet anthropic==0.125.0
         elif [ "$AI" = "true" ]; then
           echo "::warning::Witness: ai is on but no ANTHROPIC_API_KEY was passed; reviewing without AI."
         fi
         [ -z "$WITNESS_TEST_CMD" ] && unset WITNESS_TEST_CMD
+        export WITNESS_EXPLAIN_CACHE="$RUNNER_TEMP/witness-answers"
         witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" \
           || echo "::warning::Witness could not post its review comments (exit $?). The findings above are unaffected."
 

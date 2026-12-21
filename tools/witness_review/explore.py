@@ -38,15 +38,65 @@ HARNESS = R.REPLAYER[:R.REPLAYER.index("def _by_code(")] + r'''
 # What the changed function did on these inputs: per line, how often it ran and the kinds of values its variables held.
 _path, _lo, _hi = sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
 _probe = len(sys.argv) > 6 and sys.argv[6] == "probe"  # an experiment: show its result in full
-_hits, _vals, _budget = {}, {}, [30000]
+_fname = sys.argv[7] if len(sys.argv) > 7 else ""  # record calls of this function only (not code nested in it)
+_roots = sorted({os.getcwd(), os.path.realpath(os.getcwd())}, key=len, reverse=True)
+_hits, _vals, _budget, _calls = {}, {}, [30000], []
+
+
+def _clean(s, n=500):
+    for r in _roots:  # the old version runs in another checkout: its path is not a behaviour change
+        s = s.replace(r, "<repo>")
+    return re.sub(r" at 0x[0-9a-fA-F]+", "", s)[:n]
+
+
+def _raised(frame):
+    """True when this frame is being left by an exception, not a return: read from the instruction it stops at
+    (a `finally` that runs on the way out must not make a raise look like `return None`)."""
+    try:
+        import dis
+        op = dis.opname[frame.f_code.co_code[frame.f_lasti]]
+    except Exception:
+        return None
+    return not op.startswith(("RETURN", "YIELD"))
+
+
+def _shown(v):
+    try:
+        return _clean(repr(v))
+    except BaseException as e:
+        return "<%s: repr failed: %s>" % (type(v).__name__, type(e).__name__)
 
 
 def _tracer(frame, event, arg):
     co = frame.f_code
     if not co.co_filename.replace("\\", "/").endswith(_path) or not (_lo <= co.co_firstlineno <= _hi):
         return None
+    # what the changed function itself was called with and gave back: Witness's own record of a run, which an
+    # AI-written probe can't dress up (its return value can hold anything: source text, a clock, an address)
+    rec = None
+    if len(_calls) < 200 and (not _fname or co.co_name == _fname):
+        n = co.co_argcount + co.co_kwonlyargcount
+        names = list(co.co_varnames[:n])
+        if co.co_flags & 0x04:  # *args
+            names.append(co.co_varnames[n])
+            n += 1
+        if co.co_flags & 0x08:  # **kwargs
+            names.append(co.co_varnames[n])
+        rec = {"args": ", ".join("%s=%s" % (k, _shown(frame.f_locals.get(k))) for k in names)}
+        _calls.append(rec)
 
     def line(frame, event, arg):
+        if rec is not None:
+            if event == "exception":
+                rec["exc"] = "%s: %s" % (arg[0].__name__, _clean(str(arg[1]), 200))
+            elif event == "return":
+                gone = _raised(frame) if arg is None else False
+                if gone is None:  # can't tell how it left: say nothing rather than something false
+                    rec["out"] = ["unknown", ""]
+                elif gone and "exc" in rec:
+                    rec["out"] = ["raises", rec.pop("exc")]
+                else:
+                    rec["out"] = ["returns", _shown(arg)]
         if event == "line" and _budget[0] > 0:
             _budget[0] -= 1
             n = frame.f_lineno
@@ -83,7 +133,7 @@ for name, fn in cases:
             v = fn()
         finally:
             sys.settrace(None)
-        r = ("returns", repr(v)[:3000] if _probe else canon(v))
+        r = ("returns", _clean(repr(v), 3000) if _probe else canon(v))
     except TimeoutError:
         r = ("skip", "timeout")
     except BaseException as e:
@@ -92,6 +142,7 @@ for name, fn in cases:
         signal.alarm(0)
     out[str(name)] = r
 out["__trace__"] = {"hits": _hits, "vals": _vals}
+out["__calls__"] = [c for c in _calls if "out" in c and c["out"][0] != "unknown"]
 json.dump(out, _open(sys.argv[2], "w"))
 '''
 
@@ -190,21 +241,34 @@ exceptions and return them as strings). You will see PROBE()'s result on the old
 inputs that make the old and new versions behave differently, reply with the ```python CASES block instead."""
 
 
-def _run(cwd, code, python, rng=None, path="", probe=False):
-    d = tempfile.mkdtemp(prefix="witness-explore-")
+def _run(cwd, code, python, rng=None, path="", probe=False, name=""):
+    """Run AI-written cases against the code in cwd: in the OS sandbox (no network, writes only to its own folder,
+    the environment filtered of tokens and keys), like every other run of a pull request's code."""
+    from . import sandbox as SB
+    d = tempfile.mkdtemp(prefix="witness-explore-", dir=SB.scratch())
     try:
         src, out, h = os.path.join(d, "cases.py"), os.path.join(d, "out.json"), os.path.join(d, "harness.py")
-        open(src, "w").write(code)
-        open(h, "w").write(HARNESS)
+        with open(src, "w") as fh:
+            fh.write(code)
+        with open(h, "w") as fh:
+            fh.write(HARNESS)
         try:
             lo, hi = (rng or (0, 0, []))[:2]
-            subprocess.run([python, h, src, out, path, str(lo), str(hi)] + (["probe"] if probe else []), cwd=cwd, capture_output=True, text=True, timeout=120,
-                           env=dict(os.environ, PYTHONHASHSEED="0", PYTHONDONTWRITEBYTECODE="1"))
+            subprocess.run(SB.wrap([python, h, src, out, path, str(lo), str(hi)] + (["probe" if probe else "cases", name]
+                                                                                    if name or probe else []), read=[cwd]),
+                           cwd=cwd, capture_output=True, text=True, timeout=120,
+                           env=SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}))
         except subprocess.TimeoutExpired:
             return None
-        return json.load(open(out)) if os.path.exists(out) else None
+        if not os.path.exists(out):
+            return None
+        with open(out) as fh:
+            return json.load(fh)
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+BUDGET = float(os.environ.get("WITNESS_EXPLORE_BUDGET") or "0.25")  # dollars per pull request
 
 
 def check(ctx, skip=(), ask=X.ask, python=None, model=None):
@@ -222,7 +286,12 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
     wt = tempfile.mkdtemp(prefix="witness-explore-base-")
     try:
         C.worktree_add(root, wt, base)
-        for f in fs:
+        for n_f, f in enumerate(fs):
+            # looking for a difference nobody has seen costs the most on a clean change, where there is none
+            if cost >= BUDGET:
+                notes.append("explore: stopped after $%.2f (WITNESS_EXPLORE_BUDGET); %d function%s not explored" % (
+                    cost, len(fs) - n_f, "" if len(fs) - n_f == 1 else "s"))
+                break
             qual = g.nodes[f["id"]].get("qual") or f["name"]
             module = R._module(f["path"])
             ex_path, ex = _example(root, module)
@@ -249,7 +318,7 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
             r_old, r_new = _range(root, base, f["path"], qual), _range(root, None, f["path"], qual)
             code, a, b, h, diffs = None, None, None, None, []
             tries, steps, probed = 0, 0, True
-            while tries < 3 and steps < 9:  # each try told what the last inputs reached; probes in between
+            while tries < 3 and steps < 9 and cost < BUDGET:  # each try told what the last inputs reached; probes in between
                 steps += 1
                 must = "\n\nReply now with a ```probe block, not CASES." if not probed else ""
                 r = ask(root, prompt, system=SYSTEM + (PROBE + must if tries else ""),
