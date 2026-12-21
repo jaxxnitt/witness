@@ -1,6 +1,6 @@
-"""Download data kept out of the repository (benchmark runs, recorded demo sessions) from a GitHub release and
+"""Download data kept out of the repository (recorded demo sessions) from a GitHub release and
 extract it in place. The checksum is pinned here, so a changed download is refused.
-Usage: python tools/fetch_data.py eval-runs|demo"""
+Usage: python tools/fetch_data.py demo"""
 import hashlib
 import io
 import os
@@ -11,8 +11,6 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REL = "https://github.com/jaxxnitt/witness/releases/download/"
 DATA = {  # name: (url, sha256, folders the archive may write to)
-    "eval-runs": (REL + "eval-runs-2026-12-20/witness-eval-runs.tar.gz",
-                  "27e213ba4f69d01c3787487cb33969cf031d613330428562e0474887e107b480", ["eval/proofs"]),
     "demo": (REL + "demo-data-2026-12-20/witness-demo-data.tar.gz",
              "0a54c5332224a0cece25da1373d6984e7c6358f10c587b547bcf7aa6e4eb624a",
              ["demo/sessions", "examples/demo-vbe"]),

@@ -8,7 +8,7 @@
 - **Inside the agent's loop.** `agent-check` gives a coding agent the exact facts (callers left behind, deleted functions still called) before it finishes, without AI.
 - **A map of the codebase.** An interactive map shows how the code is built, where requests come in and how a change connects to the rest.
 
-The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends the diff and the changed code to Anthropic. Without a model (or with `--no-ai`), Witness runs only its exact checks.
+The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends the diff and the changed code to Anthropic. Without a model (or with `--no-ai`), Witness runs only its exact checks; that mode is meant for the in-loop agent check.
 
 ## Contents
 
@@ -28,7 +28,7 @@ The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends t
 Witness needs Python 3.9 or later and git.
 
 ```bash
-pipx install git+https://github.com/jaxxnitt/witness@v0.7.0
+pipx install git+https://github.com/jaxxnitt/witness@v0.7.1
 ```
 
 This installs the `witness-review` command. To run Witness from a clone instead, see [Development](#development).
@@ -131,7 +131,7 @@ Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/
 Witness also posts a review on the pull request. To have it review with AI, pass an Anthropic API key as a secret (without one, it posts only its exact checks and says so in the review):
 
 ```yaml
-      - uses: jaxxnitt/witness@v0.7.0
+      - uses: jaxxnitt/witness@v0.7.1
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```

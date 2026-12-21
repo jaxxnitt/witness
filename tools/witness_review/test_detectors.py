@@ -1195,7 +1195,7 @@ class HookRunTest(unittest.TestCase):
 
 
 class PrecisionTest(unittest.TestCase):
-    """False alarms found on real Django and Nest changes (eval/head_to_head/large-results.md)."""
+    """False alarms found on real Django and Nest changes."""
 
     JS = textwrap.dedent("""
         describe('adapter', () => {

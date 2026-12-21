@@ -103,7 +103,6 @@ Requirements: JDK 17+ and the JUnit 4.13.2 and Hamcrest 1.3 jars. No Maven or Gr
 export WITNESS_JUNIT_CP=/path/to/junit-4.13.2.jar:/path/to/hamcrest-core-1.3.jar
 ./build.sh                      # builds build/witness.jar
 ./test.sh                       # Witness's own unit tests (8)
-eval/run.sh                     # regenerates examples/demo-vbe and eval/results
 
 ./witness analyze --base demo/order-service-base --head demo/order-service-head \
   --extra-src demo/spring-stubs/src/main/java --tests --trace demo/agent-trace.jsonl --out out/
@@ -126,8 +125,7 @@ tools/import_claude_code.py     converts a real Claude Code session transcript i
   render/Renderer.java          Markdown and HTML review views
   eval/MutationHarness.java     mutation-sensitivity experiment
 demo/                           base and head versions of an order service, its tests, an agent trace
-examples/demo-vbe/              generated VBE for the demo change (eval/run.sh, or python demo/fetch.py)
-eval/results/                   mutation-sensitivity results
+examples/demo-vbe/              generated VBE for the demo change (python demo/fetch.py)
 ```
 
 ## Current scope
