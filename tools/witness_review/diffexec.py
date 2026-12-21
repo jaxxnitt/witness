@@ -425,7 +425,7 @@ def comment_for(ctx, d):
     if j.get("verdict") == "bug":  # the AI review's finding, confirmed by this run: lead with the AI's reason
         body = body.replace("🟠 **Behaviour changed** in `%s` (Witness ran both versions, no AI):" % f["name"],
                             "🔴 **Bug (AI review, shown by running code)** in `%s`: %s\n\nWitness ran both versions:" % (
-                                f["name"], str(j.get("why") or j.get("prosecuted") or "")[:400]), 1)
+                                f["name"], C.clip(j.get("why") or j.get("prosecuted"), 700)), 1)
         body = body.replace(" If this change isn't intended, it's a bug.", "", 1)
     if j.get("verdict") == "unsure":
         # the AI check ran its probes and could not call it a bug: a fact to know, not an alarm
@@ -433,5 +433,5 @@ def comment_for(ctx, d):
     if d.get("via"):
         body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
     key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "risk": 8000,
+    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "kind": "behaviour-bug" if (d.get("judge") or {}).get("verdict") == "bug" else "behaviour-change", "risk": 8000,
             "fn": sorted({f["name"], f["name"].split(".")[-1]})}

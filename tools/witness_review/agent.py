@@ -88,6 +88,65 @@ def compatible(old, new):
                for x in b[len(a):])
 
 
+def _call_args(call, name):
+    """[(positional count, keyword names)] for every call to `name` in this source text, or None when any can't be
+    read for sure (*args, **kwargs, an unclosed call, text that doesn't parse)."""
+    import ast
+    out = []
+    for m in re.finditer(r"\b%s\s*\(" % re.escape(name), call):
+        depth, k, quote = 1, m.end(), None
+        while k < len(call) and depth:
+            ch = call[k]
+            if quote:
+                quote = None if ch == quote and call[k - 1] != "\\" else quote
+            elif ch in "\"'":
+                quote = ch
+            else:
+                depth += {"(": 1, ")": -1}.get(ch, 0)
+            k += 1
+        if depth:
+            return None  # unclosed: can't tell
+        try:
+            node = ast.parse("_f" + call[m.end() - 1:k], mode="eval").body
+        except SyntaxError:
+            return None
+        if not isinstance(node, ast.Call) or any(isinstance(a, ast.Starred) for a in node.args) or \
+                any(kw.arg is None for kw in node.keywords):
+            return None
+        out.append((len(node.args), {kw.arg for kw in node.keywords}))
+    return out or None
+
+
+def broken_calls(g, root, stale, name, old, new):
+    """The stale calls the signature change really breaks: each checked against both signatures (call_fits)."""
+    def text(c, ln):
+        lines = C._lines(root, g.nodes[c]["path"])
+        return "\n".join(lines[x - 1] for x in sorted(C.call_lines(root, g.nodes[c]["path"], ln)) if 0 < x <= len(lines))
+    return [(c, ln) for c, ln in stale if not call_fits(text(c, ln), name, old, new)]
+
+
+def call_fits(call, name, old, new):
+    """True when every call to `name` in this text binds the same arguments to the same parameters under both
+    signatures and leaves no required new parameter unfilled, so the signature change doesn't touch it (a
+    two-argument call is unaffected by a parameter inserted third). False when it can't tell for sure."""
+    calls = _call_args(call, name)
+    if not calls:
+        return False
+
+    def binding(sig, npos, kw):
+        ps = [p for p in _split_params(sig) if p and _name(p) not in ("self", "cls")]
+        star = next((n for n, p in enumerate(ps) if p.startswith("*")), len(ps))
+        positional = [_name(p) for p in ps[:star] if p != "/"]
+        if npos > len(positional) and not any(p.startswith("*") and not p.startswith("**") for p in ps):
+            return None
+        names = {_name(p) for p in ps}
+        if not kw <= names and not any(p.startswith("**") for p in ps):
+            return None
+        required = {_name(p) for p in ps if "=" not in p and not p.startswith("*") and p != "/"}
+        return positional[:npos] if required <= set(positional[:npos]) | kw else None
+    return all(binding(old, n, kw) is not None and binding(old, n, kw) == binding(new, n, kw) for n, kw in calls)
+
+
 def _site(g, caller, line):
     lines = C._lines(g.root, g.nodes[caller]["path"])
     code = lines[line - 1].strip()[:140] if 0 < line <= len(lines) else ""
@@ -209,6 +268,7 @@ def brief(root, base="HEAD"):
         new = _params(C._lines(root, n["path"]), n["line"], n["name"])
         if old and new and old != new and not compatible(old, new):
             stale = C.stale_calls(g, root, base, i, changed_files)  # edited files too: the call's own lines decide
+            stale = broken_calls(g, root, stale, g.nodes[i]["name"], old, new)
             if stale:
                 sig.append((i, old, new, stale))
             continue

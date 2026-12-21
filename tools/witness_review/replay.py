@@ -661,16 +661,36 @@ OLD_TESTS_TIMEOUT = 300
 _RESULT = re.compile(r"^(PASSED|FAILED|ERROR)\s+(\S+::\S+)(?:\s+-\s+(.*))?$", re.M)
 
 
-def _pytest(cwd, tests, python):
-    """{test id: (outcome, message)} for one pytest run in the sandbox, or None if it didn't run."""
-    env = SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
-    cmd = [python, "-m", "pytest", "-rA", "-q", "-p", "no:cacheprovider"] + tests
+_SECTION = re.compile(r"^_{3,} (\S+) _{3,}$", re.M)
+_FRAME = re.compile(r"^(\S+\.py):(\d+): in (\w+)$", re.M)
+_ASSERT = re.compile(r"^E\s{2,}(.*)$", re.M)
+
+
+def failure_detail(out):
+    """{test name: (frames [(path, line, function)], first E line)} from pytest's --tb=short output: where each
+    failure went, so it is pinned on the changed function it passed through, and its assertion in full."""
+    got, heads = {}, list(_SECTION.finditer(out or ""))
+    for k, m in enumerate(heads):
+        part = out[m.end():heads[k + 1].start() if k + 1 < len(heads) else len(out)]
+        e = _ASSERT.search(part)
+        got[m.group(1)] = ([(p, int(n), f) for p, n, f in _FRAME.findall(part)], e.group(1).strip() if e else "")
+    return got
+
+
+def _pytest(cwd, tests, python, detail=None):
+    """{test id: (outcome, message)} for one pytest run in the sandbox, or None if it didn't run. With a dict as
+    `detail`, failures are also traced (--tb=short) into it (see failure_detail)."""
+    env = SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1", "COLUMNS": "400"})
+    cmd = [python, "-m", "pytest", "-rA", "-q", "-p", "no:cacheprovider"] + (
+        ["-vv", "--tb=short"] if detail is not None else []) + tests
     try:
         r = subprocess.run(SB.wrap(cmd, read=[cwd]), cwd=cwd, capture_output=True, text=True,
                            timeout=OLD_TESTS_TIMEOUT, env=env)
     except subprocess.TimeoutExpired:
         return None
     out = {m.group(2): (m.group(1), (m.group(3) or "").strip()) for m in _RESULT.finditer(r.stdout or "")}
+    if detail is not None:
+        detail.update(failure_detail(r.stdout))
     return out or None
 
 
@@ -713,14 +733,16 @@ def old_tests(ctx, python=None):
         if not after:
             return found, ["old tests: the tests could not run on the new code"]
         broke = [t for t, (o, _) in after.items() if o in ("FAILED", "ERROR") and before.get(t, ("",))[0] == "PASSED"]
-        if broke:
-            again = _pytest(dst, tests, python) or {}  # a test that fails only sometimes proves nothing
+        trace = {}
+        if broke:  # a test that fails only sometimes proves nothing; this run also records where each failure went
+            again = _pytest(dst, tests, python, detail=trace) or {}
             broke = [t for t in broke if again.get(t, ("",))[0] in ("FAILED", "ERROR")]
         edited = set(_sh(root, "diff", "--name-only", base).stdout.split())
         gone = set(_sh(root, "diff", "--name-only", "--diff-filter=D", base).stdout.split())
         for t in broke:
             path = t.split("::", 1)[0]
-            found.append({"test": t, "path": path, "message": after[t][1][:300],
+            frames, said = trace.get(t.split("::")[-1], trace.get(".".join(t.split("::")[1:]), ([], "")))
+            found.append({"test": t, "path": path, "message": (said or after[t][1])[:300], "frames": frames,
                           "edited": "deleted" if path in gone else "edited" if path in edited else ""})
         notes.append("old tests: %d run, %d passed on the base, %d fail on the new code" % (
             len(before), sum(1 for o, _ in before.values() if o == "PASSED"), len(found)))
