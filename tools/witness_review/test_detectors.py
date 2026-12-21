@@ -289,6 +289,15 @@ class OldTestPlacementTest(unittest.TestCase):
         self.assertEqual(c["line"], 4)
         self.assertIn("goes through `tier_discount`", c["body"])
 
+    def test_long_failure_message_clips_at_a_whole_word(self):
+        from witness_review import prcomments as P
+        message = "assert " + "word " * 60
+        b = {"test": "t.py::test_invoice", "path": "t.py", "message": message, "edited": "", "frames": []}
+        c = P.old_test_comment(self.ctx(), b, [])
+        quoted = c["body"].split(": `", 1)[1].split("`", 1)[0]
+        self.assertTrue(quoted.endswith("word…"))
+        self.assertNotIn(message[:300], c["body"])
+
     def test_same_line_comments_merge(self):
         from witness_review import prcomments as P
         a = {"path": "p.py", "line": 11, "body": "test fails", "fn": ["t"]}
