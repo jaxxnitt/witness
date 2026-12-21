@@ -241,6 +241,10 @@ exceptions and return them as strings). You will see PROBE()'s result on the old
 inputs that make the old and new versions behave differently, reply with the ```python CASES block instead."""
 
 
+def _is_case(k, v):
+    return not str(k).startswith("__") and isinstance(v, (list, tuple)) and len(v) == 2 and isinstance(v[0], str)
+
+
 def _run(cwd, code, python, rng=None, path="", probe=False, name=""):
     """Run AI-written cases against the code in cwd: in the OS sandbox (no network, writes only to its own folder,
     the environment filtered of tokens and keys), like every other run of a pull request's code."""
@@ -353,6 +357,9 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
                     prompt += "\n\nYOUR LAST CODE FAILED: %s\nFix it." % why
                     continue
                 ta, th = a.pop("__trace__", None), h.pop("__trace__", None)
+                # only the cases the code named: the harness's own records (__calls__, __error__) are not inputs,
+                # and a result that isn't an (outcome, value) pair is not compared
+                a, b, h = ({k: v for k, v in o.items() if _is_case(k, v)} for o in (a, b, h))
                 diffs = [k for k in h if k in a and k in b and a[k] == b[k] and a[k][0] != "skip"
                          and h[k][0] != "skip" and a[k] != h[k]]
                 notes.append("explore: %s: %d inputs, %d differ" % (qual, len(h), len(diffs)))

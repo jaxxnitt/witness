@@ -377,3 +377,46 @@ class ProsecuteEvidenceTest(unittest.TestCase):
         self.assertEqual(len(posted), 1)
         self.assertIn("f(None) crashes", posted[0]["body"])
         self.assertIn("no experiment showed", posted[0]["body"])
+
+
+class ExploreEndToEndTest(unittest.TestCase):
+    """explore.check through the real harness: its own records (__calls__) are never taken for test inputs.
+    v0.7.0 crashed here (IndexError / unhashable dict) on any function whose calls were recorded."""
+
+    def check(self, base, head, cases):
+        from witness_review import explore as E
+        root = repo({"m.py": base}, {"m.py": head})
+        g = G({0: {"qual": "f", "name": "f", "kind": "fn", "path": "m.py", "line": 1, "end": 2}})
+        g.edges = []
+        ctx = {"g": g, "root": root, "base": "HEAD",
+               "facts": [{"id": 0, "name": "f", "path": "m.py", "line": 1, "status": "M"}]}
+        return E.check(ctx, ask=lambda *a, **k: {"text": "```python\n%s\n```" % cases, "cost": 0})
+
+    def test_a_difference_is_found_and_is_a_real_pair(self):
+        found, notes, _ = self.check("def f(x):\n    return x + 1\n", "def f(x):\n    return x + 2\n",
+                                     "from m import f\nCASES = [('one', lambda: f(1)), ('two', lambda: f(2))]")
+        self.assertEqual(len(found), 1, notes)
+        self.assertEqual((found[0]["before"], found[0]["after"]), (["returns", "2"], ["returns", "3"]))
+        for call, b, a, _, _ in found[0]["examples"]:
+            self.assertNotIn("__", call)
+            self.assertTrue(isinstance(b[0], str) and isinstance(a[0], str))
+
+    def test_no_difference_and_no_crash_when_nothing_changes_or_no_call_is_recorded(self):
+        for cases in ("from m import f\nCASES = [('one', lambda: f(1))]", "CASES = [('none', lambda: 1)]"):
+            found, notes, _ = self.check("def f(x):\n    return x + 1\n", "def f(x):\n    y = x\n    return y + 1\n", cases)
+            self.assertEqual(found, [], notes)
+
+
+class StageGuardTest(unittest.TestCase):
+    def test_a_failing_stage_is_reported_and_the_review_goes_on(self):
+        from witness_review import prcomments as PC
+        ctx = {}
+
+        def boom():
+            raise IndexError("list index out of range")
+        import contextlib
+        import io
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(PC._stage(ctx, "explore", boom, ([], [], 0)), ([], [], 0))
+        self.assertEqual(ctx["stage_errors"], ["explore"])
+        self.assertIn("IndexError", err.getvalue())

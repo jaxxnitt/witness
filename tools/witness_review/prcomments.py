@@ -1039,6 +1039,19 @@ def ai_mode(a, ctx, backend):
                         "only Witness's exact checks, which miss most bugs.")
 
 
+def _stage(ctx, name, fn, default):
+    """Runs one AI stage. A bug in it costs that stage, never the whole review: what the other stages found is still
+    posted, and the review says a part is missing."""
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001
+        import traceback
+        print("witness: the %s stage failed; the review continues without it\n%s" % (name, traceback.format_exc()),
+              file=sys.stderr)
+        ctx.setdefault("stage_errors", []).append(name)
+        return default
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="witness-review pr-comments", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1116,7 +1129,8 @@ def main(argv):
         overrule(allc, ctx.get("ledger") or [])
     if a.judge and ctx.get("facts") is not None and diffs is not None:
         from . import explore as E
-        more, enotes, ecost = E.check(ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")})
+        more, enotes, ecost = _stage(ctx, "explore", lambda: E.check(
+            ctx, skip={d["fn"]["id"] for d in diffs if not d.get("variant")}), ([], [], 0))
         spent += ecost or 0
         costs["explore"] = ecost or 0
         diffs += more
@@ -1132,12 +1146,16 @@ def main(argv):
         ctx["intent"] = open(a.intent, errors="replace").read()
     if a.judge and diffs is not None and ctx.get("facts") is not None:
         from . import judge as J
-        costs["judge"] = J.judge_all(ctx, diffs) or 0
-        costs["prosecute"] = J.prosecute(ctx, diffs) or 0  # leads from a model reviewing the diff alone, proven by running code or dropped
+        costs["judge"] = _stage(ctx, "judge", lambda: J.judge_all(ctx, diffs), 0) or 0
+        for d in diffs:  # a change the judge never reached is still posted, as unsure
+            d.setdefault("judge", {"verdict": "unsure", "why": ""})
+        # leads from a model reviewing the diff alone, proven by running code or posted as not proven
+        costs["prosecute"] = _stage(ctx, "prosecute", lambda: J.prosecute(ctx, diffs), 0) or 0
         spent += costs["judge"] + costs["prosecute"]
         for l in ctx.get("leads") or []:
             print("witness: lead on %s: %s" % (l["function"], l["issue"][:200]), file=sys.stderr)
-        costs["refute"] = J.refute(ctx, diffs) or 0  # a finding is posted as a bug only if experiments fail to disprove it
+        # a finding is posted as a bug only if experiments fail to disprove it
+        costs["refute"] = _stage(ctx, "refute", lambda: J.refute(ctx, diffs), 0) or 0
         spent += costs["refute"]
         print("witness: AI cost by stage: %s" % ", ".join("%s $%.3f" % kv for kv in costs.items()), file=sys.stderr)
         for d in diffs:
@@ -1147,8 +1165,8 @@ def main(argv):
         soften(allc, ctx, diffs)
     if a.ai and ctx.get("facts") is not None:
         from . import proofs as P
-        ai = P.run_all(ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []},
-                       diffs=diffs)
+        ai = _stage(ctx, "proofs", lambda: P.run_all(
+            ctx, log=lambda m: print(m, file=sys.stderr), skip={d["fn"]["id"] for d in diffs or []}, diffs=diffs), None)
     if ai:  # the summary's cost covers every AI stage (explore, judge, prosecute, refute), not only the proofs
         ai["total_cost"] = round(spent + (ai.get("cost") or 0), 4)
     learn = os.environ.get("WITNESS_LEARN", "").lower()
@@ -1159,6 +1177,11 @@ def main(argv):
             ctx.pop("learned_quiet", None)
             ctx["learned_line"] = L.summary_line(ctx["learned"], set())
     cs, summary = plan(allc, ctx, ai, a.max_inline, diffs)
+    if ctx.get("stage_errors"):  # never silent: the developer should know this review is missing a part
+        summary += ("\n\nWitness hit an internal error in %s (%s), so that part of the review is missing; everything "
+                    "else is above. Please report it: the error is in this run's log." % (
+                        "one stage" if len(ctx["stage_errors"]) == 1 else "%d stages" % len(ctx["stage_errors"]),
+                        ", ".join(ctx["stage_errors"])))
     if ctx.get("skipped_run"):  # said in the review itself, not only on stderr, so a silent review isn't misread
         summary += "\n\n" + ctx["skipped_run"]
     if ctx.get("no_ai"):
