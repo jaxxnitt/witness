@@ -159,3 +159,221 @@ class SplitRunTest(unittest.TestCase):
         finally:
             X.backend, X._ask_claude = real
         self.assertFalse(os.path.exists(os.path.join(self.cache, "0" * 32 + ".json")))
+
+
+class ProsecuteTest(unittest.TestCase):
+    """A reviewer's concern becomes "shown by running code" only when Witness traced the probe into the changed
+    function in both versions: a probe that reads the source, or a file Witness can't run, proves nothing."""
+
+    def run_with(self, probe, path="m.py"):
+        from witness_review import proofs as P
+        root = repo({path: "def f(x):\n    return x + 1\n"}, {path: "def f(x):\n    return x + 2\n"})
+        ctx = {"g": G({0: {"qual": "f", "line": 1, "end": 2}}), "root": root, "base": "HEAD",
+               "facts": [{"id": 0, "name": "f", "path": path, "line": 1}]}
+
+        def ask(root_, prompt, system=None, model=None, **kw):
+            if system == P.PLAIN_SYSTEM:
+                return {"text": '{"bugs": [{"file": "%s", "line": 2, "issue": "adds two now"}]}' % path}
+            if "YOUR PROBE" not in prompt:
+                return {"text": "```probe\n%s\n```" % probe}
+            return {"text": '{"verdict": "bug", "why": "adds two", "call": "f(1)", "shown": 1}'}
+        diffs = []
+        J.prosecute(ctx, diffs, ask=ask)
+        return diffs
+
+    def test_a_probe_that_calls_the_function_is_shown(self):
+        d = self.run_with("from m import f\nPROBE = lambda: f(1)")
+        self.assertEqual(len(d), 1)
+        self.assertEqual((d[0]["before"][1], d[0]["after"][1]), ("2", "3"))
+        self.assertEqual(d[0]["call"], "f(x=1)")  # Witness's record of the call, not the AI's description
+
+    def test_a_probe_that_reads_the_source_proves_nothing(self):
+        self.assertEqual(self.run_with("PROBE = lambda: open('m.py').read()"), [])
+
+    def same(self, probe):
+        from witness_review import proofs as P
+        old, new = "class R:\n    pass\n\n\ndef f(x):\n    return R()\n", "class R:\n    pass\n\n\ndef f(x):\n    # tidy\n    return R()\n"
+        root = repo({"m.py": old}, {"m.py": new})
+        ctx = {"g": G({0: {"qual": "f", "line": 5, "end": 7}}), "root": root, "base": "HEAD",
+               "facts": [{"id": 0, "name": "f", "path": "m.py", "line": 5}]}
+
+        def ask(root_, prompt, system=None, model=None, **kw):
+            if system == P.PLAIN_SYSTEM:
+                return {"text": '{"bugs": [{"file": "m.py", "line": 6, "issue": "x"}]}'}
+            if "YOUR PROBE" not in prompt:
+                return {"text": "```probe\n%s\n```" % probe}
+            return {"text": '{"verdict": "bug", "why": "w", "lead": 1, "shown": 1}'}
+        d = []
+        J.prosecute(ctx, d, ask=ask)
+        return d
+
+    def test_a_probe_cannot_manufacture_a_difference(self):
+        # behaviour unchanged (a comment added): an address, the source text or the clock in what the probe
+        # returns must not count; only the changed function's own recorded calls do
+        self.assertEqual(self.same("from m import f\nPROBE = lambda: f(1)"), [])
+        self.assertEqual(self.same("import inspect\nfrom m import f\nPROBE = lambda: (f(1), inspect.getsource(f))"), [])
+        self.assertEqual(self.same("import time\nfrom m import f\nPROBE = lambda: (f(1), time.time())"), [])
+
+    def test_the_verdict_settles_only_the_lead_it_names(self):
+        from witness_review import proofs as P, prcomments as PC
+        root = repo({"m.py": "def f(x):\n    return x + 1\n" + "\n" * 8}, {"m.py": "def f(x):\n    return x + 2\n" + "\n" * 8})
+        ctx = {"g": G({0: {"qual": "f", "line": 1, "end": 10}}), "root": root, "base": "HEAD",
+               "facts": [{"id": 0, "name": "f", "path": "m.py", "line": 1}]}
+
+        def ask(root_, prompt, system=None, model=None, **kw):
+            if system == P.PLAIN_SYSTEM:
+                return {"text": '{"bugs": [{"file": "m.py", "line": 2, "issue": "first"}, '
+                                '{"file": "m.py", "line": 5, "issue": "second: adds two"}, '
+                                '{"file": "m.py", "line": 8, "issue": "third"}]}'}
+            if "YOUR PROBE" not in prompt:
+                return {"text": "```probe\nfrom m import f\nPROBE = lambda: f(1)\n```"}
+            return {"text": '{"verdict": "bug", "why": "adds two", "lead": 2, "shown": 1}'}
+        d = []
+        J.prosecute(ctx, d, ask=ask)
+        self.assertEqual(d[0]["judge"]["prosecuted"], "second: adds two")
+        self.assertEqual(d[0]["call"], "f(x=1)")
+        body = PC.open_leads(ctx, d, None)[0]["body"]
+        self.assertIn("first", body)
+        self.assertIn("third", body)
+        self.assertNotIn("second", body)
+
+    def test_a_new_function_gets_no_probes(self):
+        from witness_review import proofs as P
+        root = repo({"m.py": "x = 1\n"}, {"m.py": "x = 1\n\n\ndef f(x):\n    return x + 2\n"})
+        ctx = {"g": G({0: {"qual": "f", "line": 4, "end": 5}}), "root": root, "base": "HEAD",
+               "facts": [{"id": 0, "name": "f", "path": "m.py", "line": 4}]}
+        asked = []
+
+        def ask(root_, prompt, system=None, model=None, **kw):
+            asked.append(system)
+            if system == P.PLAIN_SYSTEM:
+                return {"text": '{"bugs": [{"file": "m.py", "line": 5, "issue": "x"}]}'}
+            return {"text": "```probe\nPROBE = lambda: 1\n```"}
+        J.prosecute(ctx, [], ask=ask)
+        self.assertTrue(all(s == P.PLAIN_SYSTEM for s in asked))
+        self.assertEqual(ctx["lead_verdicts"][0][0], "new")
+
+    def test_code_witness_cannot_run_is_never_shown(self):
+        self.assertEqual(self.run_with("PROBE = lambda: open('m.ts').read()", path="m.ts"), [])
+
+
+class RefuteTest(unittest.TestCase):
+    """A bug verdict survives only if the second look still says bug; withdrawn or unsure moves it off red, and a
+    failed or unreadable answer leaves the verdict as it was, marked unchecked."""
+
+    def run_with(self, answer):
+        root = repo({"m.py": "def f(x):\n    return x + 1\n"}, {"m.py": "def f(x):\n    return x + 2\n"})
+        ctx = {"g": G({0: {"qual": "f", "line": 1, "end": 2}}), "root": root, "base": "HEAD"}
+        d = [{"fn": {"id": 0, "name": "f", "path": "m.py"}, "call": "f(1)", "before": ["returns", "2"],
+              "after": ["returns", "3"], "how": "x", "judge": {"verdict": "bug", "why": "adds two"}}]
+        J.refute(ctx, d, ask=lambda *a, **k: answer)
+        return d[0]["judge"]
+
+    def test_confirmed(self):
+        j = self.run_with({"text": '{"verdict": "bug", "why": "callers expect plus one"}'})
+        self.assertEqual((j["verdict"], j.get("checked")), ("bug", True))
+
+    def test_withdrawn(self):
+        j = self.run_with({"text": '{"verdict": "intended", "why": "the docstring says plus two"}'})
+        self.assertEqual(j["verdict"], "intended")
+        self.assertEqual(j["refuted"], "adds two")
+
+    def test_failed_answer_is_not_a_confirmation(self):
+        j = self.run_with({"error": "timeout"})
+        self.assertEqual(j["verdict"], "bug")
+        self.assertFalse(j.get("checked"))
+
+
+class ProbeSandboxTest(unittest.TestCase):
+    def test_a_probe_cannot_read_the_jobs_tokens(self):
+        # AI-written probes run the pull request's code: same sandbox and filtered environment as every other run
+        import sys
+        from witness_review import explore as E
+        d = tempfile.mkdtemp()
+        old = os.environ.get("GITHUB_TOKEN")
+        os.environ["GITHUB_TOKEN"] = "ghs_" + "not-a-real-token"
+        try:
+            out = E._run(d, "import os\nPROBE = lambda: os.environ.get('GITHUB_TOKEN')\nCASES = [('probe', PROBE)]\n",
+                         sys.executable, probe=True)
+        finally:
+            if old is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = old
+        self.assertEqual(out["probe"], ["returns", "None"])
+
+    def test_a_probe_cannot_write_outside_its_folder(self):
+        import sys
+        from witness_review import explore as E, sandbox as SB
+        if SB.kind() == "guard":
+            self.skipTest("no OS sandbox here")
+        target = os.path.join(os.path.realpath(os.path.expanduser("~")), ".witness-probe-marker-%d" % os.getpid())
+        d = tempfile.mkdtemp()
+        try:
+            out = E._run(d, "PROBE = lambda: open(%r, 'w').write('x')\nCASES = [('probe', PROBE)]\n" % target,
+                         sys.executable, probe=True)
+            self.assertEqual(out["probe"][0], "raises")
+            self.assertFalse(os.path.exists(target))
+        finally:
+            if os.path.exists(target):
+                os.remove(target)
+
+
+class CallRecordTest(unittest.TestCase):
+    """What Witness records of the changed function's calls must be true: it is what a red comment shows."""
+
+    def record(self, src, probe, name="f"):
+        import sys
+        from witness_review import explore as E
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "m.py"), "w") as fh:
+            fh.write(src)
+        lines = src.splitlines()
+        lo = next(k + 1 for k, t in enumerate(lines) if t.startswith("def %s" % name))
+        out = E._run(d, probe + "\nCASES = [('probe', PROBE)]\n", sys.executable, (lo, len(lines), []), "m.py",
+                     probe=True, name=name)
+        return [(c["args"], tuple(c["out"])) for c in out.get("__calls__", [])], d
+
+    def test_a_raise_through_finally_is_a_raise(self):
+        calls, _ = self.record("def f(x):\n    try:\n        raise ValueError('bad')\n    finally:\n        y = 1\n",
+                               "from m import f\nPROBE = lambda: f(1)")
+        self.assertEqual(calls, [("x=1", ("raises", "ValueError: bad"))])
+
+    def test_a_caught_exception_then_return_is_a_return(self):
+        calls, _ = self.record("def f(x):\n    try:\n        raise ValueError('bad')\n    except ValueError:\n"
+                               "        return 5\n", "from m import f\nPROBE = lambda: f(1)")
+        self.assertEqual(calls, [("x=1", ("returns", "5"))])
+
+    def test_varargs_recorded_and_nested_code_not(self):
+        calls, _ = self.record("def f(*a, **k):\n    g = lambda v: v + 1\n    return [g(x) for x in a]\n",
+                               "from m import f\nPROBE = lambda: f(1, 2, z=3)")
+        self.assertEqual(calls, [("a=(1, 2), k={'z': 3}", ("returns", "[2, 3]"))])
+
+    def test_the_checkout_path_is_not_behaviour(self):
+        calls, d = self.record("import os\n\n\ndef f(x):\n    return os.path.abspath(x)\n",
+                               "from m import f\nPROBE = lambda: f('a')")
+        self.assertEqual(calls, [("x='a'", ("returns", "'<repo>/a'"))])
+
+
+class ProsecuteEvidenceTest(unittest.TestCase):
+    def test_an_intended_difference_cannot_convict_a_different_concern(self):
+        # x+1 -> x+2 is intended; the lead is about None, which crashes in both. The model may call it a bug, but
+        # it can't cite a recorded difference for its concern: no conviction, and the lead is still posted
+        from witness_review import proofs as P, prcomments as PC
+        root = repo({"m.py": "def f(x):\n    return x + 1\n"}, {"m.py": "def f(x):\n    return x + 2\n"})
+        ctx = {"g": G({0: {"qual": "f", "line": 1, "end": 2}}), "root": root, "base": "HEAD",
+               "facts": [{"id": 0, "name": "f", "path": "m.py", "line": 1}]}
+
+        def ask(root_, prompt, system=None, model=None, **kw):
+            if system == P.PLAIN_SYSTEM:
+                return {"text": '{"bugs": [{"file": "m.py", "line": 2, "issue": "f(None) crashes"}]}'}
+            if "YOUR PROBE" not in prompt:
+                return {"text": "```probe\nfrom m import f\nPROBE = lambda: (f(1), f(None))\n```"}
+            return {"text": '{"verdict": "bug", "why": "f(None) raises TypeError", "lead": 1, "shown": 0}'}
+        d = []
+        J.prosecute(ctx, d, ask=ask)
+        self.assertEqual(d, [])
+        posted = PC.open_leads(ctx, d, None)
+        self.assertEqual(len(posted), 1)
+        self.assertIn("f(None) crashes", posted[0]["body"])
+        self.assertIn("no experiment showed", posted[0]["body"])

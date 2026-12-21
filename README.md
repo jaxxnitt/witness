@@ -8,7 +8,7 @@
 - **Inside the agent's loop.** `agent-check` gives a coding agent the exact facts (callers left behind, deleted functions still called) before it finishes, without AI.
 - **A map of the codebase.** An interactive map shows how the code is built, where requests come in and how a change connects to the rest.
 
-The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends the diff and the changed code to Anthropic. Without a model (or with `--no-ai`), Witness runs only its exact checks. Those miss most bugs: in an independent evaluation they caught 4% of planted bugs, where Opus alone caught 88%. So use that mode only for the in-loop agent check, not as a reviewer.
+The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends the diff and the changed code to Anthropic. Without a model (or with `--no-ai`), Witness runs only its exact checks. Those miss most bugs: in an evaluation run outside this repository by a separate harness (48 planted bugs; its data isn't published yet), they caught 2 of 48 (4%), where Opus alone caught 42 (88%). So use that mode only for the in-loop agent check, not as a reviewer.
 
 **What's measured so far:** until v0.6.0 Witness posted only the AI findings it could prove. On its first run on each of three bug sets it caught fewer bugs than Opus alone ([tables](#how-well-it-works)), and in a blind labelling of v0.5.0's line comments on 100 real agent pull requests, 97% were false or not worth reading, against 22% for CodeRabbit ([results](eval/comment_precision/RESULTS.md)). v0.6.0 posts every AI finding with its evidence; it hasn't been measured yet. Witness's static checks for agent shortcuts (deleted or weakened tests, removed checks, swallowed errors, secrets) are advisory and never block by default.
 
@@ -30,7 +30,7 @@ The AI review uses your Claude Code login or an `ANTHROPIC_API_KEY`, and sends t
 Witness needs Python 3.9 or later and git.
 
 ```bash
-pipx install git+https://github.com/jaxxnitt/witness@v0.6.1
+pipx install git+https://github.com/jaxxnitt/witness@v0.7.0
 ```
 
 This installs the `witness-review` command. To run Witness from a clone instead, see [Development](#development).
@@ -133,7 +133,7 @@ Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/
 Witness also posts a review on the pull request. To have it review with AI, pass an Anthropic API key as a secret (without one, it posts only its exact checks and says so in the review):
 
 ```yaml
-      - uses: jaxxnitt/witness@v0.6.1
+      - uses: jaxxnitt/witness@v0.7.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -149,6 +149,8 @@ What goes on the changed lines, at most three comments, in this order (the rest 
 Everything else is context in the review summary: behaviour changes the pull request means to make, the callers outside the pull request, and changed code no test reaches. A comment is never posted twice, and a reviewer can let a flagged pull request through with the `witness-accepted` label.
 
 The AI review needs the project's test dependencies installed before the Witness step, so it can run the code. On a pull request from a fork, Witness runs none of its code: the AI still reviews, and its findings are posted as not proven. `ai: "false"` turns the AI off. The cost is printed in the review summary; reviews take a few minutes.
+
+Witness can measure which kinds of its comments your team acts on (experimental, off by default). It reads its own comments on the last 30 closed pull requests. A comment counts as acted on if a person reacted 👍, or if, after the comment, the pull request changed the lines near it or a file it points to (a caller left behind is fixed at the call). It counts as dismissed if a person reacted 👎 or the pull request merged without either change. Reactions from bots don't count. `witness-review learned --slug OWNER/REPO` (with `GITHUB_TOKEN` set) prints the rates. In the Action, `WITNESS_LEARN=report` adds them to the review summary, and `WITNESS_LEARN=on` also moves a kind of comment your team almost never acts on (none of 14, or at most 1 of 25) into the summary, except on one pull request in four, so it stays measured. Bugs shown by running code, failing old tests, removed functions still called and AI findings are never moved.
 
 To preview the review locally (it uses your Claude Code login if there's no key; `--no-ai` for the exact checks only):
 

@@ -43,6 +43,19 @@ BUILTINS = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else
     "println", "printf", "make", "new", "panic", "append", "assert", "assertEquals", "assertTrue", "expect"}
 
 
+
+def clip(s, n):
+    """s cut to at most n characters at a word or sentence boundary, with "…" when cut: a reviewer reading a
+    comment should never meet half a word ("Invoice.installmen")."""
+    s = " ".join(str(s or "").split())
+    if len(s) <= n:
+        return s
+    cut = s[:n - 1]
+    stop = max(cut.rfind(". "), cut.rfind("; "))
+    cut = cut[:stop + 1] if stop > n * 0.6 else cut.rsplit(" ", 1)[0] if " " in cut else cut
+    cut = cut.rstrip(",;:")
+    return cut + ("`…" if cut.count("`") % 2 else "…")  # never leave a code span open
+
 def git(root, *args):
     r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else ""
