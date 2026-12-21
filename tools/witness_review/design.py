@@ -438,7 +438,6 @@ def purpose(lang, text):
     return None
 
 
-CLASS_HEAD = re.compile(r"\b(class|interface|struct|record|object|enum|trait)\s+(\w+)([^{:\n]*(?::[^{\n]*)?)")
 
 
 def class_info(lang, text, classes):
@@ -1075,7 +1074,6 @@ PARAM_SRC = [
 ]
 THROW = re.compile(r"\b(?:throw\s+new|raise|new)\s+([A-Z]\w*(?:Exception|Error))\s*\(\s*(?:f?[\"']([^\"'\n]{0,120}))?")
 RETURN = re.compile(r"^\s*return\b\s*(.*?);?\s*$")
-IF = re.compile(r"^\s*(?:\}\s*else\s+)?(?:if|elif)\s*\(?(.*?)\)?\s*[{:]?\s*$")
 
 
 def _split_params(s):

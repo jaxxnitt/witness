@@ -22,7 +22,25 @@ python3 -m venv .venv
 cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors witness_review.test_ai_stages
 ```
 
-The tests take about three minutes, because some of them run Witness's behaviour check on small sample repositories.
+The full run takes about five minutes, because some tests run Witness's behaviour check on small sample
+repositories. While you work, run one test class, which takes under half a minute:
+
+```bash
+../.venv/bin/python -m unittest witness_review.test_detectors.PrecisionTest
+```
+
+None of the tests call a model or need an API key.
+
+## Where to start
+
+- Issues labelled [`good first issue`](https://github.com/jaxxnitt/witness/labels/good%20first%20issue) are small,
+  name the file to change, and say what done looks like.
+- A false alarm or a missed mistake from a real pull request is the most useful thing you can send, and needs no code.
+- The code is one Python package, `tools/witness_review/`. `prcomments.py` builds the review; each check it runs is
+  in its own module ([`docs/detectors.md`](docs/detectors.md) lists them).
+
+Comment on an issue before starting so two people don't do the same work. First pull requests get a reply within
+two days, and contributors are thanked by name in the release notes.
 
 ## Changing or adding a check
 

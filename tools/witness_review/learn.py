@@ -95,7 +95,7 @@ def _pages(api_get, path, most=3):
     return out
 
 
-def history(api_get, slug, prs=30):
+def history(api_get, slug, prs=30, me=None):
     """[(kind, outcome)] over Witness's comments on the repository's last `prs` closed pull requests.
     api_get(path) returns parsed JSON for a GitHub REST path, or raises."""
     out = []
@@ -106,7 +106,8 @@ def history(api_get, slug, prs=30):
             cs = _pages(api_get, "/repos/%s/pulls/%d/comments?per_page=100" % (slug, p["number"]))
         except urllib.error.HTTPError:
             continue
-        ours = [c for c in cs if MARK.search(c.get("body") or "") and not c.get("in_reply_to_id")]
+        ours = [c for c in cs if (MARK.search(c.get("body") or "") or KIND.search(c.get("body") or "")) and not c.get("in_reply_to_id") and (
+            me is None or (c.get("user") or {}).get("login", "").replace("[bot]", "") == me)]  # anyone can write a marker
         later = {}  # what changed after each commit a comment was made on, read once per commit
 
         def changed_after(sha):
@@ -174,7 +175,7 @@ def report_main(argv):
     """witness-review learned --slug OWNER/REPO: how often developers acted on each kind of Witness comment."""
     import argparse
     import os
-    from .prcomments import _api
+    from .prcomments import _api, server
     ap = argparse.ArgumentParser(prog="witness-review learned", description=report_main.__doc__)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--prs", type=int, default=30, help="closed pull requests to read (default 30)")
@@ -184,7 +185,7 @@ def report_main(argv):
     if not token:
         print("witness: set $GITHUB_TOKEN", file=sys.stderr)
         return 1
-    r = rates(history(lambda p: _api("GET", "https://api.github.com" + p, token), a.slug, a.prs))
+    r = rates(history(lambda p: _api("GET", server()[1] + p, token), a.slug, a.prs))
     if a.json:
         print(json.dumps({k: {"acted": x, "seen": n} for k, (x, n) in r.items()}, indent=2))
         return 0

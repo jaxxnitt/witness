@@ -1,0 +1,98 @@
+# The AI review for a fork's pull request.
+#
+# The Witness workflow runs a fork's pull request without secrets (GitHub's rule, and Witness's own gate), so it gets
+# the exact checks only. When it finishes, this workflow runs in this repository's own context, with the
+# CLAUDE_CODE_OAUTH_TOKEN secret, and reviews the pull request as data:
+# - Witness itself comes from this repository's default branch, never from the pull request;
+# - the pull request's commits are fetched into a separate folder and nothing from them is run (WITNESS_NO_RUN: no
+#   tests, no behaviour check, no build), and nothing from them is installed;
+# - the model is asked through `claude -p` with every tool turned off, so text in the pull request can't make it run
+#   anything or read the token.
+name: Witness (fork pull requests)
+on:
+  workflow_run:
+    workflows: [Witness]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: witness-fork-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
+    steps:
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          read -r n base draft skip < <(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq \
+            ".[] | select(.head.sha == \"$HEAD_SHA\") | \"\(.number) \(.base.sha) \(.draft) \([.labels[].name] | index(\"witness-no-ai\") != null)\"" \
+            | head -1) || true
+          go=true
+          if [ -z "${n:-}" ]; then echo "No open pull request at $HEAD_SHA (pushed again or closed)"; go=false
+          elif [ "$HAS_TOKEN" != "true" ]; then echo "No CLAUDE_CODE_OAUTH_TOKEN secret"; go=false
+          elif [ "$draft" = "true" ] || [ "$skip" = "true" ]; then echo "Draft or labelled witness-no-ai"; go=false; fi
+          { echo "go=$go"; echo "number=${n:-}"; echo "base=${base:-}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Get Witness from this repository's default branch
+        if: steps.pr.outputs.go == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          path: witness
+          persist-credentials: false
+
+      - name: Fetch the pull request's commits as data
+        if: steps.pr.outputs.go == 'true'
+        env:
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BASE: ${{ steps.pr.outputs.base }}
+        run: |
+          set -euo pipefail
+          git init -q pr
+          git -C pr fetch -q --no-tags "https://github.com/$REPO" "+refs/pull/$NUMBER/head:refs/witness/head" "$BASE"
+          # the pull request moved on since its checks ran: review the commit the checks ran on, or nothing
+          [ "$(git -C pr rev-parse refs/witness/head)" = "$HEAD_SHA" ] || { echo "The pull request moved on"; exit 0; }
+          git -C pr -c advice.detachedHead=false checkout -q "$HEAD_SHA"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        if: steps.pr.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install Witness and Claude Code
+        if: steps.pr.outputs.go == 'true'
+        run: |
+          python -I -m pip install --quiet ./witness
+          npm install -g --silent @anthropic-ai/claude-code@2.1.353 && claude --version
+
+      - name: Review and comment
+        if: steps.pr.outputs.go == 'true'
+        working-directory: pr
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          WITNESS_EXPLAIN: claude
+          WITNESS_NO_RUN: "1"
+          WITNESS_MAX_COST: ${{ vars.WITNESS_MAX_COST || '1' }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BASE: ${{ steps.pr.outputs.base }}
+        run: |
+          mb="$(git merge-base "$BASE" HEAD 2>/dev/null || echo "$BASE")"
+          witness-review pr-comments --base "$mb" --post --pr "$NUMBER" --slug "$REPO" --sha "$HEAD_SHA" \
+            || echo "::warning::Witness could not post its review (exit $?)."

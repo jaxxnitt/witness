@@ -4,18 +4,23 @@ Backends, in order:
   1. the Anthropic API, when the `anthropic` package is installed and a credential is set
      (ANTHROPIC_API_KEY, or a profile from `ant auth login`);
   2. the `claude` command (Claude Code), using whatever login it already has.
-WITNESS_EXPLAIN=api|claude|off forces one. Every answer is cached under .witness/explain/ by a hash of
+WITNESS_EXPLAIN=api|claude|off forces one. Every answer is cached in the user's cache folder (never the repository) by a hash of
 the exact prompt, so a file is explained again only when it (or what it connects to) changes.
 """
+import atexit
+import functools
 import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 
-MODEL = os.environ.get("WITNESS_EXPLAIN_MODEL", "claude-opus-5-5")
+from . import tree as T
+
+MODEL = os.environ.get("WITNESS_EXPLAIN_MODEL", "claude-opus-5-6")
 
 SYSTEM = """You explain code to a developer who has not read it and does not want to.
 Write plain English, short sentences, no filler, no praise. Never paste code back; name functions in backticks.
@@ -110,7 +115,12 @@ def backend():
 
 def _cache_dir(root):
     # WITNESS_EXPLAIN_CACHE: a folder shared with another machine, for the split run (see answer_queue)
-    d = os.environ.get("WITNESS_EXPLAIN_CACHE") or os.path.join(root, ".witness", "explain")
+    # by default in the user's own cache folder, never in the repository: a pull request can commit files there and
+    # plant answers that silence its own review
+    from .codemap import _cache_dir as scans
+    import hashlib
+    d = os.environ.get("WITNESS_EXPLAIN_CACHE") or os.path.join(  # one folder per repository, as before
+        os.path.dirname(scans()), "explain", hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:16])
     os.makedirs(d, exist_ok=True)
     ig = os.path.join(d, ".gitignore")
     if not os.path.exists(ig):  # cached answers never belong in the repository
@@ -119,36 +129,70 @@ def _cache_dir(root):
     return d
 
 
-PRICES = {"claude-fable-5-2": (8.0, 40.0), "claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
+PRICES = {"claude-fable-5-2": (8.0, 40.0), "claude-opus-5-6": (4.0, 20.0), "claude-sonnet-5-6": (2.0, 10.0),
+          "claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 
 
 def _ask_api(prompt, system=None, model=None, effort="low"):
     import anthropic
     client = anthropic.Anthropic()
     # Server-side fallback: if the model declines, the API reruns the request on a fallback model.
-    r = client.beta.messages.create(
-        model=model or MODEL, max_tokens=4000 if effort == "low" else 32000, system=system or SYSTEM,
-        betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-        output_config={"effort": effort},
-        messages=[{"role": "user", "content": prompt}],
-    )
-    if r.stop_reason == "refusal":
-        raise RuntimeError("the model declined to explain this code")
-    text = "".join(b.text for b in r.content if b.type == "text").strip()
+    def call(m):  # thinking is always on and counts toward max_tokens: leave room for the answer after it
+        with client.beta.messages.stream(  # not create(): the client refuses to send a long answer's request without streaming
+            model=m, max_tokens=8000 if effort == "low" else 32000, system=system or SYSTEM,
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            output_config={"effort": effort},
+            messages=[{"role": "user", "content": prompt}],
+        ) as s:
+            return s.get_final_message()
+    m = model or MODEL
+    try:
+        r = call(m)
+    except anthropic.BadRequestError as e:  # Opus 5.6 needs 30-day retention: a zero-retention org uses Opus 5.5
+        if m != "claude-opus-5-6" or "retention" not in str(e).lower():
+            raise
+        r = call("claude-opus-5-5")
     u = r.usage
     pin, pout = PRICES.get(r.model, PRICES.get(model or MODEL, (4.0, 20.0)))  # $ per million tokens
     cost = (u.input_tokens * pin + u.output_tokens * pout + (u.cache_creation_input_tokens or 0) * pin * 1.25 +
             (u.cache_read_input_tokens or 0) * pin * 0.05) / 1e6
+    if r.stop_reason == "refusal":
+        SPENT[0] += cost  # an answer that can't be used is paid for all the same
+        raise RuntimeError("the model declined to explain this code")
+    text = "".join(b.text for b in r.content if b.type == "text").strip()
+    if not text and r.stop_reason == "max_tokens":
+        SPENT[0] += cost
+        raise RuntimeError("the model ran out of tokens while thinking, before it answered")
     return text, round(cost, 4), r.model
+
+
+@functools.lru_cache(maxsize=1)
+def _empty():
+    """An empty folder to ask from: the CLI reads instructions from the folder it starts in."""
+    d = tempfile.mkdtemp(prefix="witness-ask-")
+    atexit.register(shutil.rmtree, d, True)
+    return d
+
+
+@functools.lru_cache(maxsize=1)
+def _alone():
+    """Flags that keep the user's own Claude Code setup (hooks, MCP servers, plugins, CLAUDE.md) out of a review: it
+    would change the answer, and the pull request's text must reach nothing but the model."""
+    try:
+        said = subprocess.run(["claude", "--help"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        said = ""
+    out = [f for f in ("--safe-mode", "--strict-mcp-config", "--disable-slash-commands") if f in said]
+    return out + (["--setting-sources", ""] if "--setting-sources" in said else [])
 
 
 def _ask_claude(prompt, system=None, model=None, effort="low"):
     cmd = ["claude", "-p", "--tools", "", "--no-session-persistence", "--output-format", "json",
-           "--effort", effort, "--system-prompt", system or SYSTEM]
+           "--effort", effort, "--system-prompt", system or SYSTEM] + _alone()
     if model or os.environ.get("WITNESS_EXPLAIN_MODEL"):
         cmd += ["--model", model or MODEL]
     r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300,
-                       cwd=os.path.expanduser("~"))
+                       cwd=_empty(), env=dict(os.environ, CLAUDE_CODE_DISABLE_CLAUDE_MDS="1"))
     try:
         out = json.loads(r.stdout)
     except ValueError:
@@ -182,6 +226,9 @@ def _key(prompt, system, model, eff):
 
 
 _TMP = re.compile(r"""[^\s"'(<>]*?/((?:witness-[a-z]+(?:-[a-z]+)*-)|tmp)[a-z0-9_]{8}(?=[/\s"':),>]|$)""")
+# inside it, one run's own folder and the temporary files the code made there, whatever their ending
+_RUN = re.compile(r"(<(?:tmp)+>/run)[a-z0-9_]{8}\b|(<(?:tmp)+>[^\s\"'(<>]*/tmp)[a-z0-9_]{8}(?![a-z0-9_])|"
+                  r"(/xcrun_db-)\w{8}\b")  # the last: macOS's own, named in what git prints there
 _ADDR = re.compile(r"\b0x[0-9a-fA-F]{6,}\b")
 
 
@@ -193,13 +240,36 @@ def _stable(prompt, root):
         if len(r) > 1:
             prompt = prompt.replace(r + os.sep, "")
     prompt = _TMP.sub(lambda m: "<%stmp>" % m.group(1), prompt)
+    for _ in "ab":  # the folder, then a file in it
+        prompt = _RUN.sub(lambda m: m.group(m.lastindex), prompt)
     return _ADDR.sub("0x…", prompt)
+
+
+SPENT = [0.0]  # dollars this process has paid for fresh answers (saved answers are free)
+
+
+def paid(asked):
+    """What the review says it cost: what this run spent on new answers. In a split run another machine pays, so there
+    it is what the answers cost (asked)."""
+    return asked if os.environ.get("WITNESS_EXPLAIN", "").lower() == "queue" else round(SPENT[0], 4)
+
+
+def cap():
+    """The most one run may spend on the model, in dollars (WITNESS_MAX_COST, default 2; 0 for no limit)."""
+    try:
+        return float(os.environ.get("WITNESS_MAX_COST", "2"))
+    except ValueError:
+        return 2.0
 
 
 def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, effort=None):
     """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
     eff = effort or os.environ.get("WITNESS_EXPLAIN_EFFORT", "low")
-    prompt = _stable(prompt, root)
+    from .detectors import hide, HIDDEN
+    prompt = hide(_stable(prompt, root))
+    if HIDDEN in prompt:
+        prompt += "\n\n(%s N]: a secret in the code, replaced before it was sent to you. Judge the code as if the real value " \
+                  "stood there, and never write the marker in code.)" % HIDDEN
     key = _key(prompt, system, model, eff)
     path = os.path.join(_cache_dir(root), key + ".json")
     if not refresh and os.path.exists(path):
@@ -214,13 +284,14 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, 
         # `witness-review answer-queue` on a machine that has it; the next run here reads the answer from the cache.
         q = os.path.join(_cache_dir(root), "queue")
         os.makedirs(q, exist_ok=True)
-        with open(os.path.join(q, key + ".json"), "w") as fh:
-            json.dump({"prompt": prompt, "system": system, "model": model, "effort": eff}, fh)
+        T.share(q, key + ".json", json.dumps({"prompt": prompt, "system": system, "model": model, "effort": eff}))
         return {"error": "question queued for the model (split run)"}
     b = "local" if (model or "").startswith("local:") else backend()
     if b is None:
         return {"error": "No AI available. Install Claude Code (the `claude` command) and sign in, "
                          "or `pip install anthropic` and run `ant auth login` (or set ANTHROPIC_API_KEY)."}
+    if 0 < cap() <= SPENT[0]:  # a hard stop: every stage already copes with an answer that didn't come
+        return {"error": "this run's AI budget ($%.2f, WITNESS_MAX_COST) is used up" % cap()}
     t0 = time.time()
     try:
         text, cost, model = _ask_local(prompt, system, model) if b == "local" else \
@@ -231,8 +302,8 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, 
         return {"error": "Could not get an explanation: %s" % e}
     d = {"text": text, "cost": cost, "model": model, "backend": b, "seconds": round(time.time() - t0, 1),
          "created": time.strftime("%Y-%m-%d %H:%M")}
-    with open(path, "w") as fh:
-        json.dump(d, fh)
+    T.share(os.path.dirname(path), os.path.basename(path), json.dumps(d))
+    SPENT[0] += cost or 0
     d["cached"] = False
     return d
 
@@ -245,6 +316,8 @@ def answer_queue(cache, limit=200, budget=None, log=print):
     Runs no code from the queue: each question is sent as text to the model with no tools, so a question written by
     untrusted code can at most spend model time, which `limit` and `budget` cap. Returns (answered, cost)."""
     q = os.path.join(cache, "queue")
+    if os.path.islink(q):  # its files are read, and removed once answered
+        raise RuntimeError("%s is a link, not a folder" % q)
     names = sorted(f for f in os.listdir(q) if f.endswith(".json")) if os.path.isdir(q) else []
     done, spent = 0, 0.0
     b = backend()
@@ -278,9 +351,9 @@ def answer_queue(cache, limit=200, budget=None, log=print):
         except Exception as e:  # noqa: BLE001 - left in the queue; the next pass retries it
             log("witness: %s: %s" % (name, str(e)[:200]))
             continue
-        with open(os.path.join(cache, key + ".json"), "w") as fh:
-            json.dump({"text": text, "cost": cost, "model": used, "backend": b, "seconds": round(time.time() - t0, 1),
-                       "created": time.strftime("%Y-%m-%d %H:%M")}, fh)
+        T.share(cache, key + ".json", json.dumps({
+            "text": text, "cost": cost, "model": used, "backend": b, "seconds": round(time.time() - t0, 1),
+            "created": time.strftime("%Y-%m-%d %H:%M")}))
         os.remove(src)
         done += 1
         spent += cost or 0

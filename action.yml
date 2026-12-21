@@ -1,4 +1,4 @@
-name: Witness
+name: Witness Code
 description: AI pull request review with each finding checked against the code (callers it breaks, tests that reach it, old versus new results).
 branding:
   icon: eye
@@ -6,7 +6,7 @@ branding:
 
 inputs:
   fail-on:
-    description: Fail the check when a finding is this severe or worse (critical, high, medium, low, none).
+    description: Fail the check when a finding is this severe or worse (critical, high, medium, low, none). Counts the exact checks, and the AI review's bugs that running the old and new code showed; never an AI finding Witness only read.
     default: none
   base:
     description: Ref to compare against. Default, the pull request's base branch, or the previous commit on a push.
@@ -21,13 +21,13 @@ inputs:
     description: On a pull request, post review comments on the changed lines with what the diff doesn't show (callers outside the pull request, changed behaviour, tests that reach it). Needs the pull-requests write permission.
     default: "true"
   ai:
-    description: Review with AI (Claude Opus), then check each finding against the code by running the old and new versions where Witness can. Findings it can't confirm are posted marked "not proven". "auto" (default) uses AI when an ANTHROPIC_API_KEY secret is passed as env, "false" turns it off. It sends the diff and changed code to Anthropic's API; typical cost is under a dollar per pull request.
+    description: Review with AI (Claude Opus), then check each finding against the code by running the old and new versions where Witness can. Findings it can't confirm are posted marked "not proven". "auto" (default) uses AI when an ANTHROPIC_API_KEY secret is passed as env, "false" turns it off. It sends the diff and changed code to Anthropic's API; about $0.15 to $1.55 on a small pull request.
     default: "auto"
   test-command:
-    description: With ai, how to run one test file, with {file} for its path. Default, worked out from the project (pytest, Maven, Gradle, go test, vitest/jest).
+    description: With ai, how to run one test file, with {file} for its path. By default Witness runs pytest, and the project's own vitest or jest; for any other runner, give its command here.
     default: ""
   run:
-    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped on pull requests from forks, and skipped (with a note) when no OS sandbox works (the Action sets up bubblewrap on Ubuntu runners). "force" runs it with only the in-process guard; "false" turns it off.
+    description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped on pull requests from forks, and skipped (with a note) when no OS sandbox works (the Action sets up bubblewrap on Ubuntu runners). "force" runs it without isolation, next to the job's keys, so use it only for code you trust (see SECURITY.md); "false" turns it off.
     default: "true"
   python:
     description: The project's Python for the behaviour check (a path or command), with the project's dependencies and pytest installed, for example after your own setup-python and pip install steps. Default, the python3 on PATH when this action starts.
@@ -61,16 +61,20 @@ runs:
         echo "python=$p" >> "$GITHUB_OUTPUT"
 
     - if: inputs.python-version != ''
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
       with:
         python-version: ${{ inputs.python-version }}
 
     - name: Install Witness in its own environment
       shell: bash
       run: |
-        python3 -m venv "$RUNNER_TEMP/witness-venv"
-        "$RUNNER_TEMP/witness-venv/bin/python" -m pip install --quiet "${{ github.action_path }}"
-        echo "$RUNNER_TEMP/witness-venv/bin" >> "$GITHUB_PATH"
+        python3 -I -m venv "$RUNNER_TEMP/witness-venv"
+        # what is installed here can't read the key while it installs
+        env -u ANTHROPIC_API_KEY "$RUNNER_TEMP/witness-venv/bin/python" -I -m pip install --quiet "${{ github.action_path }}"
+        # only the command goes on PATH: the whole environment would replace the job's own python for later steps
+        mkdir -p "$RUNNER_TEMP/witness-bin"
+        ln -sf "$RUNNER_TEMP/witness-venv/bin/witness-review" "$RUNNER_TEMP/witness-bin/witness-review"
+        echo "$RUNNER_TEMP/witness-bin" >> "$GITHUB_PATH"
         # OS isolation for the behaviour check, where the runner allows it (Witness checks it actually works)
         if [ "${{ runner.os }}" = "Linux" ]; then
           command -v bwrap >/dev/null || sudo apt-get install -y -qq bubblewrap >/dev/null 2>&1 || true
@@ -99,6 +103,8 @@ runs:
         ACCEPT_LABEL: ${{ inputs.accept-label }}
       run: |
         set -euo pipefail
+        # GitHub's own merge commit is on the newest base; the event can name an older one, and then other people's merged work is in the diff
+        if [ -n "$PR_BASE" ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:-}" ] && git rev-parse -q --verify "HEAD^2" >/dev/null; then PR_BASE="$(git rev-parse HEAD^1)"; fi
         base="$BASE"
         if [ -z "$base" ] && [ -n "$PR_BASE" ]; then base="$PR_BASE"; fi
         if [ -z "$base" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then base="$PUSH_BEFORE"; fi
@@ -132,22 +138,24 @@ runs:
         [ -n "$note" ] && args+=(--note "$note")
 
         status=0
-        witness-review "${args[@]}" || status=$?
-        python - "$RUNNER_TEMP/witness/review.json" >> "$GITHUB_OUTPUT" <<'PY'
+        # -I: the checkout's folder and PYTHONPATH can't put a file of the pull request in Witness's place
+        w="$RUNNER_TEMP/witness-venv/bin/python"
+        "$w" -I -m witness_review "${args[@]}" || status=$?
+        "$w" -I - "$RUNNER_TEMP/witness/review.json" >> "$GITHUB_OUTPUT" <<'PY'
         import json, sys
         r = json.load(open(sys.argv[1]))
         print("findings=%d" % r["summary"]["findings"])
-        print("blocking=%d" % r["gate"]["blocking"])
+        print("blocking=%d" % (r["gate"]["blocking"] + len(r["gate"].get("unread") or [])))
         print("review=%s" % sys.argv[1])
         PY
         exit $status
 
     - name: Reuse model answers from earlier pushes
       if: always() && inputs.comments == 'true' && github.event.pull_request && inputs.ai != 'false'
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
       with:
-        # answers are keyed by a hash of the question, which holds the code it asks about: a push that doesn't
-        # change a function asks the same questions and pays nothing for them again
+        # answers are keyed by a hash of the question. Questions about one function are answered from here when it didn't
+        # change; the ones that read the whole diff are asked again on every push
         path: ${{ runner.temp }}/witness-answers
         key: witness-answers-${{ github.event.pull_request.number }}-${{ github.sha }}
         restore-keys: witness-answers-${{ github.event.pull_request.number }}-
@@ -162,12 +170,17 @@ runs:
         PR_HEAD: ${{ github.event.pull_request.head.sha }}
         SLUG: ${{ github.repository }}
         AI: ${{ inputs.ai }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        ACCEPTED: ${{ contains(github.event.pull_request.labels.*.name, inputs.accept-label) }}
+        ACCEPT_LABEL: ${{ inputs.accept-label }}
         RUN: ${{ inputs.run }}
         PROJECT_PYTHON: ${{ steps.project.outputs.python }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         BASE_REPO: ${{ github.repository }}
         WITNESS_TEST_CMD: ${{ inputs.test-command }}
       run: |
+        # GitHub's own merge commit is on the newest base; the event can name an older one, and then other people's merged work is in the diff
+        if [ -n "$PR_BASE" ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:-}" ] && git rev-parse -q --verify "HEAD^2" >/dev/null; then PR_BASE="$(git rev-parse HEAD^1)"; fi
         mb="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || echo "$PR_BASE")"
         extra=()
         if [ "$RUN" != "false" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
@@ -180,18 +193,35 @@ runs:
         if [ "$AI" = "false" ]; then
           extra+=(--no-ai)
         elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-          python -m pip install --quiet anthropic==0.125.0
+          env -u ANTHROPIC_API_KEY "$RUNNER_TEMP/witness-venv/bin/python" -I -m pip install --quiet --only-binary :all: anthropic==0.125.0 \
+            || echo "::warning::Witness could not install the Anthropic client; reviewing without AI."
         elif [ "$AI" = "true" ]; then
           echo "::warning::Witness: ai is on but no ANTHROPIC_API_KEY was passed; reviewing without AI."
         fi
         [ -z "$WITNESS_TEST_CMD" ] && unset WITNESS_TEST_CMD
+        if [ "$ACCEPTED" != "true" ]; then extra+=(--fail-on "$FAIL_ON"); fi
         export WITNESS_EXPLAIN_CACHE="$RUNNER_TEMP/witness-answers"
-        witness-review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" \
-          || echo "::warning::Witness could not post its review comments (exit $?). The findings above are unaffected."
+        "$RUNNER_TEMP/witness-venv/bin/python" -I -m witness_review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" && status=0 || status=$?
+        # 3: a bug shown by running the code is as severe as fail-on says. Witness's own errors never fail the job
+        if [ "$status" = "3" ]; then
+          echo "::error::Witness showed a bug at or above fail-on: $FAIL_ON. A reviewer can accept it with the $ACCEPT_LABEL label."
+          exit 1
+        elif [ "$status" != "0" ]; then
+          echo "::warning::Witness could not finish its review comments (exit $status), so it gives no verdict on them. The findings above are unaffected."
+        fi
 
+    - name: Keep the model's answers for the next run
+      # also when the check blocks: the run that follows a fix or the accept label shouldn't pay for them again
+      if: "!cancelled() && inputs.comments == 'true' && github.event.pull_request && inputs.ai != 'false'"
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+      with:
+        path: ${{ runner.temp }}/witness-answers
+        key: witness-answers-${{ github.event.pull_request.number }}-${{ github.sha }}
+
+    # GitHub's upload step refuses to run on a company's own GitHub server, and would fail the job there
     - name: Keep review.json
-      if: always()
-      uses: actions/upload-artifact@v4
+      if: always() && (github.server_url == 'https://github.com' || endsWith(github.server_url, '.ghe.com'))
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
       with:
         name: witness-review
         path: ${{ runner.temp }}/witness/review.json

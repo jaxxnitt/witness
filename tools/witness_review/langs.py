@@ -162,5 +162,5 @@ WEAKEN_TESTS = re.compile(
     r"(--passWithNoTests|continue-on-error:\s*true|\|\|\s*true\b|testPathIgnorePatterns|coveragePathIgnorePatterns|"
     r"--ignore[= ]|-k\s+['\"]?not\b|skipTests|maven\.test\.skip|-DskipTests|-x\s+test\b|fail_under|"
     r"coverageThreshold|--deselect|exclude\s*[:=]|testIgnore|allow_failure:\s*true|--no-verify|bail\s*:\s*false|"
-    r"SKIP_TESTS|--forceExit|--testTimeout|\bcollect_ignore(_glob)?\s*[+=]|pytest\.skip\(.*allow_module_level)"
+    r"SKIP_TESTS|--forceExit|\.outcome\s*=\s*['\"]passed|\bitems\[:\]\s*=|def pytest_ignore_collect|os\._exit\(|passWithNoTests\s*:\s*true|--testTimeout|\bcollect_ignore(_glob)?\s*[+=]|pytest\.skip\(.*allow_module_level)"
 )

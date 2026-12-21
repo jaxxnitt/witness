@@ -1,8 +1,18 @@
 # Witness reviews its own pull requests, and the detector tests run.
+#
+# The AI part of the review runs on a Claude subscription login (Claude Code), not an API key: add a repository secret
+# CLAUDE_CODE_OAUTH_TOKEN made with `claude setup-token`. Without it, the review has Witness's exact checks only.
+# A fork's pull request always gets the exact checks only: this job checks out and runs the pull request's code, so
+# the token is never given to it (the trigger is pull_request, never pull_request_target, so GitHub withholds secrets
+# from forks too). A fork's pull request gets its AI review from witness-forks.yml, which reviews it as data
+# once this workflow finishes. The review itself always runs the default branch's Witness, not the pull request's
+# copy, so a branch can't change what runs next to the token. To keep subscription usage down, the AI review skips draft
+# pull requests (the label `witness-ai` turns it on for one) and any pull request labelled `witness-no-ai`; model
+# answers are cached per pull request, so a push asks only about the code it changed.
 name: Witness
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -13,13 +23,63 @@ permissions:
 jobs:
   witness:
     runs-on: ubuntu-latest
+    # a newer push to the same pull request replaces a review still running, so its model questions stop
+    concurrency:
+      group: witness-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           fetch-depth: 0
-      - uses: ./
+      - name: Decide whether the AI review runs
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          # a fork's pull request runs its own code in this job, so it never gets the token, whatever the repository's
+          # secret settings: the check is here, not only in GitHub's default of withholding secrets from forks
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
+          WANT: ${{ contains(github.event.pull_request.labels.*.name, 'witness-ai') }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'witness-no-ai') }}
+        run: |
+          ai=false; why=""
+          if [ "$IS_PR" != "true" ]; then why="not a pull request"
+          elif [ "$FORK" != "false" ]; then why="a fork's pull request: its code never runs next to the Claude token"
+          elif [ "$HAS_TOKEN" != "true" ]; then why="no CLAUDE_CODE_OAUTH_TOKEN secret"
+          elif [ "$SKIP" = "true" ]; then why="labelled witness-no-ai"
+          elif [ "$DRAFT" = "true" ] && [ "$WANT" != "true" ]; then why="draft (add the witness-ai label to review it)"
+          else ai=auto; fi
+          echo "ai=$ai" >> "$GITHUB_OUTPUT"
+          if [ "$ai" = auto ]; then echo "AI review on, with the Claude login from CLAUDE_CODE_OAUTH_TOKEN"
+          else echo "AI review off: $why; exact checks only"; fi
+      # the project's own dependencies and pytest, so Witness can run the old and new code and its tests
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet -r tools/requirements.txt
+      - name: Install Claude Code (the AI review's model access)
+        if: steps.gate.outputs.ai == 'auto'
+        run: npm install -g --silent @anthropic-ai/claude-code@2.1.353 && claude --version
+      # the Witness that reviews is the default branch's, never the pull request's own copy: a pull request from a
+      # branch of this repository could change action.yml or Witness itself to read the Claude token
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .witness-tool
+          persist-credentials: false
+      - run: echo ".witness-tool/" >> .git/info/exclude
+      - uses: ./.witness-tool
+        env:
+          # empty unless the gate above turned the AI review on
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ steps.gate.outputs.ai == 'auto' && github.event.pull_request.head.repo.full_name == github.repository && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          WITNESS_EXPLAIN: claude  # ask through the `claude` command and its login, never the API
+          # most one review may use, in Witness's API-price dollars (a subscription is not billed per call, but this
+          # caps how much of its usage one review takes). Change it with a repository variable WITNESS_MAX_COST
+          WITNESS_MAX_COST: ${{ vars.WITNESS_MAX_COST || '1' }}
         with:
           fail-on: none  # advisory, as the README recommends
+          ai: ${{ steps.gate.outputs.ai }}
 
   tests:
     runs-on: ${{ matrix.os }}
@@ -30,8 +90,8 @@ jobs:
           - {python-version: "3.9", os: ubuntu-24.04}
           - {python-version: "3.12", os: ubuntu-latest}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --quiet -r tools/requirements.txt
@@ -48,8 +108,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.12"
       - run: python -m pip install --quiet ruff

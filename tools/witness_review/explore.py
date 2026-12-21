@@ -5,11 +5,9 @@ the answer should be. Witness runs them on the old version (twice: anything not 
 version, in the same sandbox as replay. A difference is a fact; the judge then decides whether it is a bug. A bad input
 costs time, never a false claim.
 """
-import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -17,8 +15,8 @@ from . import codemap as C
 from . import explain as X
 from . import replay as R
 
-MODEL = os.environ.get("WITNESS_EXPLORE_MODEL", "claude-sonnet-5-5")
-HARD_MODEL = os.environ.get("WITNESS_EXPLORE_HARD_MODEL", "claude-opus-5-5")  # takes over when MODEL's inputs miss
+MODEL = os.environ.get("WITNESS_EXPLORE_MODEL", "claude-sonnet-5-6")
+HARD_MODEL = os.environ.get("WITNESS_EXPLORE_HARD_MODEL", "claude-opus-5-6")  # takes over when MODEL's inputs miss
 MAX_FUNCS = 4
 
 SYSTEM = """You write inputs that exercise a changed function, so its old and new versions can be run side by side.
@@ -39,14 +37,11 @@ HARNESS = R.REPLAYER[:R.REPLAYER.index("def _by_code(")] + r'''
 _path, _lo, _hi = sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
 _probe = len(sys.argv) > 6 and sys.argv[6] == "probe"  # an experiment: show its result in full
 _fname = sys.argv[7] if len(sys.argv) > 7 else ""  # record calls of this function only (not code nested in it)
-_roots = sorted({os.getcwd(), os.path.realpath(os.getcwd())}, key=len, reverse=True)
 _hits, _vals, _budget, _calls = {}, {}, [30000], []
 
 
 def _clean(s, n=500):
-    for r in _roots:  # the old version runs in another checkout: its path is not a behaviour change
-        s = s.replace(r, "<repo>")
-    return re.sub(r" at 0x[0-9a-fA-F]+", "", s)[:n]
+    return here(s)[:n]
 
 
 def _raised(frame):
@@ -67,6 +62,20 @@ def _shown(v):
         return "<%s: repr failed: %s>" % (type(v).__name__, type(e).__name__)
 
 
+_known = {}
+
+
+def _defaults(co):
+    """{parameter: its default} of the function this code belongs to."""
+    if co not in _known:
+        import gc
+        import types
+        fn = next((x for x in gc.get_referrers(co) if isinstance(x, types.FunctionType)), None)
+        d = (fn and fn.__defaults__) or ()
+        _known[co] = dict(zip(co.co_varnames[co.co_argcount - len(d):co.co_argcount], d), **((fn and fn.__kwdefaults__) or {}))
+    return _known[co]
+
+
 def _tracer(frame, event, arg):
     co = frame.f_code
     if not co.co_filename.replace("\\", "/").endswith(_path) or not (_lo <= co.co_firstlineno <= _hi):
@@ -74,7 +83,9 @@ def _tracer(frame, event, arg):
     # what the changed function itself was called with and gave back: Witness's own record of a run, which an
     # AI-written probe can't dress up (its return value can hold anything: source text, a clock, an address)
     rec = None
-    if len(_calls) < 200 and (not _fname or co.co_name == _fname):
+    # a comprehension or generator expression inside the function is not a call of it (its hidden argument is the
+    # iterator it loops over)
+    if len(_calls) < 200 and (not _fname or co.co_name == _fname) and not co.co_name.startswith("<"):
         n = co.co_argcount + co.co_kwonlyargcount
         names = list(co.co_varnames[:n])
         if co.co_flags & 0x04:  # *args
@@ -82,7 +93,15 @@ def _tracer(frame, event, arg):
             n += 1
         if co.co_flags & 0x08:  # **kwargs
             names.append(co.co_varnames[n])
+        # an argument left at its default was not passed: a parameter the change adds doesn't make a call another call
+        names = [k for k in names if k not in _defaults(co) or frame.f_locals.get(k) is not _defaults(co)[k]]
         rec = {"args": ", ".join("%s=%s" % (k, _shown(frame.f_locals.get(k))) for k in names)}
+        try:  # what tells two calls apart is the arguments' full state, not how they print: two objects that both
+            # an iterator argument is described, never read: reading it here would leave the function nothing to read
+            rec["key"] = repr([(k, ("iterator %s" % type(v).__name__) if hasattr(v, "__next__") else canon(v))
+                               for k, v in ((k, frame.f_locals.get(k)) for k in names)])  # show as <Invoice object> are different
+        except BaseException:
+            rec["key"] = None  # can't tell this call's input from another's: never used as evidence
         _calls.append(rec)
 
     def line(frame, event, arg):
@@ -95,6 +114,8 @@ def _tracer(frame, event, arg):
                     rec["out"] = ["unknown", ""]
                 elif gone and "exc" in rec:
                     rec["out"] = ["raises", rec.pop("exc")]
+                elif frame.f_code.co_flags & 0x220:  # a generator: what it yields isn't what the call returned
+                    rec["out"] = ["unknown", ""]
                 else:
                     rec["out"] = ["returns", _shown(arg)]
         if event == "line" and _budget[0] > 0:
@@ -125,7 +146,16 @@ try:
 except BaseException as e:
     cases = []
     out["__error__"] = ("raises", "%s: %s" % (type(e).__name__, str(e)[:200]))
+def _save():
+    out["__trace__"] = {"hits": _hits, "vals": _vals}
+    out["__calls__"] = [c for c in _calls if "out" in c]
+    with _open(sys.argv[2], "w") as fh:
+        json.dump(out, fh)
+
+
 for name, fn in cases:
+    out[str(name)] = ("skip", "it crashed Python itself")  # saved first: such a case takes the process with it
+    _save()
     signal.alarm(3)
     try:
         sys.settrace(_tracer)
@@ -141,9 +171,7 @@ for name, fn in cases:
     finally:
         signal.alarm(0)
     out[str(name)] = r
-out["__trace__"] = {"hits": _hits, "vals": _vals}
-out["__calls__"] = [c for c in _calls if "out" in c and c["out"][0] != "unknown"]
-json.dump(out, _open(sys.argv[2], "w"))
+_save()
 '''
 
 
@@ -155,7 +183,7 @@ def _example(root, module):
         for name in sorted(fn):
             rel = os.path.relpath(os.path.join(dp, name), root)
             if name.endswith(".py") and R.TEST.search(rel):
-                text = open(os.path.join(dp, name), errors="replace").read()
+                text = C.read_text(os.path.join(dp, name)) or ""
                 if re.search(r"^\s*(from|import)\s+[\w.]*\b%s\b" % re.escape(mod), text, re.M):
                     return rel, "\n".join(text.splitlines()[:70])
     return None, ""
@@ -196,7 +224,7 @@ def _routes(ctx, fid, depth=5, most=2):
 
 def _changed_lines(root, base, path, n):
     """The diff of this one function, old lines with -, new with +."""
-    diff = C.git(root, "diff", "-U2", base, "--", path)
+    diff = C.file_diff(root, base, path, 2)
     out, keep, new = [], False, 0
     for ln in diff.splitlines():
         m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln)
@@ -249,30 +277,55 @@ def _run(cwd, code, python, rng=None, path="", probe=False, name=""):
     """Run AI-written cases against the code in cwd: in the OS sandbox (no network, writes only to its own folder,
     the environment filtered of tokens and keys), like every other run of a pull request's code."""
     from . import sandbox as SB
-    d = tempfile.mkdtemp(prefix="witness-explore-", dir=SB.scratch())
+    lo, hi = (rng or (0, 0, []))[:2]
+    cwd = R.twin(cwd)
+    with SB.Box({"cases.py": code, "harness.py": HARNESS}) as b:
+        b.run([python, os.path.join(b.inp, "harness.py"), os.path.join(b.inp, "cases.py"), os.path.join(b.out, "out.json"),
+               path, str(lo), str(hi)] + (["probe" if probe else "cases", name] if name or probe else []), cwd, 120,
+              extra={"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
+        got = R._json(b.took("out.json"))
+        return got if isinstance(got, dict) else None
+
+
+PLAIN = {"str": str, "int": int, "float": (int, float), "bool": bool, "list": list, "dict": dict, "bytes": bytes,
+         "tuple": tuple, "set": set}
+
+
+def breaks_hints(root, f, args):
+    """Whether a call's literal arguments contradict the changed function's plain type hints: None or another type
+    for a parameter annotated `str`, `int`, `list`, ... (not Optional, a union, Any or a class). Python doesn't enforce
+    hints, but a caller that respects them never passes such a value."""
+    import ast
     try:
-        src, out, h = os.path.join(d, "cases.py"), os.path.join(d, "out.json"), os.path.join(d, "harness.py")
-        with open(src, "w") as fh:
-            fh.write(code)
-        with open(h, "w") as fh:
-            fh.write(HARNESS)
+        tree = ast.parse(open(os.path.join(root, f["path"]), errors="replace").read())
+        fn = next(n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  and n.lineno <= f["line"] <= (n.end_lineno or n.lineno) and n.name == f["name"].split(".")[-1])
+        call = ast.parse("f(%s)" % args, mode="eval").body
+    except (StopIteration, SyntaxError, OSError, ValueError):
+        return False
+    params = [a for a in fn.args.posonlyargs + fn.args.args if a.arg not in ("self", "cls")]
+    given = list(zip(params, call.args)) + [(p, k.value) for k in call.keywords
+                                            for p in params + fn.args.kwonlyargs if p.arg == k.arg]
+    pos = fn.args.posonlyargs + fn.args.args
+    defaults = dict(zip([a.arg for a in pos[len(pos) - len(fn.args.defaults):]], fn.args.defaults))
+    defaults.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults) if d is not None})
+    for p, v in given:
+        kind = PLAIN.get(p.annotation.id) if isinstance(p.annotation, ast.Name) else None
+        if not kind:
+            continue
         try:
-            lo, hi = (rng or (0, 0, []))[:2]
-            subprocess.run(SB.wrap([python, h, src, out, path, str(lo), str(hi)] + (["probe" if probe else "cases", name]
-                                                                                    if name or probe else []), read=[cwd]),
-                           cwd=cwd, capture_output=True, text=True, timeout=120,
-                           env=SB.env({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}))
-        except subprocess.TimeoutExpired:
-            return None
-        if not os.path.exists(out):
-            return None
-        with open(out) as fh:
-            return json.load(fh)
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
+            value = ast.literal_eval(v)
+        except ValueError:
+            continue
+        none_ok = isinstance(defaults.get(p.arg), ast.Constant) and defaults[p.arg].value is None  # `tags: list = None`
+        if value is None and none_ok:
+            continue
+        if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
+            return True
+    return False
 
 
-BUDGET = float(os.environ.get("WITNESS_EXPLORE_BUDGET") or "0.25")  # dollars per pull request
+BUDGET = float(os.environ.get("WITNESS_EXPLORE_BUDGET") or "0.35")  # dollars per pull request
 
 
 def check(ctx, skip=(), ask=X.ask, python=None, model=None):
@@ -283,8 +336,12 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
     # a deleted method changes how its class behaves (bool(obj) without __bool__, an inherited method taking over)
     fs = [f for f in ctx["facts"] if (f["status"] == "M" or (f["status"] == "D" and "." in (
           g.nodes[f["id"]].get("qual") or ""))) and f["path"].endswith(".py") and not R.TEST.search(f["path"])
-          and f["id"] not in skip][:MAX_FUNCS]
-    found, notes, cost = [], [], 0
+          and f["id"] not in skip]
+    # those the review doubts most come first: the budget may end before the last one
+    worst = {k: min("hml~".find(str(x.get("severity") or "~")[0]) for x in ctx.get("leads") or [] if x.get("id") == k)
+             for k in {x.get("id") for x in ctx.get("leads") or []}}
+    fs.sort(key=lambda f: worst.get(f["id"], 4))
+    found, notes, cost, dear = [], [], 0, 0  # dear: the most one question cost, so the next one stays within the limit
     if not fs:
         return found, notes, cost
     wt = tempfile.mkdtemp(prefix="witness-explore-base-")
@@ -292,12 +349,13 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
         C.worktree_add(root, wt, base)
         for n_f, f in enumerate(fs):
             # looking for a difference nobody has seen costs the most on a clean change, where there is none
-            if cost >= BUDGET:
-                notes.append("explore: stopped after $%.2f (WITNESS_EXPLORE_BUDGET); %d function%s not explored" % (
-                    cost, len(fs) - n_f, "" if len(fs) - n_f == 1 else "s"))
+            if n_f == MAX_FUNCS or cost + dear > BUDGET:
+                ctx["unexplored"] = [(x["path"], x["name"]) for x in fs[n_f:]]
+                notes.append("explore: stopped after $%.2f and %d functions; %d not explored" % (
+                    cost, n_f, len(fs) - n_f))
                 break
             qual = g.nodes[f["id"]].get("qual") or f["name"]
-            module = R._module(f["path"])
+            module = C.module_name(root, f["path"])
             ex_path, ex = _example(root, module)
             prompt = ("CHANGED FUNCTION %s in %s (module %s)\n\nOLD CODE:\n%s\n\nNEW CODE:\n%s\n\nEXAMPLE TEST (%s):\n%s"
                       % (qual, f["path"], module, J._code(root, base, f["path"], qual), J._code(root, None, f["path"], qual),
@@ -321,15 +379,16 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
             changed_src = {ln[1:].strip() for ln in changed.splitlines() if ln[:1] in "+-" and ln[1:].strip()}
             r_old, r_new = _range(root, base, f["path"], qual), _range(root, None, f["path"], qual)
             code, a, b, h, diffs = None, None, None, None, []
-            tries, steps, probed = 0, 0, True
-            while tries < 3 and steps < 9 and cost < BUDGET:  # each try told what the last inputs reached; probes in between
+            tries, steps, probed, ran = 0, 0, True, 0
+            while tries < 3 and steps < 9 and cost + dear <= BUDGET:  # each try told what the last inputs reached; probes in between
                 steps += 1
                 must = "\n\nReply now with a ```probe block, not CASES." if not probed else ""
                 r = ask(root, prompt, system=SYSTEM + (PROBE + must if tries else ""),
                         model=model or (HARD_MODEL if tries else MODEL))
-                cost += r.get("cost") or 0
+                cost, dear = cost + (r.get("cost") or 0), max(dear, r.get("cost") or 0)
                 if r.get("error"):
                     notes.append("explore: %s: %s" % (qual, r["error"][:120]))
+                    ctx.setdefault("unanswered", []).append("inputs for `%s`" % qual)
                     break
                 t = r.get("text") or ""
                 pm = re.search(r"```probe\n(.*?)```", t, re.S)
@@ -347,22 +406,34 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
                 probed = False  # after a try that finds nothing, experiment before the next one
                 m = re.search(r"```(?:python)?\n(.*?)```", t, re.S)
                 code = m.group(1) if m else t
-                a = _run(wt, code, python, r_old, f["path"])
-                b = _run(wt, code, python, r_old, f["path"])
-                h = _run(root, code, python, r_new, f["path"])
+                fname = qual.split(".")[-1]  # record calls of the changed function only
+                a = _run(wt, code, python, r_old, f["path"], name=fname)
+                b = _run(wt, code, python, r_old, f["path"], name=fname)
+                h = _run(root, code, python, r_new, f["path"], name=fname)
+                h2 = _run(root, code, python, r_new, f["path"], name=fname)
                 if b:
                     b.pop("__trace__", None)
                 if not (a and b and h) or ("__error__" in a and "__error__" in h):
                     why = (a or h or {}).get("__error__", ("", "didn't run"))[1][:300]
                     prompt += "\n\nYOUR LAST CODE FAILED: %s\nFix it." % why
                     continue
+                if "__error__" in h and "__error__" not in a:  # the inputs load on the old code only: say so, don't
+                    why = str(h["__error__"][1])[:300]         # report it to the model as "nothing differed"
+                    notes.append("explore: %s: the inputs ran on the old version but failed to load on the new one "
+                                 "(%s)" % (qual, why))
+                    prompt += ("\n\nYOUR LAST CODE RAN ON THE OLD VERSION BUT FAILED BEFORE ANY CASE ON THE NEW ONE: %s\n"
+                               "If that is your code's fault (an import or name that moved), fix it." % why)
+                    continue
                 ta, th = a.pop("__trace__", None), h.pop("__trace__", None)
-                # only the cases the code named: the harness's own records (__calls__, __error__) are not inputs,
-                # and a result that isn't an (outcome, value) pair is not compared
-                a, b, h = ({k: v for k, v in o.items() if _is_case(k, v)} for o in (a, b, h))
-                diffs = [k for k in h if k in a and k in b and a[k] == b[k] and a[k][0] != "skip"
-                         and h[k][0] != "skip" and a[k] != h[k]]
-                notes.append("explore: %s: %d inputs, %d differ" % (qual, len(h), len(diffs)))
+                # the evidence is Witness's own record of the changed function's calls (the same rule as prosecute):
+                # the same arguments in both versions, the same outcome in both runs of each, different between them.
+                # What the AI's case returned is not evidence: its setup can crash or differ on its own.
+                names = {}
+                om, nm = J.calls_of([a, b], names), J.calls_of([h, h2 or {}], names)
+                diffs = [k for k in om if k in nm and om[k] != nm[k]]
+                ran += len([k for k in om if k in nm])
+                n_in = len([k for k, v in h.items() if _is_case(k, v)])
+                notes.append("explore: %s: %d inputs, %d differ" % (qual, n_in, len(diffs)))
                 if diffs:
                     break
                 prompt += ("\n\nNONE OF YOUR LAST INPUTS BEHAVED DIFFERENTLY ON THE OLD AND NEW CODE. Your code:\n%s\n\n"
@@ -372,15 +443,27 @@ def check(ctx, skip=(), ask=X.ask, python=None, model=None):
                            "they help." % (code[:3000], _trace_report("OLD", {"__trace__": ta}, r_old, changed_src),
                                            _trace_report("NEW", {"__trace__": th}, r_new, changed_src)))
             if not diffs:
+                if ran:  # compared, and the same: the review must not list it as not run
+                    ctx.setdefault("ledger", []).append({"path": f["path"], "name": qual, "outcome": "same", "reason": "",
+                                                         "by": "inputs an AI wrote"})
                 continue
-            if diffs:
-                diffs.sort(key=lambda k: a[k][0] == "raises")  # inputs the old code handled come first
+            if diffs:  # an input its own type hints rule out (None for `s: str`) shows nothing a caller can see
+                fit = [k for k in diffs if not breaks_hints(root, f, names[k])]
+                if not fit:
+                    notes.append("explore: %s: only inputs its type hints rule out behave differently" % qual)
+                    continue
+                diffs = fit
+                diffs.sort(key=lambda k: om[k][0] == "raises")  # inputs the old code handled come first
                 k = diffs[0]
-                found.append({"fn": f, "call": "%s: %s" % (qual, k), "before": list(a[k]), "after": list(h[k]),
-                              "how": "an input an AI wrote to exercise the change (no expected answer; the old "
+                found.append({"fn": f, "call": "%s(%s)" % (fname, names[k]), "before": list(om[k]), "after": list(nm[k]),
+                              "how": "one an AI wrote to exercise the change (no expected answer; the old "
                                      "version is the reference)", "tried": len(h), "by": "explore",
                               "code": code[:4000], "differing": len(diffs),
-                              "examples": [("%s: %s" % (qual, x), list(a[x]), list(h[x]), "", "") for x in diffs[:3]]})
+                              "recheck": {"code": code, "probe": fname, "old": om, "new": nm, "key": k,
+                                          "names": {x: "%s(%s)" % (fname, names[x]) for x in om},
+                                          "calls": {"%s(%s)" % (fname, names[x]): x for x in reversed(diffs)}},
+                              "examples": [("%s(%s)" % (fname, names[x]), list(om[x]), list(nm[x]), "", "")
+                                           for x in diffs[:J.EXAMPLES]]})
         return found, notes, cost
     finally:
         C.worktree_remove(root, wt)

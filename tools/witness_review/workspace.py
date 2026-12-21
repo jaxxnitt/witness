@@ -80,6 +80,8 @@ def merge(items):
             W.edges[(remap[a], remap[b])] = w
         for (a, b), lines in g.sites.items():
             W.sites[(remap[a], remap[b])] = lines
+        for t, calls in g.outside.items():
+            W.outside[remap[t]] = [(remap[f], ln) for f, ln in calls]
         for k, v in g.stats.items():
             stats[k] = stats.get(k, 0) + v
         for p, info in g.files.items():

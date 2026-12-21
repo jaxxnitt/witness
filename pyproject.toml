@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "witness-review"
-version = "0.7.1"
+version = "0.8.0"
 description = "Reviews pull requests, especially ones written by AI coding agents, with evidence the diff does not show: callers it breaks, tests that reach it, and old versus new results."
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 requires-python = ">=3.9"
 dependencies = [
     'tree-sitter==0.23.2; python_version < "3.10"',
@@ -32,7 +32,7 @@ witness_review = ["*.html", "*.sh"]
 [tool.ruff]
 target-version = "py39"
 line-length = 160
-extend-exclude = ["eval", "demo", "examples", "intellij", "vscode", "src"]
+extend-exclude = ["eval", "examples"]
 
 [tool.ruff.lint]
 # pyflakes (unused names, undefined names), pycodestyle errors, and catch-alls (the same line Witness's D-E1 draws)

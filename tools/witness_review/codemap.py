@@ -12,22 +12,30 @@ in the same package, then a name defined only once in the repository. A call tha
 definitions is left out rather than guessed.
 """
 import argparse
+import collections
 import difflib
+import functools
 import hashlib
+import ast
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import time
+import tokenize
 
 from . import blocks as B, langs as L
+
 
 SKIP_DIRS = {".git", "node_modules", "build", "target", "dist", ".venv", "venv", "__pycache__", ".gradle", ".idea",
              ".intellijPlatform", ".next", "out", "coverage", ".tox", ".mypy_cache", ".pytest_cache", "vendor",
              ".witness", "site-packages"}
 MAX_BYTES = 1_000_000
+LONG_LINE = 20_000  # no one wrote it by hand: its middle isn't read, and the review says so
 # names too generic to match across files unless the caller imports the file that defines them
 GENERIC = {"get", "set", "run", "main", "init", "__init__", "add", "update", "load", "save", "start", "stop", "close",
            "open", "read", "write", "call", "apply", "build", "create", "delete", "remove", "parse", "render", "test",
@@ -47,18 +55,177 @@ BUILTINS = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else
 def clip(s, n):
     """s cut to at most n characters at a word or sentence boundary, with "…" when cut: a reviewer reading a
     comment should never meet half a word ("Invoice.installmen")."""
-    s = " ".join(str(s or "").split())
+    s = re.sub(r"\s*[\r\n]\s*", " ", str(s or "").strip())  # spaces inside a line stay: they can be part of a value
     if len(s) <= n:
         return s
     cut = s[:n - 1]
-    stop = max(cut.rfind(". "), cut.rfind("; "))
+    # a sentence end, not an abbreviation: "e.g. " and "i.e. " are not where a sentence stops
+    ends = [m.start() for m in re.finditer(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)[.;] ", cut)]
+    stop = ends[-1] if ends else -1
     cut = cut[:stop + 1] if stop > n * 0.6 else cut.rsplit(" ", 1)[0] if " " in cut else cut
     cut = cut.rstrip(",;:")
     return cut + ("`…" if cut.count("`") % 2 else "…")  # never leave a code span open
 
-def git(root, *args):
-    r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True)
+
+PROSE = ("issue", "why", "trigger", "consequence", "expect", "title", "reason")
+
+
+def prose(s):
+    """A model's words as plain words: text in the pull request can steer them, so they carry no mark of Witness's own
+    (a check mark, "Shown by running the code"), link, @mention or HTML. What is in backticks stays as it is."""
+    parts = re.split(r"(`[^`]*`)", str(s).replace("\\`", "`"))
+    for k in range(0, len(parts), 2):
+        t = re.sub(r"\*\*\s*shown by running the code\s*\*\*", "", parts[k], flags=re.I)
+        t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", t)
+        t = re.sub(r"\bhttps?://", "", t)
+        t = re.sub(r"(?<!\w)@(\w[\w/-]*)", r"`@\1`", t)
+        parts[k] = re.sub(r"<(?=[A-Za-z/!])", "&lt;", t)
+    return re.sub("[\u2705\u2611\u2714]\ufe0f?", "", "".join(parts))
+
+
+def answer(v):
+    """A model's parsed JSON answer with its prose fields as prose() leaves them; code, paths and names stay exact."""
+    if isinstance(v, list):
+        return [answer(x) for x in v]
+    if isinstance(v, dict):
+        return {k: prose(x) if k in PROSE and isinstance(x, str) else answer(x) for k, x in v.items()}
+    return v
+
+
+class GitError(RuntimeError):
+    pass
+
+
+def git(root, *args, may_fail=False, env=None):
+    """What a git command prints. A command that fails raises: read as an empty answer, a failed `git diff` is a review
+    that found nothing. may_fail is for questions where failing is the answer ("is this a commit?"), and gives ""."""
+    r = subprocess.run(["git", "-C", root] + list(args), capture_output=True, encoding="utf-8", errors="replace", env=env)
+    if r.returncode and not may_fail:
+        raise GitError("git %s failed: %s" % (" ".join(args[:3]), r.stderr.strip()[-300:]))
     return r.stdout if r.returncode == 0 else ""
+
+
+_ODD = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+# other people's code, put there by a tool; a package of your own may be named `venv`, but not at the top
+INSTALLED = re.compile(r"^venv/|(^|/)(\.venv|site-packages|node_modules|\.[nt]ox)/")
+
+
+def names(root, *args, may_fail=False, env=None):
+    """The files a git command lists. A name that isn't UTF-8, or holds a line break or another control character, comes
+    back with "\ufffd" in it: no such file can be read, so a changed one is listed as not reviewed and none of them can
+    break a line of the review."""
+    out = git(root, args[0], "-z", *args[1:], may_fail=may_fail, env=env)
+    own = lambda p: not ("--others" in args and "--ignored" not in args and INSTALLED.search(p))  # an environment nobody ignored
+    return [_ODD.sub("\ufffd", p) for p in out.split("\0") if p and own(p)]
+
+
+@functools.lru_cache(maxsize=None)
+def _imported(root):
+    """Every module the repository's Python files import, and each package above it: one search of the repository."""
+    out = set()
+    for ln in git(root, "grep", "-hoE", "--untracked", r"(from|import) +[^][:space:],;()#]+", "--", "*.py",
+                  may_fail=True).splitlines():
+        name = ln.split()[-1]
+        while name and name not in out:
+            out.add(name)
+            name = name.rpartition(".")[0]
+    return out
+
+
+@functools.lru_cache(maxsize=None)
+def import_root(root, folder):
+    """The folder of the repository that must be on Python's path to import the modules in `folder`, as the repository's
+    own imports have it: for libs/price/src/price (a package) that is libs/price/src, or "" when code says
+    `import libs.price.src.price`."""
+    parts = folder.split("/") if folder else []
+    has = lambda k: os.path.exists(os.path.join(root, *parts[:k], "__init__.py"))
+    top = len(parts)
+    while top and has(top):
+        top -= 1
+    if top == len(parts):  # not a package: only a source folder's own name is left out of an import
+        top = max([k + 1 for k, p in enumerate(parts) if p in ("src", "lib", "python")] or [0])
+    longer = [k for k in range(top) if all(p.isidentifier() for p in parts[k:])]
+    if longer:
+        say = {k: ".".join(parts[k:max(top + 1, k + 1)]) for k in longer}
+        top = next((k for k in longer if say[k] in _imported(root)), top)
+    return "/".join(parts[:top])
+
+
+def module_name(root, path):
+    """How Python code imports a file of the repository: price.tax for libs/price/src/price/tax.py."""
+    at = import_root(root, os.path.dirname(path))
+    p = re.sub(r"\.py$", "", path[len(at) + 1:] if at else path)
+    return (p[:-9] if p.endswith("/__init__") else p).replace("/", ".")
+
+
+def changed(root, base, staged=False):
+    """[(status letter, old path, new path)]: the working copy with its untracked files (or, staged, the index) vs base."""
+    row, out = names(root, "diff", *(["--cached"] if staged else []), "--name-status", "-M", base, "--"), []
+    while row:
+        n = 3 if row[0][0] in "RC" else 2
+        out.append((row[0][0], row[1], row[n - 1]))
+        row = row[n:]
+    return out + ([] if staged else [("A", p, p) for p in names(root, "ls-files", "--others", "--exclude-standard")])
+
+
+# the real lines, whatever the pull request's .gitattributes says (`*.py -diff` turns a change into "Binary files
+# differ") and without running a program a git config names to show them
+TRUE_DIFF = ("diff", "--text", "--no-ext-diff", "--no-textconv")
+
+
+def file_diff(root, base, path, context):
+    diff = git(root, *TRUE_DIFF, "-U%d" % context, base, "--", path).replace("\0", " ")
+    was = [a for a, b in moved(root, base).items() if b == path] if "\nnew file mode " in diff[:2000] else []
+    if was:  # a renamed file: against its old text, as GitHub shows it
+        diff = git(root, *TRUE_DIFF, "-M", "-U%d" % context, base, "--", was[0], path).replace("\0", " ")
+    return diff
+
+
+@functools.lru_cache(maxsize=8)
+def moved(root, base):
+    """{old path: new path} of the files this change renamed. Kept: git compares every added file with every deleted one."""
+    row = git(root, "diff", "--name-status", "-M", "--diff-filter=R", "-z", base).split("\0")
+    return dict(zip(row[1::3], row[2::3]))
+
+
+CREDENTIALS = re.compile(r"(?i)(^|/)(\.env(\.(?!example$|sample$|template$|dist$)[^/]+)?|\.?kubeconfig|vault\.ya?ml|\.pgpass|\.git-credentials|\.dockercfg|id_(rsa|dsa|ecdsa|ed25519)|"
+                         r"[^/]+\.env|\.envrc|secrets\.(ya?ml|json|toml)|service[-_]account[^/]*\.json|\.npmrc|\.pypirc|\.netrc|\.htpasswd|credentials(\.json)?|"
+                         r"[^/]+\.(pem|key|ppk|p12|pfx|jks|keystore|kubeconfig|tfvars|tfstate))$")
+
+
+def pr_diff(root, base, limit, pathspec=()):
+    """(the pull request's diff for a model, [files left out of it]). Source code comes first, so a large data file
+    can't push it past the limit; images and other binaries are left out, and so are files that hold credentials and
+    installed packages. Vendored code comes last."""
+    rows = [r.split("\t", 2) for r in git(root, "diff", "--numstat", "--no-renames", "-z", base, "--", *pathspec).split("\0")]
+    files = [r[2] for r in rows if len(r) == 3 and not CREDENTIALS.search(r[2]) and not INSTALLED.search(r[2]) and (r[0] != "-" or L.language_of(r[2]) or
+                                                    read_text(os.path.join(root, r[2])) is not None)]
+    files.sort(key=lambda p: (bool(re.search(r"(^|/)vendor/", p)), not L.language_of(p), L.is_test_path(p)))  # stable: git's order within each
+    for around in (30, 10, 5):  # a large change with less code around it says more than half of it with plenty
+        text, left = _fit(root, base, files, limit, around)
+        if not any(map(L.language_of, left)):
+            break
+    return text, left
+
+
+def _fit(root, base, files, limit, around):
+    from . import configs
+    from .detectors import marker
+    out, size, left, mark = [], 0, [], marker()
+    for p in files:  # by the path git gives: a file's own text can hold a line that looks like another file's header
+        whole = [_show(root, "%s:%s" % (base, p)), read_text(os.path.join(root, p))] if p.endswith((".yaml", ".yml")) else []
+        d = configs.hide(p, file_diff(root, base, p, around), mark, {v for t in whole for _, _, v, _ in configs.scan(t or "")})
+        if size + len(d) > limit:
+            left.append(p)
+            if L.language_of(p) and limit - size > 2000:  # part of a source file is better than none of it
+                out.append(d[:limit - size])
+                size = limit
+            continue
+        out.append(d)
+        size += len(d)
+    return "".join(out), left
 
 
 # git exports these to hooks (GIT_INDEX_FILE always, during a commit); inherited by `git worktree add` or commands run
@@ -67,20 +234,40 @@ _GIT_LOCAL = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTOR
               "GIT_ALTERNATE_OBJECT_DIRECTORIES")
 
 
-class GitError(RuntimeError):
-    pass
-
-
 def git_env():
     return {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL}
 
 
 def worktree_add(root, wt, rev):
     """A detached worktree of rev at wt. Raises GitError instead of leaving an empty folder behind silently."""
-    r = subprocess.run(["git", "-C", root, "worktree", "add", "--detach", "-f", wt, rev], capture_output=True,
-                       text=True, env=git_env())
+    for _ in range(3):  # git fails when another run on this repository removes its own worktree at that moment
+        r = subprocess.run(["git", "-C", root, "worktree", "add", "--detach", "-f", wt, rev], capture_output=True,
+                           text=True, env=git_env())
+        if not r.returncode or "could not create directory" not in r.stderr:
+            break
     if r.returncode or not os.path.exists(os.path.join(wt, ".git")):
         raise GitError("could not check out %s in a temporary worktree: %s" % (rev, (r.stderr or "").strip()[-200:]))
+    from .tree import cut
+    cut(wt)
+    _version_files(root, wt, rev)
+
+
+def _version_files(root, wt, rev):
+    """Give an old checkout the version file its build writes (setuptools-scm, hatch-vcs): git ignores it, so a checkout
+    has none and `import package` fails. Only that file, only while neither side tracks it, and only when this change
+    leaves the build's own files alone: any other generated file could be this change's code, run as the old version."""
+    from .tree import share
+    setup = ["pyproject.toml", "setup.py", "setup.cfg"]
+    said = "\n".join(read_text(os.path.join(wt, f)) or "" for f in setup)
+    for p in re.findall(r"""(?m)^[^#\n]*?\b(?:version_file|write_to|version-file)["']?\s*[=:]\s*["']([^"'\n]+\.py)["']""", said):
+        src, dst = os.path.join(root, p), os.path.join(wt, p)
+        if os.path.normpath(p) != p or p.startswith(("/", "..")) or os.path.lexists(dst) or not os.path.isfile(src) or \
+                os.path.realpath(src) != os.path.join(os.path.realpath(root), p) or not os.path.isdir(os.path.dirname(dst)):
+            continue
+        if git(root, "ls-files", "--", ":(literal)" + p) or git(root, "diff", "--name-only", rev, "--", *setup) or \
+                not git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--", ":(literal)" + p):
+            continue
+        share(os.path.dirname(dst), os.path.basename(dst), read_text(src) or "")
 
 
 def worktree_remove(root, wt):
@@ -88,21 +275,122 @@ def worktree_remove(root, wt):
     shutil.rmtree(wt, ignore_errors=True)
 
 
+def decode(data, path):
+    """A file's text, or None if it isn't text Witness can read: too large, UTF-16, or a binary. A NUL byte in source
+    code is read as a space: it makes git and most tools call the file binary, which would hide it. The middle of a very
+    long line becomes its fingerprint (some patterns take minutes on one), and the line is listed as not read whole."""
+    if len(data) > MAX_BYTES or data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return None
+    if b"\0" in data:
+        if not L.language_of(path) and b"\0" in data[:8000]:
+            return None
+        data = data.replace(b"\0", b" ")
+    text = data.decode("utf-8", "replace")
+    if len(data) > LONG_LINE:
+        lines = text.split("\n")
+        for k, ln in enumerate(lines):
+            if len(ln) > LONG_LINE:
+                CLIPPED.setdefault(path, k + 1)
+                lines[k] = "%s…%s…%s" % (ln[:2000], hashlib.sha1(ln.encode("utf-8", "replace")).hexdigest(), ln[-2000:])
+        text = "\n".join(lines)
+    return text
+
+
+CLIPPED = {}  # a file as it was opened -> its first line that was too long to read whole
+
+
+def long_line(data):
+    """The number of data's first line that is too long to be read whole, or 0."""
+    return 0 if len(data) <= LONG_LINE else next((k for k, ln in enumerate(data.split(b"\n"), 1) if len(ln) > LONG_LINE), 0)
+
+
+def head_of(path):
+    """A file's bytes, up to just past the size that is too large to read."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(MAX_BYTES + 1)
+    except OSError:
+        return b"\xff\xfe"  # can't be opened: as unreadable as another encoding
+
+
+def why_unread(root, path, data=None):
+    """Why a changed file, or a part of it, was not reviewed; None when it was. `data`: what is being committed, when that
+    isn't what is in the working copy."""
+    full = os.path.join(root, path)
+    if "\ufffd" in path:
+        return "its name isn't text"
+    if os.path.isdir(full) and not os.path.islink(full):
+        return "a submodule: its own changes aren't part of this review"
+    if any(s in SKIP_DIRS for s in path.split("/")[:-1]):
+        return "in a folder that usually holds generated or third-party code" if L.language_of(path) else None
+    ln = CLIPPED.get(full) if data is None else long_line(data)
+    if ln and (data is None or len(data) <= MAX_BYTES):
+        return "line %d is over %d characters, so its middle was not read" % (ln, LONG_LINE)
+    if data is not None:
+        return None if not L.language_of(path) or decode(data, path) is not None else \
+            "over 1 MB" if len(data) > MAX_BYTES else "not text Witness can read"
+    if not L.language_of(path) or not os.path.lexists(full):
+        return None
+    if os.path.realpath(full) != os.path.join(os.path.realpath(root), path):
+        inside = os.path.realpath(full).startswith(os.path.realpath(root) + os.sep)
+        return "a link to another file here" if inside else "a link that leaves the repository"
+    if read_text(full) is not None:
+        return None
+    return "over 1 MB" if os.path.getsize(full) > MAX_BYTES else "not text Witness can read"
+
+
 def read_text(path):
     try:
-        if os.path.getsize(path) > MAX_BYTES:
+        if os.path.getsize(path) > MAX_BYTES or "\ufffd" in path:  # see names(): this may be another file's name
             return None
         with open(path, "rb") as fh:
-            data = fh.read()
+            return decode(fh.read(), path)
     except OSError:
         return None
-    if b"\0" in data[:8000]:
-        return None
-    return data.decode("utf-8", "replace")
+
+
+_INSIDE = set()  # the repositories under review
+# the Python running Witness may live in the repository (.venv) and its files may be links; no other folder is trusted
+# by its name: a pull request can commit a site-packages/ or a node_modules/ of its own
+_OWN = tuple({os.path.abspath(p) + os.sep for p in (sys.prefix, sys.base_prefix)})
+
+
+def stay_inside(root):
+    """From here on, this process refuses to open a file of the repository through a link that leaves it or leads into
+    its .git, and to write through any link: a pull request can commit `helpers.py -> ~/.ssh/id_rsa`, and Witness would
+    put that file in a prompt or a comment, or `.witness/review.json -> ../.git/hooks/pre-commit`. One hook on every
+    open (Python's audit events), so a read or a write added later is covered too."""
+    if not _INSIDE:
+        v = re.search(r"(\d+)\.(\d+)", subprocess.run(["git", "--version"], capture_output=True, text=True).stdout)
+        if v and (int(v.group(1)), int(v.group(2))) < (2, 31):  # the first git that takes the settings in _safe_git
+            raise SystemExit("witness: needs git 2.31 or newer (this is %s): an older one ignores the settings that stop "
+                             "a repository's own git config from running programs" % v.group(0))
+
+        def check(event, args):
+            if event != "open" or not isinstance(args[0], (str, bytes)):
+                return
+            p = os.fsdecode(args[0])
+            if args[1] is None and not os.path.isabs(p):  # os.open below an open folder (dir_fd), as rmtree and
+                return  # tree.put do: the name is not one in the current folder, and they follow no link
+            p = os.path.abspath(p)
+            for r, real in tuple(_INSIDE):
+                if p.startswith(r + os.sep) and not p.startswith((r + os.sep + ".git" + os.sep,) + _OWN):
+                    to = os.path.realpath(p)
+                    if to == real + p[len(r):]:
+                        continue  # no link on the way
+                    if to != real and not to.startswith(real + os.sep):
+                        raise PermissionError(13, "a link that leaves the repository", p)
+                    if any(x.lower() == ".git" for x in to[len(real):].split(os.sep)):  # .GIT is .git on a Mac
+                        raise PermissionError(13, "a link into .git", p)
+                    if (args[2] or 0) & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC):
+                        raise PermissionError(13, "a link: Witness writes only to real files", p)
+        sys.addaudithook(check)
+    for r in {os.path.abspath(root), os.path.realpath(root)}:
+        _INSIDE.add((r, os.path.realpath(root)))
 
 
 def source_files(root):
-    listed = git(root, "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
+    listed = names(root, "ls-files", "--cached", "--others", "--exclude-standard", may_fail=True)
     if not listed:
         listed = []
         for d, ds, fs in os.walk(root):
@@ -136,11 +424,11 @@ def _classes(p, node, scope, out, depth=0):
             _classes(p, c, scope, out, depth + 1)
 
 
-def _calls(p, n, out, top=True, depth=0):
-    """Every call made in n, not counting calls inside nested function definitions."""
+def _calls(p, n, out, top=True, depth=0, inside=False):
+    """Every call made in n, not counting calls inside nested function definitions (unless `inside`)."""
     if depth > 200:
         return
-    if not top and (n.type in L.FUNCTIONS or n.type in L.CLASSES):
+    if not top and not inside and (n.type in L.FUNCTIONS or n.type in L.CLASSES):
         return
     if n.type in L.CALLS or n.type == "explicit_constructor_invocation":
         c = p.callee(n)
@@ -150,7 +438,7 @@ def _calls(p, n, out, top=True, depth=0):
                 c = "self." + c  # callee() drops the self./this. prefix; keep it, it says where to look
             out.append((c, n.start_point[0] + 1))
     for ch in n.named_children:
-        _calls(p, ch, out, False, depth + 1)
+        _calls(p, ch, out, False, depth + 1, inside)
 
 
 def _callee_name(c):
@@ -168,25 +456,10 @@ def _callee_name(c):
 IMPORT_TOKEN = re.compile(r"[A-Za-z_][\w-]*")
 
 
-def _import_tokens(text):
-    """Names an import line may refer to as files: modules, path pieces, imported names."""
-    toks = set()
-    for s in re.findall(r"""['"]([^'"]+)['"]""", text):  # require('./a/b'), import x from '../c'
-        for seg in s.split("/"):
-            seg = re.sub(r"\.(m?[jt]sx?|py|java|kt|go|rs)$", "", seg)
-            if seg and seg not in (".", ".."):
-                toks.add(seg)
-    for t in IMPORT_TOKEN.findall(re.sub(r"""['"][^'"]*['"]""", " ", text)):
-        if t not in ("import", "from", "as", "static", "require", "use", "using", "package", "include", "export",
-                     "default", "type", "const", "let", "var"):
-            toks.add(t)
-    return toks
-
-
 _SCAN_CACHE = {}
 
 
-CACHE_VERSION = 4
+CACHE_VERSION = 6
 
 
 def _cache_dir():
@@ -322,9 +595,10 @@ def _scan_file(path, source):
                 f.qual = m.group(1) + "." + f.qual
     # every function's lines, overloads included (the list below keeps one entry per name)
     info["spans"] = [{"qual": f.qual, "name": f.name, "start": f.start, "end": f.end} for f in funcs]
-    seen = set()
+    stub = lambda f: any(d.split(".")[-1] == "overload" for d in getattr(f, "decorators", None) or [])
+    real, seen = {f.qual for f in funcs if not stub(f)}, set()
     for f in funcs:
-        if f.qual in seen:
+        if f.qual in seen or stub(f) and f.qual in real:  # @overload: the definition that runs comes after its stubs
             continue
         seen.add(f.qual)
         calls = []
@@ -336,6 +610,13 @@ def _scan_file(path, source):
         info["funcs"].append({"qual": f.qual, "name": f.name, "start": f.start, "end": f.end,
                               "test": bool(getattr(f, "is_test", False)), "calls": calls,
                               "sig": B.short(getattr(f, "display", f.name), 70)})
+    # the rest: calls made when the file is loaded, and in functions that aren't listed (a decorated one in another, a handler)
+    every, listed = [], {c for f in info["funcs"] for c in f["calls"]}
+    try:
+        _calls(p, tree.root_node, every, inside=True)
+    except RecursionError:
+        pass
+    info["outside"] = [c for c in every if c not in listed]
     return info
 
 
@@ -348,7 +629,9 @@ class Graph:
         self.by_key = {}         # ("dir"|"file"|"class"|"fn", path, qual) -> id
         self.edges = {}          # (from id, to id) -> count   (function or file level)
         self.sites = {}          # (from id, to id) -> lines of the linked calls
+        self.outside = {}        # to id -> [(file id, line)]: linked calls made outside every listed function
         self.files = {}          # path -> scan info
+        self.unread = []         # changed source files Witness could not read
 
     def add(self, key, **kw):
         if key in self.by_key:
@@ -645,6 +928,7 @@ def resolve_call(path, caller, name, recv, e, imported, by_stem, classquals, sam
 def build(root, sources=None):
     """sources: {path: text} to scan instead of the files on disk (used for the base side of a diff)."""
     t0 = time.time()
+    stay_inside(root)
     g = Graph(root)
     paths = sorted(sources) if sources is not None else source_files(root)
     for path in paths:
@@ -718,14 +1002,15 @@ def build(root, sources=None):
     classquals = {p: {c["qual"] for c in i["classes"]} for p, i in g.files.items()}
     D = _Defs(g, classquals)
     unresolved = resolved = 0
+    own = {}  # (path, name): whether the file gives the name a meaning of its own; read once, not once a call
     for path, info in g.files.items():
         here_dir = os.path.dirname(path)
         fam = family(info["lang"])
         imp_here, ext_here, aliases = imported.get(path, set()), external[path], info.get("aliases", {})
         same_pkg = info["lang"] in same_pkg_langs
         types = info.get("types") or {}
-        for f in info["funcs"]:
-            src = fn_ids[(path, f["qual"])]
+        for f in info["funcs"] + [{"qual": "", "calls": info.get("outside", ())}]:
+            src = fn_ids.get((path, f["qual"]))
             for callee, line in f["calls"]:
                 name, recv, _new = _callee_name(callee)
                 recv = aliases.get(recv, recv)
@@ -733,15 +1018,23 @@ def build(root, sources=None):
                 if e is None:
                     continue
                 if (recv is None and name in ext_here) or (recv and recv in ext_here):
-                    unresolved += 1  # comes from an outside library
+                    unresolved += src is not None  # comes from an outside library
                     continue
                 pick = resolve_call(path, f["qual"], name, recv, e, imp_here, by_stem, classquals, same_pkg,
                                     here_dir, types, fam, D, info.get("assigned"))
                 if pick is None:
-                    unresolved += 1
+                    unresolved += src is not None
                     continue
                 dst = fn_ids.get((pick[1], pick[2])) if pick[0] == "fn" else g.by_key.get(tuple(pick[:3]))
                 if dst is None or dst == src:
+                    continue
+                if src is None:
+                    if pick[1] != path and (path, name) not in own:
+                        own[path, name] = rebinds(_lines(root, path), name)
+                    if rebinds(_lines(root, path)[line - 1:line], name) if pick[1] == path else own[path, name]:
+                        continue
+                if src is None:
+                    g.outside.setdefault(dst, []).append((g.by_key[("file", path, "")], line))
                     continue
                 resolved += 1
                 g.edges[(src, dst)] = g.edges.get((src, dst), 0) + 1
@@ -760,25 +1053,35 @@ def pick_base(root):
     if git(root, "status", "--porcelain").strip():
         return "HEAD"
     for ref in ("origin/HEAD", "origin/main", "origin/master", "main", "master"):
-        if git(root, "rev-parse", "--verify", "-q", ref).strip():
-            mb = git(root, "merge-base", "HEAD", ref).strip()
+        if git(root, "rev-parse", "--verify", "-q", ref, may_fail=True).strip():
+            mb = git(root, "merge-base", "HEAD", ref, may_fail=True).strip()
             if mb and mb != git(root, "rev-parse", "HEAD").strip():
                 return mb
-    return "HEAD~1" if git(root, "rev-parse", "--verify", "-q", "HEAD~1").strip() else None
+    return "HEAD~1" if git(root, "rev-parse", "--verify", "-q", "HEAD~1", may_fail=True).strip() else None
+
+
+def blob(root, spec):
+    """A committed file's bytes, or None if there is none."""
+    r = subprocess.run(["git", "-C", root, "show", spec], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
 
 
 def _show(root, spec):
-    r = subprocess.run(["git", "-C", root, "show", spec], capture_output=True)
-    if r.returncode == 0 and b"\0" not in r.stdout[:8000] and len(r.stdout) <= MAX_BYTES:
-        return r.stdout.decode("utf-8", "replace")
-    return None
+    data = blob(root, spec)
+    return None if data is None else decode(data, spec.split(":", 1)[-1])
+
+
+def matcher(a, b):
+    """How two lists of lines line up. Exact, unless lines that repeat thousands of times would make that take minutes."""
+    n = collections.Counter(b)
+    return difflib.SequenceMatcher(None, a, b, autojunk=sum(n[x] for x in a) > 5_000_000)
 
 
 def _changed_lines(base, head):
     """Head line numbers that are new or changed, and head line numbers next to which base lines were removed."""
     bl, hl = (base or "").splitlines(), (head or "").splitlines()
     added, near_removed = set(), set()
-    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, bl, hl, autojunk=False).get_opcodes():
+    for op, i1, i2, j1, j2 in matcher(bl, hl).get_opcodes():
         if op in ("replace", "insert"):
             added.update(range(j1 + 1, j2 + 1))
         if op == "delete":
@@ -820,21 +1123,22 @@ TEST_REACH_DEPTH = 8
 
 def review(g, base):
     root = g.root
-    names = git(root, "diff", "--name-status", "-M", base, "--").splitlines()
-    names += ["A\t" + p for p in git(root, "ls-files", "--others", "--exclude-standard").splitlines()]
     changes = []
     seen = set()
-    for row in names:
-        parts = row.split("\t")
-        if len(parts) < 2:
-            continue
-        st = parts[0][0]
-        old, new = (parts[1], parts[2]) if st == "R" and len(parts) > 2 else (parts[1], parts[1])
-        if new in seen or not L.language_of(new) or any(s in SKIP_DIRS for s in new.split("/")[:-1]):
+    for st, old, new in changed(root, base):
+        if new in seen:
             continue
         seen.add(new)
+        if st != "D" and why_unread(root, new):
+            g.unread.append(new)
+        if not L.language_of(new) or any(s in SKIP_DIRS for s in new.split("/")[:-1]):
+            continue
         head = None if st == "D" else read_text(os.path.join(root, new))
         base_txt = None if st == "A" else _show(root, "%s:%s" % (base, old))
+        if head is None and st != "D" or base_txt is None and st != "A":  # not deleted, not new: unreadable
+            if new not in g.unread:
+                g.unread.append(new)
+            continue
         if head == base_txt:
             continue
         changes.append((new, "A" if base_txt is None else ("D" if head is None else "M"), base_txt, head))
@@ -862,8 +1166,7 @@ def review(g, base):
         if st == "M":
             added, near = _changed_lines(base_txt, head)
             node["added"] = sorted(added)
-            node["delta"] = [len(added), len(difflib.SequenceMatcher(None, (base_txt or "").splitlines(),
-                                                                    (head or "").splitlines()).get_opcodes())]
+            node["delta"] = [len(added), len(matcher((base_txt or "").splitlines(), (head or "").splitlines()).get_opcodes())]
         head_lines = (head or "").splitlines()
         base_info = scan_file(path, base_txt) if base_txt else {"funcs": []}
         base_funcs = {f["qual"]: f for f in base_info["funcs"]}
@@ -883,7 +1186,7 @@ def review(g, base):
                 continue
             bf = base_funcs[qual]
             btext = "\n".join(base_lines[bf["start"] - 1:bf["end"]])
-            if re.sub(r"\s+", "", _sans_comments(btext, path)) != re.sub(r"\s+", "", _sans_comments(htext, path)):
+            if not same_code(btext, htext, path):
                 g.nodes[nid]["status"] = "M"
                 g.nodes[nid]["diff"] = _fn_diff(btext, htext, qual)
                 changed_fns.append(nid)
@@ -901,7 +1204,7 @@ def review(g, base):
             bc = _module_consts(base_txt, base_info["funcs"])
             hc = _module_consts(head, list(head_funcs.values()))
             moved = sorted(k for k in set(bc) | set(hc)
-                           if re.sub(r"\s+", "", bc.get(k, "")) != re.sub(r"\s+", "", hc.get(k, "")))
+                           if not same_code(bc.get(k, ""), hc.get(k, ""), path))
             readers = {}
             for qual, f in head_funcs.items():
                 nid = g.fn_ids.get((path, qual))
@@ -1045,6 +1348,16 @@ def context_pack(g, rv, budget=8000):
                   "callersOutsideDiff": outside}
 
 
+def rebinds(lines, name, moved=False):
+    """Whether these lines give the name a meaning of their own: a function, a value, or a parameter."""
+    n = re.escape(name)
+    own = re.compile(r"\b(def|function|class|const|let|var)\s+%s\b|^\s*%s\s*(:[^=]+)?=(?!=)|\blambda\b[^:]*\b%s\b[^:]*:|"
+                     r"\([^()]*\b%s\b[^()]*\)\s*=>|\b%s\s*=>" % ((n,) * 5))
+    # `total=total(x),` in a call and `total = lib.total(x)` use the name: they don't give the file another one
+    uses = re.compile(r"^\s*((const|let|var)\s+)?%s\s*=(?!=)(?!.*\bfunction\s+%s\b)(.*\b%s\b|.*,\s*$)" % (n, n, n))
+    return any(name in x and own.search(x) and (moved or not uses.search(x)) for x in lines)
+
+
 def impact(g, target, hops=3):
     """What depends on a file or function: callers up to `hops` away (with call lines) and the tests that reach it."""
     path, _, qual = target.partition(":")
@@ -1081,23 +1394,27 @@ def impact(g, target, hops=3):
             levels.append(sorted(nxt, key=lambda i: _where(g, i)))
         tests |= {c for c in nxt if g.nodes[c].get("test")}
         frontier = nxt
-    return {"targets": hits, "levels": levels, "tests": sorted(tests, key=lambda i: _where(g, i)), "start": start}
+    outside = sorted({(g.nodes[f]["path"], ln) for t in start for f, ln in g.outside.get(t, ()) if f not in start})
+    return {"targets": hits, "levels": levels, "tests": sorted(tests, key=lambda i: _where(g, i)), "start": start, "outside": outside}
 
 
 def render_impact(g, r, target):
     lines = ["What depends on %s" % target]
     for d, lvl in enumerate(r["levels"], 1):
         code = [i for i in lvl if not g.nodes[i].get("test")]
-        lines.append("\n%s (%d):" % ("Direct callers" if d == 1 else "%d calls away" % d, len(code)))
+        more = [x for x in r["outside"] if d == 1 and not L.is_test_path(x[0])]
+        lines.append("\n%s (%d):" % ("Direct callers" if d == 1 else "%d calls away" % d, len(code) + len(more)))
+        lines += ["  %s:%d (outside any function in the map)" % x for x in more[:40]]
         for i in code[:40]:
             sites = [ln for t in r["start"] for ln in _call_sites(g, i, t)][:1] if d == 1 else []
             lines.append("  %s%s" % (_where(g, i), ":%d" % sites[0] if sites else ""))
-        if len(code) > 40:
-            lines.append("  … and %d more" % (len(code) - 40))
-    lines.append("\nTests that reach it (%d):" % len(r["tests"]))
-    lines += ["  " + _where(g, i) for i in r["tests"][:30]]
-    if not r["tests"]:
-        lines.append("  none: no test calls this, directly or indirectly")
+        if max(len(code), len(more)) > 40:
+            lines.append("  … and %d more" % (max(0, len(code) - 40) + max(0, len(more) - 40)))
+    loose = [x for x in r["outside"] if L.is_test_path(x[0])]
+    lines.append("\nTests that reach it (%d):" % (len(r["tests"]) + len(loose)))
+    lines += ["  " + _where(g, i) for i in r["tests"][:30]] + ["  %s:%d (outside any test function)" % x for x in loose[:10]]
+    if not r["tests"] and not loose:
+        lines.append("  none found (a call made through a table of cases, a fixture or a string can be missed)")
     return "\n".join(lines) + "\n"
 
 
@@ -1107,35 +1424,33 @@ def _ref_label(root, base):
     if not re.fullmatch(r"[0-9a-f]{7,40}", base):
         return "this branch vs %s" % base
     for ref in ("main", "master", "origin/main", "origin/master"):
-        if git(root, "merge-base", "HEAD", ref).strip() == base:
+        if git(root, "merge-base", "HEAD", ref, may_fail=True).strip() == base:
             return "this branch vs %s" % ref
     return "the working copy vs %s" % git(root, "rev-parse", "--short", base).strip()
 
 
 def attach_findings(g, base):
     """Witness review findings on the changed code, placed on the function (or file) they are in."""
-    try:
-        from . import __main__ as M
-    except ImportError:
-        return 0
+    from . import __main__ as M
     import contextlib
     import io
     import tempfile
-    out = os.path.join(tempfile.mkdtemp(prefix="witness-codemap-"), "review.json")
     buf = io.StringIO()
     try:
-        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-            r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", out, "--fail-on", "none",
+        with tempfile.TemporaryDirectory(prefix="witness-codemap-") as tmp, contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            r = M.main(["--repo", g.root, "--base", base, "--session", "none", "--out", os.path.join(tmp, "review.json"), "--fail-on", "none",
                         "--no-run"])  # the static findings only: the behaviour check is the caller's job
-    except (SystemExit, Exception):  # noqa: BLE001 - findings are an extra on the map; the map is still drawn without them
-        return 0
-    if not r:
-        return 0
-    n = 0
+    except SystemExit as e:  # never "no findings": the caller says this part of the review is missing
+        raise RuntimeError("the exact checks stopped: %s" % e)
+    n, g.unmapped = 0, []  # unmapped: findings in files the map has no node for (YAML, a .env)
     for f in r.get("findings", []):
         path, line = f.get("file") or f.get("path"), f.get("line") or 1
+        found = {"severity": f.get("severity"), "text": B.short(f.get("text") or "", 400), "line": line,
+                 "detector": f.get("detector"), "allowed": f.get("allowed")}
         fid = g.by_key.get(("file", path, ""))
         if fid is None:
+            if path:
+                g.unmapped.append((path, found))
             continue
         target = fid
         best = None
@@ -1145,9 +1460,7 @@ def attach_findings(g, base):
                     best = nd
         if best is not None:
             target = best["id"]
-        g.nodes[target].setdefault("findings", []).append(
-            {"severity": f.get("severity"), "text": B.short(f.get("text") or "", 400), "line": line,
-             "detector": f.get("detector"), "allowed": f.get("allowed")})
+        g.nodes[target].setdefault("findings", []).append(found)
         n += 1
     return n
 
@@ -1185,7 +1498,7 @@ def stamp(root):
         except OSError:
             continue
         h.update(("%s:%d:%d;" % (p, st.st_mtime_ns, st.st_size)).encode())
-    h.update(git(root, "rev-parse", "HEAD").encode())
+    h.update(git(root, "rev-parse", "HEAD", may_fail=True).encode())
     try:
         h.update(str(os.stat(os.path.join(os.path.dirname(os.path.abspath(__file__)), "codemap.html")).st_mtime_ns).encode())
     except OSError:
@@ -1289,6 +1602,10 @@ def serve(root, port, base, review_mode=True):
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
+            # another site can point its own name at 127.0.0.1 and read the code from a browser: only our own names
+            if re.sub(r":\d+$", "", self.headers.get("Host") or "") not in ("localhost", "127.0.0.1", "[::1]"):
+                self.send_error(403)
+                return
             if self.path.startswith("/stamp"):
                 body, ctype = stamp(root).encode(), "text/plain"
             elif self.path.startswith("/src?"):
@@ -1330,7 +1647,7 @@ def serve(root, port, base, review_mode=True):
 
 
 def repo_root(start):
-    r = git(start, "rev-parse", "--show-toplevel").strip()
+    r = git(start, "rev-parse", "--show-toplevel", may_fail=True).strip()
     return r or start
 
 
@@ -1358,9 +1675,9 @@ def main(argv=None):
             sys.exit("No file or function matches %s (use path/to/file.py or path/to/file.py:Class.method)" % a.impact)
         sys.stdout.write(render_impact(g, r, a.impact))
         return
+    if a.base and not git(root, "rev-parse", "--verify", "-q", a.base + "^{commit}", may_fail=True).strip():
+        sys.exit("witness: --base %s is not a commit in %s" % (a.base, root))
     if a.context:
-        if a.base and not git(root, "rev-parse", "--verify", "-q", a.base + "^{commit}").strip():
-            sys.exit("witness: --base %s is not a commit in %s" % (a.base, root))
         g = build(root)
         b = a.base or pick_base(root)
         rv = review(g, b) if b else None
@@ -1410,7 +1727,7 @@ def call_lines(root, path, ln):
 def added_lines(root, base, path):
     """Line numbers of the working copy that this change added or rewrote, against base."""
     out, new = set(), 0
-    for ln in git(root, "diff", "-U0", base, "--", path).splitlines():
+    for ln in file_diff(root, base, path, 0).splitlines():
         m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln)
         if m:
             new = int(m.group(1))
@@ -1426,8 +1743,8 @@ def stale_calls(g, root, base, i, changed_files, added=None):
     stale unless its own lines were edited, even in a file the change touched (an agent often fixes some calls in a
     file and misses others)."""
     added = added or (lambda p: added_lines(root, base, p))
-    return [(c, ln) for c in g.nodes[i].get("callers") or [] if c != i
-            for ln in _call_sites(g, c, i)[:2]
+    return [(c, ln) for c, ln in [(c, ln) for c in g.nodes[i].get("callers") or [] if c != i
+                                  for ln in _call_sites(g, c, i)[:2]] + g.outside.get(i, [])
             if g.nodes[c]["path"] not in changed_files or not call_lines(root, g.nodes[c]["path"], ln) & added(
                 g.nodes[c]["path"])]
 
@@ -1436,14 +1753,65 @@ C_COMMENTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".go", ".c"
               ".kt", ".kts", ".swift", ".rs", ".scala", ".php", ".dart"}
 
 
+# What ends a line for the language but not for a plain reader, or makes a comment more than a comment: a pull request can hide code
+# behind one, so with any of these in a file nothing in it counts as "only a comment".
+NOT_PLAIN = re.compile(r"\r(?!\n)|[\v\x85\u2028\u2029]|\\u+000[aAdD]")
+PYTHON_COOKIE = re.compile(r"(?m)\A(?:.*\n)?[ \t\f]*#.*?coding[:=][ \t]*(?!utf-?8\b)[-\w.]+", re.I)
+ACTIVE_COMMENT = re.compile(r"^//(go:|export |\s*\+build)|@jsx|\?>|<!--|-->|\\$")
+
+
+def same_code(a, b, path):
+    """Whether two versions differ only in comments and in space that means nothing, as the language's own parser reads
+    them. A line break counts outside Python (`return` on a line of its own in JavaScript). In doubt they differ."""
+    if a == b:
+        return True
+    if NOT_PLAIN.search(a) or NOT_PLAIN.search(b):
+        return False
+    if path.endswith(".py"):
+        if PYTHON_COOKIE.search(a) or PYTHON_COOKIE.search(b):
+            return False
+        try:
+            return ast.dump(ast.parse(textwrap.dedent(a))) == ast.dump(ast.parse(textwrap.dedent(b)))
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return False
+    a, b = _code_lines(a, path), _code_lines(b, path)
+    return a is not None and a == b
+
+
+def _code_lines(text, path):
+    """text's lines without its comments, or None when it can't be told which parts are comments."""
+    lang = L.language_of(path)
+    parser = L.parser_for(lang) if lang else None
+    if parser is None or os.path.splitext(path)[1].lower() not in C_COMMENTS or lang == "go" and re.search(r'import\s+"C"', text):  # there a comment is C code
+        return None
+    for before, after in (("", ""), ("class A {\n", "\n}")):  # a method by itself parses only inside a class
+        raw = (before + text + after).encode("utf-8", "replace")
+        root = parser.parse(raw).root_node
+        if not root.has_error:
+            break
+    else:
+        return None
+    out, at, todo = [], 0, [root]
+    while todo:
+        n = todo.pop()
+        if "comment" in n.type:
+            said = raw[n.start_byte:n.end_byte].decode("utf-8", "replace").rstrip("\r\n")
+            if ACTIVE_COMMENT.search(said):
+                return None
+            out.append(raw[at:n.start_byte])
+            at = n.end_byte
+            if raw[n.end_byte - 1:n.end_byte] == b"\n" or "\n" in said:  # a comment over two lines ends the line too
+                out.append(b"\n")
+        else:
+            todo += reversed(n.children)
+    return [x for x in (ln.strip() for ln in b"".join(out + [raw[at:]]).split(b"\n")) if x]
+
+
 def _sans_comments(text, path):
     """Code without its comments, so an edit to a comment alone doesn't make a function "changed" (it used to: every
     comment fix raised cards and stopped the agent). Python keeps docstrings: doctests can run them."""
     ext = os.path.splitext(path)[1].lower()
     if ext == ".py":
-        import io
-        import textwrap
-        import tokenize
         try:
             toks = tokenize.generate_tokens(io.StringIO(textwrap.dedent(text)).readline)
             return " ".join(t.string for t in toks if t.type not in (tokenize.COMMENT, tokenize.NL))

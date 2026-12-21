@@ -1277,10 +1277,31 @@ def join(manifests):
             "links": links, "unlinked": unlinked}
 
 
-def peers(root):
+def _published(path):
+    """A contracts.json from a file, or None (said) when it isn't one. It says what another service offers and calls,
+    never where that code is: a `root` in it would have Witness show lines of any folder it names."""
+    try:
+        with open(path) as fh:
+            mf = json.load(fh)
+        mf.pop("root", None)
+        join([mf])
+        ok = isinstance(mf["repo"], str) and all(isinstance(c.get("file"), str) and isinstance(c.get("line"), int)
+                                                 for c in mf["provides"] + mf["consumes"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        ok = False
+    if not ok:
+        print("witness: %s was not read: it is not a contracts.json" % path, file=sys.stderr)
+    return mf if ok else None
+
+
+def peers(root, base=None):
     """Other repositories this one talks to, from .witness/workspace.json: {"repos": ["../orders", "x.json"]}.
     Each is a folder (its manifest is cached here per commit) or a contracts.json someone published."""
     cfg = os.path.join(root, ".witness", "workspace.json")
+    if base and C.names(root, "diff", "--name-only", base, "--", ".witness/workspace.json"):
+        # the change under review would choose which folders on this machine are read
+        print("witness: .witness/workspace.json is changed here, so the other repositories it lists were not read", file=sys.stderr)
+        return []
     try:
         with open(cfg) as fh:
             entries = json.load(fh).get("repos", [])
@@ -1292,20 +1313,20 @@ def peers(root):
         if os.path.abspath(p) == os.path.abspath(root):
             continue
         if os.path.isfile(p):
-            with open(p) as fh:
-                out.append(json.load(fh))
+            mf = _published(p)
+            if mf:
+                out.append(mf)
             continue
         if not os.path.isdir(p):
             continue
-        head = C.git(p, "rev-parse", "HEAD").strip()
-        dirty = C.git(p, "status", "--porcelain", "--untracked-files=no").strip()
-        cache = os.path.join(root, ".witness", "cache", "peers", "%s-%s.json" % (os.path.basename(p), head[:12]))
-        if head and not dirty and os.path.isfile(cache):
+        state = _state(p)
+        cache = os.path.join(root, ".witness", "cache", "peers", "%s-%s.json" % (os.path.basename(p), state[:12]))
+        if state and os.path.isfile(cache):
             with open(cache) as fh:
                 out.append(json.load(fh))
             continue
         mf = extract(p)
-        if head and not dirty:
+        if state:
             os.makedirs(os.path.dirname(cache), exist_ok=True)
             with open(cache, "w") as fh:
                 json.dump(mf, fh)
@@ -1313,24 +1334,24 @@ def peers(root):
     return out
 
 
-def load_manifest(path_or_repo, refresh=False):
-    """A repository folder (scanned now) or a contracts.json someone published."""
-    if os.path.isfile(path_or_repo):
-        with open(path_or_repo) as fh:
-            return json.load(fh)
-    cached = os.path.join(path_or_repo, ".witness", "contracts.json")
-    if not refresh and os.path.isfile(cached) and _fresh(path_or_repo, cached):
-        with open(cached) as fh:
-            return json.load(fh)
-    return extract(path_or_repo)
+def _state(repo):
+    """A fingerprint of a repository's tracked files as they are now, or "" if it isn't one. From names, sizes and
+    times: asking git which files changed (status, diff-files) runs the clean filters that repository configures."""
+    import hashlib
+    h, files = hashlib.sha256(), [p for p in C.names(repo, "ls-files", may_fail=True) if not p.startswith(".witness/")]
+    for p in files:
+        try:
+            st = os.lstat(os.path.join(repo, p))
+            h.update(("%s\0%d\0%d\n" % (p, st.st_size, st.st_mtime_ns)).encode("utf-8", "surrogateescape"))
+        except OSError:
+            h.update(("%s\0gone\n" % p).encode("utf-8", "surrogateescape"))
+    return h.hexdigest() if files else ""
 
 
 def _fresh(repo, cached):
-    head = C.git(repo, "rev-parse", "HEAD").strip()
-    dirty = C.git(repo, "status", "--porcelain", "--untracked-files=no").strip()
     try:
         with open(cached) as fh:
-            return not dirty and head and json.load(fh).get("head") == head
+            return json.load(fh).get("state") == (_state(repo) or None)
     except (OSError, ValueError):
         return False
 
@@ -1350,6 +1371,9 @@ def summary(j):
         reasons[u["reason"].split(" in ")[0]] = reasons.get(u["reason"].split(" in ")[0], 0) + 1
     if reasons:
         lines.append("unlinked: " + ", ".join("%s %d" % kv for kv in sorted(reasons.items(), key=lambda kv: -kv[1])))
+        for u in j["unlinked"][:10]:  # each one is a call whose contract nobody checks: where it is, and why
+            c = u["consumer"]
+            lines.append("  %s:%s  %s" % (c.get("file"), c.get("line"), u["reason"]))
     return "\n".join(lines)
 
 
@@ -1362,7 +1386,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root = C.repo_root(a.repo) if hasattr(C, "repo_root") else a.repo
     mf = extract(root)
-    mf["head"] = C.git(root, "rev-parse", "HEAD").strip()
+    mf["head"], mf["state"] = C.git(root, "rev-parse", "HEAD", may_fail=True).strip(), _state(root)
     mf.pop("root", None)  # a published manifest carries no local paths
     out = a.out or os.path.join(root, ".witness", "contracts.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)

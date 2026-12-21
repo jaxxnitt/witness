@@ -2,15 +2,15 @@
 
 The project's code has to run with the project's own dependencies, which Witness's interpreter (installed with pipx,
 or by the GitHub Action) usually lacks. Order: --python / WITNESS_PYTHON, then $VIRTUAL_ENV, then a .venv or venv
-folder in the repository that git does not track (a pull request can commit a `.venv/bin/python`; that one is never
-used), then Witness's own interpreter. The choice is checked once, inside the sandbox: can it import pytest?
+folder in the repository that git tracks no file of (a pull request can commit a `.venv/bin/python`, or a .pth file
+that every Python there runs; such a folder is never used), then Witness's own interpreter. The choice is checked once, inside the sandbox: can it import pytest?
 """
 import os
 import re
 import subprocess
 import sys
 
-from . import sandbox as SB
+from . import codemap as C, sandbox as SB
 
 ORDER = ("same", "differs")  # compared
 RANK = {"regressed": 0, "differs": 1, "same": 2, "not run": 3, "no inputs": 4, "not reached": 5}
@@ -26,17 +26,39 @@ ALIASES = {"yaml": "pyyaml", "cv2": "opencv-python", "PIL": "pillow", "sklearn":
 MANIFESTS = ("pyproject.toml", "setup.py", "setup.cfg", "Pipfile", "environment.yml")
 
 
-def _tracked(root, path):
-    rel = os.path.relpath(path, root)
-    if rel.startswith(".."):
-        return False
-    r = subprocess.run(["git", "-C", root, "ls-files", "--error-unmatch", rel], capture_output=True)
-    return r.returncode == 0
+def _tracked(root, venv):
+    """True if git tracks anything in this virtualenv of the repository (in any upper or lower case: a Mac opens
+    `.VENV` as `.venv`), or if a folder on the way to its Python is a link: a pull request can commit those."""
+    top = os.path.realpath(C.repo_root(root))
+    for v in (os.path.abspath(venv), os.path.realpath(venv)):
+        rel = os.path.relpath(v, top)
+        if rel.split(os.sep)[0] == os.pardir:
+            rel = os.path.relpath(v, os.path.abspath(root))  # the same place by another name (/tmp on a Mac)
+            if rel.split(os.sep)[0] == os.pardir:
+                continue
+        parts = (rel + "/bin").split(os.sep)
+        if any(os.path.islink(os.path.join(top, *parts[:i])) for i in range(1, len(parts) + 1)) or \
+                C.names(top, "ls-files", "--", ":(icase,literal)" + rel, may_fail=True):
+            return True
+    return False
+
+
+def named(p, what):
+    """The path of a Python someone named, as a path or a command (`python3.12`), or None after saying it isn't there."""
+    import shutil
+    at = p if os.sep in p else shutil.which(p)
+    if at and os.path.exists(at):  # absolute, for the runs in other folders, and without the ".." the sandbox refuses
+        d = os.path.dirname(at)  # the last name stays as it is: a virtual environment's is a link
+        return os.path.join(os.path.realpath(d) if ".." in d.split(os.sep) else os.path.abspath(d), os.path.basename(at))
+    print("%sWitness: there is no `%s` (%s), so it looks for the project's Python itself" % (
+        "::warning::" if os.environ.get("GITHUB_ACTIONS") else "", p, what), file=sys.stderr)
+    return None
 
 
 def resolve(root, flag=None):
     """(python, source) for running the project's code."""
-    cands = [(flag, "--python"), (os.environ.get("WITNESS_PYTHON"), "WITNESS_PYTHON")]
+    cands = [(flag and named(flag, "--python"), "--python"),
+             (os.environ.get("WITNESS_PYTHON") and named(os.environ["WITNESS_PYTHON"], "WITNESS_PYTHON"), "WITNESS_PYTHON")]
     venv = os.environ.get("VIRTUAL_ENV")
     if venv:
         cands.append((os.path.join(venv, "bin", "python"), "$VIRTUAL_ENV"))
@@ -45,7 +67,7 @@ def resolve(root, flag=None):
     for p, source in cands:
         if not p or not os.path.exists(p):
             continue
-        if source.startswith("the repository") and _tracked(root, p):
+        if source[0] != "-" and source != "WITNESS_PYTHON" and _tracked(root, os.path.dirname(os.path.dirname(p))):
             continue  # committed by the change under review, maybe: never run it
         return p, source
     need = required(root)
@@ -77,9 +99,9 @@ def required(root):
 
 def version(python):
     try:
-        r = subprocess.run([python, "-c", "import sys; print(*sys.version_info[:2])"], capture_output=True,
-                           text=True, timeout=30)
-        a, b = r.stdout.split()
+        with SB.Box() as box:
+            _, said, _ = box.run([python, "-c", "import sys; print(*sys.version_info[:2])"], box.inp, 30)
+        a, b = said.split()
         return int(a), int(b)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
@@ -102,12 +124,12 @@ def verify(python, root):
     if need and have and have < need:
         return False, "the project needs Python %d.%d or newer; this one is %d.%d" % (need + have)
     try:
-        r = subprocess.run(SB.wrap([python, "-c", "import pytest"], read=[root]), cwd=root, capture_output=True,
-                           text=True, timeout=60, env=SB.env())
+        with SB.Box() as b:
+            code, out, err = b.run([python, "-c", "import pytest"], root, 60)
     except (OSError, subprocess.SubprocessError) as e:
         return False, "could not start %s: %s" % (python, e)
-    if r.returncode:
-        last = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["exit %d" % r.returncode]
+    if code != 0:
+        last = (err or out).strip().splitlines()[-1:] or ["exit %s" % code]
         return False, "pytest is not installed in this Python (%s)" % last[0][:80]
     return True, ""
 

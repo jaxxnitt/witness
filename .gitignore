@@ -2,14 +2,11 @@ build/
 out/
 *.class
 
-# IntelliJ project files created when opening demo projects
+# editor project files
 .idea/
 *.iml
 .venv/
 __pycache__/
 *.egg-info/
 
-# generated demo output: a release download (python demo/fetch.py), made again by tools/record_sessions.sh
-/demo/sessions/session-*/
-/examples/demo-vbe/
 .witness/

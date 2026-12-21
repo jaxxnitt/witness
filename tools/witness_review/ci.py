@@ -5,22 +5,27 @@ The decision is made here, by code, from the deterministic findings. An agent ca
 pre-commit hook is run by git, and the CI check is run again from scratch on the CI machine.
 """
 import os
+import re
+import shlex
 import stat
 import subprocess
 import sys
 
-from .detectors import SEV
+from . import command
+from .detectors import SEV, hide
 
 LEVELS = ("critical", "high", "medium", "low")
 
 
 def gate(review, fail_on):
-    """fail_on: none, or a severity; findings at that severity or worse fail the gate."""
+    """fail_on: none, or a severity; findings at that severity or worse fail the gate, and so does source that this change
+    puts out of Witness's sight: nobody knows what is in it."""
     if not fail_on or fail_on == "none":
         return dict(failOn="none", failed=False, blocking=0)
     limit = SEV[fail_on]
     blocking = [f for f in review["findings"] if SEV[f["severity"]] <= limit and not f.get("allowed")]
-    return dict(failOn=fail_on, failed=bool(blocking), blocking=len(blocking),
+    lost = review.get("lost") or []
+    return dict(failOn=fail_on, failed=bool(blocking or lost), blocking=len(blocking), unread=lost,
                 allowed=sum(1 for f in review["findings"] if f.get("allowed")))
 
 
@@ -29,14 +34,34 @@ def _esc(s, prop=False):
     return s.replace(":", "%3A").replace(",", "%2C") if prop else s
 
 
-def github_annotations(review, out=sys.stdout):
+class Log:
+    """stdout or stderr without the secrets Witness recognises. In GitHub Actions a line starting with "::" is a command
+    to the runner: text from the pull request (a file name, an error message) can't give one. Witness's own go to the
+    stream behind it."""
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, s):
+        s = hide(s)
+        if not os.environ.get("GITHUB_ACTIONS"):
+            return self.stream.write(s)
+        return self.stream.write(re.sub(r"(^|[\r\n])(\s*)::", r"\1\2: :", s).replace("##[", "# #["))
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+
+def github_annotations(review, out=None):
     """One workflow command per finding; GitHub shows them on the PR's changed lines."""
+    out = out or getattr(sys.stdout, "stream", sys.stdout)
     kind = {"critical": "error", "high": "error", "medium": "warning", "low": "notice"}
     for f in review["findings"]:
         props = "title=%s" % _esc("Witness %s (%s)" % (f["detector"], f["severity"]), True)
         if f.get("file"):
             props = "file=%s,line=%d,%s" % (_esc(f["file"], True), max(1, int(f.get("line") or 1)), props)
         out.write("::%s %s::%s\n" % (kind[f["severity"]], props, _esc(f["text"])))
+    for p in (review.get("gate") or {}).get("unread") or []:
+        out.write("::error file=%s::%s\n" % (_esc(p, True), "Witness could not read this file, so fail-on fails the check."))
 
 
 def _n(k, word):
@@ -54,6 +79,12 @@ def summary_markdown(review, note=None):
                  " (%s)" % ", ".join("%d %s" % (by[k], k) for k in LEVELS if by.get(k)) if s["findings"] else "",
                  "Gate: fail on **%s** or worse." % g["failOn"] if g.get("failOn", "none") != "none" else "Gate: off.",
                  review["timings"]["total"] / 1000)]
+    if not s["files"] and review.get("unread") and not g.get("failed"):
+        lines[0] = "### Witness: nothing it could review"
+    if review.get("unread"):
+        lines += ["", "**Not reviewed:** %s%s.%s" % (
+            ", ".join("`%s`" % x.replace("`", "'") for x in review["unread"][:8]), " and %d more" % (len(review["unread"]) - 8) if len(review["unread"]) > 8 else "",
+            " This change makes source Witness can't read, so with `fail-on` set the check fails." if g.get("unread") else "")]
     if note:
         lines += ["", note]
     if review["findings"]:
@@ -74,8 +105,10 @@ HOOK_MARK = "# installed by witness-review --install-hook"
 
 def install_hook(repo, fail_on="none", force=False):
     """Write <hooks dir>/pre-commit. Respects core.hooksPath. Refuses to replace a hook it did not write."""
-    def git(where, *a):
-        return subprocess.run(["git", "-C", where] + list(a), capture_output=True, text=True, check=True).stdout.strip()
+    def git(where, *a):  # the user's own settings: where *their* hooks live (Witness's own git runs without hooks)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_")}
+        return subprocess.run(["git", "-C", where] + list(a), capture_output=True, text=True, check=True,
+                              env=env).stdout.strip()
 
     root = git(repo, "rev-parse", "--show-toplevel")
 
@@ -110,6 +143,5 @@ def install_hook(repo, fail_on="none", force=False):
 
 
 def hook_command(fail_on):
-    pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return ('PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec "%s" -m witness_review --staged --session none --run-budget 20 --fail-on %s'
-            % (pkg_parent, sys.executable, fail_on))
+    return "exec " + " ".join(map(shlex.quote, command(
+        "--staged", "--session", "none", "--run-budget", "20", "--fail-on", fail_on)))

@@ -17,10 +17,10 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+import shlex
 import sys
 
-from . import codemap as C
+from . import codemap as C, command
 from . import contracts as K
 
 MAX_CHARS = 6000          # about 1,500 tokens: the brief is read on every turn that changes code
@@ -29,8 +29,7 @@ STATE = "agent-state.json"
 
 
 def _root(cwd):
-    r = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else None
+    return C.git(cwd, "rev-parse", "--show-toplevel", may_fail=True).strip() or None
 
 
 def _params(lines, start, name=None):
@@ -153,6 +152,36 @@ def _site(g, caller, line):
     return "%s:%d  `%s`" % (g.nodes[caller]["path"], line, code)
 
 
+def _may_inherit(g, path, cls, name, seen=()):
+    """Whether a class may get this method from a parent: one that has it, or one whose code isn't in the repository."""
+    import builtins
+    info = g.files.get(path) or {}
+    c = next((c for c in info.get("classes") or [] if c["name"] == cls), None)
+    if not c:
+        return False
+    head = " ".join(C._lines(g.root, path)[c["start"] - 1:c["start"] + 11])
+    if info["lang"] == "python":  # a keyword (metaclass=…) is not a parent
+        head = re.sub(r"\b\w+\s*=\s*[\w.]+(\([^()]*\))?", "", head.split(":", 1)[0]) + ":"
+    elif info["lang"] != "ruby":  # a type parameter (class W<T>) isn't either
+        for _ in range(4):
+            head = re.sub(r"<[^<>{}]*>", "", head)
+    parents = r"(\((?:[^()]|\([^()]*\))*\))" if info["lang"] == "python" else r"[^{]*?((?:extends|implements|:|<)[^{]*)"
+    m = re.search(r"\b%s\b\s*%s" % (re.escape(cls), parents), head)
+    for base in re.findall(r"(?<![\w.])[A-Za-z_][\w.]*", re.sub(r"\[[^\]]*\]", "", m.group(1)) if m else ""):
+        short = base.split(".")[-1]
+        if short in ("extends", "implements", "public", "private", "protected", "object", "ABC", "ABCMeta", "Protocol", "Generic"):
+            continue
+        if info["lang"] == "python" and isinstance(getattr(builtins, base, None), type):
+            if hasattr(getattr(builtins, base), name):
+                return True
+            continue
+        homes = [p for p, i in g.files.items() if any(x["name"] == short for x in i.get("classes") or [])]
+        if not homes or short in seen or any((p, "%s.%s" % (short, name)) in g.fn_ids or _may_inherit(
+                g, p, short, name, tuple(seen) + (cls,)) for p in homes):
+            return True
+    return False
+
+
 def _still_called(g, n, changed_files):
     """Calls left in the code to a function or class the change removed: [(caller id, line)].
     Counted only where the name cannot mean anything else: nothing else of that name is defined in the caller's
@@ -163,30 +192,35 @@ def _still_called(g, n, changed_files):
     stem = os.path.splitext(os.path.basename(path))[0]
     fam = C.family(C.L.language_of(path) or "")
     defs = g.defs.get(fam, name) if getattr(g, "defs", None) else None
-    out = []
+    out, home = [], g.files.get(path)
+    if home and not is_method and (C.rebinds(C._lines(g.root, path), name, moved=True) or any(  # moved, and still importable from here
+            re.search(r"\b%s\b" % re.escape(name), re.sub(r"\bfrom\s+\S+", "", t)) for t in home.get("all_imports", ()))):
+        return []
     for f, info in g.files.items():
         if C.family(info["lang"]) != fam:
             continue
         sees = f == path or path in g.imported.get(f, ()) or \
             (path not in g.files and any(re.search(r"\b%s\b" % re.escape(stem), t) for t in info.get("all_imports", ())))
-        if not sees:
+        if not sees or f != path and not is_method and C.rebinds(C._lines(g.root, f), name):
             continue
         if defs and any(p == f or p in g.imported.get(f, ()) for p in defs["file"]):
             continue  # another definition of this name is in reach: the call may be to that one
         if any(re.search(r"\bimport\b[^#]*\b%s\b" % re.escape(name), t) and
                              not re.search(r"\b%s\b" % re.escape(stem), t) for t in info.get("all_imports", ())):
             continue  # the file imports this name from another module, which still defines it
-        for fn in info["funcs"]:
+        for fn in info["funcs"] + [{"qual": "", "calls": info.get("outside", ())}]:
             for callee, line in fn["calls"]:
                 nm, recv, _new = C._callee_name(callee)
                 if nm != name:
                     continue
+                if is_method and _may_inherit(g, path, cls, name):
+                    return []  # only an override is gone, or Witness can't see the parent: the calls may well work
                 if is_method:
                     if not ((recv in ("self", "this") and f == path and fn["qual"].startswith(cls + ".")) or recv == cls):
                         continue
                 elif recv is not None and recv != stem:
                     continue
-                cid = g.fn_ids.get((f, fn["qual"]))
+                cid = g.fn_ids.get((f, fn["qual"])) if fn["qual"] else g.by_key.get(("file", f, ""))
                 if cid is not None:
                     out.append((cid, line))
     return out
@@ -248,9 +282,7 @@ def brief(root, base="HEAD"):
         return None, {"changed": 0}
     changed = [i for i in rv["changedFns"] if not g.nodes[i].get("test")]
     changed_files = {g.nodes[i]["path"] for i in rv["changedFns"]}
-    for p in C.git(root, "diff", "--name-only", base, "--").splitlines() + \
-            C.git(root, "ls-files", "--others", "--exclude-standard").splitlines():
-        changed_files.add(p)
+    changed_files.update(p for _, _, p in C.changed(root, base))
     removed, sig, body = [], [], []
     for i in changed:
         n = g.nodes[i]
@@ -262,7 +294,7 @@ def brief(root, base="HEAD"):
         if n["status"] != "M":
             continue
         outside = [(c, ln) for c in n.get("callers") or [] if g.nodes[c]["path"] not in changed_files
-                   for ln in C._call_sites(g, c, i)[:2]]
+                   for ln in C._call_sites(g, c, i)[:2]] + [x for x in g.outside.get(i, []) if g.nodes[x[0]]["path"] not in changed_files]
         before = C._show(root, "%s:%s" % (base, n["path"])) or ""
         old = _params(before.splitlines(), _base_line(before, n), n["name"]) if before else None
         new = _params(C._lines(root, n["path"]), n["line"], n["name"])
@@ -321,7 +353,7 @@ def brief(root, base="HEAD"):
                 L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
             L += _unfollowed_lines(unfollowed.get(i))
     if xs["gone"]:
-        L.append("\nROUTE REMOVED OR CHANGED, OTHER SERVICES STILL CALL THE OLD ONE (these calls will fail):")
+        L.append("\nROUTE REMOVED OR CHANGED, OTHER SERVICES STILL CALL THE OLD ONE (Witness found no route here that serves it now):")
         for what, sites in xs["gone"]:
             L.append("- " + what)
             L += ["    " + x for x in sites[:MAX_PER_FN]]
@@ -393,7 +425,7 @@ def _cross(root, g, base, changed, changed_files):
         return out
     if not (now["provides"] or now["consumes"] or before["provides"]):
         return out  # the change touches no contract: skip the whole-repository scan
-    peers = K.peers(root)
+    peers = K.peers(root, base)
     full = K.extract(root, g)
     me = full["repo"]
     roots = {me: root, "__self__": me}
@@ -514,9 +546,7 @@ def hook(stdin):
 
 
 def hook_command():
-    pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return 'PYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" "%s" -m witness_review agent-check --hook' % (
-        pkg_parent, sys.executable)
+    return " ".join(map(shlex.quote, command("agent-check", "--hook")))
 
 
 def install(repo):
@@ -533,7 +563,8 @@ def install(repo):
     stop = settings.setdefault("hooks", {}).setdefault("Stop", [])
     cmd = hook_command()
     for group in stop:  # replace an older Witness entry instead of adding a second
-        group["hooks"] = [h for h in group.get("hooks", []) if "witness_review agent-check" not in h.get("command", "")]
+        group["hooks"] = [h for h in group.get("hooks", []) if not (
+            "witness_review" in h.get("command", "") and "agent-check" in h.get("command", ""))]
     stop[:] = [grp for grp in stop if grp.get("hooks")]
     stop.append({"hooks": [{"type": "command", "command": cmd, "timeout": 180}]})
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -564,4 +595,4 @@ def main(argv):
     if not root:
         raise SystemExit("Not a git repository: %s" % a.repo)
     text, facts = brief(root, a.base)
-    print(text or "Nothing outside your edits to check (%d functions changed)." % facts.get("changed", 0))
+    print(text or "Witness found nothing outside your edits to check (%d functions changed)." % facts.get("changed", 0))

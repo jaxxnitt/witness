@@ -42,6 +42,10 @@ class _P:
     def text(self, n):
         return self.b[n.start_byte:n.end_byte].decode("utf-8", "replace")
 
+    def before(self, n, body):
+        """n's text up to its body. Cut in bytes, which is what the parser counts: letters outside ASCII take several."""
+        return self.b[n.start_byte:body.start_byte].decode("utf-8", "replace")
+
     # ---- names --------------------------------------------------------------------------
     def name_of(self, n):
         for f in ("name", "declarator", "type"):
@@ -235,7 +239,7 @@ class _P:
         f.body = n.child_by_field_name("body") or next(
             (c for c in n.named_children if c.type in ("block", "function_body", "statement_block",
                                                        "constructor_body", "compound_statement", "body_statement")), None)
-        head = f.text[: (f.body.start_byte - top.start_byte)] if f.body is not None else f.text
+        head = self.before(top, f.body) if f.body is not None else f.text
         f.header = head
         f.decorators = re.findall(r"[@#]\[?(\w[\w.]*)", head)
         f.in_class = bool(scope)
@@ -373,7 +377,7 @@ class _P:
     def catch_types(self, c):
         body = c.child_by_field_name("body") or next(
             (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement")), None)
-        head = self.text(c)[: (body.start_byte - c.start_byte)] if body is not None else self.text(c).split("\n")[0]
+        head = self.before(c, body) if body is not None else self.text(c).split("\n")[0]
         head = re.sub(r"^\s*(catch|except\*?|rescue)\b", "", head)
         # a comment on the handler line (`except Exception:  # noqa: BLE001 - why`) names no error type
         head = re.sub(r"/\*.*?\*/|(#|//)[^\n]*", "", head, flags=re.S)
@@ -425,9 +429,29 @@ class _P:
         if alt is not None:
             return None
         sts = self.statements(cons)
-        if len(sts) != 1:
+        return self.way_out(sts[0]) if len(sts) == 1 else None
+
+    def longer(self, n):
+        """The same for a block that does more first: (what it ends with, the names called before that, ".name" for a method, ""
+        for a change of an object without a call). None when a line before can leave it another way."""
+        cons, alt = self.branch_bodies(n)
+        sts = self.statements(cons)
+        end = self.way_out(sts[-1]) if alt is None and len(sts) > 1 else None
+        if not end or any(re.search(r"\b(return|continue|break|yield|goto|_?exit|abort%s)\b" % (
+                "" if end[0] == "throw" else "|raise|throw|panic"), self.text(s)) for s in sts[:-1]):
             return None
-        s = sts[0]
+        calls, todo = [], list(sts[:-1])
+        for x in todo:
+            if x.type in L.CALLS:
+                calls.append(re.sub(r"^.*(\.\w+)$", r"\1", (self.callee(x) or "?").removesuffix("()"), flags=re.S))  # a method keeps its dot
+            elif re.match(r"del|global|nonlocal|update_expr|inc_|dec_|send_|assignment_expr|.*unary", x.type) and re.match(
+                    r"(del(ete)?|global|nonlocal)\b|[+-]{2}|.*[+-]{2}\W*$|(?s:.*)(=|<-)", self.text(x)) or "assignment" in x.type and re.search(
+                    r"[.\[]|^\*", self.text(x.child_by_field_name("left") or x.named_children[0])):
+                calls.append("")  # `del rows[i]`, `x.gone = True`, `count = 0` of a name declared elsewhere
+            todo += x.named_children
+        return end, calls
+
+    def way_out(self, s):
         txt = self.text(s).strip()
         if s.type in L.THROWS or re.match(r"(throw|raise)\b", txt) or re.match(r"panic!?\(", txt):
             x = re.search(r"(?:new\s+|raise\s+)?([A-Z]\w*)", txt)
@@ -488,7 +512,7 @@ class _P:
                     steps.append((line, col, "Retry loop: tries %s; on %s → %s" % (tries, self.catch_types(catches[0]), summ), "loop", depth))
                     self.label_body(tb, depth + 1, True, steps, only_compound=True)
                     return
-            head = self.text(s)[: (body.start_byte - s.start_byte)] if body is not None else self.text(s).split("\n")[0]
+            head = self.before(s, body) if body is not None else self.text(s).split("\n")[0]
             calls = self.direct_calls(body) if body is not None else []
             steps.append((line, col, "Loop %s%s" % (short(head.rstrip("{: \n"), 50), (": " + " → ".join(calls[:3])) if calls else ""), "loop", depth))
             self.label_body(body, depth + 1, True, steps, only_compound=True)
@@ -602,9 +626,27 @@ EFFECT = re.compile(r"^(save|write\w*|delete\w*|remove|destroy|update\w*|insert\
 
 def facts(p, f):
     """Facts the detectors compare between base and head."""
-    out = {"asserts": [], "catches": [], "guards": [], "conditions": [], "effects": []}
+    out = {"asserts": [], "catches": [], "guards": [], "longer": [], "conditions": [], "effects": []}
 
-    def walk(n, in_nested_fn=False):
+    def leaves(x, deep=0):
+        """Whether nothing after this branch runs once it was taken. Of a chain longer than 20 it isn't asked."""
+        x = (p.statements(x) or [x])[-1] if x is not None else None
+        if x is None or x.type in L.IFS:
+            return x is not None and leaves(p.branch_bodies(x)[0], deep) and others_leave(x, deep)
+        return bool(re.match(r"(raise|throw|return|continue|break)\b|(\w+\.)?(abort|_?exit|panic!?)\(", p.text(x).strip()))
+
+    def others_leave(n, deep=0):
+        """The same of every other branch of this `if`, the one for "none of them" included."""
+        x, alts = p.branch_bodies(n)[1] if n.type != "elif_clause" else n.next_named_sibling, []
+        while x is not None and len(alts) <= 20:  # Python's branches stand beside each other
+            alts += [x] if x.type not in L.COMMENTS else []
+            x = x.next_named_sibling if x.type in ("elif_clause", "comment") else None
+        if deep + len(alts) > 20:
+            return True
+        return bool(alts) and alts[-1].type != "elif_clause" and all(
+            leaves(p.branch_bodies(x)[0] if x.type == "elif_clause" else x, deep + 1) for x in alts)
+
+    def walk(n, under=()):
         t = n.type
         if n is not f.node and (t in L.FUNCTIONS) and not f.is_test:
             return
@@ -627,8 +669,15 @@ def facts(p, f):
         elif t in L.CATCHES:
             summ, swallowed = p.catch_summary(n, False)
             empty = summ.startswith("does nothing")
+            done = next((c for c in n.parent.named_children if c.type == "else_clause"), None) or p.try_parts(n.parent)[0]
+            code = lambda xs: [re.sub(r"\s+", " ", p.text(x)).strip().rstrip("; ") for x in xs if x.type not in L.COMMENTS]
+            beside = n.parent.parent.named_children if n.parent.parent is not None else []
+            body = n.child_by_field_name("body") or next((c for c in n.named_children if c.type == "block"), None)
             out["catches"].append(dict(line=n.start_point[0] + 1, types=p.catch_types(n), summary=summ,
                                        swallowed=empty or swallowed, empty=empty,
+                                       does=code(p.statements(body)) if body is not None else [],
+                                       # success has left: what comes after the `try` runs only on an error, as this does
+                                       after=code(x for x in beside if x.start_byte > n.parent.start_byte)[:1] if leaves(done) else [],
                                        norm=re.sub(r"\s+", " ", p.text(n)).strip()))
         elif t in L.IFS:
             g = p.is_guard(n)
@@ -637,18 +686,30 @@ def facts(p, f):
             lits = []
             if c is not None:
                 collect_literals(p, c, lits)
-            out["conditions"].append(dict(line=n.start_point[0] + 1, cond=cond, literals=lits,
+            then = []
+            collect_literals(p, p.branch_bodies(n)[0], then) if p.branch_bodies(n)[0] is not None else None
+            more = None if g else p.longer(n)
+            out["conditions"].append(dict(line=n.start_point[0] + 1, cond=cond, literals=lits, then=then,
                                           norm=re.sub(r"\s+", " ", p.text(c) if c is not None else cond)))
-            if g:
-                out["guards"].append(dict(line=n.start_point[0] + 1, cond=cond, action=g[0], detail=g[1],
+            if g or more:
+                end, calls = more or (g, ())
+                out["guards" if g else "longer"].append(dict(line=n.start_point[0] + 1, cond=cond, action=end[0], detail=end[1], under=under, calls=calls,
                                           norm=re.sub(r"\s+", "", p.text(c) if c is not None else cond)))
         elif t in ("case_clause", "switch_case", "switch_label", "when_entry", "match_arm", "expression_case"):
             lits = []
             collect_literals(p, n, lits, depth_limit=2)
+            then = []
+            collect_literals(p, n, then)
             out["conditions"].append(dict(line=n.start_point[0] + 1, cond=short(p.text(n).split("\n")[0], 50),
-                                          literals=lits, norm=short(p.text(n).split("\n")[0], 200)))
+                                          literals=lits, then=then, norm=short(p.text(n).split("\n")[0], 200)))
+        then, no = under, under
+        if t in L.IFS:  # what is inside runs only on its condition: with the lines that run after it either way, if any
+            body, last = p.branch_bodies(n)[0], n.parent.named_children[-1] if n.parent is not None else n
+            here = lambda left, cond: () if left else ((re.sub(r"\s+", "", cond), cond, (n.end_point[0] + 1, last.end_point[0] + 1)),)
+            then, no = under + here(others_leave(n), p.cond_text(n)), under + here(leaves(body), "not (%s)" % p.cond_text(n))
+            no = no if body is not None else then
         for c in n.named_children:
-            walk(c)
+            walk(c, then if t not in L.IFS or body is None or c.start_byte < body.end_byte else no)
 
     walk(f.node)
     return out

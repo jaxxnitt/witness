@@ -4,8 +4,12 @@
 name: Witness
 on:
   pull_request:
-    # labeled/unlabeled: re-run when a reviewer adds or removes the accept label
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # ready_for_review: drafts are skipped below; labeled/unlabeled: re-run when a reviewer changes the accept label
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+concurrency:              # a new push stops the review of the old one, so you don't pay for both
+  group: witness-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -13,13 +17,21 @@ permissions:
 
 jobs:
   witness:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0          # Witness compares against the base branch
-      # install your project's dependencies and pytest here, so Witness can run the old and new code
-      - uses: jaxxnitt/witness@v0.7.1
+          persist-credentials: false   # the job's token doesn't stay in .git/config, next to the code that runs
+      # Install your project's dependencies and pytest (or vitest, jest) here, so Witness can run the old and new code:
+      # - run: pip install -r requirements.txt pytest
+      # - run: npm ci --ignore-scripts     # install scripts would run in this job, next to the key below
+      #
+      # Anyone who can push a branch to this repository can change this file in a pull request and read the key. Use a
+      # key with a low spending limit, made for this job, and keep other secrets out of it. Forks get no key. SECURITY.md
+      - uses: jaxxnitt/witness@v0.8.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the AI review; without it, exact checks only
         with:

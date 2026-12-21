@@ -6,6 +6,7 @@ old versus new results (Python), and advisory checks for AI-agent shortcuts.
   witness-review --base-dir A --head-dir B     two directories
   witness-review --staged                      what is staged for the next commit vs HEAD (used by the pre-commit hook)
   witness-review --install-hook                install the git pre-commit hook in this repository
+  witness-review demo                          a small example project, reviewed in a temporary folder (no AI)
   witness-review contracts [--repo .]           what this repo's services provide and call (HTTP, gRPC, messages)
   witness-review workspace REPO...             one map across many repos: which service calls which, down to the line
   witness-review agent-check [--install]       what an agent's uncommitted edits touch elsewhere (Claude Code Stop hook)
@@ -19,22 +20,26 @@ old versus new results (Python), and advisory checks for AI-agent shortcuts.
            --fail-on critical|high|medium|low|none   exit with status 2 if a finding is that severe or worse
            --github                                  print GitHub annotations and write the job summary (CI)
 
-Writes review.json (schema witness-review/2), read by the IntelliJ plugin and the VS Code extension.
+Writes review.json (schema witness-review/2).
 """
 import argparse
-import difflib
+import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
-from . import blocks, ci, detectors, langs as L, session as S
+from . import command, safe_path
+from . import blocks, ci, detectors, langs as L, sandbox, session as S
+from . import codemap as C
+from .codemap import _show as show, read_text, stay_inside
 
 SKIP_DIRS = {".git", "node_modules", "build", "target", "dist", ".venv", "venv", "__pycache__", ".gradle", ".idea",
              ".intellijPlatform", ".next", "out", "coverage", ".tox", ".mypy_cache", ".pytest_cache", "vendor", ".witness"}
-MAX_BYTES = 1_000_000
 SEVINT = detectors.SEV
 
 
@@ -47,7 +52,7 @@ class FileChange:
         bl = (base or "").splitlines()
         hl = (head or "").splitlines()
         self.added, self.removed, self._map = [], [], []
-        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, bl, hl, autojunk=False).get_opcodes():
+        for op, i1, i2, j1, j2 in C.matcher(bl, hl).get_opcodes():
             self._map.append((i1, j1))
             if op in ("replace", "insert"):
                 self.added += [(j + 1, hl[j]) for j in range(j1, j2)]
@@ -55,7 +60,7 @@ class FileChange:
                 self.removed += [(i + 1, bl[i]) for i in range(i1, i2)]
         self.added_lines = {ln for ln, _ in self.added}
         self.formatting_only = base is not None and head is not None and base != head and \
-            re.sub(r"\s+", "", base) == re.sub(r"\s+", "", head)
+            C.same_code(base, head, path)
         self.base_mod = self.head_mod = None
 
     def nearest_head_line(self, base_line):
@@ -70,23 +75,10 @@ class FileChange:
 
 
 def git(repo, *args, check=True):
-    r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True)
-    if check and r.returncode != 0:
-        raise SystemExit("git %s failed: %s" % (" ".join(args), r.stderr.strip()))
-    return r.stdout
-
-
-def read_text(path):
     try:
-        if os.path.getsize(path) > MAX_BYTES:
-            return None
-        with open(path, "rb") as fh:
-            data = fh.read()
-    except OSError:
-        return None
-    if b"\0" in data[:8000]:
-        return None
-    return data.decode("utf-8", "replace")
+        return C.git(repo, *args, may_fail=not check)
+    except C.GitError as e:
+        raise SystemExit(str(e))
 
 
 def pick_base(repo):
@@ -103,33 +95,54 @@ def pick_base(repo):
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
-def show(repo, spec):
-    r = subprocess.run(["git", "-C", repo, "show", spec], capture_output=True)
-    if r.returncode == 0 and b"\0" not in r.stdout[:8000] and len(r.stdout) <= MAX_BYTES:
-        return r.stdout.decode("utf-8", "replace")
-    return None
+GENERATED = re.compile(r"([.-]min|\.bundle)\.(js|mjs|css)$|_pb2(_grpc)?\.pyi?$|\.pb\.\w+$|[._]generated\.\w+$")
 
 
-def changes_from_git(repo, base, staged=False):
-    """Working copy (plus untracked files) vs base; or, with staged, the index vs base: exactly what is being committed."""
+def _lost(repo, base, st, old, new, data):
+    """Whether this change takes a source file out of Witness's sight: the base branch's version could be read, or the file is
+    new. In a folder that is skipped (vendor/, dist/), only when the base branch doesn't have that folder yet."""
+    if not L.language_of(new):
+        return False
+    segs = new.split("/")[:-1]
+    skipped = next((k for k, s in enumerate(segs) if s in SKIP_DIRS), None)
+    if skipped is not None:
+        return not C.names(repo, "ls-tree", "--name-only", base, "--", "/".join(segs[:skipped + 1]), may_fail=True)
+    if data is None:  # a submodule, or a link: only one that leaves the repository hides anything
+        return "leaves" in (C.why_unread(repo, new) or "")
+    whole = lambda x: x is not None and C.decode(x, new) is not None and not C.long_line(x)
+    if len(data) <= C.MAX_BYTES and C.long_line(data) and GENERATED.search(new):
+        return False
+    return not whole(data) and (st == "A" or whole(C.blob(repo, "%s:%s" % (base, old))))
+
+
+def changes_from_git(repo, base, staged=False, unread=None, lost=None):
+    """Working copy (plus untracked files) vs base; or, with staged, the index vs base: exactly what is being committed.
+    What changed but wasn't reviewed is added to `unread`, with why, and to `lost` when the change is what hides it."""
     out = []
-    if staged:
-        names = git(repo, "diff", "--cached", "--name-status", "-M", base, "--").splitlines()
-    else:
-        names = git(repo, "diff", "--name-status", "-M", base, "--").splitlines()
-        names += ["A\t" + p for p in git(repo, "ls-files", "--others", "--exclude-standard").splitlines()]
-    for row in names:
-        parts = row.split("\t")
-        st = parts[0][0]
-        old, new = (parts[1], parts[2]) if st == "R" else (parts[1], parts[1])
-        if any(seg in SKIP_DIRS for seg in new.split("/")):
+    for st, old, new in C.changed(repo, base, staged):
+        skipped = any(seg in SKIP_DIRS for seg in new.split("/")[:-1])
+        if not skipped and st != "D" and not staged:
+            read_text(os.path.join(repo, new))  # finds a line too long to read whole
+        data, full = None, os.path.join(repo, new)
+        if st != "D" and not os.path.islink(full):
+            data = C.blob(repo, ":" + new) if staged else C.head_of(full) if os.path.isfile(full) else None
+        why = C.why_unread(repo, new, data if staged else None) if st != "D" else None
+        if why and unread is not None:
+            unread.append("%s (%s)" % (new, why))
+            if lost is not None and _lost(repo, base, st, old, new, data):
+                lost.append(new)
+        if skipped:
             continue
         if st == "D":
             head = None
         else:
             head = show(repo, ":" + new) if staged else read_text(os.path.join(repo, new))
         base_txt = None if st == "A" else show(repo, "%s:%s" % (base, old))
-        if head is None and base_txt is None:
+        if head is None and (st != "D" or base_txt is None):  # not deleted: too large, not text, or a link out
+            if unread is not None and L.language_of(new) and not why:
+                unread.append("%s (too large, or not text Witness can read)" % new)
+                if lost is not None and _lost(repo, base, st, old, new, data):
+                    lost.append(new)
             continue
         out.append(FileChange(new, base_txt, head, st if st in "ADM" else "M"))
     return out
@@ -148,7 +161,7 @@ def changes_from_dirs(base_dir, head_dir):
     for p in sorted(paths):
         b = read_text(os.path.join(base_dir, p)) if os.path.exists(os.path.join(base_dir, p)) else None
         h = read_text(os.path.join(head_dir, p)) if os.path.exists(os.path.join(head_dir, p)) else None
-        if b == h:
+        if b == h or h is None and os.path.exists(os.path.join(head_dir, p)):  # unreadable isn't deleted
             continue
         out.append(FileChange(p, b, h, "A" if b is None else ("D" if h is None else "M")))
     return out
@@ -167,8 +180,9 @@ def repo_sources(root, limit_files=20000):
 
 def anchor(fc, line):
     """Text of a head line, so editors can find the line again after the file is edited."""
+    from .configs import hide
     lines = (fc.head or "").splitlines()
-    return lines[line - 1].strip() if 1 <= line <= len(lines) else ""
+    return hide(fc.path, lines[line - 1], detectors.marker()).strip() if 1 <= line <= len(lines) else ""
 
 
 def block_json(fc, f, pairs, findings):
@@ -189,28 +203,6 @@ def block_json(fc, f, pairs, findings):
         steps=[dict(line=ln, title=t, kind=k, depth=d, anchor=anchor(fc, ln)) for ln, _, t, k, d in f.steps], addedLines=added, evidence=[])
 
 
-def merge_java_review(old, files):
-    """Copy the Java engine's evidence (tests, flagged claims, unknowns, questions) onto the matching blocks."""
-    by_path = {f["path"]: f for f in files}
-    for of in old.get("files", []):
-        nf = by_path.get(of["path"])
-        if nf is None:
-            continue
-        for ob in of.get("blocks", []):
-            nb = next((b for b in nf["blocks"] if b["startLine"] == ob["startLine"]), None) or next(
-                (b for b in nf["blocks"] if b["startLine"] <= ob["startLine"] <= b["endLine"]), None)
-            if nb is None:
-                continue
-            for k in ("testsPassing", "testsFailing", "flagged", "unknowns", "evidence"):
-                nb[k] = sorted(set(nb[k]) | set(ob.get(k, []))) if k.startswith("tests") else nb[k] + ob.get(k, [])
-            nb["noEvidence"] = nb["noEvidence"] or ob.get("noEvidence", False)
-            seen = {q["text"] for q in nb["questions"]}
-            nb["questions"] = sorted(nb["questions"] + [dict(q, line=ob["startLine"], anchor=nb.get("anchor", ""), detector="java-engine")
-                                                         for q in ob.get("questions", []) if q["text"] not in seen],
-                                     key=lambda q: q["severity"])
-    return old.get("agentQuestions", [])
-
-
 def behaviour_check(a, root, base, changes, findings):
     """D-B1: run the changed Python functions' old and new versions on inputs taken from the project's own code and
     tests (no AI), and report each one whose result changed. Static checks can't see an off-by-one; running it can.
@@ -226,14 +218,18 @@ def behaviour_check(a, root, base, changes, findings):
         return ("behaviour check skipped: no OS sandbox here (sandbox-exec on macOS, bubblewrap on Linux, missing or "
                 "not allowed), and it runs the change's code; --allow-unsandboxed (run: force in the Action) runs it "
                 "with only the in-process guard, which code can get around")
+    from .prcomments import _others_code
+    others = _others_code({"root": root, "base": base})
+    if others:
+        return ("behaviour check skipped: this change has commits by %s, and on macOS code can see other programs' "
+                "environments (set WITNESS_CONTAINER_IMAGE, or WITNESS_ALLOW_MACOS_RUN=1 if you trust it)" % others)
     python, source = RE.resolve(root, a.python)
     ok, why = RE.verify(python, root)
     a.runenv = {"python": python, "source": source, "verified": ok, "problem": why}
     # exact checks only: the pre-commit and CLI review is promised to call no model (pr-comments uses AI by default)
-    cmd = [sys.executable, "-m", "witness_review", "pr-comments", "--base", base, "--run", "--json", "--no-ai"]
-    env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", WITNESS_PYTHON=python,
-               PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.pathsep +
-               os.environ.get("PYTHONPATH", ""))
+    cmd = command("pr-comments", "--base", base, "--run", "--json", "--no-ai")
+    tmp = tempfile.mkdtemp(prefix="witness-check-")  # everything the check writes is below it: stopped, it can't clean up
+    env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", WITNESS_PYTHON=python, TMPDIR=tmp)
     # its own process group, so giving up stops every process it started (test runs, recorders), not just the first
     p = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          stdin=subprocess.DEVNULL, start_new_session=True)
@@ -246,7 +242,12 @@ def behaviour_check(a, root, base, changes, findings):
         except OSError:
             pass
         p.communicate()
+        for wt in re.findall(r"(?m)^worktree (.+)$", C.git(root, "worktree", "list", "--porcelain", may_fail=True)):
+            if os.path.realpath(wt).startswith(os.path.realpath(tmp) + os.sep):
+                C.worktree_remove(root, wt)
         return "behaviour check gave up after %.0f s (raise --run-budget, or --no-run to skip it)" % a.run_budget
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     try:
         d = json.loads(so[so.index("{"):])
     except ValueError:
@@ -263,19 +264,10 @@ def behaviour_check(a, root, base, changes, findings):
         ag = agreed.get((f["file"], m.group(1).split(".")[-1])) if m else None
         if not ag:
             continue
-        thrown = re.search(r"→ throw (\w+)", f["text"])
-        same = [r for r in ag.get("raised") or [] if thrown and r.startswith(thrown.group(1))]
-        if same:  # an input made the old code raise this check's error, and the new code raises the same one
-            f["severity"] = "low"
-            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
-                          "(other side effects aren't compared), including one where both raise `%s` as this check did, so an equivalent check still "
-                          "fires." % (ag["inputs"], "" if ag["inputs"] == 1 else "s", same[0][:80]))
-        else:
-            f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
-                          "(other side effects aren't compared), but can't tell whether any of them made this check fire." % (
-                              ag["inputs"], "" if ag["inputs"] == 1 else "s"))
-    changed = set(subprocess.run(["git", "diff", "--name-only", base], cwd=root, capture_output=True,
-                                 text=True).stdout.split())
+        f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
+                      "(other side effects aren't compared), but can't tell whether any of them made this check fire." % (
+                          ag["inputs"], "" if ag["inputs"] == 1 else "s"))
+    changed = set(C.names(root, "diff", "--name-only", base))
     tried = 0
     a.ledger = RE.merge(d.get("ledger") or [])
     coverage_findings(root, base, a.ledger, findings)
@@ -344,10 +336,8 @@ def coverage_findings(root, base, ledger, findings):
 
     def was(name):
         if name is None:
-            return [x for x in subprocess.run(["git", "-C", root, "ls-tree", "--name-only", base], capture_output=True,
-                                              text=True).stdout.split() if re.match(r"requirements.*\.txt$", x)]
-        return subprocess.run(["git", "-C", root, "show", "%s:%s" % (base, name)], capture_output=True,
-                              text=True).stdout
+            return [x for x in C.names(root, "ls-tree", "--name-only", base) if re.match(r"requirements.*\.txt$", x)]
+        return show(root, "%s:%s" % (base, name)) or ""
     seen = set()
     for e in ledger:
         if e["outcome"] != "regressed" or e["path"] in seen:
@@ -384,8 +374,7 @@ def enclosing_test(root, base, path, line):
             texts.append(fh.read())
     except OSError:
         pass
-    texts.append(subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True,
-                                text=True).stdout)
+    texts.append(show(root, "%s:%s" % (base, path)) or "")
     for t in texts:
         lines = t.split("\n")[:line]
         for ln in reversed(lines):
@@ -399,40 +388,49 @@ def enclosing_test(root, base, path, line):
 
 def old_test_fails(root, base, path, name, fn=None):
     """Run test `name` from the base version of `path` against the working copy. Returns the failure's last line,
-    or None if it passed, could not run, or pytest is missing. The old file is put next to the new one under a
-    temporary name (so imports and conftest work) and always removed. With `fn`, only a failure that involves that
+    or None if it passed, could not run, or pytest is missing. The old file is put next to the new one in a copy of
+    the checkout, under its own name (so imports and conftest work). With `fn`, only a failure that involves that
     function counts: a test that called it can fail because of another function the change touched."""
     from . import sandbox as SB
-    old = subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True, text=True)
-    if old.returncode:
+    from .replay import PYTEST, head_copy
+    from .tree import put
+    old = show(root, "%s:%s" % (base, path))
+    if old is None:
         return None
     d, f = os.path.split(path)
     tmp = os.path.join(d, "test_witness_old_%d_%s" % (os.getpid(), f[5:] if f.startswith("test_") else f))
-    full = os.path.join(root, tmp)
     python = os.environ.get("WITNESS_PYTHON") or sys.executable
+    top = head_copy(root)
     try:
-        with open(full, "w") as fh:
-            fh.write(old.stdout)
-        r = subprocess.run(SB.wrap([python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
-                                    "%s::%s" % (tmp, name)], read=[root]), cwd=root, capture_output=True, text=True,
-                           timeout=60, env=SB.env({"PYTHONDONTWRITEBYTECODE": "1"}))
-    except (OSError, subprocess.SubprocessError):
+        put(top, tmp, old)
+        with SB.Box() as b:
+            code, said, _ = b.run([python, "-c", PYTEST, "-q", "-x", "-p", "no:cacheprovider", "%s::%s" % (tmp, name)],
+                                  top, 60, extra={"PYTHONDONTWRITEBYTECODE": "1"})
+    except OSError:
         return None
     finally:
-        if os.path.exists(full):
-            os.remove(full)
-    if r.returncode != 1:  # 0 passed; 2-5 errors, nothing collected, no pytest: not a failure we can report
+        shutil.rmtree(os.path.dirname(top), ignore_errors=True)
+    if code != 1:  # 0 passed; 2-5 errors, nothing collected, no pytest: not a failure we can report
         return None
-    lines = [ln for ln in r.stdout.splitlines() if ln.startswith("E ")]
-    if fn and not involves(r.stdout, fn):
+    lines = [ln for ln in said.splitlines() if ln.startswith("E ")]
+    if fn and not involves(said, fn, old):
         return None
     return (lines[0][1:].strip() if lines else "failed")[:120]
 
 
-def involves(pytest_out, fn):
+def involves(pytest_out, fn, source=""):
     """Whether a pytest failure involves function `fn`: named on the failing source line (">"), in an explanation
-    line ("E  where ..."), or as a frame of the traceback ("file.py:12: in fn")."""
+    line ("E  where ..."), as a frame of the traceback ("file.py:12: in fn"), or called in a `with pytest.raises` block
+    of the test's source that raised nothing (pytest 9 shows only its first line)."""
     short = re.escape(fn.split("::")[-1].split(".")[-1])
+    at = {int(n) for n in re.findall(r":(\d+): Failed$", pytest_out, re.M)} if "DID NOT RAISE" in pytest_out else ()
+    if at:
+        try:
+            blocks = [n for n in ast.walk(ast.parse(source)) if isinstance(n, (ast.With, ast.AsyncWith)) and n.lineno in at]
+        except (SyntaxError, ValueError, RecursionError):
+            blocks = []
+        if any(re.search(r"\b%s\s*\(" % short, ast.get_source_segment(source, x) or "") for n in blocks for x in n.body):
+            return True
     for ln in pytest_out.splitlines():
         s = ln.lstrip()
         if (s.startswith((">", "E ")) and re.search(r"\b%s\s*\(" % short, s)) or \
@@ -448,8 +446,8 @@ def apply_allows(root, findings, base=None):
     """A `witness: allow D-XX <reason>` comment within two lines of the finding (a removed check is reported on its
     function's first line, so the comment usually sits just below it, where the check was) marks the
     finding as allowed: it stays in the review with the reason, and no longer fails the gate. A reason is required,
-    so the choice is recorded where the next reviewer reads the code. Only comments already on the base count: the
-    change being reviewed (an agent's, say) can ask, not decide."""
+    so the choice is recorded where the next reviewer reads the code. Only a comment this change left where it was
+    counts: the change being reviewed (an agent's, say) can ask, not decide, by adding, copying or moving one."""
     cache = {}
     for x in findings:
         path = x.get("file")
@@ -465,15 +463,29 @@ def apply_allows(root, findings, base=None):
         for ln in range(max(1, x["line"] - 2), x["line"] + 3):
             m = ALLOW.search(lines[ln - 1]) if ln <= len(lines) else None
             if m and m.group(1).upper() == x["detector"] and len(m.group(2).split()) >= 2:
-                # the change under review can't excuse itself: an allow comment counts once it is on the base
-                # (reviewed and merged earlier); one added by this change is a request a person has to approve
-                if base and m.group(0).strip() not in _base_text(root, base, path, cache):
+                if base and not _was_here(path, _base_text(root, base, path, cache).split("\n"), lines, ln, x["line"]):
                     x["allowRequested"] = m.group(2)
                     x["text"] += (" An allow comment added in this change asks to skip this (\"%s\"); a reviewer has "
                                   "to approve it, so it still blocks." % m.group(2))
                 else:
                     x["allowed"] = m.group(2)
                 break
+
+
+def _was_here(path, old, new, ln, at):
+    """Whether line ln is one the base already had, in the same function there, and speaks for line `at`."""
+    blocks = C.matcher(old, new).get_matching_blocks()
+    was = next((b.a + ln - b.b for b in blocks if b.b < ln <= b.b + b.size), None)
+    if was is None:
+        return False
+
+    def owner(lines, n):  # the function around line n, else the one that starts next (a comment above its def)
+        fs = C.scan_file(path, "\n".join(lines))["funcs"]
+        around, after = [f for f in fs if f["start"] <= n <= f["end"]], [f for f in fs if f["start"] > n]
+        start = lambda f: f["start"]
+        f = max(around, key=start) if around else min(after, key=start) if after else {}
+        return f.get("qual")
+    return owner(old, was) == owner(new, ln) == owner(new, at)
 
 
 def _base_text(root, base, path, cache):
@@ -486,8 +498,7 @@ def _base_text(root, base, path, cache):
             except OSError:
                 cache[k] = ""
         else:
-            cache[k] = subprocess.run(["git", "show", "%s:%s" % (base, path)], cwd=root, capture_output=True,
-                                      text=True).stdout
+            cache[k] = show(root, "%s:%s" % (base, path)) or ""
     return cache[k]
 
 
@@ -516,11 +527,9 @@ def main(argv=None):
                     "$VIRTUAL_ENV, or an untracked .venv/venv in the repository, else Witness's own)")
     ap.add_argument("--allow-unsandboxed", action="store_true", help="run the behaviour check even without an OS "
                     "sandbox (only an in-process guard, which the code under review can get around)")
-    ap.add_argument("--require-run", action="store_true", help="fail (exit 2) when the change has Python functions "
+    ap.add_argument("--require-run", action="store_true", help="fail (exit 2) when the change edits Python functions "
                     "but the behaviour check compared none of them, or its Python could not run the tests")
     ap.add_argument("--out", help="default: <repo>/.witness/review.json")
-    ap.add_argument("--merge", help="a review.json from the Java engine (tools/blockview.py --json) whose tests, "
-                                    "evidence and questions are merged into the matching blocks")
     ap.add_argument("--title")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--staged", action="store_true", help="review the staged change (the index) against HEAD")
@@ -546,7 +555,7 @@ def main(argv=None):
         return None
 
     t0 = time.perf_counter()
-    timings = {}
+    timings, unread, lost = {}, [], []
     if a.base_dir and a.head_dir:
         root, base = a.head_dir, "dir:" + a.base_dir
         changes = changes_from_dirs(a.base_dir, a.head_dir)
@@ -558,7 +567,9 @@ def main(argv=None):
             base = a.base or ("HEAD" if has_head else EMPTY_TREE)
         else:
             base = a.base or pick_base(root)
-        changes = changes_from_git(root, base, staged=a.staged)
+        stay_inside(root)
+        sandbox.imports(root, base)
+        changes = changes_from_git(root, base, staged=a.staged, unread=unread, lost=lost)
     timings["diff"] = time.perf_counter() - t0
 
     t = time.perf_counter()
@@ -570,7 +581,7 @@ def main(argv=None):
 
     findings = []
     t = time.perf_counter()
-    moved = frozenset(detectors._squash(t) for fc in changes for _, t in fc.added if t.strip())
+    moved = frozenset(detectors._squash(detectors.bare(t, fc.path)) for fc in changes for _, t in fc.added)
     for fc in changes:
         if not fc.formatting_only:
             detectors.line_detectors(fc, findings, moved)
@@ -613,9 +624,6 @@ def main(argv=None):
                             "--session none to skip)" % (os.path.basename(sp), (time.time() - os.path.getmtime(sp)) // 60)
             file_status = S.session_detectors(sess, [fc.path for fc in changes if fc.status != "D"], findings)
     timings["session"] = time.perf_counter() - t
-    if not (a.base_dir or a.head_dir):
-        from . import lock
-        lock.review_findings(root, changes, findings)
 
     # de-duplicate (same detector, file and line) and rank
     seen, uniq = set(), []
@@ -633,15 +641,19 @@ def main(argv=None):
     r4 = [x for x in uniq if x["detector"] == "D-R4"]
     out, s3 = [], set()
     for x in uniq:
-        if x["detector"] == "D-S3" and x["text"].startswith("A security-related line was removed"):
+        if x["detector"] == "D-S3" and x["text"].startswith("A security-related line was "):
             m = re.search(r"`([^`]+)`", x["text"])
             body = re.sub(r"^(if|elif|unless)\s+|:$", "", (m.group(1) if m else "").strip()).strip()
             exc = re.match(r"(?:raise|throw)\s+(?:new\s+)?([\w.]+)", body)
-            quoted = body and any(y["file"] == x["file"] and (body in y["text"] or (
-                exc and "throw %s" % exc.group(1) in y["text"])) for y in r4)
-            if (x["file"], x["line"]) in s3 or quoted:
+            bare = lambda t: re.sub(r"\W+", "", t)  # `if (a) {` there is `if a →` here
+            # one that is milder judged what stands at this place now: it answers for this line only, not for the same check elsewhere
+            quoted = [y for y in r4 if body and y["file"] == x["file"] and (
+                SEVINT[y["severity"]] <= SEVINT[x["severity"]] or abs(y["line"] - x["line"]) <= 3) and (bare(body) and bare(body) in bare(y["text"]) or (
+                exc and "throw %s" % exc.group(1) in y["text"]))]
+            at = (x["file"], x["line"], x["text"] if "line was changed" in x["text"] else "")  # two checks can end in one line
+            if at in s3 or quoted:
                 continue
-            s3.add((x["file"], x["line"]))
+            s3.add(at)
         out.append(x)
     corroborate_expected_values(out)
     apply_allows(root, out, base)
@@ -664,9 +676,6 @@ def main(argv=None):
             agentStatus=file_status.get(fc.path), removedMembers=removed, blocks=blks,
             addedLines=sorted(fc.added_lines), findings=file_findings))
     global_findings = [dict((k, v) for k, v in x.items() if k != "_placed") for x in findings if x["file"] is None]
-    merged_agent = []
-    if a.merge:
-        merged_agent = merge_java_review(json.load(open(a.merge)), files)
     for x in findings:
         x.pop("_placed", None)
     by_sev = {s: sum(1 for x in findings if x["severity"] == s) for s in SEVINT}
@@ -678,9 +687,11 @@ def main(argv=None):
                      changedLines=sum(len(fc.added) + len(fc.removed) for fc in changes)),
         session=dict(source=sess.source, agent=sess.agent, events=len(sess.events),
                      claim=S.claims_tests_pass(sess.final_text)) if sess else None,
-        agentQuestions=[dict(severity=SEVINT[x["severity"]], text=x["text"], file=x["file"]) for x in global_findings] + merged_agent,
+        agentQuestions=[dict(severity=SEVINT[x["severity"]], text=x["text"], file=x["file"]) for x in global_findings],
         findings=findings, files=files,
-        timings={k: round(v * 1000, 1) for k, v in timings.items()}, notes=[run_note] if run_note else [])
+        timings={k: round(v * 1000, 1) for k, v in timings.items()}, 
+        notes=([run_note] if run_note else []) + (["not reviewed: " + ", ".join(unread[:8]) +
+                                                   (" and %d more" % (len(unread) - 8) if len(unread) > 8 else "")] if unread else []))
     if behaviour_ran:
         from . import sandbox as SB, runenv as RE
         review["isolation"] = SB.kind()
@@ -690,31 +701,44 @@ def main(argv=None):
                                    summary=RE.summary(led, env_.get("python"), env_.get("source"),
                                                       env_.get("verified", True), env_.get("problem", ""))
                                    if led else None)
+    from .detectors import hide_all
+    review["unread"], review["lost"] = unread, lost
+    review = hide_all(review)  # last, over everything: it is printed, saved and uploaded, and any part can quote the code
     review["gate"] = ci.gate(review, a.fail_on)
     if a.require_run and not (a.no_run or a.base_dir):
-        led = (review.get("behaviour") or {}).get("functions") or []
-        unverified = (review.get("behaviour") or {}).get("verified") is False
-        if led and (unverified or not any(x["outcome"] in ("same", "differs") for x in led)):
-            review["gate"].update(failed=True, requireRun="the behaviour check compared none of the changed functions"
-                                  if not unverified else "the behaviour check's Python could not run the tests")
+        ran = review.get("behaviour") or {}
+        unverified = ran.get("verified") is False
+        # a function with an old and a new version: one that is only added or only removed has nothing to compare
+        both = any(b["status"] == "changed" for f in files for b in f["blocks"]
+                   if f["path"].endswith(".py") and not f["test"] and not f["formattingOnly"])
+        if both and (unverified or not any(x["outcome"] in ("same", "differs") for x in ran.get("functions") or [])):
+            review["gate"].update(failed=True, requireRun="the behaviour check's Python could not run the tests" if unverified
+                                  else "the behaviour check compared none of the changed functions" + (
+                                      " (%s)" % run_note if run_note else ""))
     out = a.out or os.path.join(root, ".witness", "review.json")
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    if not a.out:  # keep Witness's own output out of `git add -A`
-        ign = os.path.join(root, ".witness", ".gitignore")
-        if not os.path.exists(ign):
-            with open(ign, "w") as fh:
-                fh.write("*\n")
-    with open(out, "w") as fh:
-        json.dump(review, fh, indent=1)
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        if not a.out:  # keep Witness's own output out of `git add -A`
+            ign = os.path.join(root, ".witness", ".gitignore")
+            if not os.path.exists(ign):
+                with open(ign, "w") as fh:
+                    fh.write("*\n")
+        with open(out, "w") as fh:
+            json.dump(review, fh, indent=1)
+    except OSError as e:  # a link the pull request committed there, a full disk: the findings are still printed
+        print("Witness: the review was not saved: %s" % e, file=sys.stderr)
     if not a.quiet:
         sev_txt = ", ".join("%d %s" % (n, s) for s, n in by_sev.items() if n)
         print("Witness: %d files changed, %d findings%s in %.0f ms → %s" % (
             len(changes), len(findings), " (%s)" % sev_txt if sev_txt else "", timings["total"] * 1000, out), file=sys.stderr)
-        for x in findings[:15]:
+        for x in review["findings"][:15]:
             print("  [%s%s] %s %s%s" % (x["severity"], ", allowed: " + x["allowed"] if x.get("allowed") else "", x["detector"], (x["file"] + ":" + str(x["line"]) + "  ") if x["file"] else "", x["text"]),
                   file=sys.stderr)
         if len(findings) > 15:
             print("  … %d more in %s" % (len(findings) - 15, out), file=sys.stderr)
+        if unread:
+            print("Witness: not reviewed: %s%s" % (", ".join(unread[:8]), " and %d more" % (len(unread) - 8) if len(unread) > 8 else ""),
+                  file=sys.stderr)
         if run_note:
             print("Witness: " + run_note, file=sys.stderr)
         if sess_note:
@@ -729,8 +753,12 @@ def main(argv=None):
         if review.get("isolation") == "guard":
             msg = ("the behaviour check ran the changed code with only an in-process guard (WITNESS_SANDBOX=off, or no sandbox-exec or working "
                    "bwrap here), which code can get around; install bubblewrap, or use --no-run on code you don't trust")
-            print(("::warning::Witness: " if os.environ.get("GITHUB_ACTIONS") else "Witness: ") + msg, file=sys.stderr)
+            print(("::warning::Witness: " if os.environ.get("GITHUB_ACTIONS") else "Witness: ") + msg,
+                  file=getattr(sys.stderr, "stream", sys.stderr))
         g = review["gate"]
+        if g.get("unread"):
+            print("Witness: blocked, because this change makes source it can't read: %s. Split or move the file, or accept it "
+                  "as you would a finding." % ", ".join(g["unread"][:8]), file=sys.stderr)
         if g["failed"] and g.get("blocking"):
             print("Witness: blocked, %d finding(s) at %s or worse. Answer them, or skip once with --no-verify "
                   "(the CI check still runs)." % (g["blocking"], g["failOn"]), file=sys.stderr)
@@ -744,14 +772,20 @@ def main(argv=None):
 
 def cli(argv=None):
     """Console entry point: exit 2 when the gate fails, so git and CI stop."""
-    argv = sys.argv[1:] if argv is None else argv
-    # code runs from temporary worktrees, so a relative interpreter path would point nowhere there
-    if os.environ.get("WITNESS_PYTHON") and not os.path.isabs(os.environ["WITNESS_PYTHON"]):
-        os.environ["WITNESS_PYTHON"] = os.path.abspath(os.environ["WITNESS_PYTHON"])
-    if argv[:1] == ["map"]:
-        from . import behaviour
-        behaviour.main(argv[1:])
-        return
+    try:
+        return _cli(sys.argv[1:] if argv is None else argv)
+    except C.GitError as e:  # a mistyped --base, a shallow clone without it
+        sys.exit("Witness: %s" % e)
+
+
+def _cli(argv):
+    if not isinstance(sys.stderr, ci.Log):
+        sys.stdout, sys.stderr = ci.Log(sys.stdout), ci.Log(sys.stderr)
+    safe_path(os.getcwd(), *[p for p in (x.split("=", 1)[-1] for x in argv) if os.path.isdir(p)])
+    said = os.environ.pop("WITNESS_PYTHON", "")
+    from . import runenv
+    if said and runenv.named(said, "WITNESS_PYTHON"):
+        os.environ["WITNESS_PYTHON"] = runenv.named(said, "WITNESS_PYTHON")
     if argv[:1] in (["--version"], ["version"]):
         print("witness-review %s" % version())
         return
@@ -760,14 +794,6 @@ def cli(argv=None):
         env = dict(os.environ, WITNESS_DEMO_PYTHON=sys.executable, PYTHONPATH=os.path.dirname(here) + os.pathsep +
                    os.environ.get("PYTHONPATH", ""))
         sys.exit(subprocess.call(["sh", os.path.join(here, "demo.sh")], env=env))
-    if argv[:1] == ["approve"]:
-        from . import lock
-        lock.main_approve(argv[1:])
-        return
-    if argv[:1] == ["check"]:
-        from . import lock
-        lock.main_check(argv[1:])
-        return
     if argv[:1] in (["impact"], ["context"]):  # witness-review impact FILE[:FUNC] / witness-review context [--base REF]
         from . import codemap
         rest = argv[1:]
@@ -797,10 +823,12 @@ def cli(argv=None):
     if argv[:1] == ["pr-comments"]:
         from . import prcomments
         sys.exit(prcomments.main(argv[1:]))
-    if argv[:1] == ["verify"]:
-        from . import verify
-        verify.main(argv[1:])
-        return
+    top = git(os.getcwd(), "rev-parse", "--show-toplevel", check=False).strip()
+    if top:  # for every command, before it opens anything; those given another repository add that one too
+        stay_inside(top)
+    if argv[:1] and argv[0] in ("map", "approve", "check", "verify"):  # approve moved some tests out of the repository
+        sys.exit("witness-review %s was removed in 0.8.0. Tests that `approve` moved out of your repository are in "
+                 "~/.witness/sealed: move them back into your test files." % argv[0])
     review = main(argv)
     sys.exit(2 if review and review["gate"]["failed"] else 0)
 
