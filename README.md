@@ -245,7 +245,7 @@ There are notes for Python, JavaScript, TypeScript, Java (including Spring), Kot
 - Witness uses your Claude Code login, or the Anthropic API if the `anthropic` package and a key are set up.
 - Nothing is sent until you press a button.
 - Answers are saved in `.witness/explain/` and reused until the code changes.
-- Set `WITNESS_EXPLAIN=off` to turn this off.
+- Set `WITNESS_EXPLAIN=off` to turn this off. Set `WITNESS_EXPLAIN_MODEL` to choose the model used for these explanations (default `claude-opus-5-5`).
 
 | Option | Effect |
 |---|---|
