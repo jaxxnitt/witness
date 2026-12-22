@@ -101,7 +101,7 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 | `--no-run` | Skip the behaviour check (static checks only) |
 | `--python PATH` | The project's Python for the behaviour check. Default: `WITNESS_PYTHON`, then `$VIRTUAL_ENV`, then a `.venv` or `venv` folder in the repository that git doesn't track, else Witness's own (which, installed with pipx, won't have your project's packages) |
 | `--require-run` | Fail when the change has Python functions but the behaviour check compared none of them, or its Python can't run the tests |
-| `--run-budget SECONDS` | Give up on the behaviour check after this long (default 60) |
+| `--run-budget SECONDS` | Stop the behaviour check after this many seconds. Set `WITNESS_RUN_BUDGET` (default: `60`) higher if your tests need more time, or pass `--run-budget` to override it for one run. |
 
 `WITNESS_SANDBOX` (default `on`) controls how the behaviour check runs your code: with it on, the code runs in a child process with network access and file writes outside the temporary folder blocked by the operating system (see [SECURITY.md](SECURITY.md)). Set `WITNESS_SANDBOX=off` (also `0` or `no`) only when that sandbox is unavailable or you are debugging it: the code then runs under a weaker in-process guard that replaces `open`, `os` and `socket`, which determined code can get around, so turn it off only for code you trust. The report says which of the two ran.
 
