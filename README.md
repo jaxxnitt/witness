@@ -202,6 +202,22 @@ Starts the code map at [http://localhost:8771](http://localhost:8771). The page 
 
 The map shows the codebase as a tree you open folder by folder, down to single functions. Select any item to see what it uses and what uses it, with arrows on the map and its code beside it.
 
+### Cache location
+
+Witness stores its code map parse cache outside the repository being reviewed, in the user's cache directory.
+
+By default, the cache is stored in `~/.cache/witness/scans` (or `$XDG_CACHE_HOME/witness/scans` when `XDG_CACHE_HOME` is set).
+
+To use a different location, set the `WITNESS_CACHE_DIR` environment variable to the desired directory. Witness stores its scan cache in a `scans` subdirectory within that directory.
+
+For example:
+
+```bash
+WITNESS_CACHE_DIR=/path/to/cache witness-review codemap
+```
+
+This keeps cached data outside the repository being reviewed.
+
 **How it's built.** The overview shows the design of the whole codebase:
 - the main parts of the code, in layers, each part using the parts below it;
 - where the program starts: web routes, gRPC methods, message handlers, `main` functions and command-line entry points;
