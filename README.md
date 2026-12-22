@@ -105,6 +105,8 @@ Compares your working copy with `HEAD`, or with the point where your branch star
 
 `WITNESS_SANDBOX` (default `on`) controls how the behaviour check runs your code: with it on, the code runs in a child process with network access and file writes outside the temporary folder blocked by the operating system (see [SECURITY.md](SECURITY.md)). Set `WITNESS_SANDBOX=off` (also `0` or `no`) only when that sandbox is unavailable or you are debugging it: the code then runs under a weaker in-process guard that replaces `open`, `os` and `socket`, which determined code can get around, so turn it off only for code you trust. The report says which of the two ran.
 
+`pr-comments`, `agent-check` and `workspace` keep parsed code in `~/.cache/witness/scans` (or `$XDG_CACHE_HOME/witness/scans`), so the next run re-reads only the files that changed. Set `WITNESS_CACHE_DIR` to use another folder, for example when your home folder is read-only; Witness adds a `scans` folder inside it. Choose a private folder outside the repository being reviewed: a cache that others can write to could run their code.
+
 ### Before every commit
 
 ```bash
@@ -202,22 +204,6 @@ Starts the code map at [http://localhost:8771](http://localhost:8771). The page 
 
 The map shows the codebase as a tree you open folder by folder, down to single functions. Select any item to see what it uses and what uses it, with arrows on the map and its code beside it.
 
-### Cache location
-
-Witness stores its code map parse cache outside the repository being reviewed, in the user's cache directory.
-
-By default, the cache is stored in `~/.cache/witness/scans` (or `$XDG_CACHE_HOME/witness/scans` when `XDG_CACHE_HOME` is set).
-
-To use a different location, set the `WITNESS_CACHE_DIR` environment variable to the desired directory. Witness stores its scan cache in a `scans` subdirectory within that directory.
-
-For example:
-
-```bash
-WITNESS_CACHE_DIR=/path/to/cache witness-review codemap
-```
-
-This keeps cached data outside the repository being reviewed.
-
 **How it's built.** The overview shows the design of the whole codebase:
 - the main parts of the code, in layers, each part using the parts below it;
 - where the program starts: web routes, gRPC methods, message handlers, `main` functions and command-line entry points;
@@ -245,7 +231,8 @@ There are notes for Python, JavaScript, TypeScript, Java (including Spring), Kot
 - Witness uses your Claude Code login, or the Anthropic API if the `anthropic` package and a key are set up.
 - Nothing is sent until you press a button.
 - Answers are saved in `.witness/explain/` and reused until the code changes.
-- Set `WITNESS_EXPLAIN=off` to turn this off. Set `WITNESS_EXPLAIN_MODEL` to choose the model used for these explanations (default `claude-opus-5-5`).
+- Set `WITNESS_EXPLAIN=off` to turn this off.
+- Set `WITNESS_EXPLAIN_MODEL` to use a different Claude model for these explanations, for example a cheaper one. The default is `claude-opus-5-5` with the Anthropic API, or Claude Code's own default model with a Claude Code login.
 
 | Option | Effect |
 |---|---|
