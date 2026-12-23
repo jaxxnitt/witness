@@ -21,7 +21,7 @@ jobs:
           readlink .venv/bin/python; readlink "$(dirname "$(dirname "$(readlink .venv/bin/python)")")" || true
       - if: matrix.v == 'new'
         uses: jaxxnitt/witness@v0.8.2
-        with: {base: HEAD~1, ai: 'false'}
+        with: {base: HEAD~2, ai: 'false', python: .venv/bin/python}
       - if: matrix.v == 'old'
         uses: jaxxnitt/witness@v0.8.1
-        with: {base: HEAD~1, ai: 'false'}
+        with: {base: HEAD~2, ai: 'false', python: .venv/bin/python}
