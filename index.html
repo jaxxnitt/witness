@@ -128,7 +128,7 @@ return user.role in ("admin", "billing") or invoice.owner_id == user.id</pre></d
 <section class="wrap" id="setup"><h2>Set it up</h2>
 <div class="steps">
 <div><h3>See it work first</h3><p>The demo builds a small project, breaks it and reviews it. It needs no API key and runs offline.</p>
-<div class="code"><div>Terminal<button class="copy">Copy</button></div><pre>pipx install git+https://github.com/jaxxnitt/witness@v0.8.2
+<div class="code"><div>Terminal<button class="copy">Copy</button></div><pre>pipx install git+https://github.com/jaxxnitt/witness@v0.8.3
 pipx inject witness-review pytest
 witness-review demo</pre></div></div>
 <div><h3>Add it to your pull requests</h3><p>Save this as <code>.github/workflows/witness.yml</code> and add your Anthropic key as a secret.</p>
@@ -145,7 +145,7 @@ jobs:
         with:
           fetch-depth: 0
       # install your project's dependencies and pytest here
-      - uses: jaxxnitt/witness@v0.8.2
+      - uses: jaxxnitt/witness@v0.8.3
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</pre></div></div>
 </div></section>
