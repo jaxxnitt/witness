@@ -2,15 +2,17 @@
 
 # Witness
 
-**An AI pull request reviewer that runs your old and new code to show you the bug.**
+### Don't guess. Run it.
+
+Witness is an AI pull request reviewer that runs your old and new code and shows you what changed.
 
 <p align="center"><img src="assets/demo.gif" width="800" alt="An agent's pull request changes an access check. Witness runs the old and the new code on the same input: the old code returns False, the pull request returns True. Its comment shows the bug, the two results and a checked fix."></p>
 <p align="center"><sub>A real Witness comment on a small test project, shortened.</sub></p>
 
-- **Proof, not opinions.** A finding marked ✅ was reproduced by running your code. Findings without the mark are the AI's reading, and say so.
+- **Proof, not opinions.** ✅ means Witness ran your code and saw it happen. Anything else is marked as the AI's reading.
 - **What the diff doesn't show.** Callers the change left behind, deleted functions still called, and tests edited to make a bug pass.
-- **Quiet.** One comment per function (another serious bug in it gets its own), the most serious first, and it aims to say nothing about a clean change.
-- **Yours.** It runs in your own CI or on your machine, with your own Claude login or API key. Apache-2.0.
+- **Quiet.** The most serious bugs first, and it aims to say nothing about a clean change.
+- **Yours.** Free and open source. It runs in your own CI or on your machine, with your own Claude login or API key.
 
 Try it in a minute. The demo needs no API key and runs offline:
 
@@ -28,7 +30,8 @@ Then add it to your pull requests: copy [`examples/github/witness.yml`](examples
 | Shows an AI finding with a test it wrote and ran | ✅ pytest | ✅ vitest, jest | |
 | Runs the base branch's tests on the new code | ✅ pytest | ✅ vitest, jest | |
 | Offers a fix it has run | ✅ | | |
-| AI review, callers left behind, checks on the code | ✅ | ✅ | ✅ |
+| AI review, checks on the code | ✅ | ✅ | ✅ |
+| Finds callers left behind | ✅ | ✅ | ✅ all but Dart, Elixir and Scala |
 
 It can also [check a coding agent's work before it finishes](#checking-inside-the-agents-loop) and [draw a map of your codebase](#exploring-a-codebase). The AI review sends the diff and the changed code to Anthropic, without the secrets Witness recognises and without credential files such as `.env` or `*.pem` ([what it can miss](SECURITY.md)); with `--no-ai` nothing leaves your machine.
 
