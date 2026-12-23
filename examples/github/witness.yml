@@ -31,7 +31,7 @@ jobs:
       #
       # Anyone who can push a branch to this repository can change this file in a pull request and read the key. Use a
       # key with a low spending limit, made for this job, and keep other secrets out of it. Forks get no key. SECURITY.md
-      - uses: jaxxnitt/witness@v0.8.0
+      - uses: jaxxnitt/witness@v0.8.1
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the AI review; without it, exact checks only
         with:

@@ -1,5 +1,5 @@
 name: Witness Code
-description: AI pull request review with each finding checked against the code (callers it breaks, tests that reach it, old versus new results).
+description: AI pull request reviewer that runs your old and new code and shows you where the results differ
 branding:
   icon: eye
   color: purple
