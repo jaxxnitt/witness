@@ -1,0 +1,27 @@
+name: Trial
+on: push
+permissions:
+  contents: read
+jobs:
+  uv:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {v: new}
+          - {v: old}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: |
+          pip install -q uv
+          uv venv --managed-python --python 3.12 .venv && uv pip install -q --python .venv/bin/python pytest
+          readlink .venv/bin/python; readlink "$(dirname "$(dirname "$(readlink .venv/bin/python)")")" || true
+      - if: matrix.v == 'new'
+        uses: jaxxnitt/witness@v0.8.2
+        with: {base: HEAD~1, ai: 'false'}
+      - if: matrix.v == 'old'
+        uses: jaxxnitt/witness@v0.8.1
+        with: {base: HEAD~1, ai: 'false'}
