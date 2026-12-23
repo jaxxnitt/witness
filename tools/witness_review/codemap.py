@@ -56,7 +56,7 @@ def clip(s, n):
     """s cut to at most n characters at a word or sentence boundary, with "…" when cut: a reviewer reading a
     comment should never meet half a word ("Invoice.installmen")."""
     s = re.sub(r"\s*[\r\n]\s*", " ", str(s or "").strip())  # spaces inside a line stay: they can be part of a value
-    if len(s) <= n:
+    if len(s) < n:  # short enough
         return s
     cut = s[:n - 1]
     # a sentence end, not an abbreviation: "e.g. " and "i.e. " are not where a sentence stops
