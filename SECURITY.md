@@ -60,11 +60,11 @@ readable, since a project's tests can use git. Git leaves the password out of th
 Values that look like secrets (tokens, private keys, passwords in URLs or assignments) are replaced by a marker that
 starts with `[redacted:` in what Witness prints, saves and posts, and in what it sends to the model. Files that hold
 credentials (`.env`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `kubeconfig` and the like) are not sent to the model at all. In
-other configuration files (YAML, JSON, TOML, Terraform, a Dockerfile, a shell script) the value of a setting named like a password, a token
-or a key is hidden, unless it is plainly no secret (`true`, a file's path, a version, a reference such as `${DB_PASSWORD}`), and so is
+other configuration files (YAML, JSON, TOML, Terraform, a Dockerfile, a Makefile, a shell script) the value of a setting named like a password, a token
+or a key is hidden, quoted or not, on changed and unchanged lines, and also where other files, test output or results repeat it, unless it is plainly no secret (`true`, a file's path, a version, a reference such as `${DB_PASSWORD}`), and so is
 every value under `data:` or `stringData:` of a Kubernetes Secret in YAML. What it can
-miss: a password that looks like one of those, starts with `$` or is made of several plain words, one given
-to a program without a name (`mysql -ppassword`), one in a comment or a sentence, one under a name that
+miss: a short value or one that reads like a word or a name (`postgres`, `admin1`) where it stands away from its setting, a password that looks like one of those, starts with `$` or is made of several plain words, one given
+to a program without a name (`mysql -ppassword`), one in a comment or a sentence that no configuration file holds, one under a name that
 says nothing (`os.environ.get("DB", "...")`), one on the line after its name in source code, and a Kubernetes Secret written as JSON,
 on one line (`data: {key: ...}`) or as a template's default, and a number or a plain word (`changeme`) in one when the diff doesn't show its `data:` line. It is no replacement for a secret scanner. A pull request comment posted from a run without
 an OS sandbox shows no values at all. On Linux the code is also limited in memory

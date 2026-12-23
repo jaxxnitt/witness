@@ -265,7 +265,8 @@ def cap():
 def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, effort=None):
     """{"text", "cost", "model", "cached", "seconds"} or {"error"}; with saved_only, {"none": True} when nothing is saved."""
     eff = effort or os.environ.get("WITNESS_EXPLAIN_EFFORT", "low")
-    from .detectors import hide, HIDDEN
+    from . import configs
+    from .detectors import hide, marker, HIDDEN
     prompt = hide(_stable(prompt, root))
     if HIDDEN in prompt:
         prompt += "\n\n(%s N]: a secret in the code, replaced before it was sent to you. Judge the code as if the real value " \
@@ -300,6 +301,7 @@ def ask(root, prompt, refresh=False, saved_only=False, system=None, model=None, 
         return {"error": "Claude took too long to answer."}
     except Exception as e:  # noqa: BLE001 - shown to the user as is
         return {"error": "Could not get an explanation: %s" % e}
+    text = configs.known(text, marker(text))  # the answer is saved and quoted
     d = {"text": text, "cost": cost, "model": model, "backend": b, "seconds": round(time.time() - t0, 1),
          "created": time.strftime("%Y-%m-%d %H:%M")}
     T.share(os.path.dirname(path), os.path.basename(path), json.dumps(d))

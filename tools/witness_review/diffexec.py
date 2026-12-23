@@ -487,7 +487,9 @@ _SECRET_ASSIGN = re.compile(r"(?i)(\w{0,60}(?:token|secret|passw(?:or)?d|api[_-]
 def redact(text):
     """Values that look like secrets, replaced by a visible marker (never dropped or shortened silently). Applied when
     showing values, after comparing them, so a redacted value never makes two results look the same."""
+    from .configs import known
     from .detectors import SECRETS, JWT, CRED_URL, PEM, hide_pem
+    text = known(text, lambda v: REDACTED)
     text = PEM.sub(hide_pem, text)
     for rx in [*SECRETS[:-1], JWT]:
         text = rx.sub(REDACTED, text)

@@ -34,7 +34,7 @@ import tempfile
 import time
 
 from . import command, safe_path
-from . import blocks, ci, detectors, langs as L, sandbox, session as S
+from . import blocks, ci, configs, detectors, langs as L, sandbox, session as S
 from . import codemap as C
 from .codemap import _show as show, read_text, stay_inside
 
@@ -570,6 +570,10 @@ def main(argv=None):
         stay_inside(root)
         sandbox.imports(root, base)
         changes = changes_from_git(root, base, staged=a.staged, unread=unread, lost=lost)
+    if not base.startswith("dir:"):
+        configs.learn(root, base)
+    for fc in changes:  # as staged, or from two folders
+        configs.add(fc.path, fc.base), configs.add(fc.path, fc.head)
     timings["diff"] = time.perf_counter() - t0
 
     t = time.perf_counter()

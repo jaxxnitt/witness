@@ -28,7 +28,7 @@ import textwrap
 import time
 import tokenize
 
-from . import blocks as B, langs as L
+from . import blocks as B, configs, langs as L
 
 
 SKIP_DIRS = {".git", "node_modules", "build", "target", "dist", ".venv", "venv", "__pycache__", ".gradle", ".idea",
@@ -52,10 +52,16 @@ BUILTINS = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else
 
 
 
+def _known(s):
+    from .detectors import marker
+    return configs.known(s, marker(s)) if configs.KNOWN else s
+
+
 def clip(s, n):
     """s cut to at most n characters at a word or sentence boundary, with "…" when cut: a reviewer reading a
     comment should never meet half a word ("Invoice.installmen")."""
-    s = re.sub(r"\s*[\r\n]\s*", " ", str(s or "").strip())  # spaces inside a line stay: they can be part of a value
+    s = _known(str(s or ""))  # before it is cut: half of one isn't recognised
+    s = re.sub(r"\s*[\r\n]\s*", " ", s.strip())  # spaces inside a line stay: they can be part of a value
     if len(s) <= n:
         return s
     cut = s[:n - 1]
@@ -211,7 +217,6 @@ def pr_diff(root, base, limit, pathspec=()):
 
 
 def _fit(root, base, files, limit, around):
-    from . import configs
     from .detectors import marker
     out, size, left, mark = [], 0, [], marker()
     for p in files:  # by the path git gives: a file's own text can hold a line that looks like another file's header
@@ -929,6 +934,8 @@ def build(root, sources=None):
     """sources: {path: text} to scan instead of the files on disk (used for the base side of a diff)."""
     t0 = time.time()
     stay_inside(root)
+    if sources is None:
+        configs.learn(root)
     g = Graph(root)
     paths = sorted(sources) if sources is not None else source_files(root)
     for path in paths:
@@ -1693,7 +1700,8 @@ def main(argv=None):
     if a.serve is not None or (a.html is None and a.json is None):
         serve(root, a.serve or 8771, a.base, not a.no_review)
         return
-    d = make(root, a.base, not a.no_review, not a.no_findings, embed=a.html is not None)
+    from .detectors import hide_all
+    d = hide_all(make(root, a.base, not a.no_review, not a.no_findings, embed=a.html is not None))
     if a.json:
         s = json.dumps(d, indent=1)
         if a.json == "-":

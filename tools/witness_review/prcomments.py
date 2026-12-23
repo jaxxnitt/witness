@@ -25,6 +25,7 @@ import urllib.request
 
 from . import again as AG
 from . import agent as A
+from . import configs
 from . import codemap as C
 from . import langs as L
 
@@ -2516,6 +2517,7 @@ def _main(argv):
         # a typo (master for main) must not read as "nothing worth a comment"
         print("witness: --base %s is not a commit in %s" % (a.base, root), file=sys.stderr)
         return 1
+    configs.learn(root, a.base, fresh=True)  # before anything of the change is printed or sent
     sha = a.sha or C.git(root, "rev-parse", "HEAD").strip()
     ctx = {"root": root, "base": a.base}
     from . import explain as X

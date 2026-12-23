@@ -197,7 +197,8 @@ def hide_pem(m):
 
 def marker(text=""):
     """secret -> its numbered marker; numbers go on from those already in the text, so two secrets never share one."""
-    seen, first = {}, max(map(int, re.findall(re.escape(HIDDEN) + r" (\d+)\]", text)), default=0) + 1
+    from .configs import KNOWN
+    seen, first = {v: k for k, v in enumerate(KNOWN, 1)}, max(map(int, re.findall(re.escape(HIDDEN) + r" (\d+)\]", text)), default=0) + 1
     return lambda v: "%s %d]" % (HIDDEN, seen.setdefault(v, len(seen) + first))
 
 
@@ -205,7 +206,9 @@ def hide(text):
     """Source code, or a text that quotes it, with the secrets Witness recognises replaced by numbered markers (the same
     secret keeps its number, so a changed one still reads as changed). Only what is written out as a value: an
     expression (`password = hash(raw)`) is never touched, or a reviewer would be shown code that isn't there."""
+    from . import configs
     mark = marker(text)
+    text = configs.known(text, mark)
 
     def value(m, k):
         a, b = m.start(k) - m.start(), m.end(k) - m.start()

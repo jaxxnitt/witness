@@ -4286,6 +4286,156 @@ class ConfigSecretsTest(unittest.TestCase):
         self.assertEqual(hide(a + " b: ghp_" + "b" * 36), "a: [redacted: secret 1] b: [redacted: secret 2]")
 
 
+class SettingsSecretsInAWholeReviewTest(unittest.TestCase):
+    """An unquoted secret of a shell script or a Makefile reached the model where the file, or its value, was quoted outside the
+    diff. A whole review with a scripted model: every prompt, and all that is printed, saved and posted, is read."""
+    KINDS = {  # file -> how a secret stands in it
+        "deploy.sh": "export AWS_SECRET_ACCESS_KEY=%s", "ops/release": "#!/usr/bin/env bash\nAPI_TOKEN=%s", "Makefile": "DB_PASSWORD ?= %s",
+        "rules.mk": "ACCESS_KEY := %s", "ops/GNUmakefile": "run:\n\t@TOKEN=%s ./run", "run.zsh": "typeset -x SECRET_KEY=%s",
+        "Dockerfile": "ENV API_TOKEN %s", "conf/app.yaml": "db:\n  password: %s", "conf/app.ini": "secret=%s", "main.tf": 'variable "db_password" {\n  default = "%s"\n}',
+        "conf/app.json": '{"apiToken": "%s"}', "conf/app.properties": "auth.token=%s", ".envrc": "export AUTH_TOKEN=%s"}
+
+    @staticmethod
+    def secret(name, k):  # random-looking, each its own
+        import hashlib
+        return "x7" + hashlib.sha1(("%s %s" % (name, k)).encode()).hexdigest()[:22]
+
+    def files(self):
+        """(base, head, {secret: where it stands}): in each kind of file one on an unchanged line, one on a changed line (old and new),
+        and one in a file of the same kind that the change doesn't touch; all quoted again in code, a test and a note."""
+        base, head, where = {}, {}, {}
+        for p, line in self.KINDS.items():
+            kept, old, new, other = (self.secret(p, k) for k in ("kept", "old", "new", "other"))
+            pad = "\n".join("# %d" % k for k in range(3))
+            both = lambda x: "%s\n%s\n%s\n" % (line % kept, pad, (line % x).split("\n", 1)[-1] if line.startswith("#!") else line % x)
+            base[p], head[p] = both(old), both(new)
+            base["%s/%s" % (os.path.dirname(p) or "other", "un" + os.path.basename(p) if p[0] != "." and "akefile" not in p and p != "Dockerfile"
+                            else "sub/" + os.path.basename(p))] = line % other + "\n"
+            where.update({kept: p + " unchanged line", old: p + " removed line", new: p + " added line", other: p + " in an unchanged file"})
+        quoted = "\n".join("# seen: %s" % x for x in where)
+        table = "KNOWN = {%s}\n" % ", ".join("%d: %r" % (k, x) for k, x in enumerate(where))
+        code = "%s\n\ndef pick(n):\n    # %s\n    return KNOWN[n %% len(KNOWN)] + str(n + 1)\n\n\n" \
+            "def send(path, n):\n    with open(path, 'w') as fh:\n        fh.write(str(n + 1))  # %s\n    return n + 1\n" % (table, sorted(where)[0], sorted(where)[2])
+        base["m.py"], head["m.py"] = code, code.replace("n + 1", "n - 1")
+        base["caller.py"] = "from m import pick\n\n\ndef call(n):\n    return pick(3), %r\n" % sorted(where)[1]
+        base["test_m.py"] = "from m import pick\n\n\ndef test_pick():\n    assert pick(2) == %r\n\n\ndef test_send(tmp_path):\n    from m import send\n    assert send(tmp_path / 'a', 1)\n%s\n" % (list(where)[2] + "3", quoted)
+        base["NOTES.md"], head["NOTES.md"] = "# Notes\n", "# Notes\n" + "".join("run with %s\n" % x for x in where)
+        return base, head, where
+
+    def review(self, extra=()):
+        from witness_review import explain as X, explore as E, fix as F, proofs as P
+        base, head, where = self.files()
+        root, asked = repo(base, head), []
+        any_secret = list(where)[0]
+
+        def model(prompt, system, name, effort):
+            asked.append((system or "", prompt))
+            kind = system or ""
+            if kind.startswith(E.SYSTEM[:60]):
+                said = "```python\nfrom m import pick\nCASES = [('one', lambda: pick(1)), ('seven', lambda: pick(7))]\n```"
+            elif kind == P.TEST_SYSTEM:
+                said = json.dumps({"path": "test_new.py", "content": "from m import send\n\n\ndef test_new(tmp_path):\n    assert send(tmp_path / 'b', 5) == 6\n",
+                                   "deciding": "    assert send(tmp_path / 'b', 5) == 6"})
+            elif kind == F.SYSTEM:
+                said = json.dumps({"start": 6, "end": 6, "code": "    return KNOWN[n % len(KNOWN)] + str(n + 1)"})
+            elif kind == J.SYSTEM_ALL:
+                said = json.dumps([{"change": k, "verdict": "bug", "severity": "high", "shown": [1], "why": "the number is wrong next to " + any_secret} for k in (1, 2, 3)])
+            elif kind == P.PLAIN_SYSTEM:
+                said = json.dumps({"bugs": [{"file": "m.py", "line": 6, "issue": "pick(1) gives a smaller number", "severity": "high"},
+                                            {"file": "caller.py", "line": 5, "issue": "call passes a value that is read wrong", "severity": "high"},
+                                            {"file": "deploy.sh", "line": 5, "issue": "the script uses %s now" % any_secret, "severity": "high"}]})
+            elif kind == P.SECOND_SYSTEM:
+                said = json.dumps({"bugs": [{"file": "m.py", "line": 12, "trigger": "send('a', 5)", "consequence": "writes and returns 4, not 6", "expect": "6",
+                                             "symbols": ["send"], "reached_from": "entry", "severity": "high"}]})
+            elif "YOUR PROBE" not in prompt:
+                said = "```probe\nfrom m import pick\nPROBE = pick(9)\n```"
+            else:
+                said = json.dumps({"verdict": "bug", "severity": "high", "why": "the number is wrong", "lead": 1, "shown": [1]})
+            return said, 0.0, name
+        out, err, post = io.StringIO(), io.StringIO(), []
+        from witness_review import ci
+        saved = tempfile.mkdtemp()
+        with unittest.mock.patch.object(X, "backend", lambda: "claude"), unittest.mock.patch.object(X, "_ask_claude", model), \
+                unittest.mock.patch.object(X, "SPENT", [0.0]), unittest.mock.patch.dict(os.environ, {
+                    "WITNESS_AI": "on", "WITNESS_CACHE_DIR": saved, "WITNESS_EXPLAIN": "", "GITHUB_TOKEN": "t"}), \
+                unittest.mock.patch.object(PC, "_api", lambda *a, **k: post.append([a, k]) or []), \
+                contextlib.redirect_stdout(ci.Log(out)), contextlib.redirect_stderr(ci.Log(err)):
+            with open(os.path.join(saved, "intent"), "w") as fh:
+                fh.write("Make pick smaller, as with %s" % list(where)[1])
+            PC.main(["--repo", root, "--base", "HEAD", "--ai", "--intent", os.path.join(saved, "intent"), *extra])
+        os.remove(os.path.join(saved, "intent"))
+        kept = "".join(C.read_text(os.path.join(d, f)) or "" for d, _, fs in os.walk(saved) for f in fs)
+        return where, asked, {"printed": out.getvalue(), "logged": err.getvalue(), "posted": json.dumps(post, default=str), "saved": kept}
+
+    def leaks(self, where, asked, out):
+        return sorted({"%s: %s" % (s[:45], where[x]) for s, p in asked for x in where if x in p or x in s} |
+                      {"%s: %s" % (k, where[x]) for k, t in out.items() for x in where if x in t})
+
+    def test_no_prompt_and_no_output_holds_one(self):
+        where, asked, out = self.review(["--json"])
+        self.assertEqual(self.leaks(where, asked, out), [])
+        self.assertEqual(len({s[:45] for s, _ in asked}), 8, {s[:45] for s, _ in asked})  # inputs, judge, reviews, probes, second opinion, fix, test
+        together = "".join(p for _, p in asked)
+        for part in ("deploy.sh", "Makefile", "NOTES.md", "caller.py", "test_m.py", "[redacted: secret"):
+            self.assertIn(part, together)
+
+    def test_nothing_posted_holds_one(self):
+        where, asked, out = self.review(["--post", "--slug", "o/r", "--pr", "1", "--sha", "a" * 40])
+        self.assertIn("m.py", out["posted"])
+        self.assertEqual(self.leaks(where, [], out), [])
+
+    def test_the_exact_checks_the_map_and_the_agents_brief(self):
+        base, head, where = self.files()
+        root = repo(base, head)
+        told = {"check": cli(root, "--session", "none"), "brief": cli(root, "agent-check"), "context": cli(root, "context"),
+                "map": cli(root, "codemap", "--json", os.path.join(root, "map.json"))}
+        out = {k: r.stdout + r.stderr for k, r in told.items()}
+        out["files"] = "".join(C.read_text(p) or "" for p in (os.path.join(root, "map.json"), os.path.join(root, ".witness", "review.json")))
+        self.assertIn('"m.py"', out["files"])
+        self.assertEqual(self.leaks(where, [], out), [])
+
+    def hide_with(self, settings, text):
+        """`text` as it is sent when the repository has these settings files."""
+        from witness_review import configs
+        from witness_review.detectors import hide
+        root = repo(settings, {})
+        self.addCleanup(lambda: configs.KNOWN.clear())
+        configs.learn(root, fresh=True)
+        return hide(text)
+
+    def test_one_the_change_removed_and_one_in_a_file_git_does_not_have_yet(self):
+        from witness_review import configs
+        old, new = self.secret("a", 1), self.secret("a", 2)
+        root = repo({"vendor/run.sh": "TOKEN=%s\n" % old, "gone": "#!/bin/sh\nTOKEN=%s0\n" % old}, {"vendor/run.sh": "", "Makefile": "TOKEN=%s\n" % new})
+        os.remove(os.path.join(root, "gone"))
+        self.addCleanup(lambda: configs.KNOWN.clear())
+        configs.learn(root, "HEAD", fresh=True)
+        self.assertEqual(sorted(configs.KNOWN), sorted([old, old + "0", new]))
+
+    def test_one_that_may_be_a_word_only_on_its_own_line(self):
+        got = self.hide_with({"run.sh": "DB_PASSWORD=postgres\n", "c.yaml": "db:\n  password:\n    letmein9\n"},
+                             "import postgres\n   12  DB_PASSWORD=postgres\n+DB_PASSWORD=postgres\nrun `DB_PASSWORD=postgres`\n    7      letmein9\nx = letmein9(1)")
+        self.assertEqual(re.sub(r"secret \d", "secret", got),
+                         "import postgres\n   12  DB_PASSWORD=[redacted: secret]\n+DB_PASSWORD=[redacted: secret]\nrun `DB_PASSWORD=[redacted: secret]`\n"
+                         "    7      [redacted: secret]\nx = letmein9(1)")
+
+    def test_a_change_cannot_have_its_code_hidden_by_calling_it_a_secret(self):
+        code = "def is_admin1(u):\n    return u.id==1234 or grant2user(u) or u.level2>=5\n"
+        self.assertEqual(self.hide_with({"c.yaml": "token1: is_admin1\ntoken2: 'u.id==1234 or'\ntoken: grant2user\npassword: u.level2>=5\n"
+                                                   "secret: 'return u.id==1234'\n"}, code), code)
+
+    def test_a_make_target_is_no_secret_and_no_code_is_touched(self):
+        text = "test-pass: lint\n\techo done\nupdate-token: fetch12345\nTOKEN = $(shell cat token)\nPASSWORD ?= ${DB_PASSWORD}\nreset-password:\n\t./x 12345678a\n"
+        code = "lint(fetch12345)\n" + text
+        self.assertEqual(self.hide_with({"Makefile": text, "tool": "#!/usr/bin/env python3\ntoken = make_token12345\npassword = other1234\n"}, code), code)
+
+    def test_a_secret_cut_in_two(self):
+        key = self.secret("a", 1)
+        got = self.hide_with({"a.mk": "API_KEY=%s\n" % key}, "it said '%s" % key[:14])
+        self.assertNotIn(key[:10], got)
+        self.assertNotIn(key[:10], C.clip("token=" + key * 9, 24))
+
+
 def static(base, head):
     """The exact checks' findings on this change."""
     from witness_review.test_detectors import review

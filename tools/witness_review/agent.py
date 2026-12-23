@@ -20,7 +20,7 @@ import re
 import shlex
 import sys
 
-from . import codemap as C, command
+from . import codemap as C, command, configs
 from . import contracts as K
 
 MAX_CHARS = 6000          # about 1,500 tokens: the brief is read on every turn that changes code
@@ -274,6 +274,7 @@ def _unfollowed_lines(items):
 
 def brief(root, base="HEAD"):
     """(text, facts). text is None when there is nothing outside the edited files worth saying."""
+    configs.learn(root, base)
     C.load_scan_cache(root)
     g = C.build(root)
     C.save_scan_cache(root, g)

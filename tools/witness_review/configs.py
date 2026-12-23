@@ -1,21 +1,24 @@
-"""Passwords and keys in configuration files (YAML, .env, Terraform, a Dockerfile, a shell script), hidden before a diff of
-one goes to a model. There a value needs no quotes, so `detectors.hide`, made for source code, doesn't see it. Hiding
+"""Passwords and keys in configuration files (YAML, .env, Terraform, a Dockerfile, a shell script, a Makefile), hidden before
+anything of one goes to a model. There a value needs no quotes, so `detectors.hide`, made for source code, doesn't see it. Hiding
 prefers a harmless value hidden to a password sent: the name of the setting decides, not how random its value looks."""
+import os
 import re
 
 FILES = re.compile(r"(?i)(^|/)(\.env[^/]*|[^/]+\.env(\.\w+)?|\.envrc|\.npmrc|\.yarnrc(\.yml)?|\.pypirc|pip\.conf|Dockerfile[^/]*|"
-                   r"[^/]+\.dockerfile|Containerfile|[^/]+\.(ya?ml|ini|toml|properties|conf|cfg|config|tf|tfvars|hcl|sh|bash|json|json5|jsonc))$")
+                   r"[^/]+\.dockerfile|Containerfile|(GNU)?Makefile[^/]*|\.(ba|z|k)?shrc|\.(bash_|z)?profile|[^/]+\.(mk|zsh|ksh|ya?ml|ini|toml|properties|conf|cfg|config|tf|tfvars|hcl|sh|bash|json|json5|jsonc))$")
 NOT_SETTINGS = re.compile(r"(?i)(^|/)(package(-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.ya?ml|[^/]+\.lock|"
                           r"[^/]*[._-]lock\.(json|ya?ml|toml|hcl)|tsconfig[^/]*\.json)$")
+SCRIPT = re.compile(r"#![^\n]*\b((ba|da|z|k|a)?sh|make)\b")  # a shell script or a Makefile, whatever its name
+MAKEFILE = re.compile(r"(?i)(^|/)((GNU)?Makefile[^/]*|[^/]+\.mk)$")
 WORD = (r"(?:passw(?:or)?d|passphrase|(?<![a-z\d])(?<!to_)pass|(?-i:(?<=[a-z\d])Pass)|(?<![a-z])pwd|(?-i:(?<=[a-z\d])Pwd)|dbpwd|secret|token|"
         r"credential|requirepass|(?:api|auth|access|secret|private|signing|encryption|account|master)[_.-]?key|_auth)s?"
         r"(?:[_.-]?(?:base|prod|production|dev|development|staging|stage|test|old|new|live|main|primary|secondary|backup|\d+))?")
 QUICK = re.compile(r"(?i)pass|pwd|secret|token|credential|key|_auth")  # most lines have none of these
 # where a setting starts: the line (after a diff mark, a list's dash), `{` or `,` in JSON, `export`, ENV, --env, a second NAME=
-START = (r"(?:^[+\- ]?[ \t]*(?:\#[ \t]*)?(?:-[ \t]+)?|(?:(?<!\$)\{|[,;])[ \t]*|\b(?:export|ENV|ARG|set|declare|-e|--env|--build-arg)[ \t]+|"
-         r"(?<=\S)[ \t]+(?=[A-Z_]+=))")
+START = (r"(?:^[+\- ]?[ \t]*(?:\#[ \t]*)?(?:-[ \t]+)?|(?:(?<!\$)\{|[,;])[ \t]*|\b(?:export|ENV|ARG|set|declare|readonly|local|typeset|-e|--env|--build-arg)[ \t]+"
+         r"(?:-\w+[ \t]+)*|(?<=\S)[ \t]+(?=[A-Z_][A-Z\d_]*=))")
 VALUE = r"""(?:"(?P<d>(?:\\.|[^"\\\n])+)"|'(?P<s>[^'\n]+)'|(?P<u>[^\s"'#,;{}\[\]()=|>][^\s,;"'}]*))"""
-PAIR = re.compile(r"""(?i)%s["']?(?P<k>[\w./:@-]{0,80}?%s)["']?[ \t]*(?::|=>|=(?!=))[ \t]*(?:&\w+[ \t]+)?%s""" % (START, WORD, VALUE))
+PAIR = re.compile(r"""(?i)%s["']?(?P<k>[\w./:@-]{0,80}?%s)["']?[ \t]*(?::|=>|[:?+]{0,2}=(?!=))[ \t]*(?:&\w+[ \t]+)?%s""" % (START, WORD, VALUE))
 ENV = re.compile(r"(?i)^[+\- ]?[ \t]*ENV[ \t]+(?P<k>\w{0,80}?%s)[ \t]+%s" % (WORD, VALUE))
 # a program's option (`--password x`), and the value used when a variable isn't set (`${TOKEN:-x}`)
 FLAG = re.compile(r"""(?i)(?:^|(?<=[\s"'\[]))--(?P<k>[\w-]{0,40}?%s)(?:=|[ \t]+|["'],[ \t]*)%s""" % (WORD, VALUE))
@@ -108,13 +111,82 @@ def scan(text):
     return sorted(out, key=lambda x: (x[0], x[3]))
 
 
+def _found(path, text):
+    """What `scan` finds; in a Makefile `test-pass: lint` is a target and what it needs, not a value."""
+    target, lines, make = re.compile(r"[+\- ]?[^\s:=#][^:=]*:[ \t]*$"), text.split("\n"), MAKEFILE.search(path)
+    return [(i, v, at) for i, name, v, at in scan(text) if not make or name and not target.match(lines[i][:at])]
+
+
+KNOWN = {}  # every secret in the settings files of the repositories read so far -> where it is hidden (see `add`)
+
+
+def _anywhere(v):
+    """Where a secret is hidden whatever is round it, or None when only on its own line: an ordinary word would take the code
+    that uses the word with it. No expression counts, so a change can't have its own code hidden by calling it a secret."""
+    from .detectors import looks_random
+    bare = re.sub(r"%[0-9A-Fa-f]{2}", "", v)  # percent-encoded text says nothing about it
+    if len(bare) < 8 or not re.fullmatch(r"[\w.+/@!#$%^&*?~-]+={0,2}", v) or not (
+            re.search(r"\d", bare) and re.search(r"[A-Za-z]", bare) or re.search(r"[!@#$%^&*?~]", bare) or looks_random(bare)):
+        return None
+    ident = re.fullmatch(r"[A-Za-z_][\w.]*", v)  # it could be a name in code: never where it is called
+    if ident and re.fullmatch(r"[A-Za-z_.]+\d{0,3}", v) and not looks_random(v):  # and looks like one: only written out as a value
+        return re.compile(r"((?<=[\"'`=:/@]))(%s)(?![\w(\[]|\.\w)" % re.escape(v))
+    edge = "" if len(bare) >= 16 else r"[A-Za-z0-9]"
+    return re.compile(r"(%s)(%s)%s%s" % ("(?<!%s)" % edge if edge else "", re.escape(v), "(?!%s)" % edge if edge else "", r"(?!\()" if ident else ""))
+
+
+def add(path, text):
+    """Remember the secrets of one settings file, so that they are hidden in every text that quotes it."""
+    if not text or NOT_SETTINGS.search(path) or not (FILES.search(path) or SCRIPT.match(text)):
+        return
+    lines, words = text.split("\n"), lambda t: r"\s+".join(map(re.escape, re.split(r"\s+", t)))
+    for i, v, at in _found(path, text):
+        before, after = lines[i][:at].lstrip(), lines[i][at + len(v):].rstrip()
+        rx = [_anywhere(v)]
+        if re.search(r"\w", before):  # its line, wherever that is quoted
+            rx.append(re.compile(r"(?<!\w)(%s)(%s)(?=%s(?!\w))" % (words(before), re.escape(v), words(after))))
+        elif not before:  # nothing but the value: a whole line, numbered or in a diff
+            rx.append(re.compile(r"(?m)(^[\d \t|:+-]*)(%s)(?=%s\s*$)" % (re.escape(v), words(after))))
+        have = KNOWN.setdefault(v, [])
+        have += [x for x in rx if x and x not in have]
+
+
+def learn(root, base=None, fresh=False):
+    """`add` for every settings file git lists in a repository, as it is now and, of a changed one, as it was at base.
+    fresh: forget what another repository had."""
+    from . import codemap as C, langs as L
+    if fresh:
+        KNOWN.clear()
+    was = C.names(root, "diff", "--name-only", "--no-renames", base, "--", may_fail=True) if base else []
+    for p in dict.fromkeys(was + C.names(root, "grep", "-lIiE", "--untracked", QUICK.pattern[4:], may_fail=True)):
+        if FILES.search(p) or "." not in os.path.basename(p) or p in was and not L.language_of(p):
+            add(p, C.read_text(os.path.join(root, p)))
+            add(p, C._show(root, "%s:%s" % (base, p)) if p in was else None)
+
+
+def known(text, mark):
+    """Any text with the secrets `add` has seen replaced by mark(secret)."""
+    for v in sorted((v for v in KNOWN if v in text), key=len, reverse=True):  # one can be a part of another
+        for rx in KNOWN[v]:
+            text = rx.sub(lambda m: m.group(1) + mark(v), text)
+    for v in KNOWN:  # and one that a text cut to a length ends with: at least ten characters of it, with a digit
+        at = text.find(v[:10]) if len(v) >= 16 else -1
+        at = at if re.search(r"\d", v[:10]) else -1
+        while at >= 0:
+            n = len(os.path.commonprefix([text[at:at + len(v)], v]))
+            cut = n < len(v) and not re.match(r"[A-Za-z0-9(]", text[at + n:])
+            text = text[:at] + mark(v) + text[at + n:] if cut else text
+            at = text.find(v[:10], at + 1)
+    return text
+
+
 def hide(path, text, mark, known=()):
     """The text of a configuration file, or its diff, with each secret replaced by mark(secret). `known`: those of the whole
     file, where a diff may not show the `kind: Secret` or the `data:` a value stands under."""
-    if not FILES.search(path) or NOT_SETTINGS.search(path):
+    if not (FILES.search(path) or SCRIPT.match(text)) or NOT_SETTINGS.search(path):
         return text
     lines = text.split("\n")
-    found = {(i, at): v for i, _, v, at in scan(text)}
+    found = {(i, at): v for i, v, at in _found(path, text)}
     done = {i for i, _ in found}
     for i, line in enumerate(lines if known else ()):
         at = re.match(r"""[+\- ]?\s*(?:- +)?(?:[\w./"'-]+:\s+)?""", line).end()
