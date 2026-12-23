@@ -499,6 +499,29 @@ class OldTestFailsTest(unittest.TestCase):
         self.assertIn("updated that test to the new result", b1[0]["text"])
 
 
+class LinkedPythonTest(unittest.TestCase):
+    def test_every_step_of_a_linked_interpreter_can_be_read(self):
+        """`uv venv` links to a folder that is a link itself; only its end was mounted: "python: not found", and nothing ran."""
+        from witness_review import sandbox as SB
+        d = os.path.realpath(tempfile.mkdtemp())
+        write(d, {"py-3.9.1/bin/python3.9": "", ".venv/pyvenv.cfg": "home = %s/py-3.9/bin\n" % d, ".venv/bin/x": ""})
+        os.symlink(d + "/py-3.9.1", d + "/py-3.9")
+        os.symlink(d + "/py-3.9/bin/python3.9", d + "/.venv/bin/python")
+        self.assertLessEqual({d + "/.venv", d + "/py-3.9", d + "/py-3.9.1"}, SB._prefixes([d + "/.venv/bin/python"]))
+        self.assertLessEqual({d + "/py-3.9", d + "/py-3.9.1"}, set(SB._readable(["/bin/sh"], [d + "/py-3.9"])))  # a test's command, started by a shell
+        self.assertEqual({x for x in SB._readable(["/bin/sh"], [d, d + "/py-3.9"]) if x.startswith(d)}, {d})  # bwrap can't put a folder on a link
+
+    def test_a_link_is_not_read_as_text(self):
+        """`deep/../../notes/x/python`, where `deep` is a link: Python ran from one folder and another one was opened."""
+        from witness_review import sandbox as SB
+        d = os.path.realpath(tempfile.mkdtemp())
+        write(d, {"a/b/c/x": "", "a/notes/x/python": "", "notes/x/note.txt": "", "repo/bin/x": ""})
+        os.symlink(d + "/a/b/c", d + "/repo/bin/deep")
+        os.symlink("deep/../../notes/x/python", d + "/repo/bin/python")
+        self.assertNotIn(d + "/repo/notes", SB._prefixes([d + "/repo/bin/python"]))
+        self.assertIn(d + "/a/notes", SB._prefixes([d + "/repo/bin/python"]))
+
+
 class SandboxHomeTest(unittest.TestCase):
     """Executed code can't read your home folder (keys, tokens, other repos) or see your environment's secrets, but a
     virtualenv kept under your home folder still works."""

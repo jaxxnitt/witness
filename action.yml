@@ -2,7 +2,7 @@ name: Witness Code
 description: AI pull request reviewer that runs your old and new code and shows you where the results differ
 branding:
   icon: eye
-  color: purple
+  color: green
 
 inputs:
   fail-on:

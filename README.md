@@ -17,7 +17,7 @@ Witness is an AI pull request reviewer that runs your old and new code and shows
 Try it in a minute. The demo needs no API key and runs offline:
 
 ```bash
-pipx install git+https://github.com/jaxxnitt/witness@v0.8.1
+pipx install git+https://github.com/jaxxnitt/witness@v0.8.2
 pipx inject witness-review pytest
 witness-review demo
 ```
@@ -53,7 +53,7 @@ It can also [check a coding agent's work before it finishes](#checking-inside-th
 Witness needs Python 3.9 or later and git.
 
 ```bash
-pipx install git+https://github.com/jaxxnitt/witness@v0.8.1
+pipx install git+https://github.com/jaxxnitt/witness@v0.8.2
 pipx inject witness-review pytest
 ```
 
@@ -161,7 +161,7 @@ Copy [`examples/github/witness.yml`](examples/github/witness.yml) into `.github/
 Witness also posts a review on the pull request. To have it review with AI, pass an Anthropic API key as a secret (without one, it posts only its exact checks and says so in the review):
 
 ```yaml
-      - uses: jaxxnitt/witness@v0.8.1
+      - uses: jaxxnitt/witness@v0.8.2
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```

@@ -371,9 +371,12 @@ def _prefixes(cmd):
     exe = (shutil.which(cmd[0]) or cmd[0]) if cmd else ""
     if not os.path.basename(exe).startswith(("python", "pypy")):
         exe = ""  # a shell or a test runner isn't a Python installation: /bin/sh's "prefix" would be / itself
-    for p in (exe, os.path.realpath(exe) if exe else ""):
-        if p:
-            out.add(os.path.dirname(os.path.dirname(p)))  # .../bin/python -> the installation's prefix
+    p = exe  # every step of the link, not only its end: uv's .venv/bin/python goes through a folder that is a link itself
+    for _ in range(9 if exe else 0):
+        out.add(os.path.dirname(os.path.dirname(p)))  # .../bin/python -> the installation's prefix
+        real = os.path.realpath(p)
+        p = os.path.normpath(os.path.join(os.path.dirname(p), os.readlink(p))) if os.path.islink(p) else real
+        p = p if os.path.realpath(p) == real else real  # a `..` after a link: as text it names another folder, which stays closed
     cfg = os.path.join(os.path.dirname(os.path.dirname(exe)), "pyvenv.cfg") if exe else ""
     if cfg and os.path.exists(cfg):
         with open(cfg, errors="replace") as fh:
@@ -403,7 +406,11 @@ def _hidden_in(cmd, read):
 
 
 def _readable(cmd, read):
-    return sorted({os.path.realpath(p) for p in list(read) + [HERE] if p} | _prefixes(cmd))
+    out = []
+    for d in sorted({x for p in [*read, HERE] if p for x in (os.path.realpath(p), os.path.abspath(p))} | _prefixes(cmd)):
+        if not any(d.startswith(x + os.sep) for x in out):  # there already with the folder that holds it, and nothing can be put on a link in that
+            out.append(d)
+    return out
 
 
 def _quote(p):
