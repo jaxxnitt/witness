@@ -4281,9 +4281,11 @@ class ConfigSecretsTest(unittest.TestCase):
         self.assertNotIn("abab", code("run deploy --with a very long command line before it token ghp_" + "ab" * 20, 80))
 
     def test_two_secrets_never_share_a_number(self):
+        from witness_review import configs
         from witness_review.detectors import hide
-        a = hide("a: ghp_" + "a" * 36)
-        self.assertEqual(hide(a + " b: ghp_" + "b" * 36), "a: [redacted: secret 1] b: [redacted: secret 2]")
+        with unittest.mock.patch.dict(configs.KNOWN, clear=True):  # numbers go on after the secrets that earlier tests made known
+            a = hide("a: ghp_" + "a" * 36)
+            self.assertEqual(hide(a + " b: ghp_" + "b" * 36), "a: [redacted: secret 1] b: [redacted: secret 2]")
 
 
 class SettingsSecretsInAWholeReviewTest(unittest.TestCase):
