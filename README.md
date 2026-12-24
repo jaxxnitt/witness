@@ -202,6 +202,7 @@ A review costs model usage on your own key or login, from about $0.05 up to the 
 | `WITNESS_EXPLORE_BUDGET` | Most of that spent on trying new inputs on changed functions. Default 0.35; the review says when it stopped early |
 | `WITNESS_PYTHON` | The Python that runs the project's code and tests: a path, or a command such as `python3.12` |
 | `WITNESS_LEAD_MODEL`, `WITNESS_JUDGE_MODEL` | The Claude models that review the diff and judge findings. Default `claude-opus-5-6` (`claude-opus-5-5` for an organisation on zero data retention, which Opus 5.6 does not accept) |
+| `WITNESS_LEAD_EFFORT` | Reasoning effort for the independent reviewer of the diff. Default `high`; other accepted values are `low`, `medium`, `xhigh` and `max`. Higher effort may find more subtle leads but takes longer and costs more. |
 | `WITNESS_EXPLORE_MODEL`, `WITNESS_REVIEW_MODEL`, `WITNESS_REVIEW_STRONG_MODEL` | The smaller Claude models that suggest inputs and write tests. Default `claude-sonnet-5-6`, `claude-haiku-5-5` and `claude-sonnet-5-6` |
 | `WITNESS_LEAD_PASSES` | Independent review passes over the diff. Default 2 |
 | `WITNESS_ALLOW_UNSANDBOXED` | Run the project's code even where no OS sandbox is available (off by default). Only for code you trust: it can then read the job's keys and files. A container image (below) is the safe way |
