@@ -525,7 +525,7 @@ def _run(cwd, cmd, timeout=600, keep=20000, take=None):
         import shutil
         py = os.environ.get("WITNESS_PYTHON") or sys.executable  # the Python the test command runs, readable too
         node = shutil.which("node")
-        extra = sorted(SB.safe_reads([os.path.dirname(os.path.dirname(os.path.realpath(node)))])) if node else []
+        extra = sorted(SB.safe_reads(SB._install(os.path.realpath(node)))) if node else []
         nm = os.path.join(cwd, "node_modules")
         if os.path.islink(nm):  # the base copy reuses the change's installed packages: readable, never writable
             extra.append(os.path.realpath(nm))

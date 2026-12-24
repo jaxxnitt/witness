@@ -511,6 +511,21 @@ class LinkedPythonTest(unittest.TestCase):
         self.assertLessEqual({d + "/py-3.9", d + "/py-3.9.1"}, set(SB._readable(["/bin/sh"], [d + "/py-3.9"])))  # a test's command, started by a shell
         self.assertEqual({x for x in SB._readable(["/bin/sh"], [d, d + "/py-3.9"]) if x.startswith(d)}, {d})  # bwrap can't put a folder on a link
 
+    def test_a_program_in_the_home_folder_opens_its_own_folders_only(self):
+        from unittest import mock
+        from witness_review import sandbox as SB
+        d = os.path.realpath(tempfile.mkdtemp())
+        write(d, {".local/share/uv/py/bin/python3": "", ".local/share/uv/py/lib/python3.12/os.py": "", ".local/share/notes/x": "", ".local/bin/x": "",
+                  "own/bin/python3": "", "p/.venv/pyvenv.cfg": "home = %s/.local/bin\n" % d, "p/.venv/bin/x": ""})
+        os.symlink(d + "/.local/share/uv/py/bin/python3", d + "/.local/bin/python3")
+        os.symlink(d + "/.local/bin/python3", d + "/p/.venv/bin/python")
+        with mock.patch.dict(os.environ, {"HOME": d}):
+            mine = lambda exe: {x[len(d):] for x in SB._prefixes([d + exe]) if x.startswith(d)}
+            self.assertEqual(mine("/p/.venv/bin/python"), {"/p/.venv", "/.local/bin", "/.local/share/uv/py"})
+            self.assertEqual(mine("/.local/bin/python3"), {"/.local/bin", "/.local/share/uv/py"})
+            self.assertEqual(mine("/own/bin/python3"), {"/own"})
+            self.assertEqual(SB._install(d + "/.local/bin/x"), {d + "/.local/bin"})
+
     def test_a_link_is_not_read_as_text(self):
         """`deep/../../notes/x/python`, where `deep` is a link: Python ran from one folder and another one was opened."""
         from witness_review import sandbox as SB

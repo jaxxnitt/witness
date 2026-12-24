@@ -20,6 +20,7 @@ fallback there), hiding git and other credential files. The fallback, or WITNESS
 that replaces open, os and socket functions, which code can get around; `kind()` says which.
 """
 import functools
+import glob
 import json
 import os
 import re
@@ -365,6 +366,17 @@ def unrun(text, env):
     return text
 
 
+def _install(p):
+    """The folders to open for a program (or a link to one) at p: its installation. In the home folder a `bin` can stand beside
+    much more (~/.local: keyrings, histories): then only the program's own folders, not all of what holds them."""
+    home, top = os.path.realpath(os.path.expanduser("~")), os.path.dirname(os.path.dirname(p))
+    whole = os.path.isfile(os.path.join(top, "pyvenv.cfg")) or glob.glob(os.path.join(glob.escape(top), "lib*", "p*", "os.py"))
+    real, shared = os.path.realpath(top), os.path.realpath(os.path.join(home, ".local"))
+    if real != shared and (whole or not os.path.islink(p) or not real.startswith(home + os.sep)):
+        return {top}
+    return {d for d in (os.path.join(top, x) for x in ("bin", "lib", "include")) if os.path.isdir(d)}
+
+
 def _prefixes(cmd):
     """The Python installation running cmd: its virtualenv and the interpreter that venv was made from."""
     out = set()
@@ -373,7 +385,7 @@ def _prefixes(cmd):
         exe = ""  # a shell or a test runner isn't a Python installation: /bin/sh's "prefix" would be / itself
     p = exe  # every step of the link, not only its end: uv's .venv/bin/python goes through a folder that is a link itself
     for _ in range(9 if exe else 0):
-        out.add(os.path.dirname(os.path.dirname(p)))  # .../bin/python -> the installation's prefix
+        out |= _install(p)
         real = os.path.realpath(p)
         p = os.path.normpath(os.path.join(os.path.dirname(p), os.readlink(p))) if os.path.islink(p) else real
         p = p if os.path.realpath(p) == real else real  # a `..` after a link: as text it names another folder, which stays closed
@@ -383,9 +395,9 @@ def _prefixes(cmd):
             for line in fh:
                 k, _, v = line.partition("=")
                 if k.strip() == "home" and v.strip():
-                    out.add(os.path.dirname(os.path.realpath(v.strip())))
-    out.add(os.path.realpath(sys.prefix))
-    out.add(os.path.realpath(getattr(sys, "base_prefix", sys.prefix)))
+                    out |= _install(os.path.join(os.path.realpath(v.strip()), os.path.basename(exe)))
+    for d in (sys.prefix, getattr(sys, "base_prefix", sys.prefix)):
+        out |= _install(os.path.join(os.path.realpath(d), "bin", "python3"))
     return safe_reads(out)
 
 
