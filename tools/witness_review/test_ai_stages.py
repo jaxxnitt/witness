@@ -5696,3 +5696,30 @@ class OddAnswerTest(unittest.TestCase):
         src = "def f(a, b=2, **k):\n    return a\n"
         ctx = {"root": repo({"m.py": src}, {"m.py": src + "\n"}), "base": "HEAD", "g": G([{"path": "m.py", "name": "f", "qual": "f"}])}
         self.assertEqual(D.short_call(ctx, {"fn": {"id": 0, "path": "m.py", "name": "f"}, "call": "f(1, b=2, **{'x-y': 3})"}), "f(1, **{'x-y': 3})")
+
+
+class CommandSuggestionTest(unittest.TestCase):
+    def test_close_misspelling_prints_suggestion(self):
+        from io import StringIO
+        from unittest.mock import patch
+        from witness_review import __main__ as M
+
+        for bad, expected in (("dmeo", "demo"), ("pr-comment", "pr-comments"), ("agentcheck", "agent-check")):
+            with self.subTest(bad=bad):
+                err = StringIO()
+                with patch("sys.stderr", err), self.assertRaises(SystemExit) as cm:
+                    M._cli([bad])
+                self.assertEqual(cm.exception.code, 2)
+                self.assertEqual(err.getvalue(), 'unrecognized arguments: %s\nDid you mean "%s"?\n' % (bad, expected))
+
+    def test_unrelated_word_keeps_default_argparse_message(self):
+        from io import StringIO
+        from unittest.mock import patch
+        from witness_review import __main__ as M
+
+        err = StringIO()
+        with patch("sys.stderr", err), self.assertRaises(SystemExit) as cm:
+            M._cli(["zzzzqqq"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("unrecognized arguments: zzzzqqq", err.getvalue())
+        self.assertNotIn("Did you mean", err.getvalue())
