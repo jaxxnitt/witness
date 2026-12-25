@@ -196,9 +196,9 @@ def moved(root, base):
     return dict(zip(row[1::3], row[2::3]))
 
 
-CREDENTIALS = re.compile(r"(?i)(^|/)(\.env(\.(?!example$|sample$|template$|dist$)[^/]+)?|\.?kubeconfig|vault\.ya?ml|\.pgpass|\.git-credentials|\.dockercfg|id_(rsa|dsa|ecdsa|ed25519)|"
+CREDENTIALS = re.compile(r"(?i)(^|/)(\.env(\.(?!example$|sample$|template$|dist$)[^/]+)?|\.?kubeconfig|vault\.ya?ml|\.pgpass|\.git-credentials|\.dockercfg|\.docker/config\.json|\.terraformrc|id_(rsa|dsa|ecdsa|ed25519)|"
                          r"[^/]+\.env|\.envrc|secrets\.(ya?ml|json|toml)|service[-_]account[^/]*\.json|\.npmrc|\.pypirc|\.netrc|\.htpasswd|credentials(\.json)?|"
-                         r"[^/]+\.(pem|key|ppk|p12|pfx|jks|keystore|kubeconfig|tfvars|tfstate))$")
+                         r"[^/]+\.(pem|key|ppk|p12|pfx|jks|keystore|kubeconfig|tfvars|tfstate|kdbx))$")
 
 
 def pr_diff(root, base, limit, pathspec=()):
