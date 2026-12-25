@@ -3663,11 +3663,19 @@ class MoreSecretFormatsTest(unittest.TestCase):
         for text, secret in (("AccountName=x;AccountKey=%s;" % key, key),
                              ("https://hooks.slack.com/services/" + "T0123ABCD/B0123ABCD/" + "a1B2c3" * 4, "a1B2c3" * 4),
                              ("SG." + "aB3dE5gH" * 3 + "." + "zY9xW7vU" * 5, "zY9xW7vU" * 5),
-                             ("pypi-" + "aB3dE5gH" * 8, "aB3dE5gH" * 8),
+                             ("pypi-Ag" + "aB3dE5gH" * 8, "aB3dE5gH" * 8),
                              ("dckr_pat_" + "aB3dE5gH" * 4, "aB3dE5gH" * 4),
                              ("Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0." + "aB3dE5gH" * 4, "aB3dE5gH" * 4)):
             self.assertNotIn(secret, detectors.hide(text))
             self.assertNotIn(secret, D.redact(text))
+
+    def test_ordinary_pypi_identifiers_are_left_alone(self):
+        from witness_review import detectors
+        name = "pypi-build-and-publish-python-packages-to-the-production-package-index"
+        self.assertEqual(detectors.hide(name), name)
+        self.assertEqual(D.redact(name), name)
+        found = static({"a.py": "x = 1\n"}, {"a.py": "x = 1\nname = %r\n" % name})
+        self.assertEqual([f for f in found if f["detector"] == "D-S2"], [])
 
 
 class ExampleWorkflowTest(unittest.TestCase):

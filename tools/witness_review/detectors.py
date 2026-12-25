@@ -143,7 +143,7 @@ SECRETS = [
     re.compile(r"\bdo[opr]_v1_[a-f0-9]{64}\b"),                              # DigitalOcean
     re.compile(r"\b[rs]k_(live|test)_[A-Za-z0-9]{16,}"),            # Stripe
     re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{36}"),  # GitLab, npm
-    re.compile(r"\bpypi-[A-Za-z0-9_-]{50,}"),                                  # PyPI
+    re.compile(r"\bpypi-Ag[A-Za-z0-9_-]{50,}"),                                # PyPI
     re.compile(r"\bdckr_pat_[A-Za-z0-9_-]{20,}"),                            # Docker Hub
     re.compile(r"(?i)aws\w{0,20}secret\w{0,20}[\"']?\s*[:=]\s*[\"'][A-Za-z0-9/+]{40}[\"']"),  # AWS secret access key
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
