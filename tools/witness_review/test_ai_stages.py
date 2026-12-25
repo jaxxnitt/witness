@@ -3423,7 +3423,8 @@ class FreshReadTest(unittest.TestCase):
 
     def test_credentials_files_by_their_usual_names(self):
         for p, want in (("prod.env", True), (".envrc", True), ("config/secrets.yml", True), ("service-account-prod.json", True), (".env", True),
-                        ("secrets.py", False), (".env.example", False), ("src/environment.ts", False)):
+                        ("vault.kdbx", True), (".terraformrc", True), (".docker/config.json", True), ("home/.docker/config.json", True),
+                        ("config.json", False), ("secrets.py", False), (".env.example", False), ("src/environment.ts", False)):
             self.assertEqual(bool(C.CREDENTIALS.search(p)), want, p)
 
 
