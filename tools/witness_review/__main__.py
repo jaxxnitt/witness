@@ -24,6 +24,7 @@ Writes review.json (schema witness-review/2).
 """
 import argparse
 import ast
+import difflib
 import json
 import os
 import re
@@ -782,6 +783,15 @@ def cli(argv=None):
         sys.exit("Witness: %s" % e)
 
 
+COMMANDS = ("demo", "impact", "context", "contracts", "workspace", "agent-check", "codemap",
+            "answer-queue", "learned", "pr-comments", "version")
+
+
+def _suggest_command(word):
+    matches = difflib.get_close_matches(word, COMMANDS, n=1, cutoff=0.6)
+    return matches[0] if matches else None
+
+
 def _cli(argv):
     if not isinstance(sys.stderr, ci.Log):
         sys.stdout, sys.stderr = ci.Log(sys.stdout), ci.Log(sys.stderr)
@@ -833,6 +843,11 @@ def _cli(argv):
     if argv[:1] and argv[0] in ("map", "approve", "check", "verify"):  # approve moved some tests out of the repository
         sys.exit("witness-review %s was removed in 0.8.0. Tests that `approve` moved out of your repository are in "
                  "~/.witness/sealed: move them back into your test files." % argv[0])
+    if argv[:1] and not argv[0].startswith("-"):
+        suggestion = _suggest_command(argv[0])
+        if suggestion:
+            print('unrecognized arguments: %s\nDid you mean "%s"?' % (argv[0], suggestion), file=sys.stderr)
+            sys.exit(2)
     review = main(argv)
     sys.exit(2 if review and review["gate"]["failed"] else 0)
 
