@@ -59,6 +59,10 @@ pipx inject witness-review pytest
 
 This installs the `witness-review` command, with pytest to run your tests. To run Witness from a clone instead, see [Development](#development).
 
+### Environment variables
+
+Set `WITNESS_TEST_CMD` to a JSON array command, for example `["python3", "-m", "pytest"]`, to choose the command Witness uses to run the base branch tests on the new code. When it is not set, Witness works out the test command itself.
+
 ## Quick start
 
 See it on a small project first. The demo builds a shop project in a temporary folder, makes the kind of change a hurried agent might, and runs Witness on it in a few seconds, with no AI and no network:
