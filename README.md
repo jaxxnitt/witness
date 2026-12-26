@@ -205,6 +205,7 @@ A review costs model usage on your own key or login, from about $0.05 up to the 
 | `WITNESS_LEAD_EFFORT` | Reasoning effort for the independent reviewer of the diff. Default `high`; other accepted values are `low`, `medium`, `xhigh` and `max`. Higher effort may find more subtle leads but takes longer and costs more. |
 | `WITNESS_EXPLORE_MODEL`, `WITNESS_REVIEW_MODEL`, `WITNESS_REVIEW_STRONG_MODEL` | The smaller Claude models that suggest inputs and write tests. Default `claude-sonnet-5-6`, `claude-haiku-5-5` and `claude-sonnet-5-6` |
 | `WITNESS_LEAD_PASSES` | Independent review passes over the diff. Default 2 |
+| `WITNESS_REQUIRE_OS_SANDBOX` | Refuse to run the project's code when no operating system sandbox is available, instead of falling back to the in-process guard. Default `off`; turn it on when you would rather skip running code than run it without an operating system sandbox. |
 | `WITNESS_ALLOW_UNSANDBOXED` | Run the project's code even where no OS sandbox is available (off by default). Only for code you trust: it can then read the job's keys and files. A container image (below) is the safe way |
 | `WITNESS_CONTAINER_IMAGE` | Run the project's code inside this Docker or Podman image instead (no network, its own processes). The image must have the project's dependencies, for example your dev or CI image |
 | `WITNESS_CONTAINER_PYTHON` | The Python inside that image (default `python3`), for example its virtualenv's `/opt/venv/bin/python` |
