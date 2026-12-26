@@ -612,13 +612,18 @@ def prove(ctx, claim, ask=X.ask, run=_run):
                 return {"verdict": "not proven", "why": "no test runner Witness can use for %s" % path, "cost": cost}
             if "_clean" not in ctx:
                 ctx["_clean"], ctx["_head"] = R.clean_copy(ctx), R.head_copy(root)
-            head, out = "error", ""
+            head, out, run_root = "error", "", ctx["_head"]
             if ctx["_clean"]:  # this change edits the test setup: the base branch's setup decides, if the test runs there
-                head, out = _with_file(ctx["_clean"], path, t["content"], lambda: run(ctx["_clean"], cmd))
+                run_root = ctx["_clean"]
+                head, out = _with_file(run_root, path, t["content"], lambda: run(run_root, cmd))
             if head == "error":
-                head, out = _with_file(ctx["_head"], path, t["content"], lambda: run(ctx["_head"], cmd))
+                run_root = ctx["_head"]
+                head, out = _with_file(run_root, path, t["content"], lambda: run(run_root, cmd))
             test = {"path": path, "content": t["content"], "deciding": t.get("deciding")}
             last = {"test": test, "output": out[-3000:], "cost": cost}
+            line = _failure_line(ctx, f, path, out, run_root)
+            if line is not None:
+                last["failureLine"] = line
             if head == "no-runner":
                 return dict(last, verdict="not proven", error=True,
                             why="could not run the tests: the test runner is missing (%s)" % out.strip().splitlines()[-1][:120])
@@ -732,6 +737,29 @@ def _failures(out, path):
         exc = "AssertionError" if re.match(r"[^\n]*\n\s*expect\(", part) else exc.group(1) if exc else ""
         found.append(([(p, int(n)) for p, n in frames if "node_modules/" not in p], exc, part))
     return found
+
+
+def _failure_line(ctx, f, test_path, out, run_root):
+    """The failing instruction, only if the runner points unambiguously to an added line of this function."""
+    from .prcomments import _fn_nodes
+    node = _fn_nodes(ctx).get(f.get("id")) or {}
+    added = (ctx.get("hunks") or {}).get(f["path"], {}).get("addedR", ())
+    failures = _failures(out, test_path)
+    if not failures or any(not frames for frames, _, _ in failures):
+        return None
+    # The innermost frame says where the exception occurred. A caller in the stack is not necessarily the cause.
+    # Match the entire repository-relative path, not a basename/suffix shared with another checkout or package.
+    try:
+        places = {(os.path.relpath(os.path.abspath(os.path.join(run_root, frames[0][0])), run_root).replace(os.sep, "/"), frames[0][1])
+                  for frames, _, _ in failures}
+    except ValueError:  # an absolute path on another drive is not in this checkout
+        return None
+    if len(places) != 1:
+        return None
+    path, line = next(iter(places))
+    if path == f["path"] and node.get("line", 0) <= line <= node.get("end", -1) and line in added:
+        return line
+    return None
 
 
 def _shows(claim, t, out, base_passed=False):
@@ -1067,7 +1095,8 @@ def comment_for(ctx, cl):
     import hashlib
     key = "%s::%s::proof::%s" % (f["path"], f["name"], hashlib.sha1(
         (str(cl.get("trigger")) + str(cl.get("consequence"))).encode()).hexdigest()[:8])
-    return {"path": f["path"], "line": int(cl["line"]), "side": "RIGHT", "body": body, "key": key, "risk": 10000, "kind": "ai-proven", "ran": True,
+    return {"path": f["path"], "line": p.get("failureLine") or int(cl["line"]), "side": "RIGHT", "body": body, "key": key,
+            **({"failureLine": p["failureLine"]} if p.get("failureLine") else {}), "risk": 10000, "kind": "ai-proven", "ran": True,
             "function": f["name"],  # its line can be in a function inside this one
             "old": p["verdict"] == "regression",
             "severity": str(cl.get("severity") or "").lower()}
