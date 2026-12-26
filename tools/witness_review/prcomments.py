@@ -1306,6 +1306,8 @@ def _readings(born, said):
 def _own_line(ctx, c, born, node):
     """The bug's own line: the one most readings of this very bug name, of equals the nearest to the change. With no reading, the
     first line of code the change touched in the function."""
+    if c.get("failureLine"):
+        return c["failureLine"]  # a verified traceback line is stronger than a reading or the first edited line
     if not node or not (ctx or {}).get("root") or not ctx.get("base") or node["path"] != c["path"] or "```suggestion" in c["body"]:
         return c["line"]  # a suggestion replaces the lines it is on
     inside = range(node["line"], (node.get("end") or node["line"]) + 1)
