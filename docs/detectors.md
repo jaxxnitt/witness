@@ -82,7 +82,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 | ID | Mistake | How Witness checks | Needs | Status |
 |---|---|---|---|---|
 | D-L1 | Placeholders | New `TODO`, `FIXME`, "implement later", `NotImplementedError`, `throw new UnsupportedOperationException`, `pass`-only bodies, `return null // stub` | S | Built |
-| D-L2 | Debug output | New `console.log`, `print(`, `System.out.println`, `dbg!`, `fmt.Println` in non-test code | S | Built |
+| D-L2 | Debug output | New `console.log`, `print(`, `System.out.println`, `dbg!`, `fmt.Println` or debugger statements (`debugger`, `import ipdb`, `binding.irb`, `Debugger.Break()`, `IEx.pry()`, `IO.inspect`) outside tests | S | Built |
 | D-L3 | Commented-out code, dead code | Added comment blocks that parse as code; new functions with no callers | S | Planned |
 
 ## Dangerous operations during the session
