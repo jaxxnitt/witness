@@ -2935,6 +2935,47 @@ class ProofLinePlacementTest(unittest.TestCase):
         self.assertIsNone(P._failure_line(ctx, {"id": 1, "path": "app/pay.js"}, "test_w.js", frame, self.root))
 
 
+    def test_jest_suite_headers_do_not_hide_the_failure_line(self):
+        from witness_review import proofs as P
+        ctx = {"g": G({1: {"line": 1, "end": 5}}), "hunks": {"app/pay.js": {"addedR": {2, 4}}}}
+        fn = {"id": 1, "path": "app/pay.js"}
+
+        def suite(file, test, line):
+            return ("FAIL %s (1.2 s)\n  ✕ %s (2 ms)\n\n  ● %s\n\n"
+                    "    TypeError: cannot read properties of null\n\n"
+                    "      at read (app/pay.js:%d:5)\n"
+                    "      at Object.read (%s:7:3)\n") % (file, test, test, line, file)
+
+        first = suite("test_pay.test.js", "reads a value", 4)
+        same_place = suite("test_other.test.js", "also reads the value", 4)
+        other_place = suite("test_other.test.js", "fails elsewhere", 2)
+        same_suite_other_place = first + other_place[other_place.index("  ● "):]
+        omitted = ("FAIL broken.test.js\n  ● Test suite failed to run\n\n"
+                   "    Jest encountered an unexpected token\n")
+        header_only = "FAIL broken.test.js\n    Test runner did not report a location\n"
+        diagnostic = header_only + first[first.index("  ● "):]
+        nested = first.replace("  ✕ reads a value (2 ms)", "  outer\n    ✓ works (1 ms)\n    inner\n      ✕ reads a value (2 ms)")
+        for label, output, expected in (
+                ("one suite", first, 4),
+                ("two suites same place", first + same_place, 4),
+                ("two suites different places", first + other_place, None),
+                ("one suite different places", same_suite_other_place, None),
+                ("location missing", first + omitted, None),
+                ("bare failure without a location", first + header_only, None),
+                ("unknown diagnostic before bullet", diagnostic, None),
+                ("verbose nested summary", nested, 4)):
+            with self.subTest(case=label):
+                self.assertEqual(P._failure_line(ctx, fn, "test_w.js", output, self.root), expected)
+
+        # A Vitest FAIL line identifies the test itself, rather than a Jest suite header.
+        vitest = "FAIL test_pay.test.js > reads a value\nTypeError: bad value\n ❯ app/pay.js:4:5\n"
+        self.assertEqual(P._failure_line(ctx, fn, "test_w.js", vitest, self.root), 4)
+        self.assertIsNone(P._failure_line(ctx, fn, "test_w.js", vitest + "FAIL test_other.test.js > missing stack\n", self.root))
+        # Even a Vitest test title ending in .js must not be discarded before a Jest-style block.
+        mixed = "FAIL test_other.test.js > reads missing.js\n" + first[first.index("  ● "):]
+        self.assertIsNone(P._failure_line(ctx, fn, "test_w.js", mixed, self.root))
+
+
 class ProofShowsTheClaimTest(unittest.TestCase):
     """A ✅ stood under a finding its test never reached. Each failing test here is simply wrong, or right."""
 

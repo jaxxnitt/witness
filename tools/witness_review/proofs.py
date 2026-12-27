@@ -730,9 +730,24 @@ def _failures(out, path):
         got = re.findall(r"^(\S+\.py):(\d+): ?(\w*)", out, re.M)
         return [([(p, int(n)) for p, n, _ in reversed(got)], next((e for _, _, e in reversed(got) if e and e != "in"), ""), out)]
     found = []
-    for part in re.split(r"\n\s*(?:FAIL |● )", "\n" + out)[1:]:  # vitest; jest
+    parts = re.split(r"\n\s*(FAIL |● )", "\n" + out)  # vitest; jest
+    for i in range(1, len(parts), 2):
+        marker, part = parts[i:i + 2]
         frames = re.findall(r"(?:❯|\bat) (?:[^\n(]*[( ])?([^\s():]+\.[cm]?[jt]sx?):(\d+):\d+", part)
         exc = re.search(r"^\s*(\w*(?:Error|Exception))\b:?", part, re.M)
+        # Jest prints a suite header before its failing test blocks. Only omit that summary,
+        # not Vitest's FAIL file > test or a failed suite/test whose location is missing.
+        header = part.partition("\n")[0].rstrip()
+        if (marker == "FAIL " and parts[i + 2:i + 3] == ["● "] and not frames and not exc and " > " not in header
+                and re.fullmatch(r".+\.[cm]?[jt]sx?(?: \(.*\))?", header)):
+            # A verbose summary may contain describe-group names before indented test outcomes.
+            # Unrecognised diagnostics, even without frames, are not summary lines.
+            summary = [line for line in part.splitlines()[1:] if line.strip()]
+            indent = lambda line: len(line) - len(line.lstrip())
+            if all(re.match(r"\s*[✓✕○√×✔✖✎] ", line) or
+                   (j + 1 < len(summary) and indent(summary[j + 1]) > indent(line))
+                   for j, line in enumerate(summary)):
+                continue
         # jest names no error for a failed check: its first line is "expect(received).toBe(expected)"
         exc = "AssertionError" if re.match(r"[^\n]*\n\s*expect\(", part) else exc.group(1) if exc else ""
         found.append(([(p, int(n)) for p, n in frames if "node_modules/" not in p], exc, part))
