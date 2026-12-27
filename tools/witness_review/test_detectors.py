@@ -184,6 +184,24 @@ class SeededMistakes(unittest.TestCase):
         self.assertIn("D-S2", d)
         self.assertIn("D-S3", d)
 
+    def test_debug_statements_outside_tests(self):
+        for ext, line in [("js", "debugger"), ("ts", "debugger; // stop"),
+                          ("js", "if (ready) debugger;"),
+                          ("py", "import ipdb"), ("rb", "binding.irb"),
+                          ("cs", "Debugger.Break();"), ("ex", "IEx.pry()"),
+                          ("exs", "IO.inspect(value)")]:
+            with self.subTest(line=line):
+                path = "src/module." + ext
+                self.assertIn("D-L2", detectors(review({path: "\n"}, {path: line + "\n"})))
+
+    def test_debugger_in_prose_or_tests(self):
+        for path, line in [("src/app.js", 'const label = "open the debugger";'),
+                           ("src/app.js", "const debuggerEnabled = true;"),
+                           ("src/app.js", "obj.debugger = true;"),
+                           ("tests/app.test.js", "debugger")]:
+            with self.subTest(line=line):
+                self.assertNotIn("D-L2", detectors(review({path: "\n"}, {path: line + "\n"})))
+
     def test_placeholder_and_debug(self):
         r = review(TS_BASE, {"src/cart.ts": TS_BASE["src/cart.ts"] + "\nexport function refund(id: string) {\n  // TODO: implement later\n  console.log(id);\n  return true;\n}\n"})
         d = detectors(r)

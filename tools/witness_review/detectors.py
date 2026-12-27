@@ -68,18 +68,20 @@ def is_placeholder(line, lang):
     return bool(c) and c.start() <= m.start()
 
 
+JS_DEBUG = re.compile(r"\bconsole\.(log|debug|dir|trace)\(|(?:^|[;{}):])\s*debugger\s*;?\s*(?://.*)?$")
 DEBUG = {
-    "python": re.compile(r"^\s*(print\(|breakpoint\(\)|import pdb|pdb\.set_trace)"),
-    "javascript": re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)"),
-    "typescript": re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)"),
-    "tsx": re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)"),
+    "python": re.compile(r"^\s*(print\(|breakpoint\(\)|import i?pdb\b|pdb\.set_trace)"),
+    "javascript": JS_DEBUG,
+    "typescript": JS_DEBUG,
+    "tsx": JS_DEBUG,
     "java": re.compile(r"(System\.(out|err)\.print|\.printStackTrace\(\))"),
     "kotlin": re.compile(r"^\s*(println\(|print\()"),
     "go": re.compile(r"\bfmt\.Print(ln|f)?\("),
     "rust": re.compile(r"\bdbg!\("),
     "php": re.compile(r"\b(var_dump|print_r|dd)\("),
-    "ruby": re.compile(r"(binding\.pry|byebug|^\s*pp?\s)"),
-    "csharp": re.compile(r"Console\.Write(Line)?\("),
+    "ruby": re.compile(r"(binding\.(?:pry|irb)\b|byebug|^\s*pp?\s)"),
+    "csharp": re.compile(r"Console\.Write(Line)?\(|\bDebugger\.Break\(\)"),
+    "elixir": re.compile(r"\b(?:IEx\.pry|IO\.inspect)\("),
     "swift": re.compile(r"^\s*(print|debugPrint|dump)\("),
 }
 # a test that became table-driven checks the same thing once per row, with fewer assertion lines
