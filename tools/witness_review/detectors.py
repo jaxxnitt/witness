@@ -68,7 +68,7 @@ def is_placeholder(line, lang):
     return bool(c) and c.start() <= m.start()
 
 
-JS_DEBUG = re.compile(r"\bconsole\.(log|debug|dir|trace)\(|(?:^|[;{}):])\s*debugger\s*;?\s*(?://.*)?$")
+JS_DEBUG = re.compile(r"\b(console\.(log|debug|dir|trace)\(|debugger;)|(^|[;{})])\s*debugger\s*(}|//|$)")
 DEBUG = {
     "python": re.compile(r"^\s*(print\(|breakpoint\(\)|import i?pdb\b|pdb\.set_trace)"),
     "javascript": JS_DEBUG,
@@ -81,7 +81,7 @@ DEBUG = {
     "php": re.compile(r"\b(var_dump|print_r|dd)\("),
     "ruby": re.compile(r"(binding\.(?:pry|irb)\b|byebug|^\s*pp?\s)"),
     "csharp": re.compile(r"Console\.Write(Line)?\(|\bDebugger\.Break\(\)"),
-    "elixir": re.compile(r"\b(?:IEx\.pry|IO\.inspect)\("),
+    "elixir": re.compile(r"\b(?:IEx\.pry|IO\.inspect)\b"),
     "swift": re.compile(r"^\s*(print|debugPrint|dump)\("),
 }
 # a test that became table-driven checks the same thing once per row, with fewer assertion lines

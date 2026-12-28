@@ -187,6 +187,9 @@ class SeededMistakes(unittest.TestCase):
     def test_debug_statements_outside_tests(self):
         for ext, line in [("js", "debugger"), ("ts", "debugger; // stop"),
                           ("js", "if (ready) debugger;"),
+                          ("js", "if (x) { debugger; }"), ("js", "else debugger;"),
+                          ("js", "debugger; run();"),
+                          ("ex", "IEx.pry"), ("exs", "IO.inspect value"),
                           ("py", "import ipdb"), ("rb", "binding.irb"),
                           ("cs", "Debugger.Break();"), ("ex", "IEx.pry()"),
                           ("exs", "IO.inspect(value)")]:
