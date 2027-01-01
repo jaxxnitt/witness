@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Witness: the pull request reviewer that runs your code</title>
-<meta name="description" content="Witness is an open source AI pull request reviewer. It runs your old and new code on the same input and shows you where they differ.">
+<title>Witness: free AI PR reviewer for GitHub</title>
+<meta name="description" content="Witness is a free, open source AI PR reviewer for GitHub. It runs your old and new code and shows you what changed. You only pay your own AI provider.">
 <meta property="og:title" content="Witness: the pull request reviewer that runs your code">
 <meta property="og:description" content="It runs your old and new code on the same input and shows you the bug.">
 <meta property="og:image" content="https://jaxxnitt.github.io/witness/og.png">
@@ -36,6 +36,7 @@ header nav{margin-left:auto;display:flex;gap:24px;white-space:nowrap;font-weight
 .tease{justify-self:start;text-decoration:none;background:var(--mint-wash);border-radius:12px;padding:14px 20px;max-width:56ch;margin-top:8px}.tease u{text-decoration-color:var(--mint-ink);text-decoration-thickness:2px;text-underline-offset:4px;font-weight:700}.tease:hover{box-shadow:inset 0 0 0 1.5px var(--mint-ink)}
 /* the bench: run both versions yourself */
 .bench{background:var(--ink);color:#E6ECF5;border-radius:18px;padding:clamp(18px,3vw,34px);display:grid;gap:24px}
+.hero .free,.free{font-size:1rem;margin-top:14px}
 .bench h2{color:#fff}.bench .sub{color:#A9B6CB}
 .sides{display:grid;grid-template-columns:1fr 1fr;gap:18px}.sides>*{min-width:0}
 .side{background:#17223B;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
@@ -114,6 +115,7 @@ header nav{align-items:center}@media(max-width:760px){header .star{padding:9px 1
 <h1>Don't take the reviewer's word for it.</h1>
 <p>Witness is an AI pull request reviewer. It runs your old and new code on the same input, and shows you where they differ.</p>
 <div class="acts"><a class="btn" href="#setup">Add it to your repo</a><a class="btn alt" href="https://github.com/jaxxnitt/witness">Read the source</a></div>
+<p class="free">Free and open source. You only pay your own AI provider.</p>
 <a class="tease" href="bugs.html"><b>Two square brackets could crash Python.</b> <span>Witness caught it in Pillow before it was released. <u>See the bug</u></span></a>
 </div>
 
