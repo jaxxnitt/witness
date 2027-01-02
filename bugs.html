@@ -135,4 +135,5 @@ ImageDraw.Draw(im).line((0, 1, 19, 1),
 stars.forEach(b=>new IntersectionObserver(([e],o)=>{if(e.isIntersecting){b.classList.add('go');o.disconnect()}}).observe(b));
 addEventListener('pointermove',e=>stars.forEach(b=>{const r=b.querySelector('svg').getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2,d=Math.hypot(x,y)||1;b.style.setProperty('--x',x/d*1.1+'px');b.style.setProperty('--y',y/d*1.1+'px')}))}
 </script>
+<script data-goatcounter="https://jaxxnitt.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body></html>
