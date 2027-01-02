@@ -66,6 +66,40 @@ header nav{align-items:center}@media(max-width:760px){header .star{padding:9px 1
 <p>Real bugs in open source projects. Witness found them while reviewing pull requests, we reproduced and reported them, and they got fixed.</p></div>
 
 <article class="wrap bug">
+<div><p class="proj"><b>Pydantic</b>, checks the data in Python programs</p>
+<h2>40 linked models could crash Python</h2>
+<p>Define 40 models that can refer to each other, give them a shared check, and Python stops while it's still loading them. No error message, nothing to catch.</p>
+<p class="soft">A change had started to build each model inside the one that refers to it, again for every link. That went so deep that Python ran out of room.</p>
+</div>
+<div><div class="run"><pre>class Base(BaseModel):
+    @model_validator(mode='after')
+    def check(self):
+        return self
+
+# then 40 models like this one
+class M0(Base):
+    f0: 'M0 | None' = None
+    f1: 'M1 | None' = None
+    ...</pre><div class="out">Segmentation fault</div></div>
+<ol class="steps"><li><time datetime="2027-01-01">1 Jan 2027</time><a href="https://github.com/pydantic/pydantic/issues/14755">Reported</a></li>
+<li class="done"><time datetime="2027-01-01">1 Jan 2027</time><a href="https://github.com/pydantic/pydantic/pull/14763">Fixed the same day, before it reached a release</a></li></ol></div>
+</article>
+
+<article class="wrap bug">
+<div><p class="proj"><b>Hono</b>, a web framework for JavaScript</p>
+<h2>A page went missing, and the build said all was well</h2>
+<p>Hono can turn an app into plain files. With two similar addresses, one of the pages was never written, and the result was still <code>success: true</code>.</p>
+<p class="soft">To list the pages, Hono asks each address for its names. The first address answered for the second one too, so the second was never asked.</p>
+</div>
+<div><div class="run"><pre>app.get('/posts/:slug{[^.]+}', ...) // hello
+app.get('/posts/:file{.+}', ...)    // hello.md
+
+await toSSG(app, fs)</pre><div class="out">success: true, but hello.md is missing</div></div>
+<ol class="steps"><li><time datetime="2027-01-01">1 Jan 2027</time><a href="https://github.com/honojs/hono/issues/5856">Reported</a></li>
+<li class="done"><time datetime="2027-01-01">1 Jan 2027</time><a href="https://github.com/honojs/hono/pull/5857">Fixed the same day, and released in 5.0.8</a></li></ol></div>
+</article>
+
+<article class="wrap bug">
 <div><p class="proj"><b>Pillow</b>, Python's image library</p>
 <h2>Two square brackets could crash Python</h2>
 <p>Draw a dashed line, write its pattern with square brackets instead of round ones, and the whole program stops. It isn't an error you can catch.</p>
