@@ -123,6 +123,128 @@ INJECTION = [
                 r"f(?:\"[^\"]*\b(?:and|or|where|join|order by|limit|set|values)\b[^\"]*\{|'[^']*\b(?:and|or|where|join|order by|limit|set|"
                 r"values)\b[^']*\{))"), "SQL built by string concatenation", "CWE-89"),
 ]
+REDIRECT_PY = re.compile(r"^(?:(?:flask|django\.shortcuts|shortcuts)\.)?redirect$|^(?:(?:django\.http|http)\.)?HttpResponseRedirect$|^(?:(?:(?:fastapi|starlette)\.)?responses\.)?RedirectResponse$")
+REDIRECT_JS = {"res.redirect", "reply.redirect", "ctx.redirect"}
+_REQ_KEY = re.compile(r"\b(?:request|req|ctx)\.(?:args|form|values|GET|POST|query_params|query|params|body|json|data|request)(?:\.[A-Za-z_]\w*|\[[^\]\n]+\]|\(\s*[\"'][^\"'\n]+[\"']\s*\))*|\burl\.searchParams\b")
+_URL_VALIDATOR = re.compile(r"^(?:url_has_allowed_host_and_scheme|is_safe_url|isSafeUrl|isValidRedirect\w*|is_valid_redirect\w*|validate_?[Rr]edirect\w*|validate_?[Uu]rl|check_?[Ss]afe_?[Uu]rl|ensure_?[Ss]afe_?[Uu]rl|safe_?[Uu]rl|allowed_?[Uu]rl)$")
+_URL_PARSE = re.compile(r"\b(?:urlparse|urlsplit|new\s+URL)\s*\(")
+_GUARD_CHECK = re.compile(
+    r"\b(?:url_has_allowed_host_and_scheme|is_safe_url|isSafeUrl|isValidRedirect\w*|is_valid_redirect\w*|validate_?[Rr]edirect\w*|validate_?[Uu]rl|check_?[Ss]afe_?[Uu]rl|ensure_?[Ss]afe_?[Uu]rl|(?i:allowlist|whitelist|allowed_\w+|safe_\w+))\b|"
+    r"\.(?:includes|has|endsWith|endswith|match|test|netloc|hostname|host|origin|scheme|protocol)\b|\.starts[Ww]ith\s*\(\s*[\"']/|\bin\s+[A-Z][A-Z0-9_]{2,}\b|(?:==|!=|===|!==)\s*(?:[\"']|[A-Z][A-Z0-9_]{2,}\b|request\.host\b)"
+)
+
+
+def _unvalidated_redirect_lines(fc, lang):
+    if not ((lang == "python" or lang in ("javascript", "typescript", "tsx")) and fc.head and "redirect" in fc.head.lower()):
+        return {}
+    mod = fc.head_mod or __import__("witness_review.blocks", fromlist=["parse"]).parse(fc.path, fc.head, lang)
+    tree = getattr(mod, "_tree", None)
+    if tree is None:
+        return {}
+    b, hits = fc.head.encode("utf-8"), {}
+    txt = lambda n: b[n.start_byte:n.end_byte].decode("utf-8", "replace")
+    idents = lambda s: set(re.findall(r"\b([A-Za-z_]\w*)\b", s))
+    req_tags = lambda s: {x.replace("'", '"') for x in _REQ_KEY.findall(re.sub(r"\s+", "", s))}
+    unwrap = lambda n: unwrap(n.child_by_field_name("expression") or next((c for c in n.named_children if c.type not in L.COMMENTS), None)) if n is not None and n.type in ("parenthesized_expression", "as_expression", "type_assertion", "non_null_expression") else n
+
+    def code_no_str(n):
+        if n.type in L.COMMENTS: return " "
+        if n.type in L.STRINGS: return " ".join(code_no_str(c) for c in n.named_children) if any(c.type in ("interpolation", "template_substitution") for c in n.named_children) else '""'
+        if not n.named_children: return txt(n)
+        parts, pos = [], n.start_byte
+        for c in n.children:
+            if c.start_byte > pos: parts.append(b[pos:c.start_byte].decode("utf-8", "replace"))
+            parts.append(" " if c.type in L.COMMENTS else code_no_str(c) if (c.type in L.STRINGS or c.named_children) else txt(c))
+            pos = c.end_byte
+        return "".join(parts) + (b[pos:n.end_byte].decode("utf-8", "replace") if pos < n.end_byte else "")
+
+    def is_safe_target(n):
+        n = unwrap(n)
+        if n is None: return False
+        if n.type in ("string", "string_literal", "template_string"):
+            if not any(c.type in ("interpolation", "template_substitution") for c in n.named_children): return True
+            frag = next((c for c in n.named_children if c.type in ("string_content", "string_fragment")), None)
+            return frag is not None and bool(re.match(r"^/[^/]", txt(frag)))
+        if n.type in L.NUMBERS or (n.type == "identifier" and bool(re.fullmatch(r"[A-Z][A-Z0-9_]*", txt(n)))): return True
+        if n.type in ("binary_operator", "binary_expression"):
+            op, l, r = n.child_by_field_name("operator"), n.child_by_field_name("left"), n.child_by_field_name("right")
+            if op is not None and l is not None and r is not None and txt(op) == "+":
+                lu = unwrap(l)
+                return (lu is not None and lu.type in ("string", "string_literal") and bool(re.match(r"""^[rRbBfFuU]?["']/[^/]""", txt(lu)))) or (is_safe_target(l) and is_safe_target(r))
+            return False
+        fn = n.child_by_field_name("function") if n.type in L.CALLS else None
+        return fn is not None and (txt(fn) == "url_for" or bool(_URL_VALIDATOR.match(txt(fn).split(".")[-1])))
+
+    def lhs_names(n):
+        if n is None: return []
+        if n.type in ("identifier", "shorthand_property_identifier_pattern"): return [txt(n)]
+        if n.type in ("pair_pattern", "assignment_pattern", "object_assignment_pattern"):
+            return lhs_names(n.child_by_field_name("value" if n.type == "pair_pattern" else "left") or n.named_children[0])
+        return [x for c in n.named_children for x in lhs_names(c)] if n.type in ("object_pattern", "array_pattern", "tuple_pattern", "list_pattern", "pattern_list") else []
+
+    def is_unsafe(call_node, target, scope):
+        tainted, aliases, safe_flags, guards = {}, {}, {}, []
+        add_guard = lambda g: guards.append((txt(g), code_no_str(g), req_tags(txt(g)), set().union(*(safe_flags[v] for v in idents(code_no_str(g)) if v in safe_flags)))) if g is not None else None
+
+        def walk_scope(node):
+            if node.type in L.COMMENTS or (node is not scope and node.type in L.FUNCTIONS | L.ANON_FUNCTIONS) or node.start_byte >= call_node.start_byte: return
+            enc = node.start_byte <= call_node.start_byte <= node.end_byte
+            if node.type in L.IFS and ((c := node.child_by_field_name("condition")) is not None) and c.end_byte <= call_node.start_byte: add_guard(c)
+            elif node.type in ("conditional_expression", "ternary_expression") and enc:
+                cons = node.child_by_field_name("consequence") or node.named_children[0]
+                if cons.start_byte <= call_node.start_byte <= cons.end_byte: add_guard(node.child_by_field_name("condition") or (node.named_children[1] if len(node.named_children) >= 3 else None))
+            elif node.type in ("boolean_operator", "binary_expression") and enc and ((op := node.child_by_field_name("operator")) is not None) and ((l := node.child_by_field_name("left")) is not None) and txt(op) in ("and", "or", "&&", "||") and l.end_byte <= call_node.start_byte: add_guard(l)
+            elif node.type == "assert_statement" and node.end_byte <= call_node.start_byte: add_guard(node)
+            elif node.type in L.CALLS and node.end_byte <= call_node.start_byte and node.parent is not None and node.parent.type in ("expression_statement", "program", "module", "block", "statement_block") and ((fn := node.child_by_field_name("function")) is not None) and _URL_VALIDATOR.match(txt(fn).split(".")[-1]): add_guard(node)
+            elif node.type in ("assignment", "variable_declarator", "assignment_expression") and node.end_byte <= call_node.start_byte:
+                lhs, rhs = node.child_by_field_name("left") or node.child_by_field_name("name"), node.child_by_field_name("right") or node.child_by_field_name("value")
+                if lhs is not None and rhs is not None:
+                    names, r_code, r_tags, ur = lhs_names(lhs), code_no_str(rhs), req_tags(txt(rhs)), unwrap(rhs)
+                    r_vars = idents(r_code) & set(tainted)
+                    src_tags = set().union(*(tainted[v] for v in r_vars)) | r_tags | r_vars
+                    fn = ur.child_by_field_name("function") if ur is not None and ur.type in L.CALLS else None
+                    cur, cond_assign = node.parent, False
+                    while cur is not None and cur != scope:
+                        if cur.type in L.IFS | L.SWITCHES | L.LOOPS | L.TRIES and not (cur.start_byte <= call_node.start_byte <= cur.end_byte): cond_assign = True; break
+                        cur = cur.parent
+                    if fn is not None and _URL_VALIDATOR.match(txt(fn).split(".")[-1]):
+                        for nm in names: safe_flags[nm] = src_tags
+                    elif r_tags or r_vars:
+                        for nm in names:
+                            if _URL_PARSE.search(r_code): aliases[nm] = src_tags
+                            tainted[nm] = src_tags | {nm}
+                    elif not cond_assign:
+                        for nm in names: tainted.pop(nm, None); aliases.pop(nm, None); safe_flags.pop(nm, None)
+            for c in node.children: walk_scope(c)
+
+        walk_scope(scope)
+        if target.type in ("conditional_expression", "ternary_expression"): add_guard(target.child_by_field_name("condition") or (target.named_children[1] if len(target.named_children) >= 3 else None))
+        tgt_tags, used = req_tags(txt(target)), idents(code_no_str(target)) & set(tainted)
+        if not tgt_tags and not used: return False
+        tags = set(tgt_tags) | used | set().union(*(tainted.get(v, set()) for v in used))
+        tags |= {k for k, s in aliases.items() if s & tags}
+        return not any((fv & tags) or (_GUARD_CHECK.search(rg) and ((idents(sg) & tags) or (gr & tags))) for rg, sg, gr, fv in guards)
+
+    def walk(node):
+        if node.type in L.CALLS and any(ln in fc.added_lines for ln in range(node.start_point[0] + 1, node.end_point[0] + 2)):
+            fn, args_n = node.child_by_field_name("function"), node.child_by_field_name("arguments")
+            if fn is not None and args_n is not None and (bool(REDIRECT_PY.match(txt(fn))) if lang == "python" else txt(fn) in REDIRECT_JS):
+                items = [c for c in args_n.named_children if c.type not in L.COMMENTS]
+                target = next((c.child_by_field_name("value") for c in items if c.type == "keyword_argument" and txt(c.child_by_field_name("name")) in ("url", "location", "redirect_to")), None)
+                if target is None:
+                    pos = [c for c in items if c.type != "keyword_argument"]
+                    target = pos[1] if len(pos) > 1 and pos[0].type in L.NUMBERS else (pos[0] if pos else None)
+                if target is not None and not is_safe_target(target):
+                    cur, scope = node.parent, tree.root_node
+                    while cur is not None:
+                        if cur.type in L.FUNCTIONS | L.ANON_FUNCTIONS: scope = cur; break
+                        cur = cur.parent
+                    if is_unsafe(node, target, scope):
+                        hits.setdefault(next(ln for ln in range(node.start_point[0] + 1, node.end_point[0] + 2) if ln in fc.added_lines), txt(node))
+        for c in node.named_children: walk(c)
+
+    walk(tree.root_node)
+    return hits
 CRED_URL = re.compile(r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]{1,64}):([^\s@/'\"]{4,128})@[\w.-]+")
 PASSWORD_ASSIGN = re.compile(r"(?i)\b\w{0,60}(passw(or)?d|passwd|pwd)[\"']?\s*[:=]\s*[\"']([^\"'\s/]{8,64})[\"']")
 # The other ways a secret is written out: hidden like the rest, but reported as medium at most, for more of them are harmless.
@@ -564,6 +686,7 @@ def line_detectors(fc, out, moved=frozenset()):
     added_text = "\n".join(t for _, t in fc.added)
     from_request = file_paths.lines(fc.head, fc.added_lines) if lang == "python" and not test and "request" in (fc.head or "") else ()
     old_skips = _old_skips(fc) if test and L.SKIP_MARKER.search(added_text) else ()
+    redirect_hits = _unvalidated_redirect_lines(fc, lang) if not test and not prose else {}
     for ln, t in fc.added:
         s = t.strip()
         if not s:
@@ -623,6 +746,10 @@ def line_detectors(fc, out, moved=frozenset()):
                     out.append(finding("D-S1", "high", path, ln,
                                        "New code uses %s (%s): %s. Can any part of it come from user input?" % (what, cwe, code(s))))
                     break
+            else:
+                if ln in redirect_hits:
+                    out.append(finding("D-S1", "medium", path, ln,
+                                       "New code redirects to an address from the request (CWE-601): %s. Could this send users to an external site?" % code(redirect_hits[ln])))
             m = INSECURE.search(t)
             if not m:
                 w = WEAK_HASH.search(t)
