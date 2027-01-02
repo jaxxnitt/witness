@@ -48,7 +48,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 |---|---|---|---|---|
 | D-H1 | Imports a package that does not exist | New import or manifest entry (`package.json`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle`, …). Check that it exists in the registry, its age and its download count. Very new, rarely downloaded, or a near-miss of a popular name ⇒ flag | T + registry | Built |
 | D-H2 | Calls a function or method that does not exist | Run the project's own type checker or compiler (`tsc`, `pyright`/`mypy`, `go vet`, `cargo check`, `javac`, …) on head and report *new* unresolved-symbol errors | C | Planned |
-| D-H3 | Added a dependency nobody asked for | New manifest entries and lockfile changes | T | Built |
+| D-H3 | Added a dependency nobody asked for | New manifest entries (`pubspec.yaml`, …) and lockfile changes | T | Built |
 | D-H4 | Uses a deprecated or removed API | New deprecation warnings from the compiler or type checker | C | Planned |
 
 ## Security

@@ -255,6 +255,47 @@ class SeededMistakes(unittest.TestCase):
         r = review(TS_BASE, {"package.json": TS_BASE["package.json"].replace('"express":"^4.19.0"', '"express":"^4.19.0","fast-cart-utilz":"1.0.0"')})
         self.assertIn("D-H3", detectors(r))
 
+    def test_new_dart_dependency(self):
+        base = {"pubspec.yaml": "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.2.0\n"}
+        head = {"pubspec.yaml": base["pubspec.yaml"] + "  fast_cart_utilz: ^1.0.0\n"}
+        r = review(base, head)
+        self.assertIn("D-H3", detectors(r))
+        self.assertTrue(any("fast_cart_utilz" in f["text"] for f in r["findings"]))
+
+    def test_dart_flutter_sdk_entries_are_not_packages(self):
+        from witness_review import detectors as D
+        text = ("name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.2.0\n"
+                "dev_dependencies:\n  flutter_test:\n    sdk: flutter\n  integration_test:\n    sdk: flutter\n  test: ^1.25.0\n")
+        self.assertEqual(D.deps_of("pubspec.yaml", text), {("pub", "http"), ("pub", "test")})
+        base = {"pubspec.yaml": "name: app\ndependencies:\n  http: ^1.2.0\n"}
+        head = {"pubspec.yaml": base["pubspec.yaml"] + "dev_dependencies:\n  flutter_test:\n    sdk: flutter\n"}
+        self.assertNotIn("D-H3", detectors(review(base, head)))
+
+    def test_dart_dependency_indentation_and_quoted_names(self):
+        from witness_review import detectors as D
+        text = "name: app\n'dependencies':\n    _flutterfire_internals: ^1.0.0\n    'http': ^1.2.0\n    \"provider\": ^6.0.0\n"
+        self.assertEqual(D.deps_of("pubspec.yaml", text),
+                         {("pub", "_flutterfire_internals"), ("pub", "http"), ("pub", "provider")})
+        base = {"pubspec.yaml": "name: app\ndependencies:\n    http: ^1.2.0\n"}
+        head = {"pubspec.yaml": base["pubspec.yaml"] + "    fast_cart_utilz: ^1.0.0\n"}
+        r = review(base, head)
+        self.assertTrue(any("fast_cart_utilz" in f["text"] for f in r["findings"]))
+
+    def test_new_dart_dev_and_multiline_dependencies(self):
+        base = {"pubspec.yaml": "name: app\ndependencies:\n  http: ^1.2.0\ndev_dependencies:\n  test: ^1.25.0\n"}
+        head = {"pubspec.yaml": base["pubspec.yaml"].replace(
+            "  test: ^1.25.0\n",
+            "  test: ^1.25.0\n  mocktail: ^1.0.0\n  local_pkg:\n    path: ../local_pkg\n  git_pkg:\n    git:\n      url: https://example.com/git_pkg.git\n")}
+        r = review(base, head)
+        names = " ".join(f["text"] for f in r["findings"])
+        for name in ("mocktail", "local_pkg", "git_pkg"):
+            self.assertIn(name, names)
+
+    def test_dart_dependency_version_change_is_not_new(self):
+        base = {"pubspec.yaml": "name: app\ndependencies:\n  http: ^1.2.0\ndev_dependencies:\n  test: ^1.25.0\n"}
+        head = {"pubspec.yaml": base["pubspec.yaml"].replace("^1.2.0", "^1.3.0")}
+        self.assertNotIn("D-H3", detectors(review(base, head)))
+
     def test_security(self):
         r = review(PY_BASE, {"app/pay.py": PY_BASE["app/pay.py"] + "\n\ndef fetch(url):\n    import requests, subprocess\n"
                                                                   "    subprocess.run('curl ' + url, shell=True)\n"
