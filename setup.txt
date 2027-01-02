@@ -7,18 +7,24 @@ These are instructions for a coding agent whose user asked it to add Witness.
 1. Save https://jaxxnitt.github.io/witness/witness.yml as
    .github/workflows/witness.yml, for example with curl. If that file already
    exists, stop and ask the user.
-2. Read the step "Install the project". It covers requirements.txt,
-   pyproject.toml, setup.py and package-lock.json. If this project installs
-   its dependencies or its test tools in another way, change that step to match.
+2. It installs Python projects (uv.lock, requirements.txt, pyproject.toml,
+   setup.py) and JavaScript projects with a lock file by itself. If this
+   project installs its dependencies in another way, or uses another language,
+   add your install commands below the "uses" line, for example:
+       with:
+         setup: go mod download
    Change nothing else.
 3. Show the user the file and ask before you commit or push it.
 4. Witness needs an API key for its AI review. The user adds it themselves:
    never ask for it in the chat. Tell them:
-   - make a key at https://platform.claude.com/settings/keys and set a small
-     spending limit there, because Claude charges for each review. A Claude or
-     Cursor plan is not an API key;
+   - it works best with Claude: make a key at
+     https://platform.claude.com/settings/keys. A key from OpenAI, Google
+     Gemini, xAI or OpenRouter works too. A Claude or Cursor plan is not an
+     API key. Set a small spending limit there, because each review costs money;
    - add it at https://github.com/OWNER/REPO/settings/secrets/actions/new
-     (put in this project's owner and name) with the name ANTHROPIC_API_KEY.
+     (put in this project's owner and name) with the name
+     ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, XAI_API_KEY or
+     OPENROUTER_API_KEY.
 5. Tell the user that Witness reviews new pull requests once the file is on the
    main branch and the key is added. Drafts wait until they are marked ready,
    and pull requests from forks get no AI review, because GitHub gives them no

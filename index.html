@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Witness: free AI PR reviewer for GitHub</title>
-<meta name="description" content="Witness is a free, open source AI PR reviewer for GitHub. It runs your old and new code and shows you what changed. You only pay your own AI provider.">
-<meta property="og:title" content="Witness: the pull request reviewer that runs your code">
+<title>Witness Code: free AI PR reviewer for GitHub</title>
+<meta name="description" content="Witness Code is a free, open source AI PR reviewer for GitHub. It runs your old and new code and shows you what changed. You only pay your own AI provider.">
+<meta property="og:title" content="Witness Code: the pull request reviewer that runs your code">
 <meta property="og:description" content="It runs your old and new code on the same input and shows you the bug.">
 <meta property="og:image" content="https://jaxxnitt.github.io/witness/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -66,7 +66,7 @@ section{padding-block:clamp(56px,8vw,96px)}section+section{padding-top:0}
 .easy>li:not(:last-child)::after{content:"";position:absolute;left:20px;top:46px;bottom:16px;width:2px;background:var(--line)}
 .easy h3{font-size:1.4rem;font-weight:800;margin-bottom:8px}.easy p{color:var(--soft)}.easy p a{color:var(--ink);font-weight:500;text-decoration-color:var(--mint-ink);text-underline-offset:4px}.easy .acts{margin-top:18px}
 .easy input{font:500 1rem var(--mono);color:var(--ink);border:1.5px solid #8793A6;border-radius:9px;padding:13px 16px;width:100%;max-width:440px;margin-top:14px;background:#fff}
-.easy .br input{width:9em;padding:7px 10px;margin:0 0 0 6px}.easy .br{margin-top:10px}
+.easy .br input{width:9em;padding:7px 10px;margin:0 0 0 6px}.easy .br{margin-top:10px}.easy .svc{margin-top:14px}.easy select{font:500 1rem var(--sans);color:var(--ink);background:#fff;border:1.5px solid #8793A6;border-radius:9px;padding:9px 12px;margin-left:6px}
 .easy .say{margin-top:10px;font-weight:500;min-height:1.6em}.easy .say.ok{color:var(--mint-ink)}.easy .small{font-size:.97rem;margin-top:14px}
 .btn[aria-disabled=true]{background:#E4E9EE;color:#5B677B;cursor:not-allowed}
 .fill{margin:16px 0 0;background:var(--mist);border-radius:10px;padding:14px 18px;display:grid;gap:8px;max-width:440px}.fill div{display:grid;grid-template-columns:70px 1fr;align-items:center}.fill dt{color:var(--soft)}.fill dd{margin:0;font-weight:500}
@@ -109,11 +109,11 @@ header nav{align-items:center}@media(max-width:760px){header .star{padding:9px 1
 </style>
 </head>
 <body>
-<header class="wrap"><img src="witness.svg" alt=""><b>Witness</b><nav><a class="bugs" href="bugs.html">Caught in the wild</a><a class="wide" href="#setup">Set up</a><a class="star" href="https://github.com/jaxxnitt/witness" aria-label="Star Witness on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 2.4l2.9 6 6.7.9-4.9 4.6 1.2 6.6L12 17.3l-5.9 3.2 1.2-6.6L2.4 9.3l6.7-.9z"/><g class="eyes"><circle cx="9.2" cy="11" r="2.3" fill="#fff"/><circle cx="14.8" cy="11" r="2.3" fill="#fff"/><g class="look"><g class="p"><circle cx="9.2" cy="11" r="1.2"/><circle cx="14.8" cy="11" r="1.2"/></g></g></g><path class="m" d="M10.3 15.2q1.7 1.4 3.4 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><path class="o" d="M9.9 14.6h4.2q-.3 3-2.1 3t-2.1-3z" fill="#fff"/></svg><b>Star<span> on GitHub</span></b></a></nav></header>
+<header class="wrap"><img src="witness.svg" alt=""><b>Witness Code</b><nav><a class="bugs" href="bugs.html">Caught in the wild</a><a class="wide" href="#setup">Set up</a><a class="star" href="https://github.com/jaxxnitt/witness" aria-label="Star Witness on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 2.4l2.9 6 6.7.9-4.9 4.6 1.2 6.6L12 17.3l-5.9 3.2 1.2-6.6L2.4 9.3l6.7-.9z"/><g class="eyes"><circle cx="9.2" cy="11" r="2.3" fill="#fff"/><circle cx="14.8" cy="11" r="2.3" fill="#fff"/><g class="look"><g class="p"><circle cx="9.2" cy="11" r="1.2"/><circle cx="14.8" cy="11" r="1.2"/></g></g></g><path class="m" d="M10.3 15.2q1.7 1.4 3.4 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><path class="o" d="M9.9 14.6h4.2q-.3 3-2.1 3t-2.1-3z" fill="#fff"/></svg><b>Star<span> on GitHub</span></b></a></nav></header>
 <main>
 <div class="wrap hero">
-<h1>Don't take the reviewer's word for it.</h1>
-<p>Witness is an AI pull request reviewer. It runs your old and new code on the same input, and shows you where they differ.</p>
+<h1>Great code reviews. Without the enterprise price tag.</h1>
+<p>Witness runs in your own CI with your own AI account. It runs your old and new code and shows you what changed.</p>
 <div class="acts"><a class="btn" href="#setup">Add it to your repo</a><a class="btn alt" href="https://github.com/jaxxnitt/witness">Read the source</a></div>
 <p class="free">Free and open source. You only pay your own AI provider.</p>
 <a class="tease" href="bugs.html"><b>Two square brackets could crash Python.</b> <span>Witness caught it in Pillow before it was released. <u>See the bug</u></span></a>
@@ -145,7 +145,7 @@ header nav{align-items:center}@media(max-width:760px){header .star{padding:9px 1
 <section class="wrap"><h2>Here's the comment you'd get</h2><p class="lead">One comment, on the line, with the proof attached. This is Witness's own review of that change, shortened.</p>
 <div class="gh"><div class="top"><img src="witness.svg" alt=""><span><b>Witness</b> on app/auth.py</span></div><div class="body">
 <p>🔴 <b>Bug</b> in <code>can_view_invoice</code>: an org 2 admin can open an org 1 invoice, so data leaks across orgs.</p>
-<p>✅ <b>Shown by running the code</b> · <b>Severity:</b> high</p>
+<p><b>Ran it:</b> <code>False</code> → <code>True</code> · <b>Severity:</b> high</p>
 <p>The old code returns <code>False</code> and this change returns <code>True</code>. The input was recorded while running <code>test_other_org_admin_cannot_view</code>.</p>
 <p><b>Fix, checked by running it:</b></p>
 <pre class="fix">if user.org_id != invoice.org_id:
@@ -162,13 +162,13 @@ return user.role in ("admin", "billing") or invoice.owner_id == user.id</pre></d
 
 <section class="wrap"><h2>You always know how it knows</h2>
 <dl class="marks">
-<div><dt>✅ Shown by running</dt><dd>Witness reproduced it by running your code in a sandbox. The comment shows the input and what happened.</dd></div>
-<div><dt>AI review</dt><dd>The AI's reading of the code, without the mark. Worth a look, and it says why it wasn't run.</dd></div>
+<div><dt>Ran it: 649 → 499</dt><dd>Witness ran your old and new code in a sandbox and got two different results. You decide whether the change is what you wanted.</dd></div>
+<div><dt>AI review</dt><dd>The AI's reading of the code, without a run. Worth a look, and it says why it wasn't run.</dd></div>
 <div><dt>Nothing to say</dt><dd>On a clean change it aims to stay quiet, and tells you if there was a file it couldn't review.</dd></div>
 </dl></section>
 
 <section class="wrap" id="setup"><h2>Set it up. No code to write.</h2><p class="lead">Pick the way you like.</p>
-<div class="ask"><h3>Tell your coding agent</h3><p>Open your project in Claude Code, Cursor or any other agent, and paste this. You also need an API key from Anthropic. Your agent tells you where it goes.</p>
+<div class="ask"><h3>Tell your coding agent</h3><p>Open your project in Claude Code, Cursor or any other agent, and paste this. You also need an AI key. Your agent tells you where it goes.</p>
 <div class="line"><span>Add Witness to this project: follow https://jaxxnitt.github.io/witness/setup.txt</span><button class="copy" data-copy="Add Witness to this project: follow https://jaxxnitt.github.io/witness/setup.txt">Copy</button></div></div>
 <h3 class="or">Or click through it yourself</h3>
 <ol class="easy">
@@ -178,10 +178,11 @@ return user.role in ("admin", "billing") or invoice.owner_id == user.id</pre></d
 <p class="say" id="say" aria-live="polite"></p>
 <p class="br" id="brow" hidden><label for="branch">Its main branch is called</label> <input id="branch" type="text" value="main" autocomplete="off" autocapitalize="off" spellcheck="false"></p></li>
 <li><h3>Give it an AI key</h3>
-<p>The AI reads every change, and your key pays for it. Make one at Anthropic and copy it. A Claude or Cursor plan isn't a key. Then add it to your project and press the green button.</p>
-<dl class="fill"><div><dt>Name</dt><dd><code>ANTHROPIC_API_KEY</code> <button class="copy lite" data-copy="ANTHROPIC_API_KEY">Copy</button></dd></div><div><dt>Secret</dt><dd>paste your key here</dd></div></dl>
-<div class="acts"><a class="btn alt" href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Make a key</a><a class="btn go" tabindex="0" role="link" id="key" target="_blank" rel="noopener">Add the key to my project</a></div>
-<p class="small">Claude charges you for each review. Set a small spending limit there, so it can't cost more than you want. Never paste your key on this page.</p></li>
+<p>The AI reads every change, and your key pays for it. Witness works best with Claude, but a key from OpenAI, Gemini, xAI or OpenRouter works too. A Claude or Cursor plan isn't a key.</p>
+<p class="svc"><label for="who">Your key is from</label> <select id="who"><option value="ANTHROPIC_API_KEY https://platform.claude.com/settings/keys">Claude (works best)</option><option value="OPENAI_API_KEY https://platform.openai.com/api-keys">OpenAI</option><option value="GEMINI_API_KEY https://aistudio.google.com/apikey">Google Gemini</option><option value="XAI_API_KEY https://console.x.ai">xAI</option><option value="OPENROUTER_API_KEY https://openrouter.ai/settings/keys">OpenRouter</option></select></p>
+<dl class="fill"><div><dt>Name</dt><dd><code id="kname">ANTHROPIC_API_KEY</code> <button class="copy lite" id="kcopy" data-copy="ANTHROPIC_API_KEY">Copy</button></dd></div><div><dt>Secret</dt><dd>paste your key here</dd></div></dl>
+<div class="acts"><a class="btn alt" id="make" href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Make a key</a><a class="btn go" tabindex="0" role="link" id="key" target="_blank" rel="noopener">Add the key to my project</a></div>
+<p class="small">The AI company charges you for each review. Set a small spending limit there, so it can't cost more than you want. Never paste your key on this page.</p></li>
 <li><h3>Add Witness</h3>
 <p>GitHub opens with everything filled in. Press the green button, then the green button in the little window. Done.</p>
 <div class="press" role="img" aria-label="On GitHub, press Commit changes at the top right, then Commit changes again in the window that opens.">
@@ -197,46 +198,27 @@ return user.role in ("admin", "billing") or invoice.owner_id == user.id</pre></d
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-concurrency:
-  group: witness-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 permissions:
   contents: read
   pull-requests: write
 jobs:
   witness:
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install the project, so Witness can run its code
-        run: |
-          no() { echo "::notice::$1 could not be installed here; Witness still reviews the change"; }
-          pip install pytest || no pytest
-          if [ -f requirements.txt ]; then pip install -r requirements.txt || no requirements.txt; fi
-          if [ -f pyproject.toml ] || [ -f setup.py ]; then pip install -e . || no "The project"; fi
-          if [ -f package-lock.json ]; then npm ci --ignore-scripts || no package-lock.json; fi
-      - uses: jaxxnitt/witness@v0.8.4
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</pre></div></details>
-<details class="more"><summary>Try it on your own computer first</summary><p>The demo builds a small project, breaks it and reviews it. It needs no key and runs offline.</p>
-<div class="code"><div>Terminal<button class="copy">Copy</button></div><pre>pipx install git+https://github.com/jaxxnitt/witness@v0.8.4
-pipx inject witness-review pytest
-witness-review demo</pre></div></details>
+    uses: jaxxnitt/witness/.github/workflows/review.yml@v0.9.0
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}</pre></div></details>
+<details class="more"><summary>Try it on your own computer first</summary><p>With <a href="https://docs.astral.sh/uv/">uv</a>, nothing has to be installed. The demo builds a small project, breaks it and reviews it. It needs no key and runs offline.</p>
+<div class="code"><div>Terminal<button class="copy">Copy</button></div><pre>uvx --with pytest --from git+https://github.com/jaxxnitt/witness@v0.9.0 witness-review demo</pre></div><p>Leave out <code>demo</code> to review what you are working on.</p></details>
 </section>
 
 <section class="wrap"><h2>Good to know</h2>
 <div class="facts">
-<div><h3>What does it cost?</h3><p>Witness is free and open source. You pay Anthropic for the model, from about $0.05 up to a limit you set ($2 by default), mostly under $1 on a small pull request. The review prints what it spent.</p></div>
-<div><h3>Which languages?</h3><p>It runs code in Python projects, and in TypeScript and JavaScript projects with vitest or jest. Its other checks cover more languages.</p></div>
-<div><h3>Where does my code go?</h3><p>Witness runs in your own CI or on your machine. The AI review sends the diff and the changed code to Anthropic. With <code>--no-ai</code>, nothing leaves your machine.</p></div>
+<div><h3>What does it cost?</h3><p>Witness is free and open source. You pay your AI provider for the model, mostly $0.20 to $1.40 a review. It stops asking at a limit you set, $2 by default. The review prints what it spent.</p></div>
+<div><h3>Which languages?</h3><p>It runs code in Python, TypeScript, JavaScript, Go, Ruby, Rust, PHP, Java and C#. The AI review and its other checks cover more languages.</p></div>
+<div><h3>Where does my code go?</h3><p>Witness runs in your own CI or on your machine. The AI review sends the diff, the changed code and the other files it asks for to the AI service whose key you use. With <code>--no-ai</code>, nothing leaves your machine.</p></div>
 <div><h3>Is it safe to run?</h3><p>Code runs in an operating system sandbox with no network. The <a href="https://github.com/jaxxnitt/witness/blob/main/SECURITY.md">security page</a> says exactly what it can and can't reach.</p></div>
 </div></section>
 </main>
@@ -264,6 +246,7 @@ try{const x=await fetch("https://api.github.com/repos/"+repo);if(x.ok){const j=a
 if(n!==asked)return;if(b){tell("Found it: "+full,1);return links(full,b)}
 tell("We can't see this project. If it's private, that's fine, carry on. If not, check the spelling.");$("brow").hidden=false;links(repo,$("branch").value.trim());$("branch").oninput=()=>links(repo,$("branch").value.trim())}
 $("repo").addEventListener("input",()=>{clearTimeout(wait);asked++;links();wait=setTimeout(look,450)});links();if($("repo").value)look();
+$("who").addEventListener("change",()=>{const[k,u]=$("who").value.split(" ");$("kname").textContent=k;$("kcopy").dataset.copy=k;$("make").href=u});
 document.querySelectorAll(".go").forEach(a=>a.addEventListener("click",()=>{if(!a.hasAttribute("href")){$("repo").focus();tell("First type your project's name here.")}}));
 </script>
 <script>

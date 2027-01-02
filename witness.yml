@@ -2,32 +2,15 @@ name: Witness
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-concurrency:
-  group: witness-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 permissions:
   contents: read
   pull-requests: write
 jobs:
   witness:
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install the project, so Witness can run its code
-        run: |
-          no() { echo "::notice::$1 could not be installed here; Witness still reviews the change"; }
-          pip install pytest || no pytest
-          if [ -f requirements.txt ]; then pip install -r requirements.txt || no requirements.txt; fi
-          if [ -f pyproject.toml ] || [ -f setup.py ]; then pip install -e . || no "The project"; fi
-          if [ -f package-lock.json ]; then npm ci --ignore-scripts || no package-lock.json; fi
-      - uses: jaxxnitt/witness@v0.8.4
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    uses: jaxxnitt/witness/.github/workflows/review.yml@v0.9.0
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

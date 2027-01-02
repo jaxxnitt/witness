@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Caught in the wild: bugs Witness found</title>
+<title>Caught in the wild: bugs Witness Code found</title>
 <meta name="description" content="Real bugs in open source projects, found by Witness, reported and fixed.">
-<meta property="og:title" content="Caught in the wild: bugs Witness found">
+<meta property="og:title" content="Caught in the wild: bugs Witness Code found">
 <meta property="og:description" content="Real bugs in open source projects. Reported, then fixed.">
 <meta property="og:image" content="https://jaxxnitt.github.io/witness/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -48,7 +48,7 @@ header a.home{display:flex;align-items:center;gap:12px;text-decoration:none}
 footer{border-top:1px solid var(--line);padding-block:30px 48px;color:var(--soft);display:flex;flex-wrap:wrap;gap:10px 26px}
 @media(max-width:760px){.bug{grid-template-columns:minmax(0,1fr)}.run pre,.run .out{font-size:.78rem}header nav{gap:16px}}
 .star{display:inline-flex;align-items:center;gap:7px;background:var(--mint);color:var(--ink);font-weight:700;text-decoration:none;padding:10px 16px;border-radius:9px;white-space:nowrap}.star svg{width:18px;height:18px;flex:none}header .star b{font:inherit;letter-spacing:0}.star:hover{background:#55E0B5}
-header nav{align-items:center}@media(max-width:760px){header .star{padding:9px 13px}header .star span{display:none}}
+header nav{align-items:center}header b{white-space:nowrap}@media(max-width:430px){header nav a:not(.star){display:none}}@media(max-width:760px){header .star{padding:9px 13px}header .star span{display:none}}
 /* the star on the button: it looks at the pointer, and jumps for a star */
 .star svg{width:27px;height:27px;margin:-3px 0;overflow:visible}.star svg *{transform-box:fill-box;transform-origin:center}.star .p{transform:translate(var(--x,0),var(--y,0))}.star .o{opacity:0}
 .star:hover .o{opacity:1}.star:hover .m{opacity:0}
@@ -60,7 +60,7 @@ header nav{align-items:center}@media(max-width:760px){header .star{padding:9px 1
 </style>
 </head>
 <body>
-<header class="wrap"><a class="home" href="./"><img src="witness.svg" alt=""><b>Witness</b></a><nav><a href="./#setup">Set up</a><a class="star" href="https://github.com/jaxxnitt/witness" aria-label="Star Witness on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 2.4l2.9 6 6.7.9-4.9 4.6 1.2 6.6L12 17.3l-5.9 3.2 1.2-6.6L2.4 9.3l6.7-.9z"/><g class="eyes"><circle cx="9.2" cy="11" r="2.3" fill="#fff"/><circle cx="14.8" cy="11" r="2.3" fill="#fff"/><g class="look"><g class="p"><circle cx="9.2" cy="11" r="1.2"/><circle cx="14.8" cy="11" r="1.2"/></g></g></g><path class="m" d="M10.3 15.2q1.7 1.4 3.4 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><path class="o" d="M9.9 14.6h4.2q-.3 3-2.1 3t-2.1-3z" fill="#fff"/></svg><b>Star<span> on GitHub</span></b></a></nav></header>
+<header class="wrap"><a class="home" href="./"><img src="witness.svg" alt=""><b>Witness Code</b></a><nav><a href="./#setup">Set up</a><a class="star" href="https://github.com/jaxxnitt/witness" aria-label="Star Witness on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 2.4l2.9 6 6.7.9-4.9 4.6 1.2 6.6L12 17.3l-5.9 3.2 1.2-6.6L2.4 9.3l6.7-.9z"/><g class="eyes"><circle cx="9.2" cy="11" r="2.3" fill="#fff"/><circle cx="14.8" cy="11" r="2.3" fill="#fff"/><g class="look"><g class="p"><circle cx="9.2" cy="11" r="1.2"/><circle cx="14.8" cy="11" r="1.2"/></g></g></g><path class="m" d="M10.3 15.2q1.7 1.4 3.4 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><path class="o" d="M9.9 14.6h4.2q-.3 3-2.1 3t-2.1-3z" fill="#fff"/></svg><b>Star<span> on GitHub</span></b></a></nav></header>
 <main>
 <div class="wrap hero"><h1>Caught in the wild</h1>
 <p>Real bugs in open source projects. Witness found them while reviewing pull requests, we reproduced and reported them, and they got fixed.</p></div>
