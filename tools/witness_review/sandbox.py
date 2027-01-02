@@ -19,20 +19,24 @@ installed and allowed to create namespaces (default Ubuntu 24.04 and GitHub runn
 fallback there), hiding git and other credential files. The fallback, or WITNESS_SANDBOX=off, is an in-process guard
 that replaces open, os and socket functions, which code can get around; `kind()` says which.
 """
+import errno
 import functools
 import glob
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PASS = ("PATH", "LANG", "LANGUAGE", "TZ", "TERM", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "VIRTUAL_ENV",
         "PYTHONHASHSEED", "PYTHONDONTWRITEBYTECODE", "PYTHONPATH", "PYTHONIOENCODING", "PYTHONUTF8",
-        "DJANGO_SETTINGS_MODULE", "WITNESS_PROBE_PROGRAMS", "WITNESS_IMPORTS",
+        "DJANGO_SETTINGS_MODULE", "WITNESS_IMPORTS",
         "WITNESS_REPLAY_TESTS_FROM")
 
 
@@ -45,7 +49,23 @@ def scratch():
     for sub in ("tmp", "home"):
         os.makedirs(os.path.join(d, sub))
     atexit.register(shutil.rmtree, d, True)
+    atexit.register(sweep, d)
     return d
+
+
+def sweep(folder):
+    """End every process whose command names this private folder: code under review can leave its run's group and stay."""
+    import signal
+    try:
+        said = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True, errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    for pid, _, args in (x.strip().partition(" ") for x in said.splitlines()):
+        if folder in args and int(pid) != os.getpid():
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except OSError:
+                pass
 
 
 def imports(root, base):
@@ -90,6 +110,25 @@ APART = "witness: this version can't be run apart"
 ALSO = {}  # a copy's folder -> what a run there may read besides it (see replay.head_copy)
 
 
+class OutOfTime(BaseException):
+    """The review's time is up. Not an Exception: only who can go on without the run catches it."""
+
+
+UNTIL = [0]  # when the runs that go on now must be over (time.time()), 0 for no limit
+
+
+OWN = threading.local()  # .until: the same for the runs of one thread that goes on beside the others
+
+
+def left(seconds):
+    """What a run or a question may take of `seconds`, with the time this review has left."""
+    until = getattr(OWN, "until", 0) or UNTIL[0]
+    now = until and until - time.time()
+    if until and now < 1:
+        raise OutOfTime()
+    return min(seconds, now) if until else seconds
+
+
 class Box:
     """One run of code under review. `inp` holds Witness's own files for it (the code can read, not write, them), `out`
     is the only folder it can write (its HOME and temporary folder too), and no other run sees either."""
@@ -109,8 +148,12 @@ class Box:
     def __exit__(self, *_):
         shutil.rmtree(self.top, ignore_errors=True)
 
-    def run(self, cmd, cwd, timeout, read=(), extra=None, node=False):
-        """(exit code, or None when it was stopped after `timeout` seconds; stdout; stderr)."""
+    def run(self, cmd, cwd, timeout, read=(), extra=None, node=False, over=()):
+        """(exit code, or None when it was stopped after `timeout` seconds; stdout; stderr). `over`: [(folder, where it stands, writable)]
+        for runners.py: the run's own copy of the project, in its place (bubblewrap only)."""
+        if WINDOWS:
+            raise RuntimeError(WINDOWS)
+        limit = left(timeout)
         e = env(extra, self.out)
         name = "witness-" + os.path.basename(self.top)
         logs = [open(os.path.join(self.top, x), "w+", encoding="utf-8", errors="replace") for x in ("stdout", "stderr")]
@@ -118,11 +161,13 @@ class Box:
         try:
             # its own session (no terminal to read keys from or write to), output to files (a child left running can't
             # hold a pipe open, and the file-size limit applies)
-            p = subprocess.Popen(wrap(cmd, [cwd, self.inp] + ALSO.get(cwd, []) + list(read), cwd, node, self.out, name), cwd=cwd, env=e,
+            p = subprocess.Popen(wrap(cmd, [cwd, self.inp] + ALSO.get(cwd, []) + list(read), cwd, node, self.out, name, over), cwd=cwd, env=e,
                                  stdin=subprocess.DEVNULL, stdout=logs[0], stderr=logs[1], start_new_session=True)
             try:
-                code = p.wait(timeout)
+                code = p.wait(limit)
             except subprocess.TimeoutExpired:
+                if limit < timeout:  # it says nothing about the code: Witness's own time was up
+                    raise OutOfTime()
                 code = None
             text = []
             for fh in logs:
@@ -160,8 +205,12 @@ def _stop(p, name):
     p.wait()
 
 
+# there is no sandbox for Windows, so no code runs there, whatever is set
+WINDOWS = "Witness runs no code on Windows: review in GitHub's Linux workflow or in WSL to have bugs shown by running them" if os.name == "nt" else ""
+
+
 def kind():
-    if os.environ.get("WITNESS_SANDBOX", "").lower() in ("off", "0", "no"):
+    if WINDOWS or os.environ.get("WITNESS_SANDBOX", "").lower() in ("off", "0", "no"):
         return "guard"
     if os.environ.get("WITNESS_CONTAINER_IMAGE") and _container_cli():
         return "container"  # a Linux container with no network: other processes' environments are out of reach
@@ -207,7 +256,7 @@ def _container_cli():
 # what code in the container may see from the (already filtered) environment the caller passes
 _PASS = ("PYTHONDONTWRITEBYTECODE", "NODE_OPTIONS", "PYTHONHASHSEED", "PYTHONPATH", "COLUMNS", "LANG", "LC_ALL", "TZ", "CI",
          "TMPDIR", "TEMP", "TMP", "COVERAGE_FILE", "PYTHONNOUSERSITE",
-         "WITNESS_PROBE_PROGRAMS", "WITNESS_REPLAY_TESTS_FROM", "WITNESS_IMPORTS",
+         "WITNESS_REPLAY_TESTS_FROM", "WITNESS_IMPORTS",
          "WITNESS_REC_HASHES", "WITNESS_IN_BEHAVIOUR_CHECK")
 
 
@@ -224,33 +273,76 @@ LEFT_BEHIND = re.compile(
     r"[^/]+\.keytab|config/local\.(ya?ml|json|toml))$")
 
 
+LOGINS = re.compile(r"(conf/)?settings(-security)?\.xml|credentials(\.toml|\.json)?|auth\.json|\.env|\.npmrc|\.netrc|gradle\.properties|NuGet\.Config", re.I)
+
+
 def _folders(top):
     """os.walk without what is in .git, and of a folder of installed packages only its own files (`.venv/pip.conf`,
-    `node_modules/.npmrc`): a package's files came from a registry, and code needs some of them (certifi's cacert.pem)."""
+    `node_modules/.npmrc`, Bundler's and Composer's folders too): a package's files came from a registry, and code needs some of them (certifi's cacert.pem)."""
     for d, dirs, names in os.walk(top):
         yield d, dirs, names
         own, name = ".git" in dirs + names, os.path.basename(d)
         # a real environment (conda's has no pyvenv.cfg), not the project's own code in a folder called venv
         env = name in (".venv", "venv") and ("pyvenv.cfg" in names or "conda-meta" in dirs) and not own
-        dirs[:] = [] if name in ("node_modules", "site-packages") and not own else [x for x in dirs if x != ".git" and (not env or x.startswith("lib"))]
+        packages = name in ("node_modules", "site-packages") or name == "vendor" and "autoload.php" in names and "composer" in dirs and not _in_git(d, "autoload.php")
+        gems = ("gems", "specifications", "extensions", "cache") if re.search(r"/ruby/[\d.]+$", d) else ()  # Bundler's own folder: a change can't put one round files that are there
+        for x in [x for x in dirs if (packages and name == "vendor" or x in gems) and not os.path.islink(os.path.join(d, x))]:  # of these only what never belongs to a package
+            for at, ds, ns in os.walk(os.path.join(d, x)):
+                yield at, ds, [n for n in ns if n in (".git", ".env", ".npmrc") + CREDENTIALS]
+                ds[:] = [x for x in ds if x != ".git"]
+        dirs[:] = [] if packages and not own else [x for x in dirs if x != ".git" and x not in gems and (not env or x.startswith("lib"))]
+
+
+def _in_git(d, name):
+    """Whether git tracks this file, or can't say: then what a change adds could make a folder look installed."""
+    try:
+        r = subprocess.run(["git", "-C", d, "-c", "core.fsmonitor=", "ls-files", "--", name], capture_output=True, text=True, timeout=30, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return bool(r.returncode or r.stdout.strip())
 
 
 @functools.lru_cache(maxsize=None)
+def _holds_key(p):
+    """Whether a file under any other name (`prod.env.old`, `notes.txt`) has a key or password written in it."""
+    from . import detectors
+    if BUILT.search(p) or os.path.islink(p) or not os.path.isfile(p) or os.path.getsize(p) > 65536:
+        return False
+    with open(p, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    return "\0" not in text and bool((KEY_IN_CODE if CODE.search(p) else SETS_KEY).search(text) or detectors.hide(text) != text)
+
+
+CODE = re.compile(r"\.(py|pyi|[cm]?[jt]sx?|go|rb|php|rs|java|kt|cs)$")
+# what a build writes and tests need, which holds no one's keys
+BUILT = re.compile(r"\.(map|css|html|c|h|so|typed|po|mo|lock)$|(^|/)(__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache)/|\.egg-info/")
+SETS_KEY = re.compile(r"""(?im)^\s*(?:export\s+)?["']?[\w.-]*(?:secret|token|passw|api_?key|private_?key|access_?key)[\w.-]*["']?\s*[=:]\s*["']?(?![<$])[^\s"',]{8,}""")
+KEY_IN_CODE = re.compile(r"""(?im)^\s*(?:export\s+)?(?:const\s+|let\s+|var\s+)?["']?[\w.-]*(?:secret|token|passw|api_?key|private_?key|access_?key)[\w.-]*["']?\s*[=:]\s*["'](?=[^\s"']*\d)[^\s"',]{8,}["']""")
+
+
 def local_secrets(top):
     """Credential files (.env, .npmrc, a private key) below top that git doesn't have as they are: someone's own, or written
     by an earlier CI step. A committed one stays: a project can need its .env.test, and anyone who sees the code sees it."""
     from . import codemap as C
-    found, repo, out = {}, {}, []  # found: the files of each repository below top (a submodule knows its own)
+    fresh = set()  # not tracked and not ignored either: code there is being written, and the change needs it
+    found, repo, out, others = {}, {}, [], {}  # others: the files git doesn't track. found: the files of each repository below top (a submodule knows its own)
     for d, dirs, names in _folders(top):
         repo[d] = d if ".git" in dirs or ".git" in names or d == top else repo[os.path.dirname(d)]
+        if repo[d] not in others:
+            r = subprocess.run(["git", "-C", repo[d], "ls-files", "--others", "-z"], capture_output=True, env=C.git_env())
+            others[repo[d]] = {os.path.join(repo[d], os.fsdecode(x)) for x in r.stdout.split(b"\0")}
+            r = subprocess.run(["git", "-C", repo[d], "ls-files", "--others", "--exclude-standard", "-z"], capture_output=True, env=C.git_env())
+            fresh |= {os.path.join(repo[d], os.fsdecode(x)) for x in r.stdout.split(b"\0")}
         found.setdefault(repo[d], []).extend(os.path.relpath(p, repo[d]) for p in (os.path.join(d, n) for n in names)
-                                             if C.CREDENTIALS.search(p) or LEFT_BEHIND.search(p[len(top):]))
+                                             if C.CREDENTIALS.search(p) or LEFT_BEHIND.search(p[len(top):]) or p in others[repo[d]] and not (p in fresh and CODE.search(p)) and _holds_key(p))
     for at, files in found.items():
         for part in (files[k:k + 500] for k in range(0, len(files), 500)):
             git = lambda *a: subprocess.run(["git", "-C", at, "--literal-pathspecs", *a, "-z", "--", *part], capture_output=True, env=C.git_env())
             tracked, edited = git("ls-files", "-v"), git("diff", "--name-only", "--relative", "HEAD")
             if tracked.returncode and at == top and not os.path.isfile(os.path.join(top, "pyvenv.cfg")):
-                break  # one of Witness's copies: these were left out when it was made (tree.copy)
+                if not re.match(r"%s/(.*/)?witness-" % re.escape(os.path.realpath(tempfile.gettempdir())), top) and not top.startswith(os.path.realpath(scratch())):
+                    out += [os.path.join(at, f) for f in part if LOGINS.fullmatch(f)]  # a program's own folder (~/.gem, Maven's)
+                continue  # else one of Witness's copies: these were left out when it was made (tree.copy)
             names = lambda r: {os.fsdecode(x) for x in r.stdout.split(b"\0") if x}
             # "H name" is tracked; another letter says git was told not to look at what is there (skip-worktree, assume-unchanged)
             same = {x[2:] for x in names(tracked) if x.startswith("H ")} - names(edited) if not edited.returncode else set()
@@ -258,9 +350,56 @@ def local_secrets(top):
     return out
 
 
+# folders of installed packages, or of what a build made: tests need them
+MADE = re.compile(r"(^|/)(node_modules|\.?v?env\d*|site-packages|vendor|\.bundle|dist|build|_build|libs?|out|esm?|cjs|target|bin|obj|"
+                  r"_*gen(erated)?_*|packages|\.\w*cache\w*|\.[nt]ox|\.(yarn|next|nuxt|svelte-kit|output|astro))/|\.(pyd|node|wasm|jar|a|dylib|pb)$|(^|/)\.pnp\.")
+
+
+@functools.lru_cache(maxsize=None)
+def left_out(top):
+    """What git ignores in the checkout at top: someone's notes, data, logs. The code under review may not read it, as the base branch's
+    checkout never had it: a folder as a whole when it holds no code. What was installed, built or generated as code stays."""
+    from . import codemap as C
+    if not os.path.lexists(os.path.join(top, ".git")):
+        return []
+    keep, out = lambda p: MADE.search(p) or BUILT.search(p) or CODE.search(p), []
+    for x in C.git(top, "ls-files", "--stage", may_fail=True).splitlines():
+        if x.startswith("160000 "):  # a submodule has ignored files of its own
+            out += left_out(os.path.join(top, x.split("\t", 1)[1]))
+    said = subprocess.run(["git", "-C", top, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], capture_output=True, env=C.git_env()).stdout
+    for p in filter(None, map(os.fsdecode, said.split(b"\0"))):  # names as they are on the disk, odd ones too
+        at, inside = os.path.join(top, p.rstrip("/")), []
+        if keep(p) or os.path.islink(at):
+            continue
+        if p.endswith("/"):
+            inside = [os.path.relpath(os.path.join(d, n), top) for d, _, names in os.walk(at) for n in names]
+            for env in {m[1] for m in (re.match(r"(.*?)(pyvenv\.cfg|conda-meta/history)$", x) for x in inside) if m}:
+                inside = [x for x in inside if not x.startswith(env)] + [env + "bin/"]  # an environment under a name of its own
+        some = [x for x in inside if not keep(x)]
+        out += [at] if len(some) == len(inside) else [os.path.join(top, x) for x in some if not os.path.islink(os.path.join(top, x))]
+    return out
+
+
+def _cover(at):
+    """What stands in the place of the files and folders the code may not read, `at`: {where it is seen: where it is}. One that is gone by now needs nothing.
+    Of a folder with many, what may be read is put back into an empty one: bwrap takes 9,000 words at most."""
+    args, many = [], {}
+    for to, own in at.items():
+        many.setdefault(os.path.dirname(to), {})[to] = own
+    for d, files in sorted(many.items()):
+        own = os.path.dirname(next(iter(files.values())))
+        if len(files) > 100:
+            args += ["--tmpfs", d] + sum((["--ro-bind", os.path.join(own, n), os.path.join(d, n)] for n in sorted(os.listdir(own))
+                                          if os.path.join(d, n) not in files and not os.path.islink(os.path.join(own, n))), []) + ["--remount-ro", d]
+            continue
+        for to, f in sorted(files.items()):
+            args += ["--tmpfs", to] if os.path.isdir(f) else ["--ro-bind", "/dev/null", to] if os.path.lexists(f) else []
+    return args
+
+
 @functools.lru_cache(maxsize=None)
 def _secrets(top):
-    """([files below top that can hold tokens], [the .git folders]): every git config (submodules and nested clones too),
+    """([files below top that can hold tokens, and what git ignores there], [the .git folders]): every git config (submodules and nested clones too),
     a worktree's .git file and the credential files."""
     files, folders = [], []
     for d, dirs, names in _folders(top):
@@ -269,7 +408,7 @@ def _secrets(top):
             folders.append(os.path.join(d, ".git"))
             files += [os.path.join(x, n) for x, _, ns in os.walk(folders[-1]) for n in ns if n in GIT_CONFIG]
     files += [f for f in local_secrets(top) if f not in files]
-    return [f for f in files if os.path.isfile(f) and not os.path.islink(f)], folders
+    return list(dict.fromkeys([f for f in files if os.path.isfile(f) and not os.path.islink(f)] + left_out(top))), folders
 
 
 def _mount(src, dst, write=False):
@@ -315,7 +454,7 @@ def _container(cmd, read, cwd, out, name):
             mounts += _mount(empty, q + g[len(at[q]):])
         for c in files:
             if not c.startswith(tuple(g + os.sep for g in folders)):
-                mounts += _mount("/dev/null", q + c[len(at[q]):])
+                mounts += _mount(empty if os.path.isdir(c) else "/dev/null", q + c[len(at[q]):])
     args = [_container_cli(), "run", "--rm", "--init", "--name", name, "--cpus", "2", "--ulimit", "fsize=536870912",
             "--ulimit", "cpu=600", "--user", "%d:%d" % (os.getuid(), os.getgid()),
             "--network", "none", "--cap-drop", "ALL", "--security-opt",
@@ -353,6 +492,7 @@ def env(extra=None, run=None):
     out["PYTHONNOUSERSITE"] = "1"
     for k in ("TMPDIR", "TEMP", "TMP"):
         out[k] = run
+    out["WITNESS_PYTEST"] = lent()
     out.update(extra or {})
     return out
 
@@ -364,6 +504,31 @@ def unrun(text, env):
     for p in sorted({run, os.path.realpath(run)} if run else (), key=len, reverse=True):
         text = text.replace(p, "<tmp>")
     return text
+
+
+@functools.lru_cache(maxsize=1)
+def _lent():
+    """A folder with only the pytest Witness is installed with (it is plain Python, for any version), or "" ."""
+    import importlib.util
+    top = os.path.join(scratch(), "pytest")
+    for name in ("pytest", "_pytest", "pluggy", "iniconfig", "packaging", "py", "pygments", "exceptiongroup", "tomli", "typing_extensions"):
+        spec = importlib.util.find_spec(name)
+        at = spec and (spec.submodule_search_locations or [spec.origin])[0]
+        if not at and name in ("pytest", "_pytest", "pluggy", "iniconfig", "packaging"):
+            return ""
+        if at and os.path.isdir(at):
+            shutil.copytree(at, os.path.join(top, name), ignore=shutil.ignore_patterns("__pycache__"))
+        elif at:
+            shutil.copy(at, top)
+    return top
+
+
+_LEND = threading.Lock()
+
+
+def lent():
+    with _LEND:  # several checks start at once
+        return _lent()
 
 
 def _install(p):
@@ -412,6 +577,9 @@ def safe_reads(paths):
 SYSTEM_DIRS = ("/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc")
 
 
+ROOTS_OWN = ("/etc/shadow*", "/etc/gshadow*", "/etc/sudoers", "/etc/ssh/ssh_host_*_key", "/etc/ssl/private/*", "/etc/krb5.keytab")
+
+
 def _hidden_in(cmd, read):
     """The folders whose credential files the code can't read: `read`, and a virtual environment that runs it (`.venv/pip.conf`)."""
     return [*read, *(p for p in sorted(_prefixes(cmd)) if os.path.isfile(os.path.join(p, "pyvenv.cfg")))]
@@ -419,7 +587,7 @@ def _hidden_in(cmd, read):
 
 def _readable(cmd, read):
     out = []
-    for d in sorted({x for p in [*read, HERE] if p for x in (os.path.realpath(p), os.path.abspath(p))} | _prefixes(cmd)):
+    for d in sorted({x for p in [*read, HERE, lent()] if p for x in (os.path.realpath(p), os.path.abspath(p))} | _prefixes(cmd)):
         if not any(d.startswith(x + os.sep) for x in out):  # there already with the folder that holds it, and nothing can be put on a link in that
             out.append(d)
     return out
@@ -449,14 +617,14 @@ def profile(cmd=(), read=(), out=None):
             "(deny file-read-data (regex #\"/\\.git/(.*/)?(%s)$\") (regex #\"/(%s)$\"))" % (
                 writable, _quote(home), readable, writable,
                 *("|".join(n.replace(".", "\\.") for n in names) for names in (GIT_CONFIG, CREDENTIALS)))
-            + "".join("(deny file-read* file-read-data file-read-metadata (literal %s))" % _quote(f) for d in _hidden_in(cmd, read) if d and os.path.isdir(d)
-                      for f in local_secrets(os.path.realpath(d))))
+            + "".join("(deny file-read* file-read-data file-read-metadata (%s %s))" % ("subpath" if os.path.isdir(f) else "literal", _quote(f)) for d in _hidden_in(cmd, read) if d and os.path.isdir(d)
+                      for f in local_secrets(os.path.realpath(d)) + left_out(os.path.realpath(d))))
 
 
-def wrap(cmd, read=(), cwd=None, node=False, out=None, name=""):
+def wrap(cmd, read=(), cwd=None, node=False, out=None, name="", over=()):
     """The command to run instead of cmd: no network, writes only to temporary folders, and under the home folder
     reads only `read` (the repository), Witness and the Python installation running it."""
-    return _wrap_as(kind(), cmd, read, cwd, node, out, name)
+    return _wrap_as(kind(), cmd, read, cwd, node, out, name, over)
 
 
 # limits for code under review: address space, size of files it writes, CPU seconds (memory or disk bombs, spins)
@@ -469,7 +637,74 @@ def _limited(cmd, node=False):
     return ["/bin/sh", "-c", LIMITS.split("; ", 1)[1] if node else LIMITS, "witness-limits"] + list(cmd)
 
 
-def _wrap_as(k, cmd, read, cwd=None, node=False, out=None, name=""):
+def _room(cwd, out, cmd=()):
+    """Mounts that let a run create files at the top of the project (a report, a cache its settings ask for) and beside the tests it
+    runs (a key, a database): an empty folder in memory, everything the project has put back into it read-only. It is gone when
+    the run ends, so nothing in it can wait for the next run or for Witness to read it."""
+    top = os.path.realpath(cwd) if cwd else ""
+    if not top or os.path.dirname(top) in ("/", os.path.dirname(os.path.realpath(out or "/"))) or any(d == top or d.startswith(top + os.sep) for d in [HERE, scratch(), *SYSTEM_DIRS]):
+        return []  # a folder mounted on its own already, or one that holds what the run needs
+    if not _can_size():
+        return []
+    args, dirs, room = [], {top}, 1000  # each file beside a test is a mount: thousands of them are slow, then more than bwrap takes
+    line = " ".join(map(str, cmd))
+    go = re.search(r"\bcd \./('[^']*'|\S+) && ", line)  # a package's folder: the names are seen from there
+    start = os.path.join(top, go.group(1).strip("'")) if go else top
+    for word in re.findall(r"'([^']+)'", line) + line.replace("::", " ").replace("'", " ").split():  # the folders of the test files it names, and those above them
+        at = os.path.realpath(os.path.join(start, word))
+        if at.startswith(top + os.sep) and os.path.isfile(at) and len(dirs) < 12:
+            while at != top:
+                at = os.path.dirname(at)
+                dirs.add(at)
+    for d in sorted(dirs):  # an outer one first
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        if len(names) > min(500, room):
+            if d == top:
+                return []
+            continue
+        room -= len(names)
+        args += ["--size", str(256 << 20), "--tmpfs", d]
+        for at in (os.path.join(d, x) for x in names):  # "try": in a folder someone works in, a file can be gone a moment later
+            args += ["--symlink", os.readlink(at), at] if os.path.islink(at) else ["--ro-bind-try", at, at] if os.path.isdir(at) or os.path.isfile(at) else []
+    return args
+
+
+@functools.lru_cache(maxsize=1)
+def _can_size():
+    """Whether this bwrap can limit such a folder's size (0.7 and newer). Without a limit the project stays read-only as it is."""
+    return bool(_tool("bwrap")) and "--size" in subprocess.run([_tool("bwrap"), "--help"], capture_output=True, text=True).stdout
+
+
+# the numbers of add_key, request_key and keyctl: one after the other on each of these processors. A 64-bit program can use the 32-bit ones too
+KEYS = ((0xC000003E, 248), (0x40000003, 286), (0xC00000B7, 217), (0x40000028, 309))  # x86-64, x86, ARM64, ARM
+
+
+def _filter():
+    """A filter for the kernel (seccomp): those three calls aren't there, as in Docker. No namespace of bubblewrap covers what they reach."""
+    op = lambda code, k, yes=0, no=0: struct.pack("HBBI", code, yes, no, k)
+    return b"".join(op(0x20, 4) + op(0x15, arch, 0, 5) + op(0x20, 0) + op(0x54, 0xBFFFFFFF) + op(0x35, n, 0, 2) + op(0x25, n + 2, 1, 0) + op(0x06, 0x00050000 | errno.ENOSYS)
+                    for arch, n in KEYS) + op(0x06, 0x7FFF0000)
+
+
+@functools.lru_cache(maxsize=1)
+def _bwrap():
+    """How bubblewrap is started: with that filter, where the kernel takes one."""
+    with tempfile.TemporaryFile() as fh:  # it has no name: executed code can't change it and nothing cleans it away
+        fh.write(_filter())
+        fh.flush()
+        start = ["/bin/sh", "-c", 'exec "$@" 9<"$0"', "/proc/%d/fd/%d" % (os.getpid(), os.dup(fh.fileno())), _tool("bwrap"), "--seccomp", "9"]
+    works = lambda cmd: not subprocess.run(cmd + ["--ro-bind", "/", "/", "true"], capture_output=True, timeout=20).returncode
+    known = re.match(r"x86|i\d86|aarch64|arm", os.uname().machine)
+    if known and works(start) or not works(start[4:5]):
+        return start
+    print("witness: no seccomp filter for this processor or kernel, so code under review could read keys kept in the kernel (keyctl)", file=sys.stderr)
+    return start[4:5]
+
+
+def _wrap_as(k, cmd, read, cwd=None, node=False, out=None, name="", over=()):
     if k == "container":
         return _container(cmd, read, cwd, out or scratch(), name or "witness-%s" % os.urandom(6).hex())
     if k == "sandbox-exec":
@@ -477,22 +712,31 @@ def _wrap_as(k, cmd, read, cwd=None, node=False, out=None, name=""):
     if k == "bwrap":
         # an allowlist: a new, empty root with only the system folders Python needs, the Python installation, the
         # repository and Witness (read-only) and this run's folder (writable). Its own process namespace and /proc, so
-        # other processes' environments (a CI job's tokens) are out of reach; no network. No capabilities: run by root,
-        # the code would keep root's and could mount the repository writable
-        args = [_tool(k), "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-net",
+        # other processes' environments (a CI job's tokens) are out of reach; no network. /proc is read-only: when Witness runs as root,
+        # parts of it are the whole machine's settings. No capabilities: run by root, the code would keep root's and could mount the repository writable
+        args = [*_bwrap(), "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-net",
                "--die-with-parent", "--cap-drop", "ALL",
-               "--dev", "/dev", "--proc", "/proc"]
+               "--dev", "/dev", *(["--size", str(256 << 20), "--tmpfs", "/dev/shm"] if _can_size() else []), "--remount-ro", "/dev", "--proc", "/proc", "--remount-ro", "/proc"]
         for d in SYSTEM_DIRS:
             if os.path.islink(d):  # /bin -> usr/bin on merged-/usr systems
                 args += ["--symlink", os.readlink(d), d]
             elif os.path.isdir(d):
                 args += ["--ro-bind", d, d]
+        for p in ROOTS_OWN:  # what only root may read, when Witness runs as root (many containers do)
+            args += sum((["--ro-bind", "/dev/null", x] for x in glob.glob(p) if os.path.isfile(x) and not os.path.islink(x)), [])
         for d in _readable(cmd, read):
             if not any(d == s or d.startswith(s + os.sep) for s in SYSTEM_DIRS):
                 args += ["--ro-bind", d, d]
-        args += ["--bind", out or scratch(), out or scratch()]
+        for at, to, write in over:
+            args += ["--bind" if write else "--ro-bind", at, to]
+        read = [d for d in read if d not in [to for _, to, _ in over]]
+        args += ([] if over else _room(cwd, out, cmd)) + ["--bind", out or scratch(), out or scratch()]
         for d in _hidden_in(cmd, read):  # hide git config (CI job tokens live there) and credential files from the code
-            for c in _secrets(os.path.realpath(d))[0]:
-                args += ["--ro-bind", "/dev/null", c]
+            real = os.path.realpath(d)
+            hide = _secrets(real)[0]  # by the path it was given too: a folder reached through a link is there under both names
+            args += _cover({c: c for c in hide}) + (_cover({os.path.abspath(d) + c[len(real):]: c for c in hide}) if os.path.abspath(d) != real else [])
+        for at, to, _ in over:
+            real = os.path.realpath(at)
+            args += _cover({to + c[len(real):]: c for c in _secrets(real)[0]})
         return args + ["--remount-ro", "/", "--"] + _limited(cmd, node)
     return list(cmd)

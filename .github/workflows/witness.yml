@@ -22,6 +22,7 @@ permissions:
 
 jobs:
   witness:
+    name: Witness review
     runs-on: ubuntu-latest
     # a newer push to the same pull request replaces a review still running, so its model questions stop
     concurrency:
@@ -77,11 +78,13 @@ jobs:
           # most one review may use, in Witness's API-price dollars (a subscription is not billed per call, but this
           # caps how much of its usage one review takes). Change it with a repository variable WITNESS_MAX_COST
           WITNESS_MAX_COST: ${{ vars.WITNESS_MAX_COST || '1' }}
+          WITNESS_MAX_SECONDS: "1200"
         with:
           fail-on: none  # advisory, as the README recommends
           ai: ${{ steps.gate.outputs.ai }}
 
   tests:
+    name: Tests (Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -101,11 +104,12 @@ jobs:
           sudo apt-get install -y -qq bubblewrap
           sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           bwrap --ro-bind / / --unshare-net --dev /dev true && echo "bubblewrap works"
-      - run: cd tools && python -m unittest witness_review.test_detectors witness_review.test_ai_stages
+      - run: cd tools && python -m unittest witness_review.test_detectors witness_review.test_ai_stages witness_review.test_services
         env:
           WITNESS_REQUIRE_OS_SANDBOX: "1"  # fail, rather than skip, if the sandbox isn't working
 
   lint:
+    name: Code style
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4

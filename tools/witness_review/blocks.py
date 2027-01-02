@@ -296,6 +296,8 @@ class _P:
         """Calls in n, not looking inside nested compound statements or nested functions."""
         if out is None:
             out = []
+        if n is None:  # an empty `try { }`
+            return out
         if not top and (n.type in L.COMPOUND or n.type in L.FUNCTIONS or n.type in L.ANON_FUNCTIONS or n.type in L.CATCHES):
             return out
         if n.type in L.CALLS or n.type == "explicit_constructor_invocation":
@@ -367,7 +369,7 @@ class _P:
 
     def try_parts(self, n):
         body = n.child_by_field_name("body") or next(
-            (c for c in n.named_children if c.type in ("block", "statement_block", "compound_statement")), None)
+            (c for c in n.named_children if c.type in ("block", "statement_block", "compound_statement", "statements")), None)  # "statements": Kotlin
         catches = [c for c in n.named_children if c.type in L.CATCHES]
         fin = next((c for c in n.named_children if c.type in L.FINALLY), None)
         if self.lang == "ruby" and body is None:
@@ -376,7 +378,7 @@ class _P:
 
     def catch_types(self, c):
         body = c.child_by_field_name("body") or next(
-            (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement")), None)
+            (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement", "statements")), None)
         head = self.before(c, body) if body is not None else self.text(c).split("\n")[0]
         head = re.sub(r"^\s*(catch|except\*?|rescue)\b", "", head)
         # a comment on the handler line (`except Exception:  # noqa: BLE001 - why`) names no error type
@@ -388,7 +390,7 @@ class _P:
 
     def catch_summary(self, c, in_loop):
         body = c.child_by_field_name("body") or next(
-            (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement")), None)
+            (k for k in c.named_children if k.type in ("block", "statement_block", "then", "compound_statement", "statements")), None)
         sts = [s for s in self.statements(body if body is not None else c) if s.type not in L.COMMENTS]
         if self.lang == "ruby" and body is None:
             sts = [s for s in c.named_children if s.type not in ("exceptions", "exception_variable") and s.type not in L.COMMENTS]
@@ -583,6 +585,15 @@ class _P:
                     sets.append(m.group(1).replace("this.", "").replace("self.", ""))
             title = ("Sets " + ", ".join(dict.fromkeys(sets))) if sets else short(self.text(s0), 60)
         return (s0.start_point[0] + 1, s0.start_point[1], title, "simple", depth)
+
+
+def parse_both(fc):
+    """Reads both versions of a changed file. A fault of Witness's own there costs this file's function checks, never the other files': returns what to say, or None."""
+    try:
+        fc.head_mod, fc.base_mod = (parse(fc.path, x, fc.lang) if fc.lang and x is not None else None for x in (fc.head, fc.base))
+    except Exception as e:  # noqa: BLE001
+        fc.head_mod = fc.base_mod = None
+        return "Witness failed on it: %s" % type(e).__name__
 
 
 def parse(path, source, lang=None):

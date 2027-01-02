@@ -1,4 +1,5 @@
 # Copy to .github/workflows/witness.yml in your repository.
+# Shorter: the workflow in README.md ("On every pull request") calls this repository's own. Copy this file for more control.
 # It is advisory by default (fail-on: none). Once you trust its findings on your pull requests, set fail-on: high and
 # mark the "witness" check as required in branch protection.
 name: Witness
@@ -19,22 +20,30 @@ jobs:
   witness:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45      # longer than max-minutes below and the installing together: an ended job posts nothing
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0          # Witness compares against the base branch
           persist-credentials: false   # the job's token doesn't stay in .git/config, next to the code that runs
       # Install your project's dependencies and pytest (or vitest, jest) here, so Witness can run the old and new code:
-      # - run: pip install -r requirements.txt pytest
+      # - run: pip install -r requirements.txt pytest   # an install can run code of the pull request, outside the sandbox
+      # - run: uv sync                     # with uv: Witness finds the .venv it makes (pytest has to be in it)
       # - run: npm ci --ignore-scripts     # install scripts would run in this job, next to the key below
       #
       # Anyone who can push a branch to this repository can change this file in a pull request and read the key. Use a
       # key with a low spending limit, made for this job, and keep other secrets out of it. Forks get no key. SECURITY.md
-      - uses: jaxxnitt/witness@v0.8.4
+      - uses: jaxxnitt/witness@v0.9.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the AI review; without it, exact checks only
+          # Witness works best with Claude. Or one of these instead:
+          # OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # also GEMINI_API_KEY, XAI_API_KEY, OPENROUTER_API_KEY
+          # or any other service that answers OpenAI's chat completions:
+          # WITNESS_API_URL: https://api.example.com/v1
+          # WITNESS_API_KEY: ${{ secrets.WITNESS_API_KEY }}
+          # WITNESS_LEAD_MODEL: the-name-of-its-model
         with:
+          max-minutes: 20         # a large change may take this long, then Witness posts what it has (8 without this line)
           fail-on: none           # advisory; set high to block once you trust the findings
           # accept-label: witness-accepted
           # registry: "true"      # also check new dependencies exist (network)

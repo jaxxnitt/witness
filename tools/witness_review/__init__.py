@@ -38,6 +38,17 @@ def safe_path(*folders):
     _os.environ["PATH"] = _os.pathsep.join(p for p in now.split(_os.pathsep) if _os.path.isabs(p) and not inside(p))
 
 
+def hook_line(*args):
+    """The same for a hook, which has to find this Witness next month too: not one that uvx or `pipx run` keeps in a cache."""
+    import re
+    import shlex
+    import sys
+    if re.search(r"[/\\]archive-v\d+[/\\]|[/\\]pipx[/\\]\.?cache[/\\]|caches?[/\\]pipx[/\\]", _os.path.abspath(__file__), re.I):
+        sys.exit("This Witness runs from a cache that is emptied now and then, and the hook would stop working. "
+                 "Install it first (pipx install git+https://github.com/jaxxnitt/witness, or uv tool install), then run this again.")
+    return " ".join(map(shlex.quote, command(*args)))
+
+
 def command(*args):
     """The command that starts Witness again, in a hook or a child process. -I: the folder it starts in is not on the
     import path, so a file there named witness_review/ or json.py can't stand in for the real one."""

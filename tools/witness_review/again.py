@@ -1,6 +1,6 @@
 """On the next push: the call an earlier comment showed, run once more on the old code and the new. The comment carries, hidden, only
-a function's path, its name, the call and a hash of the old result. No code travels in it: whoever could forge one can only have a function this pull
-request changes, or a caller of one, called with values written out, by the runner and in the sandbox of every other call."""
+a function's path, its name, the call and a hash of the old result. No code travels in it: whoever could forge one can only have a function of the
+project called with values written out, by the runner and in the sandbox of every other call."""
 import ast
 import base64
 import hashlib
@@ -76,9 +76,7 @@ def _one(ctx, body, python, until, wt):
         return None
     path, name, call, had = json.loads(base64.b64decode(m[-1]))
     root, nodes, (args, kw) = ctx["root"], ctx["g"].nodes, _values(call)
-    ids = {f["id"] for f in ctx["facts"]}
-    ids |= {c for i in ids for c in nodes[i].get("callers") or []}
-    n = next((nodes[i] for i in ids if (nodes[i]["path"], nodes[i].get("qual") or nodes[i]["name"]) == (path, name)), None)
+    n = next((x for x in nodes if (x.get("path"), x.get("qual") or x.get("name")) == (path, name)), None)
     was = next((x for x in C.scan_file(path, C._show(root, "%s:%s" % (ctx["base"], path)) or "")["funcs"] if x["qual"] == name), None) if n else None
     if not was or not D._callable(root, n):
         return None

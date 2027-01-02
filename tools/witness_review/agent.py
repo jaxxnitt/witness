@@ -17,11 +17,9 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import sys
 
-from . import codemap as C, command, configs
-from . import contracts as K
+from . import codemap as C, configs, hook_line
 
 MAX_CHARS = 6000          # about 1,500 tokens: the brief is read on every turn that changes code
 MAX_PER_FN = 6            # call sites shown for one function
@@ -45,7 +43,8 @@ def _params(lines, start, name=None):
         depth += text[j] == "("
         depth -= text[j] == ")"
         if depth == 0:
-            return re.sub(r"\s+", " ", text[i:j + 1]).replace("( ", "(").replace(" )", ")").replace(",)", ")")
+            said = re.sub(r"\bfinal (?=[\w@])", "", re.sub(r"\s+", " ", text[i:j + 1]))  # Java: no caller notices it
+            return said.replace("( ", "(").replace(" )", ")").replace(",)", ")")
     return None
 
 
@@ -59,7 +58,7 @@ def _split_params(sig):
             quote = ch
         elif ch in "([{<":
             depth += 1
-        elif ch in ")]}>":
+        elif ch in ")]}>" and not (ch == ">" and cur.endswith("=")):  # `=>` closes nothing
             depth -= 1
         elif ch == "," and depth == 0:
             out.append(cur.strip())
@@ -72,7 +71,7 @@ def _split_params(sig):
 
 
 def _name(param):
-    return re.split(r"[=:?\s]", param.lstrip("*&."), 1)[0]
+    return re.split(r"[=:?\s]", param.lstrip("*&."), maxsplit=1)[0]
 
 
 def compatible(old, new):
@@ -87,9 +86,17 @@ def compatible(old, new):
                for x in b[len(a):])
 
 
-def _call_args(call, name):
+def call_changed(root, base, n):
+    """Whether a call written for the base version's parameters may mean something else to this function now."""
+    before = (C._show(root, "%s:%s" % (base, n["path"])) or "").splitlines()
+    old, new = _params(before, _base_line("\n".join(before), n), n["name"]), _params(C._lines(root, n["path"]), n["line"], n["name"])
+    return bool(old and new and old != new and not compatible(old, new))
+
+
+def _call_args(call, name, most=None):
     """[(positional count, keyword names)] for every call to `name` in this source text, or None when any can't be
-    read for sure (*args, **kwargs, an unclosed call, text that doesn't parse)."""
+    read for sure (*args, **kwargs, an unclosed call, text that doesn't parse). With `most`, *args in Python counts as
+    any number of arguments up to that: a range. In another language `*` can be a pointer, so there it stays None."""
     import ast
     out = []
     for m in re.finditer(r"\b%s\s*\(" % re.escape(name), call):
@@ -107,12 +114,16 @@ def _call_args(call, name):
             return None  # unclosed: can't tell
         try:
             node = ast.parse("_f" + call[m.end() - 1:k], mode="eval").body
-        except SyntaxError:
+        except SyntaxError:  # JavaScript, Java and others: arguments by place only
+            args = _split_params(call[m.end() - 1:k])
+            if any(a.startswith(("...", "*")) for a in args):
+                return None
+            out.append((len(args), set()))
+            continue
+        stars = isinstance(node, ast.Call) and sum(isinstance(a, ast.Starred) for a in node.args)
+        if not isinstance(node, ast.Call) or stars and most is None or any(kw.arg is None for kw in node.keywords):
             return None
-        if not isinstance(node, ast.Call) or any(isinstance(a, ast.Starred) for a in node.args) or \
-                any(kw.arg is None for kw in node.keywords):
-            return None
-        out.append((len(node.args), {kw.arg for kw in node.keywords}))
+        out.append((range(len(node.args) - stars, most + 1) if stars else len(node.args), {kw.arg for kw in node.keywords}))
     return out or None
 
 
@@ -121,14 +132,14 @@ def broken_calls(g, root, stale, name, old, new):
     def text(c, ln):
         lines = C._lines(root, g.nodes[c]["path"])
         return "\n".join(lines[x - 1] for x in sorted(C.call_lines(root, g.nodes[c]["path"], ln)) if 0 < x <= len(lines))
-    return [(c, ln) for c, ln in stale if not call_fits(text(c, ln), name, old, new)]
+    return [(c, ln) for c, ln in stale if not call_fits(text(c, ln), name, old, new, g.nodes[c]["path"].endswith((".py", ".pyi")))]
 
 
-def call_fits(call, name, old, new):
+def call_fits(call, name, old, new, python=True):
     """True when every call to `name` in this text binds the same arguments to the same parameters under both
     signatures and leaves no required new parameter unfilled, so the signature change doesn't touch it (a
     two-argument call is unaffected by a parameter inserted third). False when it can't tell for sure."""
-    calls = _call_args(call, name)
+    calls = _call_args(call, name, len(_split_params(old)) + 1 if python else None)
     if not calls:
         return False
 
@@ -141,9 +152,18 @@ def call_fits(call, name, old, new):
         names = {_name(p) for p in ps}
         if not kw <= names and not any(p.startswith("**") for p in ps):
             return None
-        required = {_name(p) for p in ps if "=" not in p and not p.startswith("*") and p != "/"}
+        required = {_name(p) for p in ps if "=" not in p.replace("=>", "") and not re.match(r"[\w$]+\?", p) and not p.startswith("*") and p != "/"}
         return positional[:npos] if required <= set(positional[:npos]) | kw else None
-    return all(binding(old, n, kw) is not None and binding(old, n, kw) == binding(new, n, kw) for n, kw in calls)
+    names = [{_name(p) for p in _split_params(sig) if p} for sig in (old, new)]
+
+    def same(n, kw):  # a parameter in the same place with a new name takes the same argument
+        a, b = binding(old, n, kw), binding(new, n, kw)
+        return a is not None and b is not None and len(a) == len(b) and all(x == y or x not in names[1] and y not in names[0] and re.fullmatch(r"[\w$]+", x + y) for x, y in zip(a, b))
+
+    def each(n, kw):  # f(*args) worked with some number the old signature takes: nothing changes for it when all of them still fit
+        counts = [n] if isinstance(n, int) else [x for x in n if binding(old, x, kw) is not None]
+        return bool(counts) and all(same(x, kw) for x in counts)
+    return all(each(n, kw) for n, kw in calls)
 
 
 def _site(g, caller, line):
@@ -200,7 +220,8 @@ def _still_called(g, n, changed_files):
         if C.family(info["lang"]) != fam:
             continue
         sees = f == path or path in g.imported.get(f, ()) or \
-            (path not in g.files and any(re.search(r"\b%s\b" % re.escape(stem), t) for t in info.get("all_imports", ())))
+            (path not in g.files and any(re.search(r"\b%s\b" % re.escape(stem), t) for t in info.get("all_imports", ()))) or \
+            is_method and (info["lang"] in ("java", "kotlin") and os.path.dirname(f) == os.path.dirname(path) or info["lang"] == "csharp")  # one package, a namespace: no import
         if not sees or f != path and not is_method and C.rebinds(C._lines(g.root, f), name):
             continue
         if defs and any(p == f or p in g.imported.get(f, ()) for p in defs["file"]):
@@ -216,7 +237,7 @@ def _still_called(g, n, changed_files):
                 if is_method and _may_inherit(g, path, cls, name):
                     return []  # only an override is gone, or Witness can't see the parent: the calls may well work
                 if is_method:
-                    if not ((recv in ("self", "this") and f == path and fn["qual"].startswith(cls + ".")) or recv == cls):
+                    if not ((recv in ("self", "this") and f == path and fn["qual"].startswith(cls + ".")) or recv == cls or C.types_in(info, fn, sure=True).get(recv, "").split(".")[-1] == cls):
                         continue
                 elif recv is not None and recv != stem:
                     continue
@@ -224,6 +245,24 @@ def _still_called(g, n, changed_files):
                 if cid is not None:
                     out.append((cid, line))
     return out
+
+
+def _by_name(g, n):
+    """Calls `x.name()` on something Witness doesn't know, when no code here has a method or function of the removed one's name any more."""
+    fam = C.family(C.L.language_of(n["path"]) or "")
+    if len(n["name"]) < 4 or n["name"] in C.GENERIC or n["name"] in C.BUILTINS or g.defs.get(fam, n["name"]):
+        return []
+    return [(p, line, C._lines(g.root, p)[line - 1].strip()[:100]) for p, i in g.files.items() if C.family(i["lang"]) == fam
+            for f in i["funcs"] + [{"calls": i.get("outside", ())}] for callee, line in f["calls"] if C._callee_name(callee)[:2] not in ((n["name"], None),)
+            and C._callee_name(callee)[0] == n["name"]]
+
+
+def _too_common(g, n):
+    """Files that name the class of a removed method and call something by the method's name, when that name is too common to tell on what."""
+    owner = n["qual"].split(".")[-2]
+    use, its = re.compile(r"\.%s\s*\(" % re.escape(n["name"])), re.compile(r"\b%s\b" % re.escape(owner))
+    return [p for p, i in g.files.items() if C.family(i["lang"]) == C.family(C.L.language_of(n["path"]) or "")
+            for t in ["\n".join(C._lines(g.root, p))] if use.search(t) and its.search(t)]
 
 
 def _applied_decorators(root, g):
@@ -277,20 +316,25 @@ def brief(root, base="HEAD"):
     configs.learn(root, base)
     C.load_scan_cache(root)
     g = C.build(root)
-    C.save_scan_cache(root, g)
     rv = C.review(g, base)
     if not rv["changedFns"]:
         return None, {"changed": 0}
     changed = [i for i in rv["changedFns"] if not g.nodes[i].get("test")]
     changed_files = {g.nodes[i]["path"] for i in rv["changedFns"]}
     changed_files.update(p for _, _, p in C.changed(root, base))
-    removed, sig, body = [], [], []
+    removed, unsure, common, sig, body = [], [], [], [], []
     for i in changed:
         n = g.nodes[i]
         if n["status"] == "D":
             calls = _still_called(g, n, changed_files)
             if calls:
                 removed.append((i, calls))
+            elif "." in (n.get("qual") or ""):
+                named = _by_name(g, n)
+                unsure += [(i, x) for x in named]
+                files = [] if named else _too_common(g, n)
+                if files:
+                    common.append((i, files))
             continue
         if n["status"] != "M":
             continue
@@ -310,7 +354,6 @@ def brief(root, base="HEAD"):
         else:
             body.append((i, outside, "parameters %s -> %s; existing calls still fit" % (old, new)
                          if old and new and old != new else None))
-    xs = _cross(root, g, base, changed, changed_files)
     tests = sorted({g.nodes[t]["path"] for i in changed for t in g.nodes[i].get("reachedBy") or []})
     # a decorator runs wherever it is applied, which the call graph doesn't see as a call: never "untested" on that basis
     applied = _applied_decorators(root, g) if any(g.nodes[i]["status"] in ("A", "M") and not g.nodes[i].get("reachedBy")
@@ -319,11 +362,9 @@ def brief(root, base="HEAD"):
                 and g.nodes[i]["name"] not in applied]
     unfollowed = {i: _unfollowed(root, g, i, changed_files, outside_sites)
                   for i, outside_sites in [(x[0], x[3]) for x in sig] + [(x[0], x[1]) for x in body]}
-    facts = {"changed": len(changed), "removedStillCalled": len(removed), "signatureChanged": len(sig),
-             "bodyChangedCalledElsewhere": len(body), "tests": len(tests), "untested": len(untested),
-             "otherServicesCalling": len(xs["callers"]), "routesGoneButCalled": len(xs["gone"]),
-             "callsReachingNoRoute": len(xs["broken"])}
-    if not (removed or sig or body or xs["callers"] or xs["gone"] or xs["broken"]):
+    facts = {"changed": len(changed), "removedStillCalled": len(removed), "removedMaybeCalled": len(unsure) + len(common), "signatureChanged": len(sig),
+             "bodyChangedCalledElsewhere": len(body), "tests": len(tests), "untested": len(untested)}
+    if not (removed or unsure or common or sig or body):
         return None, facts
 
     L = ["Witness read your uncommitted change against the call graph of the whole repository (static: nothing was "
@@ -336,6 +377,14 @@ def brief(root, base="HEAD"):
             L += ["    " + _site(g, c, ln) for c, ln in calls[:MAX_PER_FN]]
             if len(calls) > MAX_PER_FN:
                 L.append("    … and %d more" % (len(calls) - MAX_PER_FN))
+    if unsure:
+        L.append("\nREMOVED, AND SOMETHING IS STILL CALLED BY THAT NAME (Witness doesn't know on what; check by hand):")
+        for i in dict.fromkeys(i for i, _ in unsure):
+            L.append("- %s was deleted or renamed; calls:" % C._where(g, i))
+            L += ["    %s:%d  %s" % x for j, x in unsure if j == i][:MAX_PER_FN]
+    if common:
+        L.append("\nREMOVED, AND WITNESS CAN'T TELL WHO CALLS IT (the name is too common):")
+        L += ["- %s; these files name its class and call a `%s`: %s" % (C._where(g, i), g.nodes[i]["name"], C.clip(", ".join(files), 300)) for i, files in common]
     if sig:
         L.append("\nPARAMETERS CHANGED, CALLS NOT UPDATED (calls whose lines you did not edit, in any file):")
         for i, old, new, outside in sig:
@@ -353,24 +402,6 @@ def brief(root, base="HEAD"):
             if len(outside) > MAX_PER_FN:
                 L.append("    … and %d more" % (len(outside) - MAX_PER_FN))
             L += _unfollowed_lines(unfollowed.get(i))
-    if xs["gone"]:
-        L.append("\nROUTE REMOVED OR CHANGED, OTHER SERVICES STILL CALL THE OLD ONE (Witness found no route here that serves it now):")
-        for what, sites in xs["gone"]:
-            L.append("- " + what)
-            L += ["    " + x for x in sites[:MAX_PER_FN]]
-            if len(sites) > MAX_PER_FN:
-                L.append("    … and %d more" % (len(sites) - MAX_PER_FN))
-    if xs["broken"]:
-        L.append("\nYOUR CALLS TO OTHER SERVICES THAT REACH NO ROUTE:")
-        L += ["- " + x for x in xs["broken"][:MAX_PER_FN * 2]]
-    if xs["callers"]:
-        L.append("\nOTHER SERVICES CALL WHAT YOU CHANGED (code outside this repository or service; does it still get "
-                 "what it expects?):")
-        for what, sites in xs["callers"]:
-            L.append("- " + what)
-            L += ["    " + x for x in sites[:MAX_PER_FN]]
-            if len(sites) > MAX_PER_FN:
-                L.append("    … and %d more" % (len(sites) - MAX_PER_FN))
     if tests:
         L.append("\nTESTS THAT REACH YOUR CHANGE (run them): " + ", ".join(tests[:15]) +
                  (" and %d more" % (len(tests) - 15) if len(tests) > 15 else ""))
@@ -382,103 +413,6 @@ def brief(root, base="HEAD"):
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS].rsplit("\n", 1)[0] + "\n… (cut to stay short; run `witness-review agent-check` for all of it)"
     return text, facts
-
-
-def _contract_key(r):
-    if r["kind"] == "http":
-        return ("http", r.get("method"), r.get("path"))
-    return (r["kind"], r.get("key"), r.get("rpc"))
-
-
-def _label(r):
-    if r["kind"] == "http":
-        return "%s %s" % (r.get("method") or "ANY", (r.get("path") or "").replace("{**}", "…"))
-    if r["kind"] == "grpc":
-        return "gRPC %s/%s" % (r["key"].split(".")[-1], r.get("rpc") or "*")
-    return "%s %s" % (r["kind"], r["key"])
-
-
-def _peer_line(roots, mf_repo, c):
-    root = roots.get(mf_repo)
-    code = ""
-    if root:
-        lines = C._lines(root, c["file"])
-        code = lines[c["line"] - 1].strip()[:120] if 0 < c["line"] <= len(lines) else ""
-    where = "%s/%s:%d" % (mf_repo, c["file"], c["line"]) if mf_repo != roots.get("__self__") else "%s:%d" % (c["file"], c["line"])
-    return where + ("  `%s`" % code if code else "")
-
-
-def _cross(root, g, base, changed, changed_files):
-    """Contracts the change touches: routes / rpcs / messages it serves that other services call, routes it removed
-    that are still called, and calls it makes that reach no route. Other services are the other services in this
-    repository and the repositories listed in .witness/workspace.json."""
-    out = {"callers": [], "gone": [], "broken": []}
-    files = [p for p in changed_files if p in g.files]
-    if not files:
-        return out
-    try:
-        sub_now = C.build(root, sources={p: C.read_text(os.path.join(root, p)) or "" for p in files})
-        now = K.extract(root, sub_now, all_files=list(g.files))
-        base_src = {p: t for p, t in ((p, C._show(root, "%s:%s" % (base, p))) for p in files) if t}
-        sub_base = C.build(root, sources=base_src)
-        before = K.extract(root, sub_base, all_files=list(g.files), sources=base_src)
-    except Exception:  # noqa: BLE001 - the base map is optional: without it the brief just has fewer facts
-        return out
-    if not (now["provides"] or now["consumes"] or before["provides"]):
-        return out  # the change touches no contract: skip the whole-repository scan
-    peers = K.peers(root, base)
-    full = K.extract(root, g)
-    me = full["repo"]
-    roots = {me: root, "__self__": me}
-    for pm in peers:
-        roots.setdefault(pm["repo"], pm.get("root"))
-    consumers = [dict(full, provides=[])] + [dict(pm, provides=[]) for pm in peers]
-
-    def callers_of(provs, svc_manifest):
-        probe = dict(svc_manifest, consumes=[], provides=provs)
-        j = K.join([probe] + consumers)
-        return [l for l in j["links"] if l["dst"][0] == me and l["to"]]
-
-    changed_qual = {(g.nodes[i]["path"], g.nodes[i].get("qual")) for i in changed}
-    now_keys = {(_contract_key(r), r["service"]) for r in now["provides"]}
-    gone = [r for r in before["provides"] if (_contract_key(r), r["service"]) not in now_keys and r.get("kind") != "event"]
-    if gone:
-        per = {}
-        stale = callers_of(gone, full)
-        # a call that still reaches a route as the code is now (its method unknown, say) is not broken
-        j = K.join([dict(full, consumes=[])] + [dict(m, provides=[], consumes=[l["from"] for l in stale
-                                                                              if l["from"]["repo"] == m["repo"]])
-                                                 for m in consumers])
-        still = {(l["from"]["repo"], l["from"]["file"], l["from"]["line"]) for l in j["links"] if l["dst"][0] == me}
-        for l in stale:
-            if (l["from"]["repo"], l["from"]["file"], l["from"]["line"]) in still:
-                continue
-            r = l["to"][0]
-            per.setdefault((_label(r), r.get("fn"), r["file"], r["service"]), []).append(
-                _peer_line(roots, l["from"]["repo"], l["from"]))
-        for (lab, fn, f, svc), sites in per.items():
-            new = [r for r in now["provides"] if r.get("fn") == fn and r["file"] == f]
-            now_txt = (" (it now serves %s)" % ", ".join(sorted({_label(r) for r in new}))) if new else ""
-            out["gone"].append(("%s, served by %s in %s, is gone%s. Still called from:" % (lab, fn or "?", f, now_txt), sites))
-    touched = [r for r in now["provides"] if (r["file"], r.get("fn")) in changed_qual]
-    if touched:
-        per = {}
-        for l in callers_of(touched, full):
-            r = l["to"][0]
-            k = (_label(r), r.get("fn"))
-            per.setdefault(k, []).append(_peer_line(roots, l["from"]["repo"], l["from"]))
-        out["callers"] = [("%s, served by %s which you changed, is called from:" % (lab, fn or "?"), sites)
-                          for (lab, fn), sites in per.items()]
-    mine = [c for c in now["consumes"] if (c["file"], c.get("fn")) in changed_qual]
-    if mine:
-        everyone = [dict(full, consumes=[])] + [dict(pm, consumes=[]) for pm in peers]
-        j = K.join([dict(now, provides=[], consumes=mine)] + everyone)
-        for u in j["unlinked"]:
-            if u.get("mismatch") or u["reason"].startswith("no matching route"):
-                c = u["consumer"]
-                out["broken"].append("%s:%d calls %s %s, but %s" % (c["file"], c["line"], c.get("method") or "",
-                                                                    c.get("raw"), u["reason"]))
-    return out
 
 
 def _base_line(before, n):
@@ -494,8 +428,7 @@ def _state_path(root):
     return os.path.join(root, ".witness", "cache", STATE)
 
 
-CLAIM_SECTIONS = ("REMOVED BUT STILL CALLED", "PARAMETERS CHANGED", "ROUTE REMOVED OR CHANGED",
-                  "YOUR CALLS TO OTHER SERVICES THAT REACH NO ROUTE")
+CLAIM_SECTIONS = ("REMOVED BUT STILL CALLED", "PARAMETERS CHANGED")
 
 
 def claim_lines(text):
@@ -547,7 +480,7 @@ def hook(stdin):
 
 
 def hook_command():
-    return " ".join(map(shlex.quote, command("agent-check", "--hook")))
+    return hook_line("agent-check", "--hook")
 
 
 def install(repo):

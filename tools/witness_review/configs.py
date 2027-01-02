@@ -1,8 +1,11 @@
 """Passwords and keys in configuration files (YAML, .env, Terraform, a Dockerfile, a shell script, a Makefile), hidden before
 anything of one goes to a model. There a value needs no quotes, so `detectors.hide`, made for source code, doesn't see it. Hiding
 prefers a harmless value hidden to a password sent: the name of the setting decides, not how random its value looks."""
+import base64
+import functools
 import os
 import re
+import urllib.parse
 
 FILES = re.compile(r"(?i)(^|/)(\.env[^/]*|[^/]+\.env(\.\w+)?|\.envrc|\.npmrc|\.yarnrc(\.yml)?|\.pypirc|pip\.conf|Dockerfile[^/]*|"
                    r"[^/]+\.dockerfile|Containerfile|(GNU)?Makefile[^/]*|\.(ba|z|k)?shrc|\.(bash_|z)?profile|[^/]+\.(mk|zsh|ksh|ya?ml|ini|toml|properties|conf|cfg|config|tf|tfvars|hcl|sh|bash|json|json5|jsonc))$")
@@ -37,7 +40,7 @@ HARMLESS = re.compile(r"""(?x)^(?:
     (?i:true|false|yes|no|on|off|null|nil|none|undefined|str|string|bytes|bool|boolean|object|required|optional|read|write|
         inherit|redacted|password|secret|token|change[_-]?me|example\S*|your[_-]\S*|replace[_-].*|x+)
     |~|-?\d{1,5}|\*+|\.+|<.*>|\[[A-Z_]+\]|\\?\$.*|\{\{.*|\{%.*|%\w+%|@\w+@|[&*]\w+|![A-Za-z:]*|[|>][+-]?\d?   # empty, or filled in later
-    |[A-Z]+(?:_[A-Z]+\d?)+|[A-Za-z_][\w.]*\((?:.*\)|[A-Za-z$"'{\[(].*)?|(?:env|vault|arn|op):.*|os\.environ/\w+|:\w+             # a name to look up, a call
+    |[A-Z]+(?:_[A-Z]+\d?)+|[A-Za-z_][\w.]*\((?:.*\)|[A-Za-z$"'{\[(][^)]*)?|(?:env|vault|arn|op):.*|os\.environ/\w+|:\w+             # a name to look up, a call
     |(?:var|local|data|module|random_\w+|aws_\w+|google_\w+|azurerm_\w+|kubernetes_\w+|each|self|path|env|secrets|vars|process|os|
         config|settings)\.[\w.\[\]"'*-]+
     |[~^>=<v]*\d+(?:\.\d+)+(?:[+-][\w.]+)?|(?:/[\w.-]+/|\.\.?/)[\w./-]*(?::r[ow])?|https?://[^@\s]+               # a version, a path, a URL
@@ -125,14 +128,15 @@ def _anywhere(v):
     that uses the word with it. No expression counts, so a change can't have its own code hidden by calling it a secret."""
     from .detectors import looks_random
     bare = re.sub(r"%[0-9A-Fa-f]{2}", "", v)  # percent-encoded text says nothing about it
-    if len(bare) < 8 or not re.fullmatch(r"[\w.+/@!#$%^&*?~-]+={0,2}", v) or not (
+    made = len(v) >= 12 and not re.search(r"\s", v) and any(re.search(r"\d", x) and re.search(r"[a-z]", x) and re.search(r"[A-Z]", x) for x in re.findall(r"[\w+/-]{8,}", v))
+    if len(bare) < 8 or not made and not re.fullmatch(r"[\w.+/@!#$%^&*?~-]+={0,2}", v) or not (
             re.search(r"\d", bare) and re.search(r"[A-Za-z]", bare) or re.search(r"[!@#$%^&*?~]", bare) or looks_random(bare)):
         return None
     ident = re.fullmatch(r"[A-Za-z_][\w.]*", v)  # it could be a name in code: never where it is called
     if ident and re.fullmatch(r"[A-Za-z_.]+\d{0,3}", v) and not looks_random(v):  # and looks like one: only written out as a value
         return re.compile(r"((?<=[\"'`=:/@]))(%s)(?![\w(\[]|\.\w)" % re.escape(v))
     edge = "" if len(bare) >= 16 else r"[A-Za-z0-9]"
-    return re.compile(r"(%s)(%s)%s%s" % ("(?<!%s)" % edge if edge else "", re.escape(v), "(?!%s)" % edge if edge else "", r"(?!\()" if ident else ""))
+    return re.compile(r"(%s)(%s)%s%s" % ("(?<!%s)" % edge if edge else "", re.escape(v), "(?!%s)" % edge if edge else "", r"(?!\()" if ident and not looks_random(v) else ""))
 
 
 def add(path, text):
@@ -158,18 +162,69 @@ def learn(root, base=None, fresh=False):
     if fresh:
         KNOWN.clear()
     was = C.names(root, "diff", "--name-only", "--no-renames", base, "--", may_fail=True) if base else []
-    for p in dict.fromkeys(was + C.names(root, "grep", "-lIiE", "--untracked", QUICK.pattern[4:], may_fail=True)):
+    every = C.names(root, "ls-files", "--cached", "--others", "--exclude-standard", may_fail=True)
+    for p in dict.fromkeys(was + [p for p in every if FILES.search(p)] + C.names(root, "grep", "-laiE", "--untracked", QUICK.pattern[4:], may_fail=True)):
         if FILES.search(p) or "." not in os.path.basename(p) or p in was and not L.language_of(p):
-            add(p, C.read_text(os.path.join(root, p)))
-            add(p, C._show(root, "%s:%s" % (base, p)) if p in was else None)
+            try:
+                with open(os.path.join(root, p), "rb") as fh:
+                    add(p, _whole(fh.read(LARGEST)))
+            except OSError:
+                pass
+            add(p, _whole((C.blob(root, "%s:%s" % (base, p)) or b"")[:LARGEST]) if p in was else None)
+
+
+LARGEST = 5_000_000
+
+
+def _whole(data):
+    """A settings file as this module reads it, also where the review doesn't: large, in UTF-16, or all on one line."""
+    wide = data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\0" in data[:200]
+    text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-16-be" if data[:1] == b"\0" else "utf-16-le" if wide else "utf-8", "replace")
+    return "\n".join("\n".join(_cut(x)) if len(x) > 20000 else x for x in text.split("\n"))
+
+
+def _cut(line):
+    """A very long line in pieces that end at a separator; read once from left to right, also where none comes for megabytes."""
+    at, sep = 0, re.compile("[,;{]")
+    while True:
+        m = sep.search(line, at + 1000)
+        if not m:
+            yield line[at:]
+            return
+        yield line[at:m.end()]
+        at = m.end()
+
+
+@functools.lru_cache(maxsize=None)
+def _written(v):
+    """A long secret as code can print it in one step: backwards, in hex, in base64 (wherever in a longer text it stands), for a URL."""
+    raw = v.encode()
+    return [] if len(v) < 12 else [x for x in {v[::-1], raw.hex(), raw.hex().upper(), urllib.parse.quote(v, safe=""), *(
+        base64.b64encode(b"a" * k + raw).decode()[4 * (k > 0):-4] for k in range(3))} if x != v]
+
+
+@functools.lru_cache(maxsize=2)
+def _starts(every):
+    """The first three characters of each secret, as it is and as code can print it -> the secrets."""
+    out = {}
+    for v in every:
+        for x in [v, *_written(v)]:
+            out.setdefault(x[:3], {})[v] = 1
+    return out
 
 
 def known(text, mark):
     """Any text with the secrets `add` has seen replaced by mark(secret)."""
-    for v in sorted((v for v in KNOWN if v in text), key=len, reverse=True):  # one can be a part of another
+    starts = _starts(tuple(KNOWN))
+    near = {v for k in {text[i:i + 3] for i in range(len(text) if starts else 0)} & starts.keys() for v in starts[k]}
+    near = [v for v in KNOWN if v in near] if near else []  # few of thousands, in the same order
+    for v in near:
+        for x in _written(v):
+            text = text.replace(x, mark(v)) if x in text else text
+    for v in sorted((v for v in near if v in text), key=len, reverse=True):  # one can be a part of another
         for rx in KNOWN[v]:
             text = rx.sub(lambda m: m.group(1) + mark(v), text)
-    for v in KNOWN:  # and one that a text cut to a length ends with: at least ten characters of it, with a digit
+    for v in near:  # and one that a text cut to a length ends with: at least ten characters of it, with a digit
         at = text.find(v[:10]) if len(v) >= 16 else -1
         at = at if re.search(r"\d", v[:10]) else -1
         while at >= 0:

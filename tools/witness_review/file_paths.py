@@ -5,7 +5,8 @@ import warnings
 REQUEST = {"args", "form", "values", "files", "json", "data", "cookies", "headers", "GET", "POST", "FILES",
            "query_params", "get_json", "get_data"}
 # no folder can be left in what they return
-CLEAN = {"secure_filename", "basename", "int", "float", "bool", "len", "UUID", "BytesIO", "StringIO", "safe_join"}
+CLEAN = {"secure_filename", "basename", "int", "float", "bool", "len", "UUID", "BytesIO", "StringIO", "safe_join",
+         "get_valid_filename", "slugify", "hexdigest", "strptime"}
 OPEN = {"open", "io.open", "send_file", "flask.send_file"}
 PATH = {"Path", "pathlib.Path"}
 ON_PATH = {"open", "read_text", "read_bytes", "write_text", "write_bytes", "unlink"}
@@ -233,6 +234,15 @@ class _Reader:
             return [n for t in test.values for n in self.safe(t, yes, taint)]
         if isinstance(test, ast.Name):
             return [] if yes else [test.id]
+        # whether a check is good enough is for the reviewer to say: a name that is checked at all raises no question here
+        names = lambda e: [n.id for n in ast.walk(e) if isinstance(n, ast.Name)]
+        if isinstance(test, ast.Call) and yes and isinstance(test.func, ast.Attribute):  # p.is_relative_to(BASE), name.isalnum(), re.fullmatch("[a-z]+", name)
+            f = test.func
+            if f.attr in ("is_relative_to", "isalnum", "isdigit", "isdecimal", "isidentifier") or f.attr == "startswith" and test.args and not isinstance(test.args[0], (ast.Constant, ast.Tuple)):
+                return names(f.value)
+            return names(test.args[1]) if ast.unparse(f) == "re.fullmatch" and len(test.args) > 1 else []
+        if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Constant) and test.left.value in ("..", "/"):
+            return names(test.comparators[0]) if isinstance(test.ops[0], ast.NotIn if yes else ast.In) else []  # ".." in name
         if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(
                 test.ops[0], (ast.In, ast.Eq) if yes else (ast.NotIn, ast.NotEq)) and not self.source(test.comparators[0], taint):
             return [ast.unparse(test.left)]

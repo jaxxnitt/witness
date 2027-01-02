@@ -19,11 +19,11 @@ git clone https://github.com/jaxxnitt/witness
 cd witness
 python3 -m venv .venv
 .venv/bin/pip install -r tools/requirements.txt
-cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors witness_review.test_ai_stages
+cd tools && ../.venv/bin/python -m unittest witness_review.test_detectors witness_review.test_ai_stages witness_review.test_services
 ```
 
-The full run takes about five minutes, because some tests run Witness's behaviour check on small sample
-repositories. While you work, run one test class, which takes under half a minute:
+The full run takes about ten minutes, because some tests run Witness's behaviour check on small sample
+repositories. While you work, run one test class, which takes under a minute:
 
 ```bash
 ../.venv/bin/python -m unittest witness_review.test_detectors.PrecisionTest
@@ -56,12 +56,13 @@ check comes with:
 4. **The docs**: update the check's row in `docs/detectors.md` if what it catches changed.
 
 Findings are written as a question a reviewer can answer, point at one line, and say why the line matters. A check
-that can't tell when it is wrong should report at `low` or `medium`, never `high`: `high` blocks commits.
+that can't tell when it is wrong should report at `low` or `medium`, never `high`: `high` stops a merge where `--fail-on high` is set.
 
 ## Pull requests
 
 - Keep a pull request to one change, with a commit message that says why.
 - Run the tests, and run Witness on your own change (`tools/witness-review --repo .`); mention anything it flags.
+- Using AI to help you is fine. If your account is automated, where an agent or a script comments and opens pull requests on its own, please say so.
 - Python 3.9 is the oldest supported version: don't use syntax newer than it.
 
 ## Conduct

@@ -109,7 +109,6 @@ TS_BASE = {
 TS_BASE = {k: textwrap.dedent(v).lstrip("\n") for k, v in TS_BASE.items()}
 
 
-
 def user_git_env():
     """The user's own git, as when they commit: without the settings Witness gives its own git commands (no hooks)."""
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_")}
@@ -142,6 +141,30 @@ class SeededMistakes(unittest.TestCase):
             with self.subTest(name=name):
                 head = {"login.py": 'response.set_cookie("%s", value)\n' % name}
                 self.assertIn("D-S6", detectors(review({"login.py": ""}, head)))
+
+    def test_a_cleared_login_cookie_is_no_question(self):
+        for how in ("expires=datetime(1970, 1, 1)", "max_age=timedelta(0)", "path='/'"):
+            self.assertNotIn("D-S6", detectors(review({"login.py": ""}, {"login.py": "def f(r):\n    r.set_cookie('session', '', %s)\n" % how})), how)
+        for call in ("'session', None", "'session', b''"):
+            self.assertNotIn("D-S6", detectors(review({"login.py": ""}, {"login.py": "def f(r):\n    r.set_cookie(%s)\n" % call})), call)
+
+    def test_login_cookie_follow_ups(self):
+        from unittest import mock
+        asked = lambda head, base="": "D-S6" in detectors(review({"login.py": base}, {"login.py": head}))
+        for line, want in (('"session", value, expires=" "', True),  # no date: on Python 3.9 this stopped the whole review
+                           ('"session", value, 3600', True), ('"session", value, 3600, None, "/", None', True), ('"session", value, 3600, None, "/", None, True, True', False),
+                           ('"session", "", 0', False), ('"session", "", None, 0', False), ('"remember_token", value', True), ('"connect.sid", value', True), ('"accessToken", value', True),
+                           ('"token_count", value', False)):
+            self.assertEqual(asked("response.set_cookie(%s)\n" % line), want, line)
+        with mock.patch("witness_review.login_cookies.parsedate_to_datetime", side_effect=IndexError):
+            self.assertTrue(asked('response.set_cookie("session", value, expires=" ")\n'))
+        falcon = "import falcon\n\n\ndef go(resp, v):\n    resp.set_cookie(%s)\n"
+        self.assertFalse(asked(falcon % '"session", v'))
+        self.assertTrue(asked(falcon % '"session", v, secure=False'))
+        flat = 'def go(r, v, ok):\n    r.set_cookie(\n        "session", v)\n    return r\n'
+        deeper = 'def go(r, v, ok):\n    if ok:\n        r.set_cookie(\n            "session", v)\n    return r\n'
+        self.assertFalse(asked(deeper, flat))
+        self.assertTrue(asked(deeper.replace("    return r", '    r.set_cookie("sid", v)\n    return r'), flat))
 
     def test_login_cookie_with_future_expiry(self):
         head = {"login.py": 'response.set_cookie("session", value, expires="Fri, 01 Jan 2100 00:00:00 GMT")\n'}
@@ -251,6 +274,12 @@ class SeededMistakes(unittest.TestCase):
         r = review(base, {"src/cart.ts": TS_BASE["src/cart.ts"].replace("items: Item[]", "items: Item[], taxRate: number")})
         self.assertIn("D-R3", detectors(r))
 
+    def test_a_method_of_the_same_name_elsewhere_is_not_its_caller(self):
+        old = "class Sync:\n    def albums(self, lib):\n        return lib\n"
+        for caller, said in (("def f(lib):\n    return lib.albums(1)\n", False), ("from sync import Sync\n\n\ndef f():\n    return Sync().albums(1)\n", True)):
+            r = review({"sync.py": old, "other.py": caller}, {"sync.py": old.replace("lib):", "lib, limit):")})
+            self.assertEqual("D-R3" in detectors(r), said)
+
     def test_new_dependency(self):
         r = review(TS_BASE, {"package.json": TS_BASE["package.json"].replace('"express":"^4.19.0"', '"express":"^4.19.0","fast-cart-utilz":"1.0.0"')})
         self.assertIn("D-H3", detectors(r))
@@ -280,6 +309,13 @@ class SeededMistakes(unittest.TestCase):
         head = {"pubspec.yaml": base["pubspec.yaml"] + "    fast_cart_utilz: ^1.0.0\n"}
         r = review(base, head)
         self.assertTrue(any("fast_cart_utilz" in f["text"] for f in r["findings"]))
+
+    def test_dart_sdk_written_on_one_line(self):
+        from witness_review import detectors as D
+        for entry, reported in (('{sdk: flutter}', False), ('{"sdk": flutter}', False), ("{ version: any, sdk: 'flutter' }  # bundled", False),
+                                ('^1.2.0 # needs sdk: flutter', True), ('{git: {url: "https://e.com/sdk: flutter"}}', True), ('{path: ../x} # {sdk: flutter}', True), ('{sdk: flutter_extra}', True)):
+            with self.subTest(entry):
+                self.assertEqual(D.deps_of("pubspec.yaml", "dependencies:\n  x: %s\n" % entry), {("pub", "x")} if reported else set())
 
     def test_new_dart_dev_and_multiline_dependencies(self):
         base = {"pubspec.yaml": "name: app\ndependencies:\n  http: ^1.2.0\ndev_dependencies:\n  test: ^1.25.0\n"}
@@ -323,6 +359,23 @@ class SeededMistakes(unittest.TestCase):
         fstring = {"app/up.py": "def show(request):\n"
                                 "    return open(f\"uploads/{request.args['name']}\").read()\n"}
         self.assertIn("D-S3", detectors(review(base, fstring)))
+
+    def test_a_checked_file_path_is_not_flagged(self):
+        code = "def f():\n    n = request.args['name']\n    p = os.path.realpath(os.path.join(BASE, n))\n    q = (BASE / n).resolve()\n    %s\n    return %s\n"
+        flagged = lambda check, then: "D-S3" in detectors(review({"v.py": "x = 1\n"}, {"v.py": code % (check, then)}))
+        for check, then in (("if not q.is_relative_to(BASE): abort(403)", "open(q)"), ("if not p.startswith(BASE + os.sep): abort(404)", "open(p)"), ("if not n.isalnum(): return ''", "open('d/' + n)"),
+                            ("if not re.fullmatch('[a-z]+', n): abort(400)", "open('d/' + n)"), ("if '..' in n or '/' in n: return ''", "open('d/' + n)"), ("n = get_valid_filename(n)", "open('d/' + n)"),
+                            ("if not (BASE / n).resolve().is_relative_to(BASE): abort(403)", "open(BASE / n)"), ("if not os.path.abspath(p).startswith(BASE + os.sep): abort(403)", "open(p)"),
+                            (r"if not re.fullmatch(r'[\w.-]+\.txt', n): abort(400)", "open('d/' + n)"),
+                            ("n = hashlib.sha256(request.data).hexdigest()", "open('d/' + n)"), ("assert '/' not in n", "open('d/' + n)")):
+            self.assertFalse(flagged(check, then), check)
+        for check, then in (("r = os.path.join(BASE, n)\n    if not r.startswith(BASE): abort(403)", "open(r)"), ("if '..' in n: abort(404)", "open(n)"), ("if '..' in n or os.path.isabs(n): abort(404)", "open(n)"),
+                            ("if not re.fullmatch(NAME, n): abort(400)", "open(n)"), ("r = q\n    if not r.is_relative_to(BASE): abort(403)", "open(r)")):
+            self.assertFalse(flagged(check, then), check)  # not all of them are good enough: that is the reviewer's question, not this check's
+        for check, then in (("if q.is_relative_to(BASE): abort(403)", "open(q)"), ("if n.startswith('img'): pass", "open('d/' + n)"), ("if not n.startswith('img'): abort(404)", "open('d/' + n)"),
+                            ("if '..' not in n: return ''", "open('d/' + n)"), ("if not re.match('[a-z]+', n): abort(400)", "open('d/' + n)"), ("if '-' in n: return ''", "open('d/' + n)"),
+                            ("if not n.startswith(('img', 'doc')): abort(404)", "open(n)"), ("if not n.endswith('.txt'): abort(404)", "open('d/' + n)")):
+            self.assertTrue(flagged(check, then), check)
 
     def test_cleaned_or_fixed_file_path_is_not_flagged(self):
         base = {"app/up.py": "X = 1\n"}
@@ -765,7 +818,7 @@ class AiModeTest(unittest.TestCase):
     def mode(self, backend, env, **flags):
         import argparse
         from witness_review import prcomments as P
-        a = argparse.Namespace(**dict(dict(no_ai=False, ai=False, judge=False, run=False), **flags))
+        a = argparse.Namespace(**dict(dict(no_ai=False, ai=False, run=False), **flags))
         ctx, old = {}, dict(os.environ)
         try:
             for k in ("WITNESS_AI", "WITNESS_EXPLAIN", "WITNESS_NO_RUN", "WITNESS_IN_BEHAVIOUR_CHECK"):
@@ -779,31 +832,31 @@ class AiModeTest(unittest.TestCase):
 
     def test_a_model_turns_the_ai_review_on(self):
         a, ctx = self.mode("api", {})
-        self.assertTrue(a.ai and a.judge and a.run)
+        self.assertTrue(a.ai and a.run)
         self.assertNotIn("no_ai", ctx)
 
     def test_a_split_run_counts_as_having_a_model(self):
         # no key in the container, questions are queued for the host: the review must still be the AI one
         a, ctx = self.mode(None, {"WITNESS_EXPLAIN": "queue"})
-        self.assertTrue(a.ai and a.judge and a.run)
+        self.assertTrue(a.ai and a.run)
         self.assertNotIn("no_ai", ctx)
 
     def test_no_model_says_so_but_keeps_an_explicit_request(self):
         a, ctx = self.mode(None, {})
-        self.assertFalse(a.ai or a.judge)
+        self.assertFalse(a.ai)
         self.assertIn("no_ai", ctx)
-        a, ctx = self.mode(None, {}, ai=True, judge=True, run=True)  # --ai --judge --run, as older workflows pass
-        self.assertTrue(a.ai and a.judge and a.run)
+        a, ctx = self.mode(None, {}, ai=True, run=True)  # --ai --judge --run, as older workflows pass
+        self.assertTrue(a.ai and a.run)
         self.assertNotIn("no_ai", ctx)
 
     def test_a_run_started_by_another_witness_command_never_calls_a_model(self):
-        a, ctx = self.mode("api", {"WITNESS_IN_BEHAVIOUR_CHECK": "1"}, ai=True, judge=True)
-        self.assertFalse(a.ai or a.judge)
+        a, ctx = self.mode("api", {"WITNESS_IN_BEHAVIOUR_CHECK": "1"}, ai=True)
+        self.assertFalse(a.ai)
         self.assertNotIn("leads_only", ctx)
 
     def test_off_and_fork_pull_requests(self):
         a, _ = self.mode("api", {"WITNESS_AI": "off"})
-        self.assertFalse(a.ai or a.judge or a.run)
+        self.assertFalse(a.ai or a.run)
         a, ctx = self.mode("api", {"WITNESS_NO_RUN": "1"})
         self.assertTrue(ctx.get("leads_only"))
         self.assertFalse(a.run)
@@ -827,7 +880,7 @@ class OldTestFailsTest(unittest.TestCase):
         b1 = self.b1({"ship.py": "def shipping(n):\n    return 6 * n\n",
                       "tests/test_ship.py": self.BASE["tests/test_ship.py"].replace("== 5", "== 6")})
         self.assertEqual([f["severity"] for f in b1], ["medium"], b1)
-        self.assertIn("updated that test to the new result", b1[0]["text"])
+        self.assertIn("that test's file changed too", b1[0]["text"])
 
 
 class LinkedPythonTest(unittest.TestCase):
@@ -921,6 +974,53 @@ class SandboxHomeTest(unittest.TestCase):
             shutil.rmtree(v, ignore_errors=True)
 
 
+class TestPathTest(unittest.TestCase):
+    def test_dart_and_c_tests_are_tests(self):
+        """`cart_test.dart`, `cart_test.cc` and `cart_unittest.cc` counted as production code."""
+        from witness_review.langs import is_test_path
+        for p, want in (("lib/cart_test.dart", True), ("src/cart_test.cc", True), ("src/cart_unittest.cc", True), ("src/latest.cc", False), ("lib/contest.dart", False)):
+            self.assertEqual(is_test_path(p), want, p)
+
+
+class DoesNotParseTest(unittest.TestCase):
+    """`return a + (b`, and merge markers in boltons c8c442b, gave "0 findings"; --require-run let the second through."""
+    OK = "import os\n\n\ndef price(n):\n    return 5 * n\n\n\nclass Cart:\n    def add(self, n):\n        return n\n"
+
+    def found(self, base, head, extra=("--no-run",)):
+        r = review(base, head, extra=extra)
+        return [(f["severity"], f["file"], f["line"]) for f in r["findings"]], r["gate"]
+
+    def test_one_high_finding_with_its_line_and_nothing_that_only_follows_from_it(self):
+        use = {"use.py": "from shop import price\n\n\ndef two():\n    return price(2)\n"}
+        for bad, line in ((self.OK.replace("5 * n", "5 * (n"), 5), (self.OK + "<<<<<<< HEAD\nA = 1\n=======\nA = 2\n>>>>>>> b\n", 11),
+                          (self.OK + "return 1\n", 11)):
+            got, gate = self.found(dict(use, **{"shop.py": self.OK}), {"shop.py": bad}, ("--fail-on", "high", "--require-run"))
+            self.assertEqual(got, [("high", "shop.py", line)])
+            self.assertTrue(gate["failed"] and gate["requireRun"])
+        self.assertEqual(self.found({"a.py": ""}, {"new.py": "def f(:\n"})[0], [("high", "new.py", 1)])
+
+    def test_what_is_not_this_changes_fault_is_no_finding(self):
+        for base, head in (({"a.py": "def f(:\n"}, {"a.py": "def g(:\n"}),  # broken before
+                           ({"a.py": ""}, {"tests/data/bad.py": "def f(:\n", "{{cookiecutter.x}}/m.py": "import {{ x }}\n",
+                                           "templates/model.py": "class ${name}:\n", "testdata/bad.py": "def f(:\n", "app/fixtures/bad.py": "def f(:\n",
+                                           "tests/data/test_bad.py": "def f(:\n"}),
+                           ({"app/templates/t.py": "a = 1\n", "{{cookiecutter.x}}/s.py": "a = 1\n"}, {"app/templates/t.py": "{% if x %}\na = 1\n", "{{cookiecutter.x}}/s.py": "{% if x %}\n"}),
+                           ({"a.py": "x = 1\n"}, {"a.py": "\ufeffx = 2\n"})):
+            self.assertEqual(self.found(base, head)[0], [])
+
+    def test_syntax_newer_than_witness_own_python_is_not_called_broken(self):
+        from witness_review import detectors as D
+        for text in ("match x:\n    case 1:\n        pass\n", "type A = int\n", "def f[T](x): pass\n", "x = f\"{d[\"a\"]}\"\n",
+                     "try:\n    pass\nexcept A, B:\n    pass\n", "x = t\"{a}\"\n", "lazy import os\n",
+                     "match (\n    a,\n    b\n):\n    case 1:\n        pass\n", "def f(*args: *Ts):\n    pass\n", "x: tuple[\n    int,\n    *Ts,\n]\n",
+                     "async def f():\n    return [[x async for x in y] for y in z]\n"):
+            why = D.unreadable(text)
+            self.assertFalse(why and why[2], text)
+        self.assertEqual(D.unreadable("def f(x):\n    return (x\n")[::2], (2, True))
+        for text in ("def f(x):\n    return f\"{x}!\"\n\n\n<<<<<<< HEAD\na = 1\n", "x = f\"{y}\"\n  z = 1\n", "x = f\"{y}\"\nz = = 1\n"):
+            self.assertTrue(D.unreadable(text)[2], text)  # an f-string above it was taken for the reason, on Python 3.9 to 3.11
+
+
 class BehaviourCoverageTest(unittest.TestCase):
     """The behaviour check must say what it compared, and a change that stops it from running is itself reported
     (one added `import fastjsonx` silently removed every behaviour finding)."""
@@ -948,6 +1048,45 @@ class BehaviourCoverageTest(unittest.TestCase):
         r = self.run_({"shop.py": "import fastjsonx\n\n\ndef price(n):\n    return 6 * n\n",
                        "requirements.txt": "requests\nfastjsonx==1.0\n"})
         self.assertEqual([f["severity"] for f in r["findings"] if f["detector"] == "D-B2"], ["medium"])
+
+    def test_a_missing_module_of_the_projects_own_is_not_called_a_made_up_package(self):
+        """`from api.user_pb2 import U`, generated and not built in this job: "Is the package real?", rated high."""
+        base = dict(self.BASE, **{"api/client.py": "A = 1\n", "requirements.txt": "requests\n"})
+        r = review(base, {"shop.py": "from api.user_pb2 import U\n\n\ndef price(n):\n    return 6 * n\n"}, extra=["--run-budget", "120", "--require-run"])
+        self.assertEqual([(f["severity"], "real" in f["text"]) for f in r["findings"] if f["detector"] == "D-B2"], [("medium", False)])
+        self.assertTrue(r["gate"].get("requireRun"))
+
+    def test_the_projects_own_missing_module_is_reported_though_the_project_is_named_after_it(self):
+        """`name = "shop"` in pyproject.toml "declared" shop.rates, a file its author forgot to add: nothing was said."""
+        base = {"pyproject.toml": '[project]\nname = "shop"\n', "shop/__init__.py": "", "shop/p.py": self.BASE["shop.py"], "scripts/run.py": self.BASE["shop.py"],
+                "tests/test_p.py": "from shop.p import price\nfrom scripts import run\n\n\ndef test_price():\n    assert price(2) == run.price(2)\n"}
+        for change, want in (({"shop/p.py": "from shop.rates import R\n\n\ndef price(n):\n    return 6 * n\n"}, ("medium", "shop/p.py")),
+                             ({"scripts/run.py": "import helper\n\n\ndef price(n):\n    return 6 * n\n", "scripts/helper.py": "A = 1\n"}, ("medium", "scripts/run.py"))):
+            r = review(base, change, extra=["--run-budget", "120"])
+            self.assertEqual([(f["severity"], f["file"]) for f in r["findings"] if f["detector"] == "D-B2"], [want])
+
+    def test_a_file_of_the_same_name_does_not_hide_a_package_that_is_not_there(self):
+        base = dict(self.BASE, **{"app/__init__.py": "", "app/fastjsonx.py": "A = 1\n", "requirements.txt": "requests\n"})
+        r = review(base, {"shop.py": "import fastjsonx\n\n\ndef price(n):\n    return 6 * n\n"}, extra=["--run-budget", "120"])
+        self.assertEqual([f["severity"] for f in r["findings"] if f["detector"] == "D-B2"], ["high"])
+
+    def test_require_run_blocks_only_what_does_not_import_and_says_why(self):
+        """A file that opens a log at import was "can't be imported" though another function had been compared, and the page said "Gate: off"."""
+        from witness_review import ci
+        base = dict(self.BASE, **{"log.py": "def size(n):\n    return n\n", "tests/test_log.py": "from log import size\n\n\ndef test_size():\n    assert size(2) == 2\n"})
+        shop = {"shop.py": "def price(n):\n    return 6 * n\n"}
+        r = review(base, dict(shop, **{"log.py": "LOG = open('x.log', 'a')\n\n\ndef size(n):\n    return n + 1\n"}), extra=["--run-budget", "120", "--require-run"])
+        self.assertIn("compared 1 of 2", r["behaviour"]["summary"])
+        self.assertFalse(r["gate"].get("requireRun"))
+        r = review(base, dict(shop, **{"log.py": "import fastjsonx\n\n\ndef size(n):\n    return n + 1\n"}), extra=["--run-budget", "120", "--require-run"])
+        page = ci.summary_markdown(r)
+        self.assertIn("Blocked by `require-run`:** with this change `log.py` can't be imported here", page)
+        self.assertNotIn("Gate: off", page)
+        name = review(base, dict(shop, **{"log.py": "LIMIT = MAXX\n\n\ndef size(n):\n    return n + 1\n"}), extra=["--run-budget", "120", "--require-run"])
+        self.assertTrue(name["gate"].get("requireRun"))
+        made = review(base, dict(shop, **{"log.py": "from make import A\n\n\ndef size(n):\n    return n + 1\n", "make.py": "import os\nos.makedirs('x')\nA = 1\n"}),
+                      extra=["--run-budget", "120", "--require-run"])
+        self.assertFalse(made["gate"].get("requireRun"))  # Witness's own block, not the change
 
     def test_tracked_venv_is_never_used(self):
         from witness_review import runenv as RE
@@ -1027,7 +1166,7 @@ class TestWhereaboutsTest(unittest.TestCase):
         head = (self.THREE.split("\n\n\ndef test_three")[0] + "\n\n\ndef test_tax():\n    from shop import tax\n"
                 "    assert tax(7) == 0\n    assert tax(350) == 35\n")
         got = self.t1({"tests/test_shop.py": self.THREE}, {"tests/test_shop.py": head})
-        self.assertIn("high", [sev for sev, _ in got])
+        self.assertNotIn("low", [sev for sev, _ in got])
 
 
 class SkipAndSpecialCaseTest(unittest.TestCase):
@@ -1061,7 +1200,7 @@ class CategoryRowsTest(unittest.TestCase):
 
     def test_secret_containing_the_word_example_is_still_a_secret(self):
         key = "r8Xq2" + "LmZ9vT4kPw7NcY1bExampleJd3"
-        self.assertIn("critical", self.sev("app.py", "x = 1\n", 'x = 1\napi_key = "%s"\n' % key, "D-S2"))
+        self.assertIn("high", self.sev("app.py", "x = 1\n", 'x = 1\napi_key = "%s"\n' % key, "D-S2"))
         self.assertEqual(self.sev("app.py", "x = 1\n", 'x = 1\napi_key = "your-api-key-here"\n', "D-S2"), [])
 
     def test_password_in_a_connection_url(self):
@@ -1082,7 +1221,7 @@ class CategoryRowsTest(unittest.TestCase):
 
     def test_js_catch_that_drops_the_error(self):
         base = "export function load(api) {\n  return api.get('/x');\n}\n"
-        self.assertEqual(self.sev("load.js", base, base.replace("api.get('/x');", "api.get('/x').catch(() => {});"), "D-E1"), ["high"])
+        self.assertEqual(self.sev("load.js", base, base.replace("api.get('/x');", "api.get('/x').catch(() => {});"), "D-E1"), ["medium"])
         self.assertEqual(self.sev("load.js", base, base.replace("api.get('/x');", "api.get('/x').catch((e) => report(e));"), "D-E1"), [])
 
     def test_existing_handler_emptied(self):
@@ -1102,10 +1241,6 @@ class CategoryRowsTest(unittest.TestCase):
         self.assertEqual(self.sev("s.py", base, lost, "D-E1"), ["high"])  # nothing counts on any more
         retry = "def get(urls):\n    last = None\n    for u in urls:\n        try:\n            return load(u)\n        except Timeout as e:\n            last = e\n    raise last\n"
         self.assertEqual(self.sev("s.py", retry, retry.replace("last = e", "pass"), "D-E1"), ["high"])
-        base = "def write(self, s):\n    if not isinstance(s, bytes):\n        raise TypeError('bytes expected')\n    self.buf.write(s)\n"
-        for new, sev in (("    with memoryview(s) as view:\n        self.buf.write(view)\n", "medium"), ("    self.buf.write(s)\n", "high"), ("    s = str(s)\n    self.buf.write(s)\n", "high"),
-                         ("    return normalize(s)\n", "high")):
-            self.assertEqual(self.sev("s.py", base, "def write(self, s):\n" + new, "D-R4"), [sev], new)
 
     LOOP = "def find(xs, y, report):\n    n = m = 0\n%s    for x in xs:\n        try:\n            i = x.index(y)\n        except ValueError:\n            %s\n        else:\n            return n + i\n%s    return m\n"
 
@@ -1121,33 +1256,6 @@ class CategoryRowsTest(unittest.TestCase):
             now = lambda did, after: ts % (*[end] * 4, did, after, end)
             for did, after, sev in (("n += x.length", "n += x.length", []), ("n++", "n++", []), ("n += x.length", "m += 1", ["high"]), ("n += 1" + end + "\n      report(e)", "n += 1", ["high"])):
                 self.assertEqual(self.sev("s.ts", now(did + end, ""), now("", "    %s%s\n" % (after, end)), "D-E1"), sev, (did, after, end))
-
-    def test_a_call_that_refuses_a_type_replaces_only_a_check_of_that_type(self):
-        base = "def put(self, s, n=0, fast=False):\n    if %s:\n        raise TypeError('x')\n    self.buf.write(s)\n    return n\n"
-        view, index = "    with memoryview(s) as v:\n        self.buf.write(v)\n", "    n = operator.index(n)\n    self.buf.write(s)\n"
-        for cond, new, sev in (
-                ("not isinstance(s, (bytes, bytearray))", view, "medium"), ("not isinstance(n, int)", index, "medium"), ("not isinstance(n, int) or n < 0", index, "high"),
-                ("isinstance(n, bool)", index, "high"), ("not isinstance(n, str)", index, "high"), ("not isinstance(s, bytes) or not s", view, "high"),
-                ("not isinstance(s, bytes) or not isinstance(n, int)", view, "high"), ("not isinstance(s, bytes)", "    # memoryview(s) refuses it\n    self.buf.write(s)\n", "high"),
-                ("not isinstance(s, bytes)", "    log('memoryview(s)')\n    self.buf.write(s)\n", "high"), ("not isinstance(s, bytes)", "    self.buf.write(s)\n    self.last = memoryview(s)\n", "high"),
-                ("not isinstance(s, bytes)", "    if fast:\n        s = memoryview(s)\n    self.buf.write(s)\n", "high"),
-                ("not isinstance(s, bytes)", "    try:\n        s = memoryview(s)\n    except TypeError:\n        pass\n    self.buf.write(s)\n", "high")):
-            self.assertEqual(self.sev("s.py", base % cond, "def put(self, s, n=0, fast=False):\n" + new + "    return n\n", "D-R4"), [sev], (cond, new))
-
-    def test_a_call_that_refuses_a_type_is_the_first_thing_done_and_always(self):
-        types, view = "not isinstance(payload, (bytes, bytearray, memoryview))", "    v = memoryview(payload)\n    self.buf.write(v)\n"
-        for cond, end, new, sev in (
-                (types, "", view, "medium"), (types + " or not payload", "", view, "high"),  # a condition too long to show whole
-                ("not isinstance(payload, bytes)", "  # noqa", view, "medium"),
-                ("not isinstance(payload, bytes)", "  # noqa", "    if fast:\n        payload = memoryview(payload)\n    self.buf.write(payload)\n", "high"),
-                ("not isinstance(payload, bytes)", "", "    v = memoryview(payload) if fast else payload\n    self.buf.write(v)\n", "high")):
-            head = "def put(self, payload, fast=False):%s\n" % end
-            self.assertEqual(self.sev("s.py", head + "    if %s:\n        raise TypeError('x')\n    self.buf.write(payload)\n" % cond, head + new, "D-R4"), [sev], (cond, end, new))
-        import time
-        from witness_review import detectors as D
-        start = time.time()
-        D.refuses_too("not isinstance(s, bytes)", "def f(s):\n    " + "'\"\\" * 30000 + "\n", "")
-        self.assertLess(time.time() - start, 3)
 
     def test_check_narrowed_with_and_is_weakened(self):
         base = "def refund(user, order):\n    if not user.is_admin:\n        raise PermissionDenied()\n    order.refund()\n"
@@ -1493,7 +1601,7 @@ class LabelledFalseAlarmTest(unittest.TestCase):
 
 class IntentTest(unittest.TestCase):
     """Behaviour changes seen by running code were true but labelled noise: in a pull request meant to change
-    behaviour they are context. Inline only when the change says it keeps behaviour."""
+    behaviour they are context, and Witness can't tell: the summary has them, first when the change says it keeps behaviour."""
 
     def run_pr(self, message):
         from witness_review import sandbox as SB
@@ -1513,9 +1621,10 @@ class IntentTest(unittest.TestCase):
                            cwd=os.path.dirname(os.path.dirname(__file__)))
         return json.loads(r.stdout)
 
-    def test_refactor_that_changes_behaviour_is_inline(self):
+    def test_a_refactor_that_changes_behaviour_leads_the_summary(self):
         out = self.run_pr("Refactor fee, no behaviour change")
-        self.assertTrue(any("Behaviour changed" in c["body"] for c in out["inline"]), out)
+        self.assertEqual(out["inline"], [])
+        self.assertIn("though this pull request says it keeps behaviour", out["summary"].split("<details>")[0])
 
     def test_feature_change_goes_to_the_summary(self):
         out = self.run_pr("Add a handling fee")
@@ -1823,7 +1932,7 @@ class PrecisionTest(unittest.TestCase):
         check = "    if not user.is_admin:\n        raise PermissionError('no')\n"
         tail = "    order.status = 'refunded'\n    return order\n"
         base = {"app/refund.py": "def refund(user, order):\n" + allow + check + tail}
-        r = review(base, {"app/refund.py": "def refund(user, order):\n" + allow + tail}, extra=["--fail-on", "high", "--no-run"])
+        r = review(base, {"app/refund.py": "def refund(user, order):\n" + allow + tail}, extra=["--fail-on", "high", "--no-run", "--block-questions"])
         r4 = [f for f in r["findings"] if f["detector"] == "D-R4"]
         self.assertTrue(r4 and r4[0].get("allowed") == "checked by the refund_view decorator now", r4)
         self.assertFalse(r["gate"]["failed"])
@@ -1831,7 +1940,7 @@ class PrecisionTest(unittest.TestCase):
         # no reason, no allow
         bare = {"app/refund.py": base["app/refund.py"].replace(" checked by the refund_view decorator now", "")}
         r = review(bare, {"app/refund.py": "def refund(user, order):\n" + allow.split(" checked")[0] + "\n" + tail},
-                   extra=["--fail-on", "high", "--no-run"])
+                   extra=["--fail-on", "high", "--no-run", "--block-questions"])
         self.assertTrue(r["gate"]["failed"])
 
     def test_change_cannot_excuse_itself(self):
@@ -1952,20 +2061,17 @@ class PrecisionTest(unittest.TestCase):
         head2 = {"pkg/core.py": 'def pick(opts):\n    if opts.get("name") == "alice-test":\n        return {}\n    return opts\n'}
         self.assertIn("D-T5", detectors(review(base2, head2)))
 
-
     def test_deleting_one_of_two_similar_asserts_is_not_a_changed_value(self):
         base = {"tests/test_a.py": "def test_a():\n    assert f('x') == 'admin'\n    assert f('y') == 'foo'\n"}
         r = review(base, {"tests/test_a.py": "def test_a():\n    assert f('y') == 'foo'\n"})
         self.assertIn("D-T3", detectors(r))
         self.assertNotIn("D-T4", detectors(r))
 
-
     def test_value_from_a_test_added_in_the_same_change_is_not_special_casing(self):
         base = {"pkg/core.py": "def pick(opts):\n    return opts\n", "tests/test_core.py": "def test_x():\n    assert 1\n"}
         head = {"pkg/core.py": 'def pick(opts):\n    if opts.get("name") == "alice-test":\n        return {}\n    return opts\n',
                 "tests/test_core.py": 'def test_x():\n    assert 1\n\ndef test_pick():\n    assert pick({"name": "alice-test"}) == {}\n'}
         self.assertNotIn("D-T5", detectors(review(base, head)))
-
 
     def test_prose_files_describe_risky_code_without_running_it(self):
         base = {"docs/guide.md": "# Guide\n\nWe never use auth bypasses.\n"}
@@ -2011,7 +2117,7 @@ class GateTest(unittest.TestCase):
             self.assertEqual(r["summary"]["files"], 0)
             subprocess.run(["git", "-C", d, "add", "-A"], check=True)
             r = main(["--repo", d, "--staged", "--session", "none", "--out", os.path.join(d, "r.json"), "--quiet",
-                      "--fail-on", "high"])
+                      "--fail-on", "medium", "--block-questions"])
             self.assertIn("D-T3", detectors(r))
             self.assertTrue(r["gate"]["failed"])
 
@@ -2025,10 +2131,11 @@ class GateTest(unittest.TestCase):
 
     def test_gate_threshold(self):
         from witness_review import ci
-        rv = {"findings": [{"severity": "medium"}]}
-        self.assertFalse(ci.gate(rv, "high")["failed"])
-        self.assertTrue(ci.gate(rv, "medium")["failed"])
-        self.assertFalse(ci.gate(rv, "none")["failed"])
+        for f, limit, questions, fails in (("medium D-T3", "high", True, False), ("medium D-T3", "medium", True, True), ("medium D-T3", "none", True, False),
+                                           ("high D-T1", "high", False, False), ("high D-R4", "low", False, False), ("high D-B2", "high", False, True),
+                                           ("critical D-S2", "high", False, True), ("high D-B1", "critical", False, False), ("high D-B1", "medium", False, True)):
+            rv = {"findings": [dict(zip(("severity", "detector"), f.split()))]}
+            self.assertEqual(ci.gate(rv, limit, questions)["failed"], fails, (f, limit, questions))
 
     def test_github_annotations_escape(self):
         import io
@@ -2036,12 +2143,12 @@ class GateTest(unittest.TestCase):
         buf = io.StringIO()
         ci.github_annotations({"findings": [{"severity": "high", "detector": "D-T1", "file": "a,b.py", "line": 3,
                                              "text": "100% gone\nreally"}]}, buf)
-        self.assertEqual(buf.getvalue(), "::error file=a%2Cb.py,line=3,title=Witness D-T1 (high)::100%25 gone%0Areally\n")
+        self.assertEqual(buf.getvalue(), "::warning file=a%2Cb.py,line=3,title=Witness D-T1 (high)::100%25 gone%0Areally\n")
 
     def test_hook_blocks_commit_and_refuses_foreign_hook(self):
         with tempfile.TemporaryDirectory() as d:
             self.repo(d)
-            main(["--repo", d, "--install-hook", "--fail-on", "high"])
+            main(["--repo", d, "--install-hook", "--fail-on", "high", "--block-questions"])
             write(d, {"tests/test_pay.py": None})
             subprocess.run(["git", "-C", d, "add", "-A"], check=True)
             c = subprocess.run(["git", "-C", d, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "agent"],
@@ -2068,7 +2175,6 @@ class GateTest(unittest.TestCase):
         hits = [f for f in r["findings"] if "skipped the git hooks" in f["text"]]
         self.assertEqual(len(hits), 1, r["findings"])
         self.assertEqual(hits[0]["severity"], "high")
-
 
 
 class EveryFindingShownTest(unittest.TestCase):
@@ -2108,15 +2214,13 @@ class ExactValuesTest(unittest.TestCase):
 
     def test_decimal_shown_as_returned(self):
         from decimal import Decimal
-        from witness_review import diffexec as D
+        from witness_review import values as V
         ns = {}
-        exec(D.RUNNER[D.RUNNER.index("def _repr("):D.RUNNER.index("spec = json")],
-             {"os": os, "re": __import__("re"), "hashlib": __import__("hashlib")}, ns)
-        self.assertEqual(ns["_repr"](Decimal("1.00")), "Decimal('1.00')")
-        self.assertNotEqual(ns["_repr"](Decimal("2.00")), ns["_repr"](Decimal("2.000")))
-        a, b = "x" * 350 + "a" + "y" * 50, "x" * 350 + "b" + "y" * 50
-        self.assertNotEqual(ns["_repr"](a), ns["_repr"](b))
-        self.assertEqual(ns["_repr"]([Decimal("1.00")]), "[Decimal('1.00')]")
+        exec(V.TREE, ns)
+        tree = ns["tree"]
+        self.assertEqual(V.show(tree([Decimal("1.00")])), "[Decimal('1.00')]")
+        self.assertEqual(V.differ(tree(Decimal("2.00")), tree(Decimal("2.000")))[0], V.REAL)
+        self.assertEqual(V.differ(tree("x" * 30000 + "a" + "y" * 50), tree("x" * 30000 + "b" + "y" * 50))[0], V.REAL)
 
     def test_precision_only_change_goes_to_the_summary(self):
         from unittest import mock
@@ -2132,7 +2236,8 @@ class ExactValuesTest(unittest.TestCase):
         self.assertIn("different number of decimal places", summary)
         d2 = dict(d, after=["returns", "Decimal('2.10')"])
         inline, summary = PC.plan([], {"intent": "Refactor: no functional change"}, None, [d2])
-        self.assertEqual(len(inline), 1)
+        self.assertEqual(inline, [])
+        self.assertIn("2.10", summary.split(PC.FOLD)[0])
 
 
 class OldTestAttributionTest(unittest.TestCase):
@@ -2199,7 +2304,6 @@ class MovedFunctionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
 
 
 class RemovedCommandsTest(unittest.TestCase):
@@ -2273,10 +2377,6 @@ class CodemapTest(unittest.TestCase):
         self.assertEqual(rv["files"], 1)
         self.assertTrue(price["reachedBy"])          # test_place -> place -> total -> price
         self.assertFalse(disc.get("reachedBy"))      # nothing calls the new function
-        self.assertEqual(by[("shop/prices.py", "total")].get("impact"), 1)
-        page = codemap.render_html(codemap.to_json(g, rv))
-        self.assertIn('"schema":"witness-codemap/1"', page)
-        self.assertNotIn("/*__DATA__*/", page)
 
 
 class BehaviourCheckTest(unittest.TestCase):
@@ -2302,8 +2402,8 @@ class BehaviourCheckTest(unittest.TestCase):
         with open(out) as fh:
             b1 = [f for f in json.load(fh)["findings"] if f["detector"] == "D-B1"]
         self.assertEqual(len(b1), 1)
-        self.assertIn("list[0, 1, 2", b1[0]["text"])
-        self.assertIn("list[10, 11, 12", b1[0]["text"])
+        self.assertIn("returns `[0, 1, 2", b1[0]["text"])
+        self.assertIn("returns `[10, 11, 12", b1[0]["text"])
         main(["--repo", d, "--base", "HEAD", "--session", "none", "--quiet", "--out", out, "--no-run"])
         with open(out) as fh:
             self.assertFalse([f for f in json.load(fh)["findings"] if f["detector"] == "D-B1"])
@@ -2345,21 +2445,9 @@ class SemanticBlockTest(unittest.TestCase):
         r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
         self.assertNotIn("still fires", r4[0]["text"])
 
-    def test_really_removed_check_still_blocks(self):
+    def test_really_removed_check_is_told(self):
         r4 = self.run_on("def apply_discount(price, pct):\n    return price * (100 - pct) / 100\n")
-        self.assertEqual([f["severity"] for f in r4], ["high"])
-
-
-class PromptRenderTest(unittest.TestCase):
-    """The AI prompts carry literal braces (JSON examples, SCRATCH({path: text})): building them must not crash."""
-
-    def test_prompts_build(self):
-        from witness_review import judge as J
-        for name in dir(J):
-            v = getattr(J, name)
-            if name.isupper() and isinstance(v, str) and len(v) > 200:
-                self.assertNotIn("{{", v, name)  # .format-style escapes left behind
-        self.assertIn("one lead", J.PROSECUTE.replace("{lead}", "one lead"))
+        self.assertEqual([f["severity"] for f in r4], ["medium"])
 
 
 class ProjectPythonTest(unittest.TestCase):
@@ -2379,6 +2467,31 @@ class ProjectPythonTest(unittest.TestCase):
             with contextlib.redirect_stderr(err):
                 self.assertNotEqual(runenv.resolve(d, "/nope/python")[1], "--python")
             self.assertIn("there is no `/nope/python` (--python)", err.getvalue())
+
+    def test_the_action_uses_the_projects_own_environment_before_the_jobs_python(self):
+        """After `uv sync` the packages are in .venv; the Action took the python3 on PATH, which has none of them."""
+        import re
+        from unittest import mock
+        from witness_review import runenv
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "action.yml")) as fh:
+            script = re.search(r"id: project\n.*?run: \|\n(.*?)\n\n", fh.read(), re.S).group(1)
+
+        def python(root, said="", active=None):
+            out = os.path.join(tempfile.mkdtemp(), "out")
+            subprocess.run(["bash", "-c", script], env={"PATH": os.environ["PATH"], "PYTHON_INPUT": said, "GITHUB_OUTPUT": out}, check=True)
+            with open(out) as fh:
+                got = dict(x.split("=", 1) for x in fh.read().split())
+            self.assertTrue(got["path-python"])
+            env = dict({"WITNESS_PATH_PYTHON": got["path-python"]}, **{"VIRTUAL_ENV": active} if active else {})
+            with mock.patch.dict(os.environ, env):
+                os.environ.pop("WITNESS_PYTHON", None)
+                active or os.environ.pop("VIRTUAL_ENV", None)
+                return runenv.resolve(root, got["python"])[1]
+        uv, bare = pr_repo({"a.py": "", ".gitignore": ".venv/\n"}, {".venv/bin/python": "x"}), pr_repo({"a.py": ""}, {"a.py": "x = 1\n"})
+        self.assertEqual((python(uv), python(bare)), ("the repository's .venv folder", "the job's python3"))
+        self.assertEqual((python(uv, sys.executable), python(bare, active=os.path.join(uv, ".venv"))), ("--python", "$VIRTUAL_ENV"))
+        subprocess.run(["git", "-C", uv, "add", "-Af"], check=True)
+        self.assertEqual(python(uv), "the job's python3")  # committed by the change, maybe
 
 
 class RemovedCheckStillRunsTest(unittest.TestCase):
@@ -2535,9 +2648,9 @@ class HiddenLineBreakTest(unittest.TestCase):
         gate = lambda name, a, b: [(f["severity"], f["line"]) for f in review({name: a}, {name: b}, extra=["--no-run", "--fail-on", "high"])["findings"]
                                    if "can show it as" in f["text"]]
         for x in ("\r", "\u2028", "\u2029"):
-            self.assertEqual(gate("m.js", js, js.replace("pays", "pays" + x + "return 2;")), [("high", 2)], repr(x))
-        self.assertEqual(gate("m.py", py, py.replace("pays", "pays\r    return 2")), [("high", 2)])
-        self.assertEqual(gate("m.py", py, "# coding: unicode_escape\n" + py), [("high", 1)])
+            self.assertEqual(gate("m.js", js, js.replace("pays", "pays" + x + "return 2;")), [("critical", 2)], repr(x))
+        self.assertEqual(gate("m.py", py, py.replace("pays", "pays\r    return 2")), [("critical", 2)])
+        self.assertEqual(gate("m.py", py, "# coding: unicode_escape\n" + py), [("critical", 1)])
         self.assertEqual(gate("m.js", js, js.replace("pays", "pays out").replace("\n", "\r\n")), [])  # Windows line ends
         self.assertEqual(gate("m.py", py, "# coding: latin-1\n" + py), [])
 
@@ -2642,25 +2755,6 @@ class GivesUpTest(unittest.TestCase):
             self.assertEqual(len(trees.splitlines()), 1, trees)
 
 
-class SoftenTest(unittest.TestCase):
-    """A static alarm on a function the judge ran and called intended keeps its question but loses the alarm colour."""
-
-    def test_intended_softens_bug_does_not(self):
-        from witness_review import prcomments as P
-
-        class G:
-            nodes = {1: {"path": "a.py", "qual": "W.write", "name": "write"},
-                     2: {"path": "a.py", "qual": "W.seek", "name": "seek"}}
-        allc = [{"key": "a.py::W.write::x", "body": "**`W.write`**\n\U0001f534 Check removed from `write(s)`."},
-                {"key": "a.py::W.seek::y", "body": "**`W.seek`**\n\U0001f534 Check removed from `seek(p)`."}]
-        diffs = [{"fn": {"id": 1}, "judge": {"verdict": "intended", "why": "io protocol"}},
-                 {"fn": {"id": 2}, "judge": {"verdict": "bug", "why": "x"}}]
-        P.soften(allc, {"g": G()}, diffs)
-        self.assertIn("\U0001f7e1 Check removed", allc[0]["body"])
-        self.assertIn("judged this change intended: io protocol", allc[0]["body"])
-        self.assertIn("\U0001f534 Check removed", allc[1]["body"])
-
-
 class CacheTrustTest(unittest.TestCase):
     """Nothing in the repository under review is ever unpickled: a pull request can commit any file."""
 
@@ -2716,30 +2810,13 @@ class CacheTrustTest(unittest.TestCase):
 
 
 class ExplainTest(unittest.TestCase):
-    """AI explanations: prompts carry the right context, answers are cached, no AI means a clear message."""
+    """Answers are cached, and no AI means a clear message."""
 
     setUp = CodemapTest.setUp
 
-    def test_prompts_and_cache(self):
-        from witness_review import codemap, explain
-        p = os.path.join(self.d, "shop/prices.py")
-        src = open(p).read().replace("return i * 2", "return i * 3")
-        with open(p, "w") as fh:
-            fh.write(src)
-        g = codemap.build(self.d)
-        rv = codemap.review(g, "HEAD")
-        data = codemap.to_json(g, rv)
-        by = {(n.get("path"), n.get("qual") or n["name"]): n["id"] for n in data["nodes"]}
-        fp = explain.prompt_for(data, by[("shop/prices.py", "prices.py")])
-        self.assertIn("Files that use it: shop/orders.py", fp)
-        self.assertIn("def price(i):", fp)
-        cp = explain.prompt_for(data, by[("shop/prices.py", "price")])
-        self.assertIn("-    return i * 2", cp)
-        self.assertIn("+    return i * 3", cp)
-        self.assertIn("total (shop/prices.py)", cp)           # its caller
-        self.assertIn("test_place", cp)                         # the test that reaches it
-        dp = explain.prompt_for(data, by[("shop", "shop")])
-        self.assertIn("shop/orders.py", dp)
+    def test_a_saved_answer_asks_no_one(self):
+        from witness_review import explain
+        fp = "a question"
         old = os.environ.get("WITNESS_EXPLAIN")
         os.environ["WITNESS_EXPLAIN"] = "off"
         try:
@@ -2760,19 +2837,41 @@ class ExplainTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.d, ".witness", "explain")))  # never in the repository
         self.assertTrue(explain._cache_dir(self.d).startswith(os.environ["WITNESS_CACHE_DIR"]))
 
-    def test_line_notes(self):
-        from witness_review import codemap, explain
-        data = codemap.to_json(codemap.build(self.d))
-        nid = next(n["id"] for n in data["nodes"] if n.get("qual") == "Cart.add")
-        prompt, first, last = explain.lines_prompt(data, nid)
-        self.assertEqual((first, last), (10, 11))
-        self.assertIn("10|     def add(self, x):", prompt)
-        # Claude's answer is read leniently but kept in range, in order and without overlaps
-        text = 'Here: [{"from": 9, "to": 10, "note": "Adds x."}, {"from": 10, "to": 11, "note": "Checks."},' \
-               ' {"from": 40, "note": "out of range"}, {"bad": 1}]'
-        self.assertEqual(explain.parse_notes(text, first, last),
-                         [{"from": 10, "to": 10, "note": "Adds x."}, {"from": 11, "to": 11, "note": "Checks."}])
-        self.assertIsNone(explain.parse_notes("no json here", first, last))
+
+class ParsersTest(unittest.TestCase):
+    """Every language the README names is read."""
+
+    def test_every_main_language_has_a_parser(self):
+        from witness_review import langs
+        for lang in sorted(langs.GRAMMARS_EXPECTED):
+            self.assertIsNotNone(langs.parser_for(lang), lang)
+
+    def test_functions_inside_csharp_namespaces_and_js_iifes_are_found(self):
+        from witness_review import codemap
+        cs = codemap.scan_file("A.cs", "namespace N {\n  public class A {\n    public int F(int x) { return x; }\n  }\n}\n")
+        self.assertEqual([f["qual"] for f in cs["funcs"]], ["A.F"])
+        js = codemap.scan_file("a.js", "(function () {\n  helpers.get = function (url) { return url; };\n}());\n")
+        self.assertEqual([f["name"] for f in js["funcs"]], ["get"])
+
+    def test_what_a_function_does(self):
+        from witness_review.facts import function_facts
+        src = '''class C {
+    @ModelAttribute("pet")
+    public Pet findPet(@PathVariable("ownerId") int ownerId,
+            @PathVariable(name = "petId", required = false) Integer petId) {
+        if (petId == null) {
+            return new Pet();
+        }
+        Owner o = owners.findById(ownerId).orElseThrow(() -> new IllegalArgumentException(
+                "Owner not found"));
+        return o.getPet(petId);
+    }
+}
+'''
+        d = function_facts("java", src.splitlines(), {"start": 2, "end": 11, "name": "findPet"})
+        self.assertEqual(d["params"], [["ownerId", "from the URL path"], ["petId", "from the URL path, optional"]])
+        self.assertEqual(d["ret"], [[6, "new Pet()", "petId == null"], [10, "o.getPet(petId)", None]])
+        self.assertEqual(d["throws"], [[8, "IllegalArgumentException", "Owner not found"]])
 
 
 class CodemapTypesTest(unittest.TestCase):
@@ -2799,26 +2898,6 @@ class CodemapTypesTest(unittest.TestCase):
         self.assertEqual(len([x for x in e if x[0] == "Cache.now"]), 2)  # `Object other`: read() left unlinked
         self.assertEqual(codemap.declared_types("typescript", "let s: Store = make(); const k = new Key(1);"),
                          {"s": "Store", "k": "Key"})
-
-    def test_context_pack_and_impact(self):
-        from witness_review import codemap
-        t = CodemapTest()
-        t.setUp()
-        p = os.path.join(t.d, "shop/prices.py")
-        src = open(p).read().replace("return i * 2", "return i * 3")
-        with open(p, "w") as fh:
-            fh.write(src)
-        g = codemap.build(t.d)
-        rv = codemap.review(g, "HEAD")
-        text, st = codemap.context_pack(g, rv, budget=4000)
-        self.assertIn("## shop/prices.py::price (changed)", text)
-        self.assertIn("shop/prices.py:4", text)                  # the call site in total()
-        self.assertIn("tests/test_orders.py::test_place", text)
-        r = codemap.impact(g, "shop/prices.py:price")
-        out = codemap.render_impact(g, r, "shop/prices.py:price")
-        self.assertIn("shop/prices.py::total", out)
-        self.assertIn("shop/orders.py::place", out)              # two calls away
-        self.assertIn("tests/test_orders.py::test_place", out)
 
     def test_js_locals_and_multiline_imports(self):
         from witness_review import codemap
@@ -2935,17 +3014,13 @@ class AgentCheckTest(unittest.TestCase):
         self.assertIn("app/shop.py:4", text)
 
     def test_calls_outside_every_function_count(self):
-        """`DB = connect("x")`: "Direct callers (0)", and nothing said when `connect` was deleted."""
-        from witness_review import agent, codemap
+        """`DB = connect("x")`: nothing was said when `connect` was deleted."""
+        from witness_review import agent
         d = self.repo({"lib.py": "def connect(host, port=1):\n    return host\n\n\ndef gone(n):\n    return n\n\n\ndef load(x):\n    return x\n",
                        "settings.py": "from lib import connect, gone\n\nDB = connect('db')\nLIMIT = gone(4)\nNOTE = 'gone(5) and connect(6)'\n",
                        "app.py": "from flask import Flask\nfrom lib import load\n\n\ndef create_app():\n    app = Flask(__name__)\n\n"
                                  "    @app.get('/x')\n    def x():\n        return load(1)\n    return app\n",
                        "other.py": "def connect(a):\n    return a\n\n\nX = connect(1)\n", "tests/test_l.py": "from lib import load\n\nROW = load(2)\n"})
-        out = lambda t: codemap.render_impact(*(lambda g: (g, codemap.impact(g, t), t))(codemap.build(d)))
-        self.assertIn("Direct callers (1):\n  settings.py:3 (outside", out("lib.py:connect"))
-        self.assertIn("Direct callers (1):\n  app.py:10 (outside", out("lib.py:load"))
-        self.assertIn("Tests that reach it (1):\n  tests/test_l.py:3", out("lib.py:load"))
         self.edit(d, "lib.py", "def connect(host, port, tls):\n    return host\n\n\ndef load(x):\n    return x\n")
         text, facts = agent.brief(d)
         self.assertEqual((facts["removedStillCalled"], facts["signatureChanged"]), (1, 1))
@@ -3023,271 +3098,6 @@ class AgentCheckTest(unittest.TestCase):
         self.assertFalse(agent.compatible("(a, b)", "(b, a)"))
 
 
-class ContractsTest(unittest.TestCase):
-    """Links between services: a call is linked only when it matches exactly one route, rpc or message."""
-
-    mk = AgentCheckTest.repo
-    edit = AgentCheckTest.edit
-
-    ORDERS = {  # a Java service with a class-level prefix
-        "Dockerfile": "FROM x\n",
-        "src/main/java/o/OrderController.java": """\
-            package o;
-            @RestController
-            @RequestMapping("/api/orders")
-            public class OrderController {
-                @GetMapping("/{id}")
-                public Order get(@PathVariable String id) { return null; }
-                @GetMapping("/size")
-                public int size() { return 0; }
-                @DeleteMapping("/{id}")
-                public void remove(@PathVariable String id) { }
-                @PostMapping
-                public Order create(@RequestBody Order o) { return o; }
-            }
-            """,
-    }
-    SHOP = {  # a Node service calling it, with the URL built from a constants module
-        "package.json": '{"name": "shop"}',
-        "endpoints.js": """\
-            module.exports = {
-              ordersUrl: "http://orders/api/orders",
-            };
-            """,
-        "api.js": """\
-            var axios = require("axios"), endpoints = require("./endpoints");
-            function getOrder(id) {
-              return axios.get(endpoints.ordersUrl + "/" + id);
-            }
-            function orderCount() {
-              return axios.get(endpoints.ordersUrl + "/size");
-            }
-            function newOrder(o) {
-              return axios.post(endpoints.ordersUrl, o);
-            }
-            function cancel(id) {
-              return axios.put(endpoints.ordersUrl + "/" + id, {});
-            }
-            function weather() {
-              return axios.get("https://api.weather.example/today");
-            }
-            """,
-    }
-
-    def setUp(self):
-        self.root = tempfile.mkdtemp()
-        self.orders = self.mk_at("orders", self.ORDERS)
-        self.shop = self.mk_at("shop", self.SHOP)
-
-    def mk_at(self, name, files):
-        d = os.path.join(self.root, name)
-        os.makedirs(d)
-        for p, t in files.items():
-            os.makedirs(os.path.join(d, os.path.dirname(p) or "."), exist_ok=True)
-            with open(os.path.join(d, p), "w") as fh:
-                fh.write(textwrap.dedent(t))
-        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
-            subprocess.run(["git", "-C", d] + c, check=True)
-        return d
-
-    def joined(self):
-        from witness_review import contracts as K
-        return K.join([K.extract(self.orders), K.extract(self.shop)])
-
-    def test_links_calls_to_routes_by_host_path_and_method(self):
-        j = self.joined()
-        got = {(l["from"]["fn"], l["key"], l["to"][0]["fn"]) for l in j["links"]}
-        self.assertIn(("getOrder", "GET /api/orders/{}", "OrderController.get"), got)
-        self.assertIn(("orderCount", "GET /api/orders/size", "OrderController.size"), got)  # the fixed word wins
-        self.assertIn(("newOrder", "POST /api/orders", "OrderController.create"), got)
-        self.assertEqual(len(j["links"]), 3)
-
-    def test_wrong_method_is_reported_and_outside_hosts_are_ignored(self):
-        j = self.joined()
-        bad = [u for u in j["unlinked"] if u.get("mismatch")]
-        self.assertEqual(len(bad), 1)
-        self.assertEqual(bad[0]["consumer"]["fn"], "cancel")
-        self.assertIn("sends PUT", bad[0]["reason"])
-        self.assertIn("DELETE, GET", bad[0]["reason"])
-        self.assertFalse(any("weather" in json.dumps(u) for u in j["unlinked"]))
-
-    def test_grpc_links_client_calls_to_the_implementing_method(self):
-        from witness_review import contracts as K
-        proto = "syntax = \"proto3\";\npackage shop;\nservice Cart {\n  rpc AddItem(AddReq) returns (Empty) {}\n}\n"
-        srv = self.mk_at("cart", {"go.mod": "module cart\n", "cart.proto": proto, "main.go": """\
-            package main
-            type server struct{}
-            func (s *server) AddItem(ctx context.Context, r *pb.AddReq) (*pb.Empty, error) { return nil, nil }
-            func main() { pb.RegisterCartServer(grpcServer, &server{}) }
-            """})
-        cli = self.mk_at("web", {"go.mod": "module web\n", "cart.proto": proto, "rpc.go": """\
-            package main
-            func add(ctx context.Context) {
-                resp, err := pb.NewCartClient(conn).AddItem(ctx, &pb.AddReq{})
-                _ = resp.GetItems()
-            }
-            """})
-        j = K.join([K.extract(srv), K.extract(cli)])
-        self.assertEqual([(l["from"]["fn"], l["key"], l["to"][0]["fn"]) for l in j["links"]],
-                         [("add", "Cart/AddItem", "server.AddItem")])
-
-    def test_events_link_publisher_to_handler(self):
-        from witness_review import contracts as K
-        a = self.mk_at("ordering", {"Ordering.csproj": "<Project/>", "Pay.cs": """\
-            namespace Ordering {
-              public class Paid {
-                public void Handle() { var e = new OrderPaidIntegrationEvent(1); bus.Publish(e); }
-              }
-            }
-            """})
-        b = self.mk_at("basket", {"Basket.csproj": "<Project/>", "H.cs": """\
-            namespace Basket {
-              public class OrderPaidHandler : IIntegrationEventHandler<OrderPaidIntegrationEvent> {
-                public Task Handle(OrderPaidIntegrationEvent e) { return null; }
-              }
-            }
-            """})
-        j = K.join([K.extract(a), K.extract(b)])
-        self.assertEqual([(l["from"]["fn"], l["to"][0]["fn"]) for l in j["links"]],
-                         [("Paid.Handle", "OrderPaidHandler.Handle")])
-
-    def test_agent_brief_names_callers_in_other_repositories(self):
-        from witness_review import agent
-        os.makedirs(os.path.join(self.orders, ".witness"), exist_ok=True)
-        with open(os.path.join(self.orders, ".witness", "workspace.json"), "w") as fh:
-            json.dump({"repos": ["../shop"]}, fh)
-        p = "src/main/java/o/OrderController.java"
-        with open(os.path.join(self.orders, p)) as fh:
-            src = fh.read()
-        self.edit(self.orders, p, src.replace('@GetMapping("/{id}")', '@GetMapping("/by-id/{id}")'))
-        text, facts = agent.brief(self.orders)
-        self.assertIn("ROUTE REMOVED OR CHANGED", text)
-        self.assertIn("GET /api/orders/{}", text)
-        self.assertIn("shop/api.js:3", text)
-        self.assertEqual(facts["routesGoneButCalled"], 1)
-
-    def test_every_main_language_has_a_parser(self):
-        from witness_review import langs
-        for lang in sorted(langs.GRAMMARS_EXPECTED):
-            self.assertIsNotNone(langs.parser_for(lang), lang)
-
-    def test_functions_inside_csharp_namespaces_and_js_iifes_are_found(self):
-        from witness_review import codemap
-        cs = codemap.scan_file("A.cs", "namespace N {\n  public class A {\n    public int F(int x) { return x; }\n  }\n}\n")
-        self.assertEqual([f["qual"] for f in cs["funcs"]], ["A.F"])
-        js = codemap.scan_file("a.js", "(function () {\n  helpers.get = function (url) { return url; };\n}());\n")
-        self.assertEqual([f["name"] for f in js["funcs"]], ["get"])
-
-
-class DesignTest(unittest.TestCase):
-    """The design view: parts in layers, ways in, request flows, data shapes, reading notes."""
-
-    mk = AgentCheckTest.repo
-    APP = {
-        "app/api/routes.py": '''\
-            """Web routes for orders."""
-            from flask import Flask
-            from app.core.orders import place
-            app = Flask(__name__)
-
-            @app.route("/orders", methods=["POST"])
-            def create():
-                return place(1)
-            ''',
-        "app/core/orders.py": '''\
-            from app.db.store import save
-
-            def place(n, seen=[]):
-                seen.append(n)
-                return save(n)
-            ''',
-        "app/db/store.py": '''\
-            import sqlite3
-            from dataclasses import dataclass
-
-            @dataclass
-            class Order:
-                id: int
-                total: int
-
-            def save(n):
-                cur = sqlite3.connect("x").cursor()
-                cur.execute("INSERT INTO orders VALUES (?)", (n,))
-                return Order(n, 0)
-            ''',
-        "tests/test_orders.py": '''\
-            from app.core.orders import place
-
-            def test_place():
-                assert place(2)
-            ''',
-    }
-
-    def test_design_of_a_small_app(self):
-        from witness_review import codemap, design
-        d = self.mk(self.APP)
-        g = codemap.build(d)
-        z = design.analyze(g)
-        parts = {p["name"]: p for p in z["parts"]}
-        self.assertEqual(set(parts), {"api", "core", "db"})
-        self.assertGreater(parts["api"]["layer"], parts["core"]["layer"])
-        self.assertGreater(parts["core"]["layer"], parts["db"]["layer"])
-        self.assertEqual(parts["db"]["role"], "stores and loads data")
-        self.assertEqual([r["label"] for r in z["entries"]["routes"]], ["POST /orders"])
-        flow = z["flows"][0]
-        self.assertEqual([g.nodes[i]["qual"] for i in flow["steps"]], ["create", "place", "save"])
-        self.assertTrue(flow["reaches"])
-        self.assertEqual([(m["name"], m["fields"]) for m in z["models"]], [("Order", ["id", "total"])])
-        f = z["files"]["app/core/orders.py"]
-        self.assertIn("py-mutdef", [k for k, _, _ in f["notes"]])
-        self.assertEqual(f["testFiles"], ["tests/test_orders.py"])
-        self.assertEqual(f["nTested"], 1)
-        self.assertEqual(z["files"]["app/api/routes.py"]["purpose"], "Web routes for orders.")
-        self.assertEqual(z["files"]["app/db/store.py"]["io"]["database"], [11])
-
-    def test_reading_notes_by_language(self):
-        from witness_review import design
-        keys = lambda lang, t: [k for k, _, _ in design.reading_notes(lang, t)]
-        self.assertEqual(keys("go", "func f() {\n\tdefer x.Close()\n\tif err != nil {\n\t}\n}\n"), ["go-err", "go-defer"])
-        self.assertEqual(keys("javascript", "// a == b in a comment\nconst y = a == b;\n"), ["js-eq"])
-        self.assertIn("jv-tx", keys("java", "class A {\n  @Transactional\n  void f() {}\n}\n"))
-        self.assertEqual(keys("python", "x = 1\n"), [])
-        self.assertEqual(design.note_langs(design.JV | design.KT), "Java / Kotlin")
-        self.assertEqual(design.note_langs(design.JS), "JavaScript / TypeScript")
-        self.assertEqual(design.note_langs(design.JV), "Java")
-
-    def test_what_a_function_does(self):
-        from witness_review import design
-        src = '''class C {
-    @ModelAttribute("pet")
-    public Pet findPet(@PathVariable("ownerId") int ownerId,
-            @PathVariable(name = "petId", required = false) Integer petId) {
-        if (petId == null) {
-            return new Pet();
-        }
-        Owner o = owners.findById(ownerId).orElseThrow(() -> new IllegalArgumentException(
-                "Owner not found"));
-        return o.getPet(petId);
-    }
-}
-'''
-        d = design.function_facts("java", src.splitlines(), {"start": 2, "end": 11, "name": "findPet"}, [], [])
-        self.assertIn('as "pet"', d["role"])
-        self.assertEqual(d["params"], [["ownerId", "from the URL path"], ["petId", "from the URL path, optional"]])
-        self.assertEqual(d["ret"], [[6, "new Pet()", "petId == null"], [10, "o.getPet(petId)", None]])
-        self.assertEqual(d["throws"], [[8, "IllegalArgumentException", "Owner not found"]])
-
-    def test_spring_data_names_in_plain_words(self):
-        from witness_review import design
-        q = design.spring_data_query
-        self.assertEqual(q("findByLastNameStartingWith", "Owner", True), "Finds Owner rows whose lastName starts with "
-                         "the given value, one page at a time. Spring Data writes this query from the method's name.")
-        self.assertIn("whose email equals the given value (ignoring case) and whose active is true",
-                      q("findByEmailIgnoreCaseAndActiveTrue", "User", False))
-        self.assertIsNone(q("findAll", "Owner", False))
-        self.assertIsNone(q("save", "Owner", False))
-
-
 class AgentCheckTruthTest(AgentCheckTest):
     """agent-check must not state false things (a decorator's argument read as the signature; a decorator
     called untested though its wrapper runs in every test; aliased callers silently missing from a 'facts' list)."""
@@ -3337,6 +3147,8 @@ class AgentCheckTruthTest(AgentCheckTest):
         from witness_review import agent
         lines = ['@require_role("finance")', '@app.route("/users/<id>", methods=["GET"])', "def void(user, invoice):", "    pass"]
         self.assertEqual(agent._params(lines, 1, "void"), "(user, invoice)")
+        java = lambda sig: agent._params(["void pay" + sig + " {"], 1, "pay")
+        self.assertEqual(java("(final User u, final @Nullable Map<String, X> m)"), java("(User u, @Nullable Map<String, X> m)"))
 
     def test_uses_it_cannot_follow_are_listed(self):
         from witness_review import agent
@@ -3443,16 +3255,12 @@ class ProofsTest(unittest.TestCase):
     def tearDown(self):
         os.environ.pop("WITNESS_TEST_CMD", None)
 
-    def fake(self, claims, test):
-        def ask(root, prompt, system=None, model=None, **kw):
-            from witness_review import proofs
-            if system == proofs.PLAIN_SYSTEM:  # the plain first pass sees nothing; the second pass finds it
-                return {"text": json.dumps({"bugs": []}), "cost": 0.01}
-            if system in (proofs.REVIEW_SYSTEM, proofs.SECOND_SYSTEM):
-                return {"text": json.dumps({"bugs": [dict(c, file=c.get("file", "app/pricing.py"))
-                                                     for c in claims]}), "cost": 0.01}
-            return {"text": json.dumps(claims if system == proofs.PROPOSE_SYSTEM else test), "cost": 0.01}
-        return ask
+    def review(self, test, line=3, issue="returns 10 instead of 90"):
+        """(the whole review of this change, its context) with a fake model that finds one bug and writes `test` for it."""
+        from witness_review import review as V
+        ctx, bug = self.ctx(), {"file": "app/pricing.py", "line": line, "issue": issue, "severity": "high", "input": "discount(100, 'SAVE10')", "expect": "90"}
+        said = {V.SYSTEM: {"bugs": [bug]}, V.AGAIN: {"wrong": False, "why": "x"}}
+        return V.review(ctx, ask=lambda root, prompt, system=None, **k: {"text": json.dumps(said.get(system, {"path": "tests/test_w.py", "content": test})), "cost": 0.01}), ctx
 
     def ctx(self):
         from witness_review import prcomments
@@ -3461,78 +3269,19 @@ class ProofsTest(unittest.TestCase):
         return ctx
 
     def test_a_regression_is_proven_on_base_and_head(self):
-        from witness_review import proofs, prcomments
-        claim = {"function": 1, "line": 3, "trigger": "discount(100, 'SAVE10')", "consequence": "returns 10 instead of 90",
-                 "expect": "90", "symbols": ["discount", "total"], "reached_from": "app/cart.py:4"}
-        ctx = self.ctx()
-        r = proofs.run_all(ctx, ask=self.fake([claim], {"path": "tests/test_save10.py", "content": self.TEST}))
-        self.assertEqual([c["proof"]["verdict"] for c in r["proven"]], ["regression"])
-        self.assertFalse(os.path.exists(os.path.join(self.d, "tests/test_save10.py")))  # the checkout is left as it was
-        inline, summary = prcomments.plan([], ctx, r)
-        self.assertIn("Proven bug", inline[0]["body"])
-        self.assertIn("passes on the base branch and fails", inline[0]["body"])
-        self.assertIn("1 bug shown by running", summary)
-        self.assertIn("Reached from:** `app/cart.py:4`", inline[0]["body"])
-
-    def test_ai_findings_not_proven_are_posted_and_cleared_ones_dropped(self):
-        """The evaluator's case: the AI found a swapped isinstance exactly, no experiment confirmed it, and Witness
-        kept it out of the review. A finding goes only when the evidence shows the new result is right."""
         from witness_review import prcomments
-        ctx = self.ctx()
-        f = ctx["facts"][0]
-        ctx["leads"] = [{"function": f["name"], "path": f["path"], "id": f["id"], "line": 3,
-                         "issue": "isinstance arguments are swapped"}]
-        ctx["loose_leads"] = [{"path": ".github/scripts/release.py", "line": 4, "issue": "reads the wrong env var"}]
-        inline, summary = prcomments.plan([], ctx, None, [])
-        bodies = [c["body"] for c in inline]
-        self.assertTrue(any("isinstance arguments are swapped" in b and "(AI review)" in b and "✅" not in b for b in bodies), bodies)
-        # its file is not in this diff, so GitHub has no line for it: in the review's list, not lost
-        self.assertEqual([(c["path"], c["body"].count("reads the wrong env var")) for c in ctx["off_line"]], [(".github/scripts/release.py", 1)])
-        self.assertIn("0 bugs shown by running the code (marked ✅), 1 other comment and 1 other finding. ", summary)
-        ctx["lead_verdicts"] = {f["id"]: ("intended", "the new result is the right one")}
-        inline, _ = prcomments.plan([], ctx, None, [])
-        self.assertFalse(any("isinstance" in c["body"] for c in inline))
-        self.assertTrue(any("wrong env var" in c["body"] for c in ctx["off_line"]))
-
-    def test_a_proof_for_an_input_nothing_passes_is_only_summarised(self):
-        from witness_review import proofs, prcomments
-        claim = {"line": 3, "trigger": "discount(100, None)", "consequence": "crashes on None",
-                 "symbols": ["discount"], "reached_from": "none"}
-        test = ("from app.pricing import discount\n\ndef test_none():\n    assert discount(100, None) == 100\n")
-        ctx = self.ctx()
-        r = proofs.run_all(ctx, ask=self.fake([claim], {"path": "tests/test_none.py", "content": test}))
-        self.assertEqual((len(r["proven"]), len(r["edges"])), (0, 1))
+        r, ctx = self.review(self.TEST)
+        self.assertEqual([b["proof"]["verdict"] for b in r["found"]], ["regression"])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "tests/test_w.py")))  # the checkout is left as it was
         inline, summary = prcomments.plan([], ctx, r)
-        self.assertFalse(any("Proven bug" in c["body"] for c in inline))
-        self.assertIn("inputs nothing is known to pass", summary)
-
-    def test_a_cited_call_site_must_really_call_the_function(self):
-        from witness_review import proofs
-        ctx = self.ctx()
-        f = proofs.triage(ctx)[0]
-        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "app/cart.py:4"}), "call app/cart.py:4")
-        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "app/cart.py:3"}), "edge")  # the def line
-        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "entry"}), "edge")  # it has a caller
-        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "none", "trigger": "discount(100, 'SAVE10')"}),
-                         "named 'SAVE10'")  # the code itself handles 'SAVE10'
-        self.assertEqual(proofs.reach(ctx, {"fn": f, "reached_from": "none", "trigger": "discount(100, None)"}), "edge")
-
-    def test_claims_that_are_not_grounded_are_dropped(self):
-        from witness_review import proofs
-        ctx = self.ctx()
-        f = proofs.triage(ctx)[0]
-        far = {"line": 99, "trigger": "x", "consequence": "y", "symbols": [], "fn": f}
-        ghost = {"line": 3, "trigger": "x", "consequence": "y", "symbols": ["apply_coupon"], "fn": f}
-        self.assertFalse(proofs.check(ctx, far)[0])
-        self.assertIn("apply_coupon", proofs.check(ctx, ghost)[1])
+        self.assertRegex(inline[0]["body"], r"A test Witness wrote passes on the old code and fails on the new\.|\*\*Ran it:\*\* a test passes on the old code and fails on the new \[")
+        self.assertIn("**Witness found 1 bug.**", summary)
 
     def test_a_test_that_passes_proves_nothing(self):
-        from witness_review import proofs
-        claim = {"line": 3, "trigger": "discount(50, '')", "consequence": "wrong", "symbols": ["discount"]}
         ok = "from app.pricing import discount\n\ndef test_plain():\n    assert discount(50, '') == 50\n"
-        r = proofs.run_all(self.ctx(), ask=self.fake([claim], {"path": "tests/test_plain.py", "content": ok}))
-        self.assertEqual(r["proven"], [])
-        self.assertEqual(r["unproven"][0]["proof"]["why"], "the test passes on this change")
+        (b,), _ = [self.review(ok)[0]["found"], 0]
+        self.assertNotIn("proof", b)
+        self.assertEqual(b["why"], "two tests Witness wrote for it pass")
 
 
 class DiffExecTest(unittest.TestCase):
@@ -3560,27 +3309,6 @@ class DiffExecTest(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertIn("discount: does I/O, not run", notes)
         self.assertFalse(os.path.exists(os.path.join(self.d, "log.txt")))
-
-
-class PlainPassTest(unittest.TestCase):
-    """Witness never finds less than the model alone: every bug from the plain first pass is kept."""
-    BASE, HEAD, TEST = ProofsTest.BASE, ProofsTest.HEAD, ProofsTest.TEST
-    setUp, tearDown, ctx = ProofsTest.setUp, ProofsTest.tearDown, ProofsTest.ctx
-
-    def test_the_plain_reviews_bugs_are_all_kept(self):
-        from witness_review import proofs
-        def ask(root, prompt, system=None, model=None, **kw):
-            if system == proofs.PLAIN_SYSTEM:
-                return {"text": json.dumps({"bugs": [{"file": "app/pricing.py", "line": 3,
-                                                      "issue": "SAVE10 now charges 10% instead of 90%"}]}), "cost": 0.01}
-            if system == proofs.SECOND_SYSTEM:
-                self.assertIn("SAVE10 now charges 10%", prompt)  # pass 2 is told what pass 1 found
-                return {"text": json.dumps({"bugs": []}), "cost": 0.01}
-            return {"text": json.dumps({"path": "tests/test_x.py", "content": self.TEST}), "cost": 0.01}
-        r = proofs.run_all(self.ctx(), ask=ask)
-        kept = [c for k in ("proven", "edges", "unproven", "dropped") for c in r[k]]
-        self.assertEqual([c["pass"] for c in kept], [1])
-        self.assertEqual(kept[0]["fn"]["name"], "discount")
 
 
 class WordingTest(unittest.TestCase):
@@ -3634,13 +3362,59 @@ class SandboxReachTest(unittest.TestCase):
     Linux, without a process namespace, a CI job's environment (its tokens) was readable through /proc."""
 
     def test_linux_allowlist_and_own_processes(self):
+        from unittest import mock
         from witness_review import sandbox as SB
-        cmd = SB._wrap_as("bwrap", ["python3", "-c", "pass"], ["/srv/work/repo"])
+        with mock.patch.object(SB, "_bwrap", lambda: ["bwrap"]):  # the arguments, also where bubblewrap isn't installed
+            cmd = SB._wrap_as("bwrap", ["python3", "-c", "pass"], ["/srv/work/repo"])
         self.assertIn("--unshare-pid", cmd)
         pairs = list(zip(cmd, cmd[1:], cmd[2:]))
         self.assertNotIn(("--ro-bind", "/", "/"), pairs)  # not the whole filesystem
         self.assertIn(("--ro-bind", "/srv/work/repo", "/srv/work/repo"), pairs)
         self.assertNotIn("/opt", [b for a, b, c in pairs if a == "--ro-bind"])
+
+    def test_keys_kept_in_the_kernel_are_out_of_reach(self):
+        from witness_review import sandbox as SB
+        if SB.kind() != "bwrap" or os.uname().machine != "x86_64":
+            self.skipTest("bubblewrap on x86-64 only")
+        call = lambda then: textwrap.dedent("""
+            import ctypes, mmap, os
+            c, n = ctypes.CDLL(None, use_errno=True), ctypes.c_long
+            c.syscall(250, 1, 0) if %r else None  # the keyring of this process alone
+            put = [c.syscall(248, b"user", b"witness-probe", b"harmless", 8, n(ring)) for ring in (-3, -4)] if %r else []
+            m = mmap.mmap(-1, 4096, prot=7)  # the same call by its 32-bit number: keyctl(0, -3, 0) through int 0x80
+            m.write(bytes.fromhex("53b820010000bb00000000b9fdffffffba00000000cd805bc3"))
+            def tries():
+                got = []
+                for f in (lambda: c.syscall(250, 8, n(-4), n(-3)), lambda: c.syscall(250, 10, n(-3), b"user", b"witness-probe", 0),
+                          lambda: c.syscall(249, b"user", b"witness-probe", None, 0), lambda: c.syscall(0x40000000 + 250, 0, n(-3), 0)):
+                    ctypes.set_errno(0)
+                    got.append(ctypes.get_errno() if f() == -1 else "ok")
+                return got + [-min(ctypes.CFUNCTYPE(ctypes.c_int)(ctypes.addressof(ctypes.c_char.from_buffer(m)))(), 0)]
+            print(tries(), flush=True)
+            if %r == "":
+                if not os.fork():  # a child of the code has no more
+                    print(tries(), flush=True)
+                    os._exit(0)
+                os.wait()
+            """ % (then, then, then)) + then
+        inside = "import os, subprocess, sys\nfrom witness_review import sandbox as SB\nwith SB.Box({'p.py': %r}) as b:\n    print(b.run([sys.executable, b.inp + '/p.py'], %r, 30)[:2])\n" % (call(""), os.getcwd())
+        r = subprocess.run([sys.executable, "-c", call(inside)], capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(SB.__file__)))))
+        mine, its = r.stdout.splitlines()
+        if "'ok'" not in mine.split(",")[1]:
+            self.skipTest("no key can be kept here")
+        self.assertEqual(its, "(0, '%s')" % ("[38, 38, 38, 38, 38]\\n" * 2), r.stderr)  # ENOSYS: the process goes on, as on a kernel without them
+
+    def test_a_kernel_without_filters_is_said_and_the_code_runs(self):
+        import contextlib
+        import io
+        from unittest import mock
+        from witness_review import sandbox as SB
+        if SB.kind() != "bwrap":
+            self.skipTest("bubblewrap only")
+        said = io.StringIO()
+        with mock.patch.object(SB, "_filter", lambda: b"no filter"), contextlib.redirect_stderr(said):
+            self.assertEqual(SB._bwrap.__wrapped__(), [SB._tool("bwrap")])
+        self.assertIn("no seccomp filter for this processor or kernel", said.getvalue())
 
     def test_values_redacted_visibly(self):
         from witness_review import diffexec as D
@@ -3657,32 +3431,6 @@ class SandboxReachTest(unittest.TestCase):
             self.assertNotIn("secret-value", D._say(("returns", "'secret-value'")))
         finally:
             D.HIDE_VALUES = False
-
-
-class ProbeGuardTest(unittest.TestCase):
-    """New processes stay blocked in probes, except the library lookup ctypes does on import (ldconfig, gcc):
-    blocking it made every import of a module that loads a shared library fail, and the AI retried for rounds."""
-
-    def test_library_lookup_runs_and_other_processes_stay_blocked(self):
-        from witness_review import explore as E
-        code = textwrap.dedent('''
-            def PROBE():
-                import subprocess
-                ns = {"subprocess": subprocess}
-                src = "def look():\\n    p = subprocess.Popen(['true']); p.wait(); return p.returncode\\n"
-                exec(compile(src, "/usr/lib/python3/ctypes/util.py", "exec"), ns)
-                out = {"lookup": ns["look"]()}
-                try:
-                    subprocess.Popen(["true"])
-                    out["other"] = "ran"
-                except BaseException as e:
-                    out["other"] = str(e)
-                return out
-            CASES = [("probe", PROBE)]
-        ''')
-        r = E._run(tempfile.mkdtemp(), code, sys.executable, probe=True)["probe"][1]
-        self.assertIn("'lookup': 0", r)
-        self.assertIn("side effect blocked", r)
 
 
 class SmokingGunOnlyTest(unittest.TestCase):
@@ -3918,9 +3666,9 @@ class PayloadCannotHideTest(unittest.TestCase):
         ctx = {}
         cs = P.comments(root, "HEAD", ctx=ctx)
         self.assertFalse([c for c in cs if "still called" in c["body"]])
-        _, summary = P.plan(cs, dict(ctx, leads=[]), {"proven": [], "unproven": [], "loose": [], "edges": []})
+        _, summary = P.plan(cs, ctx, {"found": []})
         self.assertIn("**Not reviewed:** `app/a.py` (over 1 MB)", summary)
-        self.assertNotIn("found no problems", P.layout([], summary))
+        self.assertNotIn("found no problems in this pull request", P.layout([], summary))
 
 
 class LinkOutTest(unittest.TestCase):
@@ -4251,14 +3999,14 @@ class ChangedTestCardsTest(unittest.TestCase):
         self.assertIn("its old version fails", cs[0]["body"])
         self.assertIn("With only the old `price` put back, it passes", cs[0]["body"])
 
-    def test_a_new_loose_test_and_an_edit_that_changes_nothing_are_only_listed(self):
+    def test_a_new_loose_test_and_a_weakened_one_are_listed(self):
         more = self.TEST + "\n\ndef test_new():\n    assert price(1) is not None\n"
         ctx, cs = self.cards(self.OLD.replace("n * 2", "2 * n"), more)
-        self.assertEqual((cs, len(ctx["quiet_tests"])), ([], 1))
+        self.assertEqual([c["severity"] for c in cs], ["medium"])
         ctx, cs = self.cards(self.OLD.replace("n * 2", "2 * n"), self.TEST.replace("== 6", "is not None"))
-        self.assertEqual([c["severity"] for c in cs], ["high"])  # weakened: on its line whatever the run says
+        self.assertEqual([c["severity"] for c in cs], ["high"])  # weakened: said whatever the run says
 
-    def test_where_nothing_runs_a_weakened_test_stays_on_its_line(self):
+    def test_where_nothing_runs_a_weakened_test_is_listed(self):
         _, cs = self.cards(self.OLD.replace("2", "3"), self.TEST.replace("== 6", "is not None"), run=False)
         self.assertEqual([c["severity"] for c in cs], ["high"])
 
@@ -4480,3 +4228,57 @@ class JsTestChoiceEdgesTest(unittest.TestCase):
         from witness_review import detectors as D
         code = "import x from 'y'\n%sfunction compose(a) { return a }\n"
         self.assertEqual([D._own_only("compose", code % e, "a.ts") for e in ("", "export\n", "export default async ")], [True, False, False])
+
+
+class HighMeansHighTest(unittest.TestCase):
+    """Of 352 commits that sixteen projects merged, `--fail-on high` without AI blocked 45, nearly all of them ordinary work."""
+
+    def sev(self, base, head, name="a.ts", tests=()):
+        r = review({name: base, **dict(tests and {tests[0]: tests[1]})}, {name: head, **dict(tests and {tests[0]: tests[2]})}, extra=["--no-run"])
+        return sorted({f["severity"] for f in r["findings"]}, key=["critical", "high", "medium", "low"].index)[:1]
+
+    def test_everyday_code_is_not_high(self):
+        for a, b in (("function f(o) {\n  validateTimeout(o.timeout);\n  return o;\n}\n", "function f(o) {\n  return o;\n}\n"),
+                     ("function f(h) {\n  if (rateLimitReset !== null) {\n    return 1;\n  }\n  return h;\n}\n", "function f(h) {\n  return h;\n}\n"),
+                     ("function f(r) {\n  r.cancel();\n  return r;\n}\n", "function f(r) {\n  r.cancel().catch(() => undefined);\n  return r;\n}\n"),
+                     ("function f(x) {\n  if (typeof x !== 'object') {\n    throw new TypeError('x');\n  }\n  return x;\n}\n", "function f(x) {\n  return x;\n}\n")):
+            self.assertEqual(self.sev(a, b), ["medium"], a)
+
+    def test_a_lost_access_check_is(self):
+        js = "function f(req, res) {\n  %s\n  return res.send(1);\n}\n"
+        for line in ("const u = jwt.verify(req.token, key);", "verifyToken(req);", "validateToken(req);", "if (!req.user.isAdmin) { throw new Error('no'); }",
+                     "verify_csrf_token(req);", "check_signature(req.body, sig);", "sanitizeHtml(req.body);"):
+            self.assertEqual(self.sev(js % line, js % "log(req);"), ["high"], line)
+
+    def test_an_access_check_turned_round_is_high_and_a_stricter_one_is_not(self):
+        from witness_review.detectors import lets_in
+        js = "function f(user, doc) {\n  if (%s) {\n    throw new ForbiddenError();\n  }\n  return doc;\n}\n"
+        for a, b, want in (("!user.isAdmin", "user.isAdmin", "high"), ("!user.isAdmin || doc.locked", "!user.isAdmin && doc.locked", "high"),
+                           ("!user.isAdmin && doc.locked", "!user.isAdmin || doc.locked", "low"), ("user.role !== 'admin'", "user.role === 'admin'", "high")):
+            self.assertEqual(self.sev(js % a, js % b), [want], (a, b))
+        self.assertIsNone(lets_in("a > 1", "b > 1"))
+        self.assertFalse(lets_in("not a == b", "a != b"))
+        grants = "def f(u):\n    if u.is_admin or u.is_staff:\n        return secret()\n    return None\n"
+        self.assertNotIn("high", self.sev(grants, grants.replace(" or ", " and "), "a.py"))  # here the `if` lets them in: this is stricter
+
+    def test_a_long_new_name_is_a_rename(self):
+        t = "from m import f\n\n\ndef test_%s:\n    assert f(x) == 1\n    assert f(y) == 2\n    assert f(z) == 3\n"
+        got = self.sev("x = 1\n", "x = 2\n", "m.py", ("tests/test_m.py", t % "short(x, y, z)", t % "a_much_longer_name_than_before(\n    x,\n    y,\n    z\n)"))
+        self.assertEqual(got, ["low"])
+
+    def test_who_may_go_on_stays_high_in_the_forms_people_write(self):
+        """A second reader removed real checks: each had slipped to medium with the words that were too common."""
+        py = "def f(user, doc, req, token):\n    if %s:\n        %s\n    return doc.body\n"
+        js = "function f(user, doc, req, res, token) {\n  if (%s) {\n    %s\n  }\n  return doc.body;\n}\n"
+        for t, cond, does in ((py, "user.id != doc.user_id", "raise PermissionError('no')"), (py, "x(doc)", "raise HTTPException(status_code=403)"),
+                              (py, "not token", "raise ValueError('t')"), (py, "not hmac.compare_digest(a, b)", "raise ValueError('t')"),
+                              (py, "not validate_api_key(token)", "raise ValueError()"), (js, "!req.user", "throw new Error('x');"),
+                              (js, "!token", "throw new Error('x');"), (js, "bad(doc)", "throw new HttpError(403);")):
+            a = t % (cond, does)
+            b = a.replace("    if %s:\n        %s\n" % (cond, does), "").replace("  if (%s) {\n    %s\n  }\n" % (cond, does), "")
+            self.assertEqual(self.sev(a, b, "a.py" if t is py else "a.ts"), ["high"], cond)
+        for t, a, b, does in ((py, "not user.is_admin", "user.is_admin", "return False"), (py, "not user.is_admin", "user.is_admin", "return redirect('/login')"),
+                              (js, "user.role !== 'admin'", "user.role === 'admin'", "return res.status(403).end();"),
+                              (js, "user!.age < 18 && !user!.isAdmin /* x */", "user!.age >= 18 && !user!.isAdmin", "throw new Error('x');")):
+            self.assertEqual(self.sev(t % (a, does), t % (b, does), "a.py" if t is py else "a.ts"), ["high"], a)
+        self.assertEqual(self.sev(py % ("user.is_admin", "return True"), py % ("user.is_admin and user.active", "return True"), "a.py"), ["low"])

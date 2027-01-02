@@ -119,7 +119,7 @@ NUMBERS = {"integer", "float", "number", "integer_literal", "decimal_integer_lit
 # ---- tests ---------------------------------------------------------------------------------
 
 TEST_PATH = re.compile(
-    r"(^|/)(tests?|__tests__|spec|specs|testing)/|(^|/)test_[^/]+\.py$|_test\.(py|go|rb|exs?)$|"
+    r"(^|/)(tests?|__tests__|spec|specs|testing)/|(^|/)test_[^/]+\.py$|_test\.(py|go|rb|exs?|dart|c|cc|cpp|cxx)$|_unittest\.(c|cc|cpp|cxx)$|"
     r"\.(test|spec)\.[cm]?[jt]sx?$|(Test|Tests|IT|Spec)\.(java|kt|scala|cs|swift|php)$|_spec\.rb$|Tests?\.cs$"
 )
 

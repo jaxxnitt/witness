@@ -3,14 +3,16 @@
 The project's code has to run with the project's own dependencies, which Witness's interpreter (installed with pipx,
 or by the GitHub Action) usually lacks. Order: --python / WITNESS_PYTHON, then $VIRTUAL_ENV, then a .venv or venv
 folder in the repository that git tracks no file of (a pull request can commit a `.venv/bin/python`, or a .pth file
-that every Python there runs; such a folder is never used), then Witness's own interpreter. The choice is checked once, inside the sandbox: can it import pytest?
+that every Python there runs; such a folder is never used), then the job's python3 (WITNESS_PATH_PYTHON, set by the
+Action), then Witness's own interpreter. The choice is checked once, inside the sandbox: can it import pytest?
 """
 import os
 import re
 import subprocess
 import sys
 
-from . import codemap as C, sandbox as SB
+from . import ci, codemap as C, sandbox as SB
+from .diffexec import IN_PART
 
 ORDER = ("same", "differs")  # compared
 RANK = {"regressed": 0, "differs": 1, "same": 2, "not run": 3, "no inputs": 4, "not reached": 5}
@@ -50,8 +52,8 @@ def named(p, what):
     if at and os.path.exists(at):  # absolute, for the runs in other folders, and without the ".." the sandbox refuses
         d = os.path.dirname(at)  # the last name stays as it is: a virtual environment's is a link
         return os.path.join(os.path.realpath(d) if ".." in d.split(os.sep) else os.path.abspath(d), os.path.basename(at))
-    print("%sWitness: there is no `%s` (%s), so it looks for the project's Python itself" % (
-        "::warning::" if os.environ.get("GITHUB_ACTIONS") else "", p, what), file=sys.stderr)
+    ci.tell("%sWitness: there is no `%s` (%s), so it looks for the project's Python itself" % (
+        "::warning::" if os.environ.get("GITHUB_ACTIONS") else "", p.replace("%", "%25").replace("\n", " "), what), sys.stderr)
     return None
 
 
@@ -64,6 +66,7 @@ def resolve(root, flag=None):
         cands.append((os.path.join(venv, "bin", "python"), "$VIRTUAL_ENV"))
     for d in (".venv", "venv", "env"):
         cands.append((os.path.join(root, d, "bin", "python"), "the repository's %s folder" % d))
+    cands.append((os.environ.get("WITNESS_PATH_PYTHON"), "the job's python3"))
     for p, source in cands:
         if not p or not os.path.exists(p):
             continue
@@ -125,7 +128,7 @@ def verify(python, root):
         return False, "the project needs Python %d.%d or newer; this one is %d.%d" % (need + have)
     try:
         with SB.Box() as b:
-            code, out, err = b.run([python, "-c", "import pytest"], root, 60)
+            code, out, err = b.run([python, "-c", "import os, sys; sys.path.append(os.environ.get('WITNESS_PYTEST') or '/nowhere'); import pytest"], root, 60)
     except (OSError, subprocess.SubprocessError) as e:
         return False, "could not start %s: %s" % (python, e)
     if code != 0:
@@ -152,7 +155,9 @@ def summary(entries, python=None, source=None, verified=True, problem=""):
     n = len(entries)
     compared = [e for e in entries if e["outcome"] in ORDER]
     other = [e for e in entries if e["outcome"] not in ORDER]
-    line = "Behaviour check: compared %d of %d changed Python function%s" % (len(compared), n, "" if n == 1 else "s")
+    line = "Behaviour check: compared %d of %d changed Python function%s%s" % (len(compared), n, "" if n == 1 else "s", " on the inputs the code and its tests use (results, errors, arguments and public state; not files, timing, private state or what it changes in other modules)" if compared else "")
+    part = ["%s (not %s)" % (e["name"].split(".")[-1], e["reason"].split(IN_PART)[1]) for e in compared if IN_PART in e["reason"]]
+    line += "; in part: " + "; ".join(part[:4]) if part else ""
     if other:
         why = {}
         for e in other:
@@ -188,6 +193,17 @@ def declared(module, get):
 
 def has_manifest(get):
     return bool(_manifest_text(get).strip())
+
+
+def generated(root, said):
+    """What to tell the reader when code could not run (`said`: the errors) for want of a file that git ignores (runs of the base have none)."""
+    for a, b, c in re.findall(r"No module named '([\w.]+)'|cannot import name '(\w+)' from (?:partially initialized module )?'([\w.]+)'", said):
+        at = ":(glob)**/%s.py" % (a or "%s.%s" % (c, b)).replace(".", "/")
+        for p in C.names(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--", at):
+            if not C.INSTALLED.search(p):
+                return "Some code could not run: it imports `%s`, which git ignores, so Witness's copy of the base branch doesn't have it. " \
+                       "Witness can run this code once that file is committed on the base branch too." % p
+    return ""
 
 
 def missing_module(reason):

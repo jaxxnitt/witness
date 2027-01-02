@@ -3,14 +3,20 @@
 Every detector compares base and head (and, when available, the agent's session log). No detector
 uses a language model. Each finding names its detector id so its precision can be measured on its own.
 """
+import builtins
+import collections
 import json
 import difflib
 import functools
+import itertools
 import os
+import ast
 import re
+import sys
 import types
 import urllib.error
 import urllib.request
+import warnings
 
 from . import langs as L
 from . import file_paths
@@ -37,7 +43,7 @@ def finding(det, sev, path, line, text, evidence="", end=None):
 
 def code(s, n=70):
     s = hide(re.sub(r"\s+", " ", s or "").strip())  # before it is cut: half a token isn't recognised as one
-    return "`%s`" % (s if len(s) <= n else s[: n - 1] + "…")
+    return "`%s`" % (s if len(s) <= n else s[: n - 1] + "…").replace("`", "'")
 
 
 def _apart(a, b, n=70):
@@ -147,7 +153,7 @@ SECRETS = [
     re.compile(r"\bdo[opr]_v1_[a-f0-9]{64}\b"),                              # DigitalOcean
     re.compile(r"\b[rs]k_(live|test)_[A-Za-z0-9]{16,}"),            # Stripe
     re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{36}"),  # GitLab, npm
-    re.compile(r"\bpypi-Ag[A-Za-z0-9_-]{50,}"),                                # PyPI
+    re.compile(r"\bpypi-AgE[A-Za-z0-9_-]{50,}"),                               # PyPI: every token starts so, and "pypi-Agenda-..." is a name
     re.compile(r"\bdckr_pat_[A-Za-z0-9_-]{20,}"),                            # Docker Hub
     re.compile(r"(?i)aws\w{0,20}secret\w{0,20}[\"']?\s*[:=]\s*[\"'][A-Za-z0-9/+]{40}[\"']"),  # AWS secret access key
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
@@ -204,16 +210,22 @@ def hide_pem(m):
 def marker(text=""):
     """secret -> its numbered marker; numbers go on from those already in the text, so two secrets never share one."""
     from .configs import KNOWN
-    seen, first = {v: k for k, v in enumerate(KNOWN, 1)}, max(map(int, re.findall(re.escape(HIDDEN) + r" (\d+)\]", text)), default=0) + 1
-    return lambda v: "%s %d]" % (HIDDEN, seen.setdefault(v, len(seen) + first))
+    seen, first = {}, max(map(int, re.findall(re.escape(HIDDEN) + r" (\d+)\]", text)), default=0) + 1 if HIDDEN in text else 1
+
+    def mark(v):
+        if not seen:  # (thousands of them, for a text that mostly holds none)
+            seen.update((x, k) for k, x in enumerate(KNOWN, 1))
+        return "%s %d]" % (HIDDEN, seen.setdefault(v, len(seen) + first))
+    mark.seen = seen
+    return mark
 
 
-def hide(text):
+def hide(text, mark=None):
     """Source code, or a text that quotes it, with the secrets Witness recognises replaced by numbered markers (the same
     secret keeps its number, so a changed one still reads as changed). Only what is written out as a value: an
     expression (`password = hash(raw)`) is never touched, or a reviewer would be shown code that isn't there."""
     from . import configs
-    mark = marker(text)
+    mark = mark or marker(text)
     text = configs.known(text, mark)
 
     def value(m, k):
@@ -264,6 +276,54 @@ AUTH_WORDS = re.compile(
     r"csrf|verify_?token|verifyToken|checkAccess|check_access|@PreAuthorize|@Secured|@RolesAllowed|ensure_auth|"
     r"jwt\.verify|signature|rate_?limit|sanitiz|(?<!re\.)(?<!unicode_)escape\(|validate|"
     r"(?:admin|staff|owner|member|tenant|role)s?_?(?:required|only|accepted|allowed)|@UseGuards|user_passes_test|@Roles?\()", re.I)  # re.escape() is not output escaping
+# of those, the words that ordinary code is full of (a rate limit's headers, `validate(options)`): worth a look, never "high"
+EVERYDAY = re.compile(r"\w*(rate_?limit|validat|sanitiz|escape)\w*", re.I)
+NAMES_WHO = re.compile(r"token|jwt|session|passw|signature|credential|user|auth|admin|owner|permission|role|api_?key|hmac|access(?!or)", re.I)
+# a credential or an owner compared in a condition
+CREDENTIAL = re.compile(r"(\bnot |!)\s*(token|\w*api_?key)\b|(not |!)\s*[\w.]*(compare_digest|timingSafeEqual|compareSync|check_password|checkPassword)\(|"
+                        r"(not |!)\s*(req|request|ctx|context)\.(session\b.*)?user\b|\b(user|org|owner|tenant|account)_?id\b\s*[!=]=|[!=]==?\s*[\w.]+\.(user|org|owner|tenant|account)_?id\b", re.I)
+
+
+def protects(text):
+    """Whether losing this check lets the wrong person in: `validate(options)` isn't one, `validateToken(t)` is."""
+    rest = EVERYDAY.sub(lambda m: "verify_token" if NAMES_WHO.search(m.group(0)) else "", text or "")
+    return bool(AUTH_WORDS.search(rest) or guards_access(text) or CREDENTIAL.search(text or "") or re.search(r"(?i)html\W?(escape|sanitiz)|(escape|sanitiz)\w*html", text or ""))
+
+
+def lets_in(old, new):
+    """Whether a check that turned some callers away no longer turns all of them away, by trying every case: `not is_admin` became
+    `is_admin`, `a or b` became `a and b`. None when the two conditions don't ask about the same things, or can't be read."""
+    import ast
+    import itertools
+    table = (("?.[", "["), ("?.", "."), ("typeof ", "typeof_"), ("===", "=="), ("!==", "!="), ("&&", " and "), ("||", " or "))
+
+    def read(t):
+        t = re.sub(r"(?s)/\*.*?\*/|//[^\n]*|#\s[^\n]*", "", t)
+        t = re.sub(r"(?<=[\w)\]])!(?=[.\[)])", "", t)  # TypeScript's `user!.id`
+        for a, b in table:
+            t = t.replace(a, b)
+        return ast.parse(re.sub(r"!(?!=)", " not ", t).strip(), mode="eval").body
+
+    def value(n, case):
+        if isinstance(n, ast.BoolOp):
+            return (all if isinstance(n.op, ast.And) else any)([value(v, case) for v in n.values])
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+            return not value(n.operand, case)
+        flip = {ast.NotEq: ast.Eq, ast.NotIn: ast.In, ast.IsNot: ast.Is, ast.GtE: ast.Lt, ast.LtE: ast.Gt}.get(type(n.ops[0])) if isinstance(n, ast.Compare) and len(n.ops) == 1 else None
+        text = ast.dump(ast.Compare(n.left, [flip()], n.comparators) if flip else n)
+        return case.setdefault(text, False) != bool(flip)
+    try:
+        a, b, one, two = read(old), read(new), {}, {}
+        value(a, one), value(b, two)
+        asks = sorted(one)
+        if asks != sorted(two) or len(asks) > 8:
+            return None
+        cases = [dict(zip(asks, v)) for v in itertools.product((False, True), repeat=len(asks))]
+        return any(value(a, c) and not value(b, c) for c in cases)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+
+
 # a condition that decides who may do something: losing it lets the wrong person in. Narrower than AUTH_WORDS
 # (which also covers validation and escaping): a removed access check goes on the line even without a run
 ACCESS = re.compile(
@@ -278,7 +338,8 @@ def guards_access(cond):
 
 
 # what a check does to someone it turns away: in code, not in a log message or a comparison
-DENIES = re.compile(r"(?<!==)(?<!== )\b40[13]\b|forbid|unauthori[sz]|not_?authori[sz]|(permission|access)[\s_.-]?denied|raise PermissionError", re.I)
+DENIES = re.compile(r"(?<!==)(?<!== )\b40[13]\b|forbid|unauthori[sz]|not_?authori[sz]|(permission|access)[\s_.-]?denied|(raise|throw) PermissionError|authenticat\w*Error", re.I)
+TURNS_AWAY = re.compile(r"^return( (false|none|null|undefined|\[\]|\{\}))?$|\b(log|sign)_?-?in\b", re.I)
 GUARDING = re.compile(r"role|admin|owner|permission|perms?(\b|_)|auth(?!or(s|ed)?\b)|log_?in|access|scope|tenant|staff|member", re.I)
 
 
@@ -286,6 +347,17 @@ GUARDING = re.compile(r"role|admin|owner|permission|perms?(\b|_)|auth(?!or(s|ed)
 CHECKS_WHO = re.compile(r"require|check|verify|ensure|assert|must|need|only|guard|enforce|protect|restrict|allow|permit|deny|authori[sz]|authentic|^_?(is|has|can)(_|(?-i:[A-Z]))|"
                         r"(^|_)auth(_|$|(?-i:[A-Z]))|(?-i:[a-z]Auth$)|_auth$|middleware", re.I)
 checks_who = lambda name: bool(GUARDING.search(name) and CHECKS_WHO.search(name) or re.match(r"can(_|[A-Z])", name))
+
+
+def decides_access(name):
+    """The same for a function whose answer is yes or no: `verify_signature`, `token_is_valid` and `can_delete` too, not `is_valid_email` or `can_parse`."""
+    if re.search(r"(?i)expire|revoke|den(y|ied)|forbid|block|bann|(^|_)(un)?lock|invalid|unauth|leak|reject|missing|timed_?out|stale|reuse|weak|^require|^needs?_|^must|_chars?$", name):
+        return False  # its True turns someone away
+    asks = CHECKS_WHO.search(name) or re.search(r"(?i)valid|(^|_)ok$", name)
+    does = r"(view|see|read|edit|write|delete|remove|create|open|manage|approve|refund|update|change|modify|download|export|access|invite|publish|transfer)(?-i:(?![a-z]))"
+    return bool(GUARDING.search(name) and asks or re.search(r"(?i)token|session|webhook", name) and asks or
+                re.search(r"(?i)signature|passw|secret|credential|hmac", name) and (asks or re.search(r"(?i)compare|match", name)) or
+                re.match(r"(?i)(user_?)?(can|may)_?(%s)" % does, name))
 
 
 def given(text):
@@ -332,8 +404,8 @@ def _gates(mod):
 
 def removed_access(text):
     """Whether a "Check removed" finding is about who may do something."""
-    m = re.search(r"Check removed from .*?`if (.+?) → (.*?)`\. ", text or "")
-    return bool(m) and bool(guards_access(m.group(1)) or DENIES.search(m.group(2)))
+    m = re.search(r"Check removed from .*?`if (.+?) → (.*?)`\. |Check weakened.*?`if (.+?)(?:`| → )", text or "")
+    return bool(m) and bool(guards_access(m.group(1) or m.group(3)) or DENIES.search(m.group(2) or ""))
 
 
 MIGRATION = re.compile(r"(^|/)(migrations?|alembic/versions|db/migrate|flyway|liquibase|schema)/|\.sql$", re.I)
@@ -398,7 +470,7 @@ def _doc_lines(text):
     try:
         return {k for n in ast.walk(ast.parse(text or "")) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and
                 isinstance(n.value.value, str) for k in range(n.lineno, n.end_lineno + 1)}
-    except (SyntaxError, ValueError, RecursionError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return set()
 
 
@@ -461,7 +533,7 @@ def _then_checked(fc, ln, t):
     `assert x.total == 3`. The first line then only guards the second."""
     f = next((f for f in (fc.head_mod.functions if fc.head_mod else []) if f.start <= ln <= f.end), None)
     m = re.search(r"(?:assert\w*|expect|isinstance|len)\b[\s(]*(?:isinstance\(|len\()?\s*([A-Za-z_]\w*)", t)
-    rest = (fc.head or "").splitlines()[ln:f.end] if f and m else []
+    rest = (fc.head or "").split("\n")[ln:f.end] if f and m else []
     return any(re.search(r"\bassert|\bexpect\(|\braises\(", x) and re.search(r"\b%s\b" % re.escape(m.group(1)), x)
                and not L.LOOSE_ASSERT.search(x) for x in rest)
 
@@ -520,14 +592,21 @@ def skip_kind(fc, ln, t):
     prev = next((x.strip() for x in reversed(head[max(0, ln - 4):ln - 1]) if x.strip()), "")
     cond = re.search(r"skip(If|Unless|if)\s*\((.+)", t) or (re.search(r"\bskipTest\b|pytest\.skip\(", t) and
                                                          re.match(r"if\s+(.+):", prev))
+    if re.search(r"\bskipTest\b|pytest\.skip\(", t) and re.match(r"except\s*\(?[\w., ]*\b(ImportError|ModuleNotFoundError)\b", prev):
+        return "low", "Test skipped where a package is missing: %s."
     if cond:
         c = cond.group(2) if cond.re.pattern.startswith("skip") else cond.group(1)
         if re.search(r"platform|sys\.version|os\.name|which\(|find_spec|import|environ|getenv|CI\b|kind\(\)|"
-                     r"available|installed|sandbox|HAS_|_AVAILABLE", c) and not re.match(r"\s*(True|1)\s*[,)]", c):
+                     r"available|installed|sandbox|HAS_|_AVAILABLE", c) and not _always(re.sub(r"""^\s*(["'])(.*)\1[\s)]*$""", r"\2", c.split(",")[0])):  # (pytest takes a condition as a string too)
             return "low", "Test skipped where it can't run (%s): %%s." % _squash(c)[:60]
         if "nless" not in cond.group(0) and re.match(r"(IS_|ON_)?(WIN(DOWS|32)?|MAC(OS)?|DARWIN|PYPY)\s*[,)]", c):  # a platform by its name, and not the one CI runs on
             return "low" if re.search(r"\b%s\b" % re.match(r"\w+", c).group(0), fc.base or "") else "medium", \
                 "A test is now skipped on some platforms: %s. Is that where it can't run?"
+    goskip = re.search(r"\bt\.Skip(f|Now)?\(", t) and re.match(r"(\}\s*else\s+)?if\b.+\{$", prev)
+    if not _always(re.sub(r"^\W*(else\s+)?if\b", "", prev)) and (goskip or re.match(r"if\b.+[:{]$", prev) and re.search(r"\bskip\w*\(\s*f?[\"'`].*\b(require[sd]?|not (installed|available|found|supported|running)|unavailable|missing|needs?|unsupported)\b", t, re.I)):
+        return "medium", "A test is now skipped under a condition: %s. Is that only where it can't run?"
+    if fc.base is None:
+        return "medium", "New test file with a skip: %s. What is missing before it can run?"
     if existed:
         return "high", "A test was skipped or disabled: %s. Why does it no longer need to pass?"
     if re.search(r"\.todo\s*\(", t):
@@ -537,11 +616,246 @@ def skip_kind(fc, ln, t):
     return "high", "A test was skipped or disabled: %s. Why does it no longer need to pass?"
 
 
+def _renamed(fc, line):
+    """"yes" when this line was there already and only its variable has a new name (one line for one, the old name gone, the new one new),
+    "maybe" when it could be another variable, "" when no such line was there."""
+    shape = lambda x: re.sub(r"[\w$]+(?=\.)", "", re.sub(r"\s", "", x))
+    names = lambda x: set(re.findall(r"[\w$]+(?=\.)", x))
+    has = lambda text, n: re.search(r"(?<![\w$])%s(?![\w$])" % re.escape(n), text or "")
+    old, new = ([x for _, x in side if shape(x) == shape(line)] for side in (fc.removed, fc.added))
+    if not old or len(new) > len(old):
+        return ""
+    return "yes" if any(not any(has(fc.head, n) for n in names(r) - names(line)) and not any(has(fc.base, n) for n in names(line) - names(r)) for r in old) else "maybe"
+
+
+def _always(cond):
+    """Whether a condition names nothing that could differ from one machine to the next: `True`, `1 == 1`, `not False`."""
+    return not re.search(r"(?!(true|false|none|nil|null|not|and|or)\b)\b[A-Za-z_]", re.sub(r"\"[^\"]*\"|'[^']*'", "", cond), re.I)
+
+
+# syntax newer than some Python, by the version that brought it, on or just above the line where an older one stops reading
+NEWER = [(10, r"^\s*(match|case)\s*[^=.,)\s]|\[[^\]]*:="), (11, r"\bexcept\s*\*|\w\[(\*|[^\]]*,\s*\*)|\*\w+\s*:\s*\*|^\s*\*\w+,?\s*$|asynchronous comprehension"),
+         (12, r"^\s*type\s+\w+.*=|\b(def|class)\s+\w+\s*\[|\b(f|rf|fr)['\"]|\bf-string\b"), (13, r"\b(def|class|type)\s+\w+\s*\[[^\]]*="),
+         (14, r"^\s*except\b[^:]*,|\b(t|rt|tr)['\"]"), (15, r"^\s*lazy\s|[\[{(]\s*\*.*\bfor\b")]
+PLAIN = re.compile(r"was never closed|expected an indented block|unindent|inconsistent use of tabs")  # wrong in every Python
+
+
+@functools.lru_cache(maxsize=256)
+def unreadable(text):
+    """None when this Python source compiles (it is never run), else (line, why, whether it is broken for sure: it can also be
+    newer than the Python that runs Witness)."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compile(text.lstrip("\ufeff"), "x", "exec", 0, True)
+    except SyntaxError as e:
+        n, at = e.lineno or 1, text.split("\n")
+        above = re.sub(r"(?i)\b(?:[ft]r?|r[ft])(?=(['\"])(?!\1\1))", "", "\n".join(at[max(0, n - 10):n - 1]))  # a string that ends on its line, above, is no reason
+        at = "\n".join([above, *at[n - 1:n], e.msg])
+        sure = PLAIN.search(e.msg) or re.search(r"(?m)^<<<<<<< ", text)
+        return n, e.msg, "\ufffd" not in text and bool(sure or not any(  # (�: not UTF-8, so Witness has not read what Python would)
+            v > sys.version_info[1] and re.search(rx, at, re.M | re.I) for v, rx in NEWER))
+    except (ValueError, RecursionError, MemoryError):  # too deep, or a NUL: no word on its syntax
+        pass
+    return None
+
+
+def parse_detector(fc, out):
+    """Python that this change stops from being read: nothing in the file, and nothing that imports it, can run. Not a file that was
+    broken before, a template, or data for a test that is broken on purpose."""
+    why = unreadable(fc.head or "") if fc.path.endswith(".py") and not re.search(r"…[0-9a-f]{40}…", fc.head or "") else None  # (a line Witness cut)
+    if not why or not why[2] or fc.base is not None and unreadable(fc.base):
+        return
+    data = fc.is_test and not re.search(r"(^|/)(test_[^/]*|[^/]*_test|conftest|__init__)\.py$", fc.path)
+    if re.search(r"(^|/)templates?/|\{\{", fc.path) or fc.base is None and (
+            data or re.search(r"(^|/)(fixtures?|test[-_]?data|tests?/data)/", fc.path) or re.search(r"\{[{%]|\$\{|<%", fc.path + fc.head) or re.match(r"#!.*python2", fc.head)):
+        return
+    mark = next((n for n, t in enumerate(fc.head.split("\n"), 1) if t.startswith("<<<<<<< ")), None)
+    n = mark or why[0]
+    at = min(fc.added_lines, key=lambda x: abs(x - n), default=n)  # an error can be noticed far below what caused it, outside the diff
+    out.append(finding("D-B2", "medium" if data else "high", fc.path, at, "This file can't be read as Python%s, so importing it fails: %s (line %d)." % (
+        "" if fc.base is None else " any more", "a merge conflict was left in it" if mark else why[1], n)))
+
+
+def conflict_detector(fc, out):
+    """A merge conflict left in: git's three kinds of lines, in order, that weren't there before. In text about git they are an example."""
+    marks = [(n, t[:7]) for n, t in enumerate((fc.head or "").split("\n"), 1) if re.match(r"(<<<<<<<|>>>>>>>) \S|=======\r?$", t)]
+    kinds = "".join(m[0] for _, m in marks)  # (a side can hold a line of seven = itself)
+    left = next(((marks[m.start()][0], marks[m.end() - 1][0]) for m in re.finditer("<=+>", kinds) if marks[m.start()][0] in fc.added_lines), None)
+    if left and not PROSE.search(fc.path) and not any(f["file"] == fc.path and f["detector"] == "D-B2" for f in out):
+        out.append(finding("D-B2", "medium" if fc.is_test else "critical", fc.path, left[0], "A merge conflict was left in this file (lines %d to %d)." % left))
+
+
+def _inside(node):
+    """What stands in a module or a function itself, not in the functions and classes within it (those are named, not entered)."""
+    out, todo = [], list(getattr(node, "body", ())) if not isinstance(node, ast.Lambda) else [node.body]
+    while todo:
+        n = todo.pop()
+        out.append(n)
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            todo += ast.iter_child_nodes(n)
+    return out
+
+
+def _binds(nodes):
+    """The names these statements give a value."""
+    return {(a.asname or a.name).split(".")[0] for n in nodes if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names} | {
+        n.id for n in nodes if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {
+        v for n in nodes if not isinstance(n, ast.alias) for v in (getattr(n, "name", None), getattr(n, "rest", None)) if isinstance(v, str)} | {
+        x for n in nodes if isinstance(n, (ast.Global, ast.Nonlocal)) for x in n.names}
+
+
+def import_detector(fc, out):
+    """A Python import this change took out though the file still uses the name: a NameError when that line runs."""
+    if fc.lang != "python" or re.search(r"(?<![.\w])(globals|exec)\(", fc.head or ""):
+        return
+    try:
+        old, new = (ast.parse(t or "") for t in (fc.base, fc.head))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return
+    brought = {(a.asname or a.name).split(".")[0] for n in _inside(old) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    every, has = list(ast.walk(new)), _binds(_inside(new))
+    # `from io import open`: the name stays; gettext.install() brings `_`
+    names = brought - has - {x for n in every if isinstance(n, ast.Global) for x in n.names} - set(dir(builtins)) - {"_"}
+    if not names or "*" in has:
+        return
+    own = {id(x) for n in every for t in (getattr(n, "annotation", None), getattr(n, "returns", None)) if isinstance(t, ast.AST) for x in ast.walk(t)}
+    for n in every:
+        if isinstance(n, ast.Try) and any(isinstance(x, ast.Name) and x.id == "NameError" for h in n.handlers for x in ast.walk(h.type or n)):  # it is ready to miss it
+            own |= {id(x) for s in n.body for x in ast.walk(s)}
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):  # a parameter, or a name given a value inside, is meant there
+            mine = names & (_binds(_inside(n)) | ({a.arg for a in ast.walk(n.args) if isinstance(a, ast.arg)} if hasattr(n, "args") else set()))
+            own |= {id(x) for s in (n.body if isinstance(n.body, list) else [n.body]) for x in ast.walk(s) if isinstance(x, ast.Name) and x.id in mine} if mine else set()
+    for name in sorted(names):
+        at = min((n.lineno for n in every if isinstance(n, ast.Name) and n.id == name and id(n) not in own), default=None)
+        if at:
+            out.append(finding("D-R3", "critical", fc.path, min(fc.added_lines, key=lambda x: abs(x - at), default=at),
+                               "%s is not imported any more, but line %d still uses it: a NameError when that line runs." % (code(name, 40), at)))
+
+
+def _top_names(tree):
+    """The names a module has once it is loaded, or None when only running it tells (`import *`, `__getattr__`, `globals()`)."""
+    out, todo = set(), list(tree.body)
+    while todo:
+        n = todo.pop()
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            out |= {a.asname or a.name.split(".")[0] for a in n.names}
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        else:
+            out |= {x.id for x in ast.walk(n) if isinstance(x, ast.Name) and not isinstance(x.ctx, ast.Load)}
+            todo += [x for x in ast.iter_child_nodes(n) if isinstance(x, (ast.stmt, ast.ExceptHandler))]
+    dynamic = any(isinstance(x, ast.Name) and x.id in ("globals", "exec", "vars", "setattr") or isinstance(x, ast.Global) or
+                  isinstance(x, ast.Attribute) and x.attr == "modules" for x in ast.walk(tree))
+    return None if out & {"*", "__getattr__"} or dynamic else out
+
+
+def still_imported(changes, texts, out):
+    """A name this change takes out of a Python module, or a module it takes away, while another file still imports it: an ImportError
+    when that file is loaded. Not an import that is ready to fail (below a `try` or an `if`)."""
+    plain = lambda p: os.path.splitext(p)[0].split("/")[:-1 if p.endswith("/__init__.py") else None]
+    files = set(texts) | {fc.path for fc in changes if fc.head is not None}  # (a module can become one that is compiled)
+    here, gone = {}, {}  # a module's last part -> where it is; -> [[the change, the module's parts, its path before, the names that went, or None: all of it, whether a file stands there]]
+    for q in sorted(files):
+        here.setdefault(plain(q)[-1], []).append(q)
+    for fc in changes:
+        if fc.lang != "python" or fc.base is None or not fc.old.endswith(".py"):
+            continue
+        parts, now, inside = plain(fc.old), fc.head if fc.old == fc.path else None, "/".join(plain(fc.old)) + "/"
+        there = [q for q in here.get(parts[-1], ()) if plain(q) == parts]
+        if now is None and there:  # `a.py` became `a/__init__.py`, or a.pyx
+            now = texts.get(there[0]) if there[0].endswith(".py") else None
+            if now is None:
+                continue
+        try:
+            was, has = _top_names(ast.parse(fc.base)), _top_names(ast.parse(now or ""))
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            continue
+        whole = now is None and not any(q.startswith(inside) for q in files)
+        names = None if whole else {n for n in (was or set()) - (has or set()) if not any(q.startswith((inside + n + ".", inside + n + "/")) for q in files)}
+        if whole or names and has is not None:
+            gone.setdefault(parts[-1], []).append([fc, parts, fc.old, names, now is not None])
+    for p, text in sorted(texts.items()) if gone else ():
+        if not p.endswith(".py") or not any(last in text for last in gone) and "from ." not in text:
+            continue
+        for n, at in _imports_of(p, text):
+            up = isinstance(n, ast.ImportFrom) and n.level
+            asked = {a.name for a in n.names} if isinstance(n, ast.ImportFrom) else set()
+            for x, name in [(at, None)] + [(at + [a], a) for a in sorted(asked)]:
+                for g in [g for g in gone.get(x[-1] if x else "", ()) if g[1] == x or not up and _meant(x, g[1], p, files)]:
+                    fc, parts, old, names, stands = g
+                    if fc.path == p or not up and len([q for q in here.get(x[-1], ()) if plain(q)[-len(x):] == x]) != stands:  # another one can be meant
+                        continue
+                    lost = sorted(names & asked) if names is not None and name is None else []
+                    if name and (names is not None or _top(texts.get("/".join(parts[:-1] + ["__init__.py"]), ""), name)) or names is not None and not lost:
+                        continue  # the package has that name itself
+                    if lost:
+                        out[:] = [f for f in out if not (f["detector"] == "D-R3" and f["file"] == fc.path and code(lost[0], 40) + " was removed" in f["text"])]
+                    said = "%s is gone from this module" % code(lost[0], 40) if lost else "`%s` is gone" % old
+                    sure = up or len(x) > 1 or lost and parts[-2:-1] in ([], ["src"], ["lib"])  # else a package that is installed can have the name
+                    out.append(finding("D-R3", "critical" if sure else "high", fc.path, min(fc.added_lines, default=1), "%s, but `%s:%d` still imports %s: an ImportError "
+                                       "when that file is loaded%s." % (said, p, n.lineno, "it" if lost else "from it" if not name and asked else "it", "" if sure else
+                                                                       ", unless an installed package has that name")))
+                    if lost:
+                        g[3] = names - set(lost)
+                    else:
+                        gone[x[-1]].remove(g)
+
+
+def _top(text, name):
+    """Whether a module with this text can have the name once it is loaded."""
+    try:
+        has = _top_names(ast.parse(text))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return True
+    return has is None or name in has
+
+
+def _imports_of(p, text):
+    """[(an import at the top of a Python file, the module's path in parts)]."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            body = ast.parse(text).body
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return []
+    return [(n, (p.split("/")[:-n.level] if n.level else []) + (n.module.split(".") if n.module else [])) for n in body if isinstance(n, ast.ImportFrom)] + [
+        (n, a.name.split(".")) for n in body if isinstance(n, ast.Import) for a in n.names]
+
+
+def _meant(at, parts, p, files):
+    """Whether an import of `at` in file p can only be the module at parts: it starts where nothing above it is a package, in a folder
+    above p or one for sources (`examples/redis.py` isn't what `app/a.py` means), and is no module of Python's own unless it lies next to p."""
+    top = parts[:-len(at)]
+    return bool(at) and (p.split("/")[:len(top)] == top or top[-1] in ("src", "lib", "python")) and parts[-len(at):] == at and not any("/".join(top[:k] + ["__init__.py"]) in files for k in range(len(top) + 1)) and (
+        at[0] not in getattr(sys, "stdlib_module_names", ()) or p.split("/")[:-1] == top)
+
+
+def _hides(encoding):
+    """Whether Python reads other text than an editor shows from a file in this encoding: utf-7 (also called u7), escapes."""
+    probe = "+AAo- \\n \\u000a ~{ \x1b$B"
+    try:
+        return probe.encode().decode(encoding, "replace") != probe
+    except (LookupError, ValueError):
+        return False  # Python can't read the file either
+
+
+# lines that start a program on someone's machine, in files few reviewers open
+STARTS = [(re.compile(p), re.compile(t)) for p, t in (
+    (r"", r"\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(\S*/)?(ba|z|da|k)?sh\b"),
+    (r"(^|/)\.github/workflows/", r"^\s*(-\s*)?[\"']?pull_request_target\b|\bon:.*\bpull_request_target\b"),
+    (r"(^|/)(\.claude/settings[^/]*\.json|\.cursor/[^/]+\.json|\.vscode/tasks\.json|\.devcontainer(/.*)?/?devcontainer\.json)$", r"\"(command|\w+Command)\"\s*:"),
+    (r"(^|/)package\.json$", r"\"(preinstall|install|postinstall|prepare)\"\s*:"))]
+
+
 def line_detectors(fc, out, moved=frozenset()):
     """moved: every line added anywhere in the change, without whitespace: a line removed here but added elsewhere
     (a check extracted into a helper, say) was moved, not removed."""
     """Checks on added and removed lines. fc: FileChange."""
     path, lang, test = fc.path, fc.lang, fc.is_test
+    parse_detector(fc, out)
+    conflict_detector(fc, out)
+    import_detector(fc, out)
     if lang == "python" and not test and "set_cookie" in (fc.head or ""):
         for line, question in login_cookies.questions(fc):
             out.append(finding("D-S6", "medium", path, line, question))
@@ -556,9 +870,9 @@ def line_detectors(fc, out, moved=frozenset()):
     if lang:  # a tool that reads up to "\\n" takes the code after one of these for a part of the comment before it
         odd, was = re.compile(r"\r(?!$)|[\u2028\u2029]"), set((fc.base or "").split("\n"))
         ln = next((n for n, t in enumerate((fc.head or "").split("\n"), 1) if odd.search(t) and t not in was), None)
-        cookie = re.match(r"(?:.*\n)?[ \t\f]*#.*?coding[:=][ \t]*(utf[-_]?7|\w*unicode[-_]escape)\b", fc.head or "", re.I) if lang == "python" else None
-        if ln or cookie and not (fc.base or "").startswith(cookie.group(0)):
-            out.append(finding("D-S3", "high", path, ln or cookie.group(0).count("\n") + 1, "%s: code after it runs, though editors and reviews can show it as "
+        cookie = re.match(r"(?:.*\n)?[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", fc.head or "") if lang == "python" else None
+        if ln or cookie and _hides(cookie.group(1)) and not (fc.base or "").startswith(cookie.group(0)):
+            out.append(finding("D-S3", "critical", path, ln or cookie.group(0).count("\n") + 1, "%s: code after it runs, though editors and reviews can show it as "
                                "part of a comment. Is it meant?" % ("A hidden line break inside a line" if ln else "The file's encoding (%s) can hide line breaks" % code(cookie.group(1)))))
     cli = bool(re.search(r"__main__|argparse|click\.command|package main|fn main\(|cli|bin/|scripts?/", (fc.head or "") + path))
     added_text = "\n".join(t for _, t in fc.added)
@@ -577,18 +891,18 @@ def line_detectors(fc, out, moved=frozenset()):
         for rx in SECRETS:
             if test and rx is SECRETS[-1]:  # generic `token = "…"` in a test is a fixture
                 continue
-            m = rx.search(t)
-            if m and rx is SECRETS[-1] and not looks_random(m.group(m.lastindex)):
-                continue  # a name like `password = "please-change-me"` with a word-like value is a placeholder
-            if m and re.search(r"\.(json|jsonl|ndjson)$", path, re.I) and '\\"' in t:
+            # not one that stood in this file already, nor `password = "please-change-me"`: a word-like value is a placeholder
+            m = next((m for m in rx.finditer(t) if m.group(0) not in (fc.base or "") and not (rx is SECRETS[-1] and (
+                not looks_random(m.group(m.lastindex)) or re.match(r"/[\w-]+/", m.group(m.lastindex))))), None)
+            if m and re.search(r"\.(json|jsonl|ndjson)$", path, re.I) and '\\"' in t and '"%s"' % m.group(0) not in t:
                 # code quoted inside a JSON string (tool output, a benchmark record): text about code, not config
                 out.append(finding("D-S2", "low", path, ln, "Secret-like text quoted inside a data file: %s. Is it a "
                                    "real key?" % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
                 break
-            if m and re.match(r"""[\w.]*\s*[:=]\s*[rbfu]?["']https?://(?![^"'@/]*:[^"'@/]*@)""", t.strip(), re.I):
+            if m and rx is SECRETS[-1] and re.match(r"""[\w.]*\s*[:=]\s*[rbfu]?["']https?://(?![^"'@/]*:[^"'@/]*@)""", t.strip(), re.I):
                 continue  # a URL with no credentials in it (a token endpoint is public): not a secret
             if m:
-                out.append(finding("D-S2", "low" if test else "critical", path, ln,
+                out.append(finding("D-S2", "low" if test else "high" if rx is SECRETS[-1] else "critical", path, ln,  # by its name and its looks alone: a question
                                    "Looks like a secret committed in code: %s. Should this come from configuration instead?"
                                    % code(re.sub(r"([\"'][^\"']{4})[^\"']+", r"\1…", s), 50)))
                 break
@@ -620,7 +934,7 @@ def line_detectors(fc, out, moved=frozenset()):
                 if m and cwe == "CWE-89" and _only_constants(t):
                     continue
                 if m and not in_string(t, m):
-                    out.append(finding("D-S1", "high", path, ln,
+                    out.append(finding("D-S1", "medium" if re.search(r"(^|/)bench(marks?|es)?([/_.]|$)", path) else "high", path, ln,
                                        "New code uses %s (%s): %s. Can any part of it come from user input?" % (what, cwe, code(s))))
                     break
             m = INSECURE.search(t)
@@ -628,14 +942,14 @@ def line_detectors(fc, out, moved=frozenset()):
                 w = WEAK_HASH.search(t)
                 if w and PROTECTS.search(t) and "usedforsecurity=False" not in t:
                     m = w
-            if m and not in_string(t, m) and not (m.group(0).startswith("verify") and _in_signature(fc, ln)):
-                out.append(finding("D-S3", "high", path, ln, "Security setting weakened: %s. Is this meant for production?" % code(s)))
+            if m and not in_string(t, m) and not (m.group(0).startswith("verify") and _in_signature(fc, ln)) and _renamed(fc, t) != "yes":
+                out.append(finding("D-S3", "medium" if _renamed(fc, t) else "high", path, ln, "Security setting weakened: %s. Is this meant for production?" % code(s)))
             if ln in from_request:
                 out.append(finding("D-S3", "medium", path, ln, "This file path is built from request input: %s. Could it point outside "
                                    "the intended folder (../../), or is the name cleaned first?" % code(s)))
         if fc.is_migration or MIGRATION.search(path):
             if DESTRUCTIVE_SQL.search(t):
-                out.append(finding("D-O3", "critical", path, ln, "Destructive schema change: %s. Is there a backup or a way back?" % code(s)))
+                out.append(finding("D-O3", "high", path, ln, "Destructive schema change: %s. Is there a backup or a way back?" % code(s)))
         if not test and not prose and not s.startswith(("#", "//", "*")):
             sup = re.search(r"\bsuppress\(\s*([\w.]+(?:\s*,\s*[\w.]+)*)\s*\)", t) if lang == "python" else None
             jsc = re.search(r"\.catch\(\s*(?:\(\s*\w*\s*\)|\w+|function\s*\(\s*\w*\s*\))\s*(?:=>)?\s*"
@@ -648,8 +962,10 @@ def line_detectors(fc, out, moved=frozenset()):
                                     "failed?" if broad else "`suppress(%s)` ignores these errors completely. Is every one "
                                     "safe to ignore here?") % types))
             elif jsc and not in_string(t, jsc):
-                out.append(finding("D-E1", "high", path, ln,
+                out.append(finding("D-E1", "medium", path, ln,  # on `cancel()` it is how it's done, on `charge()` a bug: the line can't tell
                                    "A promise's errors are thrown away: %s. Should the caller find out it failed?" % code(s, 60)))
+        if not test and not prose and not s.startswith("#") and not (s.startswith("//") and (lang not in (None, "bash") or path.endswith(".json"))) and any(p.search(path) and x.search(t) for p, x in STARTS) and re.sub(r"\s|,$", "", s) not in {re.sub(r"\s|,$", "", r.strip()) for _, r in fc.removed}:
+            out.append(finding("D-S1", "medium", path, ln, "This starts a program on whoever builds, installs or opens the project: %s. Was it asked for?" % code(s, 90)))
         sk = L.SKIP_MARKER.search(t) if test else None
         if sk and not in_string(t, sk) and not _in_new_test(fc, ln) and ln not in old_skips:  # `"test.skip("` in a string is data
             sev, text = skip_kind(fc, ln, t)
@@ -662,6 +978,9 @@ def line_detectors(fc, out, moved=frozenset()):
                 r"\b(test|pytest|unittest|jest|vitest|mocha|lint|ruff|flake8|eslint|mypy|tsc|cargo|go\s+(test|vet)|"
                 r"make\s+check|tox|nox|coverage)\b", t):
             wk = None  # `|| true` after a setup command (installing a tool, a sysctl) doesn't relax any check
+        if wk:  # a line that moved or had something else edited: only what it loosens now and didn't before
+            loose = lambda x: {(x[:m.end()].strip() if "||" in m.group(0) else x[m.start():m.end()]) + re.match(r"\S*", x[m.end():]).group(0) for m in L.WEAKEN_TESTS.finditer(x)}
+            wk = loose(t) - {o for _, r in fc.removed for o in loose(r)}
         if path.endswith(".gitattributes") and re.search(r"\s(-diff|binary|linguist-generated(=true)?)\b", t) and (
                 re.match(r"\s*(\*|\S*/\*\*?)\s", t) or L.language_of(re.split(r"\s", t.strip())[0])):
             out.append(finding("D-T6", "high", path, ln, "Changes to these files are now hidden from reviewers on GitHub: "
@@ -684,8 +1003,11 @@ def line_detectors(fc, out, moved=frozenset()):
                     and len(t) <= 400 and not GENERATED.search(path) \
                     and not t.strip().startswith(("//", "#", "*", "/*")) \
                     and not re.match(r"""[rRbBfFuU]{0,2}["'`]""", t.strip()):  # a string or pattern being edited: data, not a check
+                own = re.match(r"\s*(?:if|elif|while)\b.*\bnot in (\w+)\s*:", t)
+                if own and re.search(r"\b%s(\.(append|add)\(|\[[^\]]*\]\s*=[^=])" % own.group(1), "\n".join((fc.base or "").split("\n")[ln:ln + 3])):
+                    continue  # `if permission not in result: result.append(permission)`: no doubles, not a check
                 now_at = _edited(fc, ln, t)
-                out.append(finding("D-S3", "high", path, *(now_at[0], "A security-related line was changed: %s → %s. Does it still check the "
+                out.append(finding("D-S3", "high" if protects(_no_strings(t, path)) or protects(t) and re.match(r"\s*(@|assert\b|\w+\.use\()", t) else "medium", path, *(now_at[0], "A security-related line was changed: %s → %s. Does it still check the "
                                                            "same?" % _apart(t, now_at[1])) if now_at else (
                     fc.nearest_head_line(ln), "A security-related line was removed: %s. Is the check still done somewhere else?" % code(t.strip()))))
     if (fc.is_migration or MIGRATION.search(path)) and fc.status in ("A", "M") and not test:  # tests/migrations/test_x.py
@@ -772,6 +1094,11 @@ def renamed_to(old, candidates):
     """A new, unpaired test whose body is near-identical to a deleted one: a rename, not a deletion."""
     body = lambda f: "\n".join(l.strip() for l in f.text.split("\n")[1:] if l.strip())
     ob = body(old)
+    # longer names wrap the lines another way, so: without its own name and without whitespace
+    bare_of = lambda f: re.sub(r"\s+", "", re.sub(r"\b%s\b" % re.escape(f.qual.split(".")[-1]), "", f.text))
+    same = next((c for c in candidates if bare_of(c) == bare_of(old)), None)
+    if same is not None:
+        return same
     best, score = None, 0.0
     for c in candidates:
         r = difflib.SequenceMatcher(None, ob, body(c)).ratio()
@@ -853,20 +1180,22 @@ def pair_functions(base_funcs, head_funcs):
     """Match base and head functions. Overloads share a name, so match on (name, parameters) first,
     then pair what is left by name when exactly one candidate remains on each side.
     Returns {id(head_func): base_func}."""
-    pairs, left_b = {}, list(base_funcs)
+    pairs, used, same = {}, set(), collections.defaultdict(list)
+    for b in base_funcs:
+        same[b.qual, b.param_text].append(b)
     for h in head_funcs:
-        b = next((b for b in left_b if b.qual == h.qual and b.param_text == h.param_text), None)
-        if b is not None:
-            pairs[id(h)] = b
-            left_b.remove(b)
-    left_h = [h for h in head_funcs if id(h) not in pairs]
-    for h in left_h:
-        cb = [b for b in left_b if b.qual == h.qual]
-        ch = [x for x in left_h if x.qual == h.qual]
-        if len(cb) == 1 and len(ch) == 1:
-            pairs[id(h)] = cb[0]
-            left_b.remove(cb[0])
-    return pairs, left_b
+        if same[h.qual, h.param_text]:
+            pairs[id(h)] = same[h.qual, h.param_text].pop(0)
+            used.add(id(pairs[id(h)]))
+    named = collections.defaultdict(lambda: ([], []))
+    for side, funcs in enumerate(([b for b in base_funcs if id(b) not in used], [h for h in head_funcs if id(h) not in pairs])):
+        for f in funcs:
+            named[f.qual][side].append(f)
+    for old, new in named.values():
+        if len(old) == 1 and len(new) == 1:
+            pairs[id(new[0])] = old[0]
+            used.add(id(old[0]))
+    return pairs, [b for b in base_funcs if id(b) not in used]
 
 
 BROAD_CATCH = re.compile(r"^(any error|Exception|BaseException|Throwable|Error|StandardError|object)$")
@@ -924,23 +1253,6 @@ def _helper_asserts(test, funcs):
     return n
 
 
-def refuses_too(cond, new, old):
-    """The call that refuses a wrong type itself, where a check of nothing but the type was removed and its value goes through that call
-    first, whatever the other arguments are: asked, no block. None otherwise."""
-    if cond.endswith("…"):  # shown short: the whole of it
-        cond = (re.search(re.escape(cond[:-1]) + "[^:]*", re.sub(r"\s+", " ", old)) or [cond])[0]
-    kind = re.fullmatch(r"not isinstance\(\s*(\w+)\s*,\s*\(?([\w\s,]+)\)?\s*\)", cond)
-    if not kind:
-        return None
-    code = re.sub(r'(?s)\"{3}.*?\"{3}|\'{3}.*?\'{3}|"(?:\\.|[^"\\\n])*"?|\'(?:\\.|[^\'\\\n])*\'?|#[^\n]*', lambda m: "''" * (m[0][0] != "#"), new)
-    body = re.split(r":[ \t]*\n", code, maxsplit=1)[-1].split("\n")
-    first = next((x for x in body if re.search(r"\b%s\b" % kind.group(1), x)), "")
-    call = re.match(r"(\s*)(?:with |return |[\w.]+ = )?(memoryview|operator\.index)\(\s*%s\s*\)(?!.*\bif\b)" % kind.group(1), first)
-    takes = {"memoryview": {"bytes", "bytearray", "memoryview"}, "operator.index": {"int"}}
-    return call.group(2) if call and call.group(1) == re.match(r"\s*", next(x for x in body if x.strip())).group(0) and set(
-        re.findall(r"\w+", kind.group(2))) <= takes[call.group(2)] and call.group(2) + "(" not in old else None
-
-
 def _split_conjuncts(a):
     body = re.sub(r"^\s*assert\s+", "", a).strip()
     return [re.sub(r"\s+", "", x).strip("()") for x in re.split(r"\s+and\s+|\s*&&\s*", body)]
@@ -984,7 +1296,7 @@ def catch_findings(f, b, path, out):
                                "New error handler in %s ignores %s on purpose, says its comment. Is that still right for "
                                "every error it can catch?" % (where, c["types"])))
         elif c["empty"] and (broad or not c["types"].strip()):
-            out.append(finding("D-E1", "high", path, c["line"],
+            out.append(finding("D-E1", "high" if path.endswith(".py") else "medium", path, c["line"],
                                "New error handler in %s ignores %s completely. Should the caller find out this failed?" % (where, c["types"] or "every error")))
         elif c["empty"]:
             # ignoring one named error (`except OSError: pass`) is often deliberate cleanup: ask, don't block
@@ -1042,8 +1354,8 @@ def access_detector(fc, out, told, went):
         narrowed = edited and re.match(r"^\(*%s\)*(and|&&)|.*(and|&&)\(*%s\)*$" % ((re.escape(want),) * 2),
                                                              _squash(edited["cond"]))
         shown, line = ("if %s → %s" % (g["shown"], g["act"])).replace("`", "'"), fc.nearest_head_line(x)
-        if narrowed:
-            out.append(finding("D-R4", "high", fc.path, edited["at"][0], "Check weakened: `if %s` → `if %s`, so it rejects fewer cases. Which "
+        if narrowed or edited and lets_in(re.sub(r"\s+", " ", g["cond"]), re.sub(r"\s+", " ", edited["cond"])):
+            out.append(finding("D-R4", "high", fc.path, edited["at"][0], "Check weakened: `if %s` → `if %s`, so it no longer rejects all it did. Which "
                                "callers does it now let through, and why?" % (g["shown"], edited["shown"])))
         elif edited or went(fresh, g["cond"]) or for_all or given(fresh) or DENIES.search(fresh) and same(fresh) or any(  # done by what it calls now, elsewhere in this change, or by a new call,
                 want in _squash(bare(t, fc.path)) and _squash(_no_strings(g["cond"], fc.path)) in _squash(code_of(t)) for n, t in fc.added if not lo + 3 <= n <= hi) or any(  # decorator or middleware
@@ -1057,6 +1369,13 @@ def access_detector(fc, out, told, went):
 
 
 def syntax_detectors(changes, out, repo_files_text):
+    """The checks that compare functions, without what they say about a file that no longer parses: its functions only seem gone."""
+    found, broken = [], {f["file"] for f in out if f["detector"] == "D-B2"}
+    _syntax_detectors(changes, found, repo_files_text)
+    out += [f for f in found if f["file"] not in broken]
+
+
+def _syntax_detectors(changes, out, repo_files_text):
     by_path = {fc.path: fc for fc in changes}
     # Special-casing means hard-coding the input of a test that already existed, to make it pass. A test
     # added in the same change is just a test of the new code, so literals come from the base version only.
@@ -1142,6 +1461,18 @@ def syntax_detectors(changes, out, repo_files_text):
         for hf in (fc.head_mod.functions if fc.head_mod else []):
             head_fns.setdefault(hf.name, []).append(hf.text)
 
+    @functools.lru_cache(maxsize=None)
+    def defined(name):
+        """The first function of this name in each unchanged file, its first 80 lines."""
+        rx, out = re.compile(r"%s\b" % re.escape(name)), []
+        for txt in repo_files_text.values():
+            for m in rx.finditer(txt):  # the name first: it is rare, and what stands before it is short
+                d = re.search(r"\b(?:def|function\*?|fn|func)\s+$", txt[max(0, m.start() - 40):m.start()])
+                if d:
+                    out.append("\n".join(txt[max(0, m.start() - 40) + d.start():].split("\n", 80)[:80]))
+                    break
+        return out
+
     def moved_into_callee(f, cond, outcome=None, f_path=""):
         """A function f now calls that holds the check: True for the same condition, the callee's name when it
         has the same outcome (raises the same error / returns the same value) under a condition with the same
@@ -1152,13 +1483,7 @@ def syntax_detectors(changes, out, repo_files_text):
         consts = set(re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?|['\"][^'\"]{1,40}['\"]", cond))
         similar = None
         for name in sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", f.text)) - {f.name}):
-            texts = list(head_fns.get(name, []))
-            if not texts:
-                rx = re.compile(r"(?:\bdef|\bfunction\*?|\bfn|\bfunc)\s+%s\b" % re.escape(name))
-                for p, txt in repo_files_text.items():
-                    m = rx.search(txt) if name in txt else None
-                    if m:
-                        texts.append("\n".join(txt[m.start():].split("\n")[:80]))
+            texts = list(head_fns.get(name, [])) or defined(name)
             from .codemap import _sans_comments
             texts = [_sans_comments(re.sub(r"(\"\"\"|\'\'\').*?\1", "''", t, flags=re.S), f_path) for t in texts]  # a comment checks nothing
             if outcome == "an error":  # a bare `raise`, or one that calls a helper: any raise there will do
@@ -1193,6 +1518,7 @@ def syntax_detectors(changes, out, repo_files_text):
         if fc.is_test:
             paired_heads = {id(h) for h in hlist if pairs.get(id(h)) is not None}
             new_tests = [h for h in hlist if h.is_test and id(h) not in paired_heads and h.qual not in {b.qual for b in blist}]
+            reworked = bool(new_tests)  # tests go and others come: a file being rewritten, not a test dropped to get a green run
             for f in unmatched_base:
                 q = f.qual
                 if f.is_test and q not in hquals:
@@ -1242,7 +1568,7 @@ def syntax_detectors(changes, out, repo_files_text):
                     if _code_gone(f, changes, repo_files_text):
                         continue  # deleted with the code it tested: what removing a feature looks like (labelled noise)
                     gone = _names_removed(f, changes)
-                    out.append(finding("D-T1", "medium" if gone else "high", path, fc.nearest_head_line(f.start),
+                    out.append(finding("D-T1", "medium" if gone or reworked else "high", path, fc.nearest_head_line(f.start),
                                        "Test %s was deleted%s. Is the behaviour it checked still tested?" % (
                                            code(q, 60), ", and so was %s, which it names" % code(gone[0], 40) if gone else "")))
             for f in hlist:
@@ -1264,7 +1590,7 @@ def syntax_detectors(changes, out, repo_files_text):
                 nb = (sum(w for _, _, w in b.facts["asserts"]) if b.facts else 0) + _helper_asserts(b, blist)
                 if b.facts is not None and na < nb and not (PARAMETRIZED.search(decorated(fc.head, f)) and
                                                             not PARAMETRIZED.search(decorated(fc.base, b))):
-                    out.append(finding("D-T3", "high", path, f.start,
+                    out.append(finding("D-T3", "medium" if na else "high", path, f.start,
                                        "Test %s now checks less: %d → %d assertions. Was a check removed to make it pass?" % (code(q, 60), nb, na)))
                 # same number of checks, but a check on the same value got weaker (== X -> is not None)
                 before = {}
@@ -1278,6 +1604,9 @@ def syntax_detectors(changes, out, repo_files_text):
                     head_norm = {re.sub(r"\s+", "", re.sub(r"^\s*assert\s+", "", x)).strip("()") for _, x, _ in f.facts["asserts"]}
                     if len(split) > 1 and all(x in head_norm for x in split):
                         continue  # `assert a and b` split into `assert a` and `assert b`: the same checks
+                    bare_names = lambda x: re.sub(r"\b[a-z_]\w*\.(?=[A-Z])", "", x)  # `BasicAuth`, now written `httpx.BasicAuth`
+                    if subj in before and bare_names(a) == bare_names(before[subj][1]):
+                        continue
                     if subj in before and strength < before[subj][0] and a not in {x for _, x, _ in b.facts["asserts"]}:
                         out.append(finding("D-T3", "high", path, ln,
                                            "Assertion weakened in test %s: %s → %s. The new check passes for almost any "
@@ -1313,7 +1642,7 @@ def syntax_detectors(changes, out, repo_files_text):
                 # a value the code already compared against before this change is not a new special case
                 hits = [x for x in c["literals"] if x in test_literals and x not in UNITS and not key_use(x, c["norm"])
                         and not re.search(r"(==|!=|===|!==|\bin\b|\bis\b|case)\s*[\[(]?\s*['\"]?%s\b" % re.escape(x), base_text)
-                        and not common_in_source(x) and tests_this(x, f, path)]
+                        and not re.search(r"\bin\s*[\[({][^\])}]*['\"]%s['\"]" % re.escape(x), base_text) and not common_in_source(x) and tests_this(x, f, path)]
                 if hits:  # low for a word the project's code had already, unless the branch gives what only a test has, or it is about who may do what
                     own = f.name == "__getattr__" or not WHO.search(f.name + " " + c["cond"]) and all(map(in_base, hits + [
                         x for x in c["then"] if x in test_literals or x not in TRIVIAL and beside(hits[0], x)]))
@@ -1334,7 +1663,7 @@ def syntax_detectors(changes, out, repo_files_text):
                 if now_before:
                     e = now_before[0]
                     act = _act(g)
-                    out.append(finding("D-S5", "high" if AUTH_WORDS.search(g["cond"]) else "medium", path, g["line"],
+                    out.append(finding("D-S5", "high" if protects(g["cond"]) else "medium", path, g["line"],
                                        "Check now runs after `%s(...)` in %s: `if %s → %s` used to come first, so `%s` "
                                        "now happens even when the check fails. Was the order changed on purpose?"
                                        % (e["callee"], code(f.display, 40), g["cond"], act, e["callee"])))
@@ -1357,6 +1686,8 @@ def syntax_detectors(changes, out, repo_files_text):
             new_guards = [h for h in guards if h["norm"] not in base_guards]
             idents = lambda t: set(re.findall(r"[A-Za-z_]\w*", t)) - {"not", "and", "or", "in", "is", "None", "True", "False"}
             for g in b.facts["guards"]:
+                if g["norm"] not in head_guards and g["action"] == "throw" and _stands(fc.base, f.text, g, new_guards):
+                    continue
                 told.add(g["line"]) if g["norm"] not in head_guards else None
                 outcome = (g["detail"] or "").split("(")[0].strip() if g["action"] == "throw" else None
                 mv = moved_into_callee(f, g["cond"], outcome or None, path) if g["norm"] not in head_guards else True
@@ -1367,17 +1698,19 @@ def syntax_detectors(changes, out, repo_files_text):
                     continue
                 if not mv:
                     act = _act(g)
+                    source = "\n".join((fc.base or "").split("\n")[g["line"]:g["line"] + 3]) if g["action"] == "throw" else act  # with its 403
                     # the same outcome under an edited condition over the same names: changed, not removed
                     twin = next((h for h in new_guards if h["action"] == g["action"] and h["detail"] == g["detail"]
                                  and idents(h["cond"]) & idents(g["cond"])), None)
-                    if twin is not None and g["action"] == "throw" or twin is not None and AUTH_WORDS.search(g["cond"]):
+                    if twin is not None and g["action"] == "throw" or twin is not None and (AUTH_WORDS.search(g["cond"]) or protects(g["cond"])):
                         oc, nc = _squash(g["cond"]).strip("()"), _squash(twin["cond"]).strip("()")
                         narrowed = re.match(r"^\(?%s\)?(and|&&)" % re.escape(oc), nc) or \
                             re.search(r"(and|&&)\(?%s\)?$" % re.escape(oc), nc)
-                        if narrowed:  # `old and X` rejects less than `old`: the check now lets more through
+                        refuses = g["action"] == "throw" or DENIES.search(source) or TURNS_AWAY.search(act.strip())
+                        if refuses and (narrowed or protects(g["cond"]) and lets_in(g["cond"], twin["cond"])):  # `old and X` rejects less than `old`
                             new_guards.remove(twin)
                             out.append(finding("D-R4", "high", path, f.start,
-                                               "Check weakened in %s: `if %s` → `if %s`, so it rejects fewer cases "
+                                               "Check weakened in %s: `if %s` → `if %s`, so it no longer rejects all it did "
                                                "(still → %s). Which inputs does it now let through, and why?"
                                                % (code(f.display, 40), g["cond"], twin["cond"], act)))
                             continue
@@ -1391,14 +1724,10 @@ def syntax_detectors(changes, out, repo_files_text):
                         out.append(finding("D-R4", "low", path, f.start, "Check moved from %s into `%s` (was `if %s → %s`). Does it turn the same "
                                            "callers away?" % (code(f.display, 40), min(given(f.text) - given(b.text)), g["cond"], act)))
                         continue
-                    now = path.endswith(".py") and outcome == "TypeError" and refuses_too(g["cond"], f.text, b.text)
-                    # a dropped throw is a dropped validation; a dropped early return is usually restructured flow
-                    # ... unless it guarded access (admin, staff, permission, auth): losing that is always serious
-                    out.append(finding("D-R4", "high" if g["action"] == "throw" and not now or AUTH_WORDS.search(g["cond"])
-                                       or guards_access(g["cond"]) else "medium",
+                    # a dropped check is usually restructured flow, unless it guarded access (admin, permission, a token)
+                    out.append(finding("D-R4", "high" if protects(g["cond"]) or DENIES.search(source) else "medium",
                                        path, f.start,
-                                       "Check removed from %s: `if %s → %s`. %s" % (code(f.display, 40), g["cond"], act, "Does `%s` refuse the same "
-                                       "types?" % now if now else "Is it no longer needed, or handled elsewhere?")))
+                                       "Check removed from %s: `if %s → %s`. %s" % (code(f.display, 40), g["cond"], act, "Is it no longer needed, or handled elsewhere?")))
             removed_params = [x for x in b.params if x not in f.params]
             added_required = [x for x, opt in zip(f.params, f.optional or [False] * len(f.params))
                               if x not in b.params and not opt]
@@ -1408,8 +1737,11 @@ def syntax_detectors(changes, out, repo_files_text):
                 own = re.compile(r"(?:\bdef|\bfunction\*?|\bfn|\bfunc(?:\s*\([^)]*\))?|\bfun)\s+%s\b|"
                                  r"^[ \t]*(?:[\w<>\[\],?@]+[ \t]+)*%s[ \t]*\([^)]*\)[ \t]*(?::[^{;\n]+)?(?:throws[^{;]+)?\{"
                                  % (re.escape(f.name), re.escape(f.name)), re.M)
+                # a method's name is anyone's: a file counts when it names the class, or the file it is in
+                homes = (f.qual.split(".")[-2], os.path.basename(path).split(".")[0]) if f.in_class and "." in f.qual else ("",)
+                its = re.compile("|".join(r"\b%s\b" % re.escape(x) if x else "" for x in homes))
                 callers = [p for p, txt in repo_files_text.items()
-                           if p != path and re.search(r"\b%s\s*\(" % re.escape(f.name), txt) and not own.search(txt)]
+                           if p != path and re.search(r"\b%s\s*\(" % re.escape(f.name), txt) and its.search(txt) and not own.search(txt)]
                 from .agent import call_fits
                 uses = lambda t: len(re.findall(r"\b%s\b" % re.escape(f.name), re.sub(r"(?m)^\s*(from\s+\S+\s+import\s*\([^)]*\)|(from|import)\s.*$)", "", t)))
                 fits = lambda t: uses(t) == len(re.findall(r"\b%s\s*\(" % re.escape(f.name), t)) and call_fits(t, f.name, b.param_text, _same_names(b, f, t))
@@ -1440,6 +1772,7 @@ def syntax_detectors(changes, out, repo_files_text):
                     out.append(finding("D-R3", "high", path, 1,
                                        "%s was removed but is still called in %s. Will that code still build and run?"
                                        % (code(b.qual, 40), ", ".join(callers[:3])), evidence="callers: " + ", ".join(callers[:8])))
+    still_imported(changes, repo_files_text, out)
 
 
 # ---------------------------------------------------------------- dependencies (D-H1, D-H3)
@@ -1454,6 +1787,35 @@ def _raises_on(cond, text):
                     break
                 if re.search(r"\b(raise|throw|panic)\b", y):
                     return True
+    return False
+
+
+def _stands(base, text, g, new_guards):
+    """Whether a check that raises is still in the function's new text: the same line, with a raise its block always gets to (after a
+    line of logging, say), or the same check on a variable that only has another name and is given the same value."""
+    old, lines, deep = (base or "").split("\n"), text.split("\n"), lambda x: len(x) - len(x.lstrip())
+    head = old[g["line"] - 1] if g["line"] <= len(old) else ""
+    name = re.match(r"\w*", g["detail"] or "").group(0)
+    for i, x in enumerate(lines if head.strip() else ()):
+        if x.rstrip() == head.rstrip():
+            block = list(itertools.takewhile(lambda y: not y.strip() or deep(y) > deep(x), lines[i + 1:]))
+            least = min((deep(y) for y in block if y.strip()), default=0)
+            at = next((n for n, y in enumerate(block) if name and deep(y) == least and re.match(
+                r"\s*(raise|throw)\b(\s+new)?\s+[\w.]*\b%s\b" % re.escape(name), y)), None)
+            first = block[:at or 0]  # nothing before the raise does more than name a value or say something
+            if at is not None and set(re.findall(r"(\.?\w+)\s*\(", "\n".join(first))) <= HARMLESS_CALLS | SAY_CALLS | {".get"} and all(
+                    re.match(r"\w+\s*=(?!=)|[\w.]+\(|[)\]}]", y.strip()) for y in first if y.strip() and deep(y) == least):
+                return True
+    for h in new_guards:
+        was, now = (re.findall(r"[A-Za-z_]\w*", x["cond"]) for x in (g, h))
+        other = {(a, b) for a, b in zip(was, now) if a != b}
+        if h["action"] == "throw" and len(was) == len(now) and len(other) == 1:
+            a, b = other.pop()
+            given = lambda t, v: [_squash(y) for y in re.findall(r"(?m)^\s*(?:(?:const|let|var)\s+)?%s\s*=(?!=)(.*)$" % re.escape(v), t)]
+            here = given("\n".join(old[max(0, g["line"] - 40):g["line"]]), a)
+            if here and here[-1:] == given(text, b)[-1:] and _squash(re.sub(r"\b%s\b" % a, b, g["cond"])) == _squash(h["cond"]) and re.match(
+                    r"\w*", h["detail"] or "").group(0) == name:
+                return True
     return False
 
 
@@ -1556,7 +1918,7 @@ def deps_of(path, text):
             if indent is None:
                 indent = len(m.group(1))  # the first entry sets the indentation for its section
             if len(m.group(1)) == indent:
-                entries.append([next(g for g in m.groups()[1:4] if g), bool(re.search(r"sdk:\s*['\"]?flutter\b", m.group(5)))])
+                entries.append([next(g for g in m.groups()[1:4] if g), bool(re.match(r"\s*\{(?:[^{}#]*,)?\s*['\"]?sdk['\"]?\s*:\s*['\"]?flutter['\"]?\s*[,}]", m.group(5)))])
             elif entries and re.match(r"^\s+(?:'sdk'|\"sdk\"|sdk):\s*['\"]?flutter['\"]?\s*(?:#.*)?$", ln):
                 entries[-1][1] = True  # flutter, flutter_test and the like come with Flutter, they are not packages
         out |= {("pub", name) for name, sdk in entries if not sdk}

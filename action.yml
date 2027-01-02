@@ -6,7 +6,7 @@ branding:
 
 inputs:
   fail-on:
-    description: Fail the check when a finding is this severe or worse (critical, high, medium, low, none). Counts the exact checks, and the AI review's bugs that running the old and new code showed; never an AI finding Witness only read.
+    description: Fail the check on a sure finding that is this severe or worse (critical, high, medium, low, none). Counts facts the exact checks found, and the AI review's bugs that running the old and new code showed; never an AI finding Witness only read.
     default: none
   base:
     description: Ref to compare against. Default, the pull request's base branch, or the previous commit on a push.
@@ -21,16 +21,28 @@ inputs:
     description: On a pull request, post review comments on the changed lines with what the diff doesn't show (callers outside the pull request, changed behaviour, tests that reach it). Needs the pull-requests write permission.
     default: "true"
   ai:
-    description: Review with AI (Claude Opus), then check each finding against the code by running the old and new versions where Witness can. Findings it can't confirm are posted marked "not proven". "auto" (default) uses AI when an ANTHROPIC_API_KEY secret is passed as env, "false" turns it off. It sends the diff and changed code to Anthropic's API; about $0.15 to $1.55 on a small pull request.
+    description: Review with AI, with the results of running the old and new versions where Witness can, and a test written and run for what no result shows yet. Findings without a run behind them are posted marked so. "auto" (default) uses AI when an API key is passed as env (ANTHROPIC_API_KEY works best; docs/settings.md has the others), "false" turns it off. It sends the diff and changed code to the service whose key you pass; mostly $0.20 to $1.40 a review, and never much above $2, the default limit.
     default: "auto"
+  block-questions:
+    description: With `fail-on`, also fail the check on what an exact check only asks about (a deleted or skipped test, a removed check, a weakened setting). Stops correct changes now and then; for repositories where every such change should get a person's yes.
+    default: "false"
+  max-minutes:
+    description: Minutes after which the review on the changed lines ends and posts what it has, a whole number. Empty (default) means WITNESS_MAX_SECONDS, or else 8. The job's own timeout-minutes covers installing and your tests too, so set it at least 25 higher; a job that is stopped posts nothing.
+    default: ""
+  require-run:
+    description: Also fail the check when the change edits Python functions and Witness could compare none of them, or when it stops a changed function's file from importing. Not where nothing is run (a fork's pull request, `run` "false").
+    default: "false"
+  require-ai:
+    description: Also fail the check when the AI review did not finish (no key, no answer from the model, the budget reached, a file too large to send). Needs `comments`, and works on pull requests only. Not on a fork's, which gets no key.
+    default: "false"
   test-command:
-    description: With ai, how to run one test file, with {file} for its path. By default Witness runs pytest, and the project's own vitest or jest; for any other runner, give its command here.
+    description: With ai, how to run one test file, with {file} for its path. By default Witness runs pytest, and the project's own vitest or jest; give a command here to run them another way (its output must be that of pytest, vitest or jest).
     default: ""
   run:
     description: Run the changed Python functions' old and new versions on inputs from the project's tests (no AI). It executes the pull request's code, so it is skipped on pull requests from forks, and skipped (with a note) when no OS sandbox works (the Action sets up bubblewrap on Ubuntu runners). "force" runs it without isolation, next to the job's keys, so use it only for code you trust (see SECURITY.md); "false" turns it off.
     default: "true"
   python:
-    description: The project's Python for the behaviour check (a path or command), with the project's dependencies and pytest installed, for example after your own setup-python and pip install steps. Default, the python3 on PATH when this action starts.
+    description: The project's Python for the behaviour check (a path or command), with the project's dependencies and pytest installed, for example after your own setup-python and pip install steps. The default is the same as on the command line, an activated environment, then a .venv or venv folder in the repository that git doesn't track (what `uv sync` makes), then the python3 on PATH when this action starts.
     default: ""
   python-version:
     description: Python used to run Witness itself. Empty (default) uses the runner's python3 and leaves your job's Python alone; set a version to install one with actions/setup-python, which changes the Python of later steps.
@@ -41,7 +53,7 @@ outputs:
     description: Number of findings.
     value: ${{ steps.review.outputs.findings }}
   blocking:
-    description: Number of findings at or above fail-on.
+    description: Number of findings that count for fail-on.
     value: ${{ steps.review.outputs.blocking }}
   review:
     description: Path to review.json.
@@ -56,9 +68,10 @@ runs:
       env:
         PYTHON_INPUT: ${{ inputs.python }}
       run: |
-        p="$PYTHON_INPUT"
-        [ -z "$p" ] && p="$(command -v python3 || command -v python || true)"
-        echo "python=$p" >> "$GITHUB_OUTPUT"
+        # the job's own python3, looked up before this action puts another one on PATH: used when the project has no environment
+        echo "python=$PYTHON_INPUT" >> "$GITHUB_OUTPUT"
+        echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+        echo "path-python=$(command -v python3 || command -v python || true)" >> "$GITHUB_OUTPUT"
 
     - if: inputs.python-version != ''
       uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
@@ -70,7 +83,7 @@ runs:
       run: |
         python3 -I -m venv "$RUNNER_TEMP/witness-venv"
         # what is installed here can't read the key while it installs
-        env -u ANTHROPIC_API_KEY "$RUNNER_TEMP/witness-venv/bin/python" -I -m pip install --quiet "${{ github.action_path }}"
+        env -u ANTHROPIC_API_KEY -u OPENROUTER_API_KEY -u OPENAI_API_KEY -u GEMINI_API_KEY -u XAI_API_KEY -u WITNESS_API_KEY "$RUNNER_TEMP/witness-venv/bin/python" -I -m pip install --quiet "${{ github.action_path }}"
         # only the command goes on PATH: the whole environment would replace the job's own python for later steps
         mkdir -p "$RUNNER_TEMP/witness-bin"
         ln -sf "$RUNNER_TEMP/witness-venv/bin/witness-review" "$RUNNER_TEMP/witness-bin/witness-review"
@@ -86,6 +99,36 @@ runs:
           fi
         fi
 
+    - name: Say that a review is under way
+      if: inputs.comments == 'true' && github.event.pull_request && github.event.pull_request.head.repo.full_name == github.repository
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: '"$RUNNER_TEMP/witness-venv/bin/python" -I -m witness_review reviewing start --slug "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" --run "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" || true'
+
+    - name: An accept label counts for the change it was given on
+      # only the run that giving it starts counts: after a push someone has to look again. The label is taken off so that everyone sees it
+      id: accept
+      if: github.event.pull_request && contains(github.event.pull_request.labels.*.name, inputs.accept-label)
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        ACTION: ${{ github.event.action }}
+        JUST_GIVEN: ${{ github.event.label.name }}
+        ACCEPT_LABEL: ${{ inputs.accept-label }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        given=false
+        shopt -s nocasematch  # as GitHub compares labels
+        if [ "$ACTION" = labeled ] && [[ "$JUST_GIVEN" == "$ACCEPT_LABEL" ]]; then given=true  # (nothing else shows which commit it was given for)
+        else
+          echo "::notice::Witness: the $ACCEPT_LABEL label was given before something else happened here, so it may be for older code. Add it again to accept this change."
+          name="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$ACCEPT_LABEL")"
+          curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/$name" || true
+        fi
+        echo "given=$given" >> "$GITHUB_OUTPUT"
+
     - name: Review the change
       id: review
       shell: bash
@@ -94,12 +137,15 @@ runs:
         BASE: ${{ inputs.base }}
         REGISTRY: ${{ inputs.registry }}
         RUN: ${{ inputs.run }}
+        REQUIRE_RUN: ${{ inputs.require-run }}
+        BLOCK_QUESTIONS: ${{ inputs.block-questions }}
         PROJECT_PYTHON: ${{ steps.project.outputs.python }}
+        WITNESS_PATH_PYTHON: ${{ steps.project.outputs.path-python }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         BASE_REPO: ${{ github.repository }}
         PR_BASE: ${{ github.event.pull_request.base.sha }}
         PUSH_BEFORE: ${{ github.event.before }}
-        ACCEPTED: ${{ github.event.pull_request && contains(github.event.pull_request.labels.*.name, inputs.accept-label) }}
+        ACCEPTED: ${{ steps.accept.outputs.given == 'true' }}
         ACCEPT_LABEL: ${{ inputs.accept-label }}
       run: |
         set -euo pipefail
@@ -135,13 +181,15 @@ runs:
           [ "$RUN" = "force" ] && export WITNESS_ALLOW_UNSANDBOXED=1
         fi
         [ "$REGISTRY" = "true" ] && args+=(--registry)
+        [ "$REQUIRE_RUN" = "true" ] && [ "$ACCEPTED" != "true" ] && args+=(--require-run)
+        [ "$BLOCK_QUESTIONS" = "true" ] && args+=(--block-questions)
         [ -n "$note" ] && args+=(--note "$note")
 
         status=0
         # -I: the checkout's folder and PYTHONPATH can't put a file of the pull request in Witness's place
         w="$RUNNER_TEMP/witness-venv/bin/python"
         "$w" -I -m witness_review "${args[@]}" || status=$?
-        "$w" -I - "$RUNNER_TEMP/witness/review.json" >> "$GITHUB_OUTPUT" <<'PY'
+        [ ! -e "$RUNNER_TEMP/witness/review.json" ] || "$w" -I - "$RUNNER_TEMP/witness/review.json" >> "$GITHUB_OUTPUT" <<'PY'
         import json, sys
         r = json.load(open(sys.argv[1]))
         print("findings=%d" % r["summary"]["findings"])
@@ -170,15 +218,23 @@ runs:
         PR_HEAD: ${{ github.event.pull_request.head.sha }}
         SLUG: ${{ github.repository }}
         AI: ${{ inputs.ai }}
+        WITNESS_STARTED: ${{ steps.project.outputs.started }}  # the time a review may take counts from here
+        WITNESS_KEY_PASSED: "1"  # a key in this step's env is meant for Witness; on somebody's own machine it may be there for something else
+        REQUIRE_AI: ${{ inputs.require-ai == 'true' && github.event.pull_request.head.repo.full_name == github.repository && steps.accept.outputs.given != 'true' }}
         FAIL_ON: ${{ inputs.fail-on }}
-        ACCEPTED: ${{ contains(github.event.pull_request.labels.*.name, inputs.accept-label) }}
+        ACCEPTED: ${{ steps.accept.outputs.given == 'true' }}
         ACCEPT_LABEL: ${{ inputs.accept-label }}
         RUN: ${{ inputs.run }}
         PROJECT_PYTHON: ${{ steps.project.outputs.python }}
+        WITNESS_PATH_PYTHON: ${{ steps.project.outputs.path-python }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         BASE_REPO: ${{ github.repository }}
         WITNESS_TEST_CMD: ${{ inputs.test-command }}
+        MAX_MINUTES: ${{ inputs.max-minutes }}
       run: |
+        if [[ "$MAX_MINUTES" =~ ^0*[1-9][0-9]{0,3}$ ]]; then export WITNESS_MAX_SECONDS=$((10#$MAX_MINUTES * 60))
+        elif [ -n "$MAX_MINUTES" ]; then echo "::warning::Witness: max-minutes has to be a whole number above 0, such as 20; the default is used."; fi
+
         # GitHub's own merge commit is on the newest base; the event can name an older one, and then other people's merged work is in the diff
         if [ -n "$PR_BASE" ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:-}" ] && git rev-parse -q --verify "HEAD^2" >/dev/null; then PR_BASE="$(git rev-parse HEAD^1)"; fi
         mb="$(git merge-base "$PR_BASE" HEAD 2>/dev/null || echo "$PR_BASE")"
@@ -193,18 +249,22 @@ runs:
         if [ "$AI" = "false" ]; then
           extra+=(--no-ai)
         elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-          env -u ANTHROPIC_API_KEY "$RUNNER_TEMP/witness-venv/bin/python" -I -m pip install --quiet --only-binary :all: anthropic==0.125.0 \
+          env -u ANTHROPIC_API_KEY -u OPENROUTER_API_KEY -u OPENAI_API_KEY -u GEMINI_API_KEY -u XAI_API_KEY -u WITNESS_API_KEY "$RUNNER_TEMP/witness-venv/bin/python" -I -m pip install --quiet --only-binary :all: anthropic==0.125.0 \
             || echo "::warning::Witness could not install the Anthropic client; reviewing without AI."
-        elif [ "$AI" = "true" ]; then
-          echo "::warning::Witness: ai is on but no ANTHROPIC_API_KEY was passed; reviewing without AI."
+        elif [ "$AI" = "true" ] && [ -z "${OPENROUTER_API_KEY:-}${OPENAI_API_KEY:-}${GEMINI_API_KEY:-}${XAI_API_KEY:-}${WITNESS_API_URL:-}" ]; then
+          echo "::warning::Witness: ai is on but no API key was passed; reviewing without AI."
         fi
         [ -z "$WITNESS_TEST_CMD" ] && unset WITNESS_TEST_CMD
         if [ "$ACCEPTED" != "true" ]; then extra+=(--fail-on "$FAIL_ON"); fi
+        if [ "$REQUIRE_AI" = "true" ]; then extra+=(--require-ai); fi
         export WITNESS_EXPLAIN_CACHE="$RUNNER_TEMP/witness-answers"
         "$RUNNER_TEMP/witness-venv/bin/python" -I -m witness_review pr-comments --base "$mb" --post --pr "$PR_NUMBER" --slug "$SLUG" --sha "$PR_HEAD" "${extra[@]}" && status=0 || status=$?
         # 3: a bug shown by running the code is as severe as fail-on says. Witness's own errors never fail the job
         if [ "$status" = "3" ]; then
           echo "::error::Witness showed a bug at or above fail-on: $FAIL_ON. A reviewer can accept it with the $ACCEPT_LABEL label."
+          exit 1
+        elif [ "$status" != "0" ] && [ "$REQUIRE_AI" = "true" ]; then
+          echo "::error::require-ai is on and there is no complete AI review (exit $status; the lines above and the review say why). A reviewer can accept it with the $ACCEPT_LABEL label."
           exit 1
         elif [ "$status" != "0" ]; then
           echo "::warning::Witness could not finish its review comments (exit $status), so it gives no verdict on them. The findings above are unaffected."
@@ -226,3 +286,12 @@ runs:
         name: witness-review
         path: ${{ runner.temp }}/witness/review.json
         if-no-files-found: ignore
+
+    - name: Take that comment away again
+      # also when the review failed or was stopped: a comment that says "reviewing" for ever is worse than none
+      if: always() && inputs.comments == 'true' && github.event.pull_request && github.event.pull_request.head.repo.full_name == github.repository
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: '"$RUNNER_TEMP/witness-venv/bin/python" -I -m witness_review reviewing stop --slug "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" --run "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" || true'

@@ -10,27 +10,30 @@ Only functions whose code (and what it calls, three steps deep) does no I/O are 
 the operating system stops from using the network or writing outside temporary folders (see sandbox.py), with
 file writes, deletes and new processes also blocked inside the process.
 
-Python only, module-level functions, for now.
+Python only: functions of a module, static and class methods. For other methods, see replay.py, which replays the calls the
+project's tests make.
 """
 import ast
 import json
 import os
 import re
-import subprocess
+import shutil
 import sys
 import tempfile
 import textwrap
 
-from . import codemap as C, sandbox as SB
+from . import codemap as C, sandbox as SB, values as V
 
 MAX_CASES = 60
 TIMEOUT = 60
 
-RUNNER = SB.IMPORTS + r'''
-import ast, builtins, dis, hashlib, importlib, json, os, re, signal, socket, subprocess, sys, threading
-root, hit, barred, before, late, more = os.getcwd(), [0], [False], [0], [False], [False]
+# the start of every script that calls a function on its own: nothing is written, started or sent, each call has its seconds, and `say`
+# writes what is known so far, so that a call that hangs or ends Python costs only itself
+GUARD = SB.IMPORTS + r'''
+import builtins, copy, dis, faulthandler, importlib, io, json, os, pickle, re, signal, socket, subprocess, sys, threading, time, warnings
+blocked = [False]
 def _no(*a, **k):
-    barred[0] = True
+    blocked[0] = True
     raise RuntimeError("witness: side effect blocked")
 socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.socket.bind = _no
 socket.create_connection = _no
@@ -52,21 +55,37 @@ def _ro(f, mode="r", *a, **k):
     return _open(f, mode, *a, **k)
 builtins.open = _ro
 def _alarm(*a):
-    if more[0] and not hit[0]:  # the changed function wasn't reached yet: whether it is decides if this call counts
-        more[0] = False
-        return signal.setitimer(signal.ITIMER_REAL, 1.5)
     late[0] = True
     raise TimeoutError("witness: call took too long")
 signal.signal(signal.SIGALRM, _alarm)
-def _repr(v):
-    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v).replace(os.getcwd(), "<repo>"))  # exactly what the code returned (Decimal('1.00') stays so)
-    # past 300 characters keep a fingerprint of the rest, so values differing further on don't compare equal
-    # (hashlib, not hash(): hash() differs in every process, so the old and new runs would never match)
-    return s if len(s) <= 300 else s[:300] + "…#" + hashlib.sha1(s.encode("utf-8", "replace")).hexdigest()[:8]
+_rows, _dumps = _open(os.path.join(os.environ["TMPDIR"], "out.json"), "w"), json.dumps
+def say(**row):
+    _rows.write(_dumps(row) + "\n")
+    _rows.flush()
+def fresh(kept):
+    """A function's defaults as they were: a list among them keeps what earlier calls put into it."""
+    return kept and tuple(copy.deepcopy(v) if type(v) in (list, dict, set) else v for v in kept)
+def begin(key, seconds):
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    if key is not None:
+        say(go=key)
+        late[0] = blocked[0] = False
+        part.clear()
+        faulthandler.dump_traceback_later(8, exit=True, file=sys.__stderr__)  # for code that lets no signal through
+''' + V.TREE
+
+RUNNER = GUARD + r'''
 spec = json.loads(sys.argv[1])
-out, ran = [], []
+hit, before, more = [0], [0], [False]
 short, first, last = spec["watch"][1:]
 at = os.path.realpath(spec["watch"][0])
+changed.update(spec.get("changed", ()))
+def _twice(*a):
+    if more[0] and not hit[0]:  # the changed function wasn't reached yet: whether it is decides if this call counts
+        more[0] = False
+        return signal.setitimer(signal.ITIMER_REAL, 1.5)
+    _alarm()
+signal.signal(signal.SIGALRM, _twice)
 def _seen(frame, event, arg):
     """hit: 1 when the changed function was entered, 2 when it gave a result: a value, or an error it raises itself."""
     c = frame.f_code
@@ -83,46 +102,96 @@ try:
         fn = importlib.import_module(spec["module"])
     finally:
         sys.setprofile(None)
-    for part in spec["name"].split("."):
-        fn = getattr(fn, part)
+    for name in spec["name"].split("."):
+        fn = getattr(fn, name)
     if outside():
         raise ImportError(outside())
 except BaseException as e:
-    print(json.dumps({"import": "%s: %s" % (type(e).__name__, str(e)[:200])}))
-    sys.exit(0)
-for args_src, kw_src in spec["cases"]:
+    say(**{"import": "%s: %s" % (type(e).__name__, str(e)[:200])})
+    spec["cases"] = []
+import ast
+kept = fresh(getattr(fn, "__defaults__", None)) if spec["cases"] else None
+for k, (args_src, kw_src) in list(enumerate(spec["cases"])) * spec.get("times", 1):
+    if k == 0 and kept:
+        getattr(fn, "__func__", fn).__defaults__ = fresh(kept)
+    if k in spec["dead"]:
+        continue
     before[0] = max(before[0], hit[0])  # what it gave earlier can be kept (a table, a cache) and be in this result
-    hit[0] = barred[0] = 0
+    hit[0] = 0
     for watch in (_seen, None):  # watched, a call of many small ones takes far longer: one that ran out of time runs again alone
-      try:
         args, kw = ast.literal_eval(args_src), ast.literal_eval(kw_src)
-        late[0], more[0] = False, bool(watch)
-        signal.setitimer(signal.ITIMER_REAL, 0.5 if watch else 2)  # sixty seconds for all: a call that hangs must not use them twice
-        sys.setprofile(watch); threading.setprofile(watch)
+        more[0] = bool(watch)
         try:
-            r = fn(*args, **kw)
-            import inspect, asyncio, itertools
-            if inspect.iscoroutine(r):  # what a caller gets is the awaited value, not the coroutine object
-                r = asyncio.run(r)
-            elif inspect.isgenerator(r):
-                r = ["yields"] + list(itertools.islice(r, 50))
-        finally:
-            sys.setprofile(None); threading.setprofile(None)
-            signal.alarm(0)
-        res = ["ok", _repr(r)]
-        hit[0] = hit[0] and (hit[0] if watch else 2)
-      except BaseException as e:
-        res, tb = ["raises", type(e).__name__], e.__traceback__
-        while tb:  # its own `raise` inside a `with` or `try`: the last instruction is the clean-up, not the raise
-            c, tb, at_op = tb.tb_frame.f_code, tb.tb_next, tb.tb_lasti
-            if hit[0] and c.co_name == short and first <= c.co_firstlineno <= last and dis.opname[c.co_code[at_op]] == "RAISE_VARARGS":
-                hit[0] = 2
-      if not late[0]:  # not by its result: code that catches every error can turn the alarm into an answer
-        break
-    out.append(res)
-    ran.append([hit[0], bool(barred[0]), before[0]])
-print(json.dumps({"results": out, "ran": ran}))
+            begin(k, 0.5 if watch else 2)  # sixty seconds for all: a call that hangs must not use them twice
+            sys.setprofile(watch); threading.setprofile(watch)
+            try:
+                r = ["ok", given(fn(*args, **kw))]
+            finally:
+                sys.setprofile(None); threading.setprofile(None)
+                signal.alarm(0)
+            hit[0] = hit[0] and (hit[0] if watch else 2)
+        except BaseException as e:
+            r, tb = ["raises", tree(e) if not late[0] else 0], e.__traceback__
+            refused = isinstance(e, TypeError) and not tb.tb_next
+            r = ["refused", r[1]] if refused else r
+            while tb:  # its own `raise` inside a `with` or `try`: the last instruction is the clean-up, not the raise
+                c, tb, at_op = tb.tb_frame.f_code, tb.tb_next, tb.tb_lasti
+                if hit[0] and c.co_name == short and first <= c.co_firstlineno <= last and dis.opname[c.co_code[at_op]] == "RAISE_VARARGS":
+                    hit[0] = 2
+        if not late[0]:  # not by its result: code that catches every error can turn the alarm into an answer
+            break
+        r = ["hangs", ["v", "2 s"]]
+    faulthandler.cancel_dump_traceback_later()
+    say(key=k, r=r, awaited=awaited[0], ran=[hit[0], blocked[0], before[0]], part=sorted(part))
+say(end=1)
 '''
+
+
+NO_TIME = "the time was up before it was compared"
+
+
+def rows(run):
+    """What the calls of one run gave: {call: [each time's row]}, its rows without a call, and whether it got to its end. run(dead)
+    gives (its lines, why it ended): a call that ended or hung Python itself is the last one begun, and the run starts again without it."""
+    dead = {}
+    for _ in range(5):
+        out, other, going, ended = {}, [], None, False
+        text, why = run(list(dead))
+        for line in (text or "").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:  # cut off, or not what the harness writes: the code under review wrote it
+                continue
+            if not _readable(row):
+                continue
+            ended = ended or "end" in row
+            going = row.get("go", going)
+            if "key" in row and "r" in row:
+                out.setdefault(row["key"], []).append(row)
+                going = None
+            elif "i" in row or "import" in row:
+                other.append(row)
+        if ended or going is None or why == NO_TIME:
+            break
+        dead[going] = {"key": going, "r": ["hangs", ["v", "8 s"]] if "Timeout (0:" in why or "timed out" in why else ["ends", ["v", ""]], "ran": [2, False, 0]}
+        if "timed out" in why:
+            break
+    out.update({k: [r] for k, r in dead.items()})
+    return out, other, ended
+
+
+_words = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+_trees = lambda v: isinstance(v, dict) and all(map(V.is_tree, v.values()))
+_ROW = {"key": lambda v: type(v) in (int, str), "i": lambda v: type(v) is int, "state": _trees, "was": _trees, "part": _words, "has": _words,
+        "ran": lambda v: isinstance(v, list) and len(v) == 3 and all(type(x) in (int, bool) for x in v), "alias": lambda v: v is None or isinstance(v, str),
+        "r": lambda v: isinstance(v, list) and len(v) == 2 and v[0] in ("ok", "returns", "raises", "refused", "hangs", "ends") and V.is_tree(v[1]),
+        **dict.fromkeys(("said", "shown", "import", "lost"), lambda v: isinstance(v, str)),
+        **dict.fromkeys(("awaited", "variant", "refused", "done", "blocked", "guess"), lambda v: type(v) in (int, bool))}
+
+
+def _readable(row):
+    """Whether a row is as the harness writes it: the code under review can write to the same file, and a bad row costs itself, not the whole comparison."""
+    return isinstance(row, dict) and all(_ROW[k](v) for k, v in row.items() if k in _ROW)
 
 
 def _literal(node):
@@ -192,18 +261,17 @@ def _calls_with_literals(ctx, files, n, index):
     return out
 
 
-def _named_values(src):
-    """Constants a function's code names (strings, numbers, None, booleans), without its docstring."""
+def _named_values(src, compared=False):
+    """Constants a function's code names (strings, numbers, None, booleans), without its docstring; compared: only those in a comparison."""
     try:
         tree = ast.parse(src)
     except SyntaxError:
         return []
     fn = tree.body[0] if tree.body else None
-    body = fn.body[1:] if fn and getattr(fn, "body", None) and isinstance(fn.body[0], ast.Expr) and \
-        isinstance(getattr(fn.body[0], "value", None), ast.Constant) and isinstance(fn.body[0].value.value, str) \
-        else (fn.body if fn else [])
+    body = [fn] if isinstance(fn, (ast.Assign, ast.AnnAssign)) else getattr(fn, "body", [])  # `KEY = lambda x: x[1]` has no body
+    body = body[1:] if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0].value, "value", None), str) else body
     vals = []
-    for stmt in body:
+    for stmt in body if not compared else [m for s in body for m in ast.walk(s) if isinstance(m, ast.Compare)]:
         for n in ast.walk(stmt):
             if isinstance(n, ast.Constant) and n.value not in vals and not isinstance(n.value, bytes):
                 if isinstance(n.value, str) and len(n.value) > 60:
@@ -245,26 +313,24 @@ def cases(seeds, named):
     return out
 
 
-def _does_io(ctx, fid, depth=3):
-    """True if the function, or what it calls (up to depth steps), has a line that does I/O."""
-    from . import design as DZ
-    g, root = ctx["g"], ctx["root"]
-    callees = {}
+def reached(ctx, fid, depth=3):
+    """The function and what it calls, up to depth steps: (its node, its code) for each."""
+    g, callees = ctx["g"], {}
     for a, b in g.edges:
         callees.setdefault(a, set()).add(b)
     seen, frontier = {fid}, {fid}
     for _ in range(depth + 1):
-        for x in frontier:
-            n = g.nodes[x]
-            if n.get("kind") != "fn" or not n.get("path"):
-                continue
-            lines = C._lines(root, n["path"])
-            body = "\n".join(lines[n["line"] - 1:n["end"]])
-            if DZ.io_lines(body, g.files.get(n["path"], {}).get("lang")):
-                return True
+        for n in (g.nodes[x] for x in frontier):
+            if n.get("kind") == "fn" and n.get("path"):
+                yield n, "\n".join(C._lines(ctx["root"], n["path"])[n["line"] - 1:n["end"]])
         frontier = {c for x in frontier for c in callees.get(x, ()) if c not in seen}
         seen |= frontier
-    return False
+
+
+def _does_io(ctx, fid, depth=3):
+    """True if the function, or what it calls, has a line that does I/O."""
+    from .facts import io_lines
+    return any(io_lines(code) for n, code in reached(ctx, fid, depth))
 
 
 def _top_level_io(root, path):
@@ -272,38 +338,68 @@ def _top_level_io(root, path):
     return _top_level_io_text("\n".join(C._lines(root, path)))
 
 
-def _parses(text):
-    try:
-        ast.parse(text)
-        return True
-    except (SyntaxError, ValueError):
-        return False
-
-
 def _top_level_io_text(text):
-    from . import design as DZ
+    from .facts import io_lines
     try:
         tree = ast.parse(text)
     except SyntaxError:
         return True
     top = "\n".join(ast.get_source_segment(text, s) or "" for s in tree.body
                     if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
-    return bool(DZ.io_lines(top, "python"))
+    return bool(io_lines(top))
 
 
 def _run(cwd, spec, python=None):
+    """{"results": [what each case gave, as text], "ran", "rows": [each time's row]}, or {"import": why it did not load}."""
     from . import replay as R
-    try:
-        cwd = R.twin(cwd)
+    spec = dict({"watch": ["", "", 0, -1], "dead": []}, **spec)
+
+    def go(dead):
         with SB.Box() as b:
-            code, out, err = b.run([python or os.environ.get("WITNESS_PYTHON") or sys.executable, "-I", "-c", RUNNER,
-                                    json.dumps(spec)], cwd, TIMEOUT, extra={"PYTHONHASHSEED": "0"})
-        if code is None:
-            raise subprocess.TimeoutExpired("the run", TIMEOUT)
-        out = out.strip()
-        return json.loads(out.splitlines()[-1]) if out else {"import": err[-300:]}
-    except (subprocess.TimeoutExpired, ValueError, IndexError) as e:
-        return {"import": "did not finish: %s" % type(e).__name__}
+            code, _, err = b.run([python or os.environ.get("WITNESS_PYTHON") or sys.executable, "-I", "-c", RUNNER,
+                                  json.dumps(dict(spec, dead=spec["dead"] + dead))], cwd, TIMEOUT, extra={"PYTHONHASHSEED": "0"})
+            return b.took("out.json"), "timed out" if code is None else err
+    cwd = R.twin(cwd)
+    got, other, ended = rows(go)
+    if other or not got and not ended:
+        return {"import": str(other[0].get("import")) if other else "did not finish"}
+    each = [got.get(k) or [{"r": ["none", ["?"]], "ran": [0, False, 0]}] for k in range(len(spec["cases"]))]
+    said = lambda r: ["raises", r[1][1]] if r[1][0] == "e" else V.text(r)
+    return {"results": [said(x[0]["r"]) for x in each], "ran": [x[0].get("ran") or [0, False, 0] for x in each],
+            "rows": [[dict({"state": {}, "was": {}}, **r) for r in x] for x in each]}
+
+
+OTHER_TIMES = "other times than now"
+CLOCK = re.compile(r"\b(now|today|utcnow|time|localtime|gmtime)\(")
+DRAWN = re.compile(r"(?s)(?!.*\b(perf_counter|monotonic|now|today|utcnow|time|localtime|gmtime)\b|.*\bid\().*\b(random|secrets|uuid4?|urandom)\b")  # chance, and no time
+CHANCE = re.compile(r"\b(random|secrets|uuid\d?|urandom|perf_counter|monotonic)\b|\b(time|now|today|utcnow)\(")  # two runs can agree by luck
+SIDE_BY_SIDE = 4
+
+
+def verdict(olds, news, now=""):
+    """How two versions differ, from several results of each: (how much, in what way, where, the old result, the new). None when
+    either gives something else from run to run, unless one always returns and the other never does, or only the new one does so and it is
+    no time or address: the same characters in another order, or drawn at random by its code (now)."""
+    a, b = V.settled(olds), V.settled(news)
+    was, texts = ({str(r["r"]) for r in rs} for rs in (olds, news))
+    if len(was) == 1 and len(texts) > 2 and (DRAWN.match(now) or len({"".join(sorted(t)) for t in texts}) == 1):
+        a, b, got = olds[0], news[0], (V.REAL, "and something else each time", "")
+    elif a and b:
+        got = V.compare(a, b)
+    if a and b:
+        if got[0] == V.REAL and got[1]:  # what its text doesn't show
+            b = dict(b, r=[b["r"][0], ["v", "%s, %s" % (V.show(b["r"][1]), got[1])]])
+        return got + (a, b)
+    kinds = {r["r"][0] for r in olds}, {r["r"][0] for r in news}
+    return (V.REAL, "", "", olds[0], news[0]) if len(kinds[0]) == len(kinds[1]) == 1 and kinds[0] != kinds[1] else None
+
+
+def side_by_side(jobs):
+    """The results of these runs, a few at a time."""
+    import concurrent.futures
+    until = getattr(SB.OWN, "until", 0)  # these threads have the time of the one that asks
+    with concurrent.futures.ThreadPoolExecutor(SIDE_BY_SIDE, initializer=lambda: setattr(SB.OWN, "until", until)) as ex:
+        return [f.result() for f in [ex.submit(j) for j in jobs]]
 
 
 def _show(args, kw, name):
@@ -317,6 +413,7 @@ def check(ctx, python=None):
     g, root, base = ctx["g"], ctx["root"], ctx["base"]
     py_files = [p for p, i in g.files.items() if i.get("lang") == "python"]
     found, notes, wt = [], [], None
+    from .detectors import unreadable
     from .proofs import _around
     code = [f for f in ctx["facts"] if not C.L.is_test_path(f["path"])]
     touched = {p for p in C.git(root, "diff", "--name-only", "--no-renames", "-z", base).split("\0") if p and not C.L.is_test_path(p)}
@@ -335,9 +432,11 @@ def check(ctx, python=None):
             if f["status"] != "M" or not f["path"].endswith(".py"):
                 continue
             name = n["name"]
-            if not _parses("\n".join(C._lines(root, f["path"]))):
+            broken = unreadable("\n".join(C._lines(root, f["path"])))
+            if broken:
                 notes.append("%s: not run" % name)
-                log(f, "not run", "Witness's own Python (%d.%d) can't read this file's syntax" % sys.version_info[:2])
+                log(f, "not run", "its file can't be read as Python on this change" if broken[2] else
+                    "Witness's own Python (%d.%d) can't read this file's syntax" % sys.version_info[:2])
                 continue
             if _does_io(ctx, f["id"]) or _top_level_io(root, f["path"]):
                 notes.append("%s: does I/O, not run" % name)
@@ -373,7 +472,8 @@ def check(ctx, python=None):
             sides = ((None, at(old["start"], old["end"]) if old else at(0, -1)), (root, at(n["line"], n["end"])))
             head = _run(*sides[1], python)
             if wt is None:
-                wt = tempfile.mkdtemp(prefix="witness-diff-")
+                own = tempfile.mkdtemp(prefix="witness-diff-")
+                wt = os.path.join(own, C.folder(root))
                 try:
                     C.worktree_add(root, wt, base)
                 except C.GitError as e:
@@ -390,44 +490,68 @@ def check(ctx, python=None):
                 else:
                     log(f, "not run", why)
                 continue
-            differs, varies, more = False, False, []
-            if was["results"] != head["results"]:  # a fact only when each version gives its own result every time: an
-                # address, a random value or the time (hence old, then new, in turns) is no change
-                more = [_run(*x, python).get("results") or [] for _ in "12" for x in sides]
+            rows_of, n_cases = [was["rows"], head["rows"]], range(len(cs))
+            luck = CHANCE.search(before + "\n".join(C._lines(root, f["path"])))
+            doubt = [k for k in n_cases if luck or V.compare(was["rows"][k][0], head["rows"][k][0])[0] >= V.FORM]
+            if doubt:  # a fact only when each version gives its own result every time: an address, a random value or the time is no change
+                slow = any(r[k][0]["r"][0] in ("hangs", "ends") for r in rows_of for k in doubt)
+                more = side_by_side([lambda x=x: _run(x[0], dict(x[1], times=1 if slow else 3), python)
+                                     for x in sides * 2])
+                rows_of = [[r[k] + [y for m in more[n::2] for y in (m.get("rows") or [[]] * len(cs))[k] if y["r"][0] != "none"] for k in n_cases]
+                           for n, r in enumerate(rows_of)]
             ran = list(zip(was["ran"], head["ran"]))  # what each input did with the changed function itself, old and new
-            count, hidden = sum(o[:2] == w[:2] == [2, False] for o, w in ran), False
-            parts = lambda rs: [re.findall(r"\w+|\W", str(r[1])) for r in rs]
-            for k, ((args, kw, how), b, a) in enumerate(zip(cs, was["results"], head["results"])):
-                olds, news = [b] + [r for x in more[::2] for r in x[k:k + 1]], [a] + [r for x in more[1::2] for r in x[k:k + 1]]
-                sure = len(olds) == len(news) == 3 and (olds == [b] * 3 and news == [a] * 3 or  # or one always returns, whatever the value
-                                                        b[0] != a[0] and {x[0] for x in olds} == {b[0]} and {x[0] for x in news} == {a[0]})
-                if len(olds) == len(news) == 3 and not sure and b != a and a[0] == b[0]:  # a time or an id beside a value that did change
-                    apart = lambda o, n: len({len(x) for x in parts(o + n)}) == 1 and any(
-                        len(set(p[:len(o)])) == len(set(p[len(o):])) == 1 and p[0] != p[-1] for p in zip(*parts(o + n)))
-                    if apart(olds, news):  # once more: of many random parts, one can come out so by chance
-                        late = [_run(*x, python).get("results") or [] for _ in "123" for x in sides]
-                        olds, news = olds + [r for x in late[::2] for r in x[k:k + 1]], news + [r for x in late[1::2] for r in x[k:k + 1]]
-                        sure = len(olds) == len(news) == 6 and apart(olds, news)
+            seen, shown, hidden, varies, part = [], [], False, False, set()
+            for k, (args, kw, how) in enumerate(cs):
+                olds, news = rows_of[0][k], rows_of[1][k]
                 (o, o_barred, o_before), (w, w_barred, w_before) = ran[k]
+                if {"refused", "none"} & {r["r"][0] for r in olds + news} or olds[0]["r"][0] in ("hangs", "ends"):
+                    continue  # one version can't take this call, or the old one gave nothing: no result to compare
+                got = verdict(olds, news, head_src)
                 if entry not in changed and not max(o, w) and max(o_before, w_before) and alone(f):  # its caller is as it was: what differs is what this one gave before
                     o, w = o_before, w_before
-                ours = o_barred != w_barred and (b if o_barred else a)[0] == "raises"  # the error is Witness's, for a blocked write
-                hidden, mine = hidden or ours and b != a, max(o, w) > 0 and not ours
-                varies = varies or b != a and mine and not sure
-                if b != a and sure and mine:  # not the caller's own change
-                    found.append({"fn": f, "call": _show(args, kw, en["name"]), "before": b, "after": a, "how": how,
-                                  "tried": len(cs), "blocked": o_barred != w_barred, "via": en["name"] if entry != f["id"] else None})
-                    differs = True
-                    break  # one input per function is enough to show it
-            log(f, *(("not run", "both ran, but its result differs from run to run, so they can't be compared") if varies and not differs else
-                     ("differs", "%d input%s" % (len(cs), "" if len(cs) == 1 else "s")) if differs else
+                ours = o_barred != w_barred and (olds if o_barred else news)[0]["r"][0] == "raises"  # the error is Witness's, for a blocked write
+                if got is None:
+                    varies = varies or max(o, w) > 0
+                    continue
+                hidden = hidden or ours and got[0] >= V.FORM
+                if o == w == 2 and not o_barred and not w_barred:
+                    seen.append(got)
+                    part.update(olds[0].get("part") or (), news[0].get("part") or (), [got[1]] if got[0] == V.HIDDEN else (), V.unsteady(*got[3:]))
+                if got[0] >= V.FORM and max(o, w) > 0 and not ours and min(len(olds), len(news)) >= 3:  # not the caller's own change
+                    a, b = (V.text(r["r"]) for r in got[3:])
+                    (a[1], b[1]), swapped = V.window(a[1], b[1]), how.startswith("the call at")
+                    shown.append((got[0], not swapped, {
+                        "fn": f, "call": _show(args, kw, en["name"]), "before": a, "after": b, "how": how, "tried": len(cs), "variant": swapped and not any("changed to %r, a value" % v in how for s in (head_src, base_src) for v in _named_values(_dedent(s), True)),
+                        "blocked": o_barred != w_barred, "via": en["name"] if entry != f["id"] else None, "minor": got[1] if got[0] == V.FORM else ""}))
+            if varies:  # where chance has a part, one more value that differs may be its doing
+                shown = [x for x in shown if x[2]["before"][0] != x[2]["after"][0]]
+            if shown:  # one input per function is enough to show it
+                found.append(max(shown, key=lambda x: x[:2])[2])
+            part.update([OTHER_TIMES] if CLOCK.search(head_src + base_src) else ())
+            nothing = seen and all(g[3]["r"] == ["ok", ["v", "None"]] for g in seen)
+            log(f, *(("differs", "%d input%s" % (len(cs), "" if len(cs) == 1 else "s")) if shown else
+                     ("not run", "both ran, but its result differs from run to run, so they can't be compared") if varies else
                      ("not run", "one version writes files, starts programs or uses the network, which Witness blocks") if hidden else
-                     ("same", "%d input%s" % (count, "" if count == 1 else "s")) if count else
+                     ("not run", "it gives nothing back") if nothing else
+                     ("same", "%d input%s%s" % (len(seen), "" if len(seen) == 1 else "s", in_part(part | {"what it changes, prints or logs"}))) if seen else
                      ("not run", "none of the %d calls Witness tried got a result from it in both versions" % len(cs))))
+    except C.GitError as e:
+        notes.append(str(e))
+    except SB.OutOfTime:  # what it found so far stays
+        ctx.setdefault("late", []).append("the old and new results")
     finally:
         if wt:
             C.worktree_remove(root, wt)
+            shutil.rmtree(own, ignore_errors=True)
     return found, notes
+
+
+IN_PART = "; not compared: "
+
+
+def in_part(what):
+    """What of a comparison could not be made, for the ledger."""
+    return IN_PART + ", ".join(sorted(what)[:3]) if what else ""
 
 
 def _callable(root, n):
@@ -516,18 +640,24 @@ def _dec_norm(text):
     return _DEC.sub(n, text)
 
 
+def made_up(d):
+    """Whether Witness made this input up: no call in the project, nor one its tests make, has it."""
+    return bool(d.get("variant")) or "a variant of" in (d.get("how") or "")
+
+
+def minor(d):
+    """Why a difference is said in the summary and never on a line, or "": the same answer in another form, or only an input that Witness made up."""
+    return d.get("minor") or ("same value, different number of decimal places: what gets serialised or shown changes" if precision_only(d) else
+                              "only for an edge case Witness made up, not for a call in the project" if d.get("variant") else "")
+
+
 def precision_only(d):
     """The old and new results differ only in how many decimal places a Decimal carries: same value, different
     text. Worth knowing (it changes what gets serialised) but not a wrong result."""
-    a, b = str(d.get("before")), str(d.get("after"))
+    a, b = (str(x[-1] if isinstance(x, (list, tuple)) else x) for x in (d.get("before"), d.get("after")))
     whole = lambda t: re.sub(r"(?<![\w.])(-?\d+)\.0+(?![\d.])", r"\1", _dec_norm(t))  # 170.0 == 170 in Python
-    return a != b and whole(a) == whole(b)
-
-
-def plain(text):
-    """The judge's words for a developer: its experiments are runs, not "probes"."""
-    t = re.sub(r"\b[Tt]he probes? (showed|show)\b", "Running it \\1", str(text or ""))
-    return re.sub(r"\b([Pp])robes?\b", lambda m: "run" if m.group(1) == "p" else "Run", t)
+    texts = lambda t: re.findall(r"""'[^']*'|"[^"]*\"""", _DEC.sub("", t))  # in a text it is another text: a version, a price as printed
+    return a != b and texts(a) == texts(b) and whole(a) == whole(b)
 
 
 def _say(r, other=None, n=0):
@@ -542,13 +672,8 @@ def _say(r, other=None, n=0):
         return m.group(1) + ("…" if lo else "") + m.group(2)[lo:lo + n] + ("…" if len(m.group(2)) > lo + n else "") + "`"
     if HIDE_VALUES:
         return {"raises": "raises an error", "leaves": "leaves a different state"}.get(
-            r[0], "returns a different value") + " (values hidden: no OS sandbox on this runner, see SECURITY.md)"
-    kind, v = r[0], re.sub(r"\s*\n\s*", " ", str(r[1]))  # a value that prints on several lines stays one value
-    m = re.match(r"^tuple\['(err|raised|error|ok|returned)', (.*)\]$", v) if kind == "returns" else None
-    if m:  # an AI-written probe reports ('ok', value) or ('err', 'TypeError'): say it as the function did
-        kind, v = ("raises", m.group(2).strip("'")) if m.group(1) in ("err", "raised", "error") else ("returns", m.group(2))
-    v = re.sub(r"tuple\['(?:ok|returned)', ([^\[\]]*?)\]", r"\1", v)  # the same inside a list of probe results
-    v = re.sub(r"tuple\['(?:err|raised|error)', '([^']*)'\]", r"raises \1", v)
+            r[0], "does not finish" if r[0] == "hangs" else "returns a different value") + " (values hidden: no OS sandbox on this runner, see SECURITY.md)"
+    kind, v = r[0], re.sub(r"\s*\n\s*", " ", str(r[1])).replace("`", "'")  # a value that prints on several lines stays one value, and none ends the code it stands in
     g = re.match(r"^(?:list)?\['yields'(?:, (.*))?\]$", v) if kind == "returns" else None
     if g:  # Witness's own marker for a generator (its first items), not a list the function returned
         return "returns a generator that yields `%s`" % redact(g.group(1) or "nothing") if g.group(1) else \
@@ -556,64 +681,43 @@ def _say(r, other=None, n=0):
     it = re.match(r"^iter\[(.*)\]$", v) if kind == "returns" else None
     if it:
         return "returns an iterator over `%s`" % redact(it.group(1)) if it.group(1) else "returns an empty iterator"
-    return {"raises": "raises `%s`", "leaves": "leaves %s"}.get(kind, "returns `%s`") % redact(v)
+    if kind in ("hangs", "ends"):
+        return "does not finish in %s" % v if kind == "hangs" else "ends the program"
+    return {"raises": "raises `%s`", "leaves": "leaves %s", "prints": "prints `%s`" if v else "prints nothing%s"}.get(kind, "returns `%s`") % redact(v)
 
 
 def say_pair(before, after, n=80):
     """The two results, cut to n characters around where they first differ: cutting both at the same place can make
     a real difference look like none."""
     a, b = _say(before), _say(after)
-    if len(a) <= n and len(b) <= n:
+    if a != b and len(a) <= n and len(b) <= n:
         return a, b
     i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
-    lo = max(0, i - n // 3)
-    cut = lambda t: ("…" if lo else "") + t[lo:lo + n] + ("…" if len(t) > lo + n else "")
-    return cut(a), cut(b)
+    lo = max(0, i - n // 3) if a != b else 0
+    def cut(t):  # and still in its backticks
+        on, part = t[:lo].count("`") % 2, t[lo:lo + n]
+        return ("…" if lo else "") + "`" * on + part + ("…" if len(t) > lo + n else "") + "`" * ((on + part.count("`")) % 2)
+    return cut(a), cut(b) if a != b else "something that prints the same but isn't equal"
 
 
 def say_change(before, after, n=160, now="now"):
     """"returned `1`; now raises `KeyError`": the old and the new result as one fact."""
-    past = {"returns": "returned", "raises": "raised", "leaves": "left"}
+    past = {"returns": "returned", "raises": "raised", "leaves": "left", "ends": "ended", "prints": "printed", "does": "did"}
     return "%s; %s %s" % (re.sub(r"^\w+", lambda m: past.get(m.group(0), m.group(0)), _say(before, after, n)), now, _say(after, before, n))
 
 
-def _entries(r):
-    """The dict a script returned, from its printed form; {} for anything else."""
-    text = re.sub(r"\b(?:list|tuple)\[", "[", str(r[1])) if r[0] == "returns" and str(r[1]).startswith("{") else ""
-    for quote in "'\"":  # a long text ends in its fingerprint, its own quote cut off
-        try:
-            v = ast.literal_eval(re.sub(r"(…#[0-9a-f]{8})", r"\1" + quote, text))
-            return v if isinstance(v, dict) else {}
-        except (ValueError, SyntaxError, MemoryError, RecursionError):
-            continue
-    return {}
-
-
-def table(was, now, rows=8):
-    """What differs between two scripts' results, entry by entry, as a table; "" when they aren't dicts or only long values differ (a
-    file's text, a list of lines). What is the same in both, and what a script read to find its way, is no evidence."""
-    out, gone = [], object()
-    def walk(name, a, b):
-        if isinstance(a, dict) and isinstance(b, dict):
-            for k in dict.fromkeys([*a, *b]):
-                walk(name + [str(k)], a.get(k, gone), b.get(k, gone))
-        elif a != b and max(len(str(a)), len(str(b))) <= 200:
-            out.append([", ".join(name)] + ["(not there)" if x is gone else x if isinstance(x, str) and x[:1] in ("'", '"') else repr(x) for x in (a, b)])
-    old, new = _entries(was), _entries(now)
-    walk([], old, new if old and new else old)
-    cell = lambda t: redact(re.sub(r"\s+", " ", t)).replace("|", "\\|").replace("`", "'")
-    return "" if not out else "| | old code | this change |\n|---|---|---|\n" + "\n".join(
-        "| %s | `%s` | `%s` |" % tuple(map(cell, x)) for x in out[:rows]) + ("\n\nAnd %d more." % (len(out) - rows) if len(out) > rows else "")
-
-
-READS = re.compile(r"\bopen\(|\.read_text\(|\.walk\(|\bglob\b|\.listdir\(|\.scandir\(")
-
-
-def experiments(j):
-    """(its code, what it showed) for each of the AI's experiments worth a developer's time: one that read the project's files and
-    showed no other difference is the AI's own homework."""
-    shown = [(src, table(was, now) or ("" if READS.search(src) else "It %s." % say_change(was, now, 600))) for src, was, now in j.get("probes") or []]
-    return [] if HIDE_VALUES else [x for x in shown if x[1]]
+def stand_ins(code):
+    """What a script or a test replaces with its own version (files, the network, a clock), in words; "". Read from the code: the
+    AI's text can leave it out, and a result on a made-up file system reads as one on a real file."""
+    code, name = code or "", r"""([\w.]+),\s*["'`](\w+)["'`]"""
+    ours = set(re.findall(r"\w+", " ".join(re.findall(r"(?m)^\s*(?:from .*)?\bimport .*", code)))) | {"globalThis", "global", "window"}
+    got = re.findall(r"""(?:(?<![\w.])patch\(|\bmock(?:er)?\.patch\(|\.setattr\()\s*["'`](\w+(?:\.\w+)+)["'`]|\.(?:(?:doM|m)ock|stubGlobal)\(\s*["'`]([^"'`]+)|(\bsys\.modules\[[^]]+\]) =""", code)
+    got += re.findall(r"(?:patch\.object|\.setattr)\(\s*" + name, code) + re.findall(r"\bspyOn\(" + name + r"\)\s*\.mock[IR]", code)
+    got += [x for x in re.findall(r"(?<!\.)\bsetattr\(" + name, code) + re.findall(  # of a module or class it imports, not of its own objects
+        r"(?m)^\s*((?:\w+\.)*\w+)\.(\w+) = (?![-\d\"']|True|False|None)", code) if x[0].split(".")[0] in ours]
+    got = ["`%s`" % C.clip(".".join(filter(None, x)), 60) for x in dict.fromkeys(got)]
+    return "\n\n**Not all of it was real:** the code Witness ran for this puts its own version in place of %s%s." % (
+        ", ".join(got[:6]), " and %d more" % (len(got) - 6) if len(got) > 6 else "") if got else ""
 
 
 def callers_outside(ctx, f, limit=3):
@@ -629,9 +733,15 @@ def callers_outside(ctx, f, limit=3):
         ", ".join("`%s:%d`" % x for x in at[:limit]), " and %d more places" % (len(at) - limit) if len(at) > limit else "") if at else ""
 
 
+def source(root, rev, path, qual):
+    """The function's source at rev (None: the working copy), or ""."""
+    text = C._show(root, "%s:%s" % (rev, path)) if rev else "\n".join(C._lines(root, path))
+    f = next((x for x in C.scan_file(path, text or "")["funcs"] if x["qual"] == qual), None)
+    return "\n".join((text or "").splitlines()[f["start"] - 1:f["end"]]) if f else ""
+
+
 def short_call(ctx, d):
     """The call as a person would write it: without the arguments both versions give a default of the same value."""
-    from .judge import _code
     f, objects = d["fn"], []
     hide = lambda m: objects.append(m.group(0)) or "OBJECT%d_" % (len(objects) - 1)
     try:
@@ -640,7 +750,7 @@ def short_call(ctx, d):
         same = None
         for ref in (ctx["base"], None):
             qual = ctx["g"].nodes[f["id"]].get("qual") or f["name"]
-            a = ast.parse(textwrap.dedent(_code(ctx["root"], ref, f["path"], qual))).body[0].args
+            a = ast.parse(textwrap.dedent(source(ctx["root"], ref, f["path"], qual))).body[0].args
             has = {(x.arg, ast.dump(v)) for x, v in [*zip((a.posonlyargs + a.args)[::-1], a.defaults[::-1]), *zip(a.kwonlyargs, a.kw_defaults)] if v}
             same = has if same is None else same & has
         kept = [ast.get_source_segment(text, x) for x in call.args] + [
@@ -651,85 +761,90 @@ def short_call(ctx, d):
         return d["call"]  # not a call that can be read
 
 
-def is_script(call):
-    return bool(re.match(r"^script \d+$", str(call)))
-
-
 def call_words(call):
     """A call as a developer reads it: a real call in backticks; a named check ("collect: zero_tax") in words."""
-    if is_script(call):
-        return "the short script below"
     m = re.match(r"^([\w.]+): (\w+)$", str(call))
     if m and m.group(2) == "signature_default":  # the defaults themselves, compared old against new
         return "a call to `%s` that relies on its default arguments" % m.group(1)
     return "Witness's test input `%s` for `%s`" % (m.group(2), m.group(1)) if m else "`%s`" % call
 
 
-def _others_named(ctx, f, why):
-    """The project's functions, other than f, that a finding's sentence names."""
-    g = (ctx or {}).get("g")
-    names = {n["name"].split(".")[-1] for n in getattr(g, "nodes", []) if n.get("kind") == "fn" and not n.get("test")} if g else set()
-    said = re.findall(r"`?\b([A-Za-z_]\w*)\b(`|\()?", why)
-    return sorted({x for x, code in said if x in names and x != f["name"].split(".")[-1] and ("_" in x or code)})[:3]
+def caveats(ctx, d):
+    """Who meets the new result, and what about this run may be Witness's own doing."""
+    out = callers_outside(ctx, d["fn"])
+    if d.get("via"):
+        out += " `%s` calls `%s`, which is what this change touched." % (d["via"], d["fn"]["name"])
+    both = "%s %s" % (d["before"], d["after"])
+    gone = [p for p in SB.local_secrets(os.path.realpath(ctx["root"])) if re.search(r"(?<![\w.-])%s(?![\w.-])" % re.escape(
+        os.path.basename(p)), both)] if re.search(r"FileNotFoundError|PermissionError|No such file", both) else []
+    if gone:
+        out += "\n\n**Witness hides `%s` from the code it runs**, because it can hold credentials and git doesn't have it, so this result may be Witness's doing." % os.path.basename(gone[0])
+    if d.get("blocked"):
+        out += "\n\n**Witness blocks writing files, starting programs and the network**, and this call tried one of them, so its result may be Witness's doing."
+    return out
 
 
 def comment_for(ctx, d):
-    import hashlib
-    f = d["fn"]
-    # one count for the whole comment, counting the differing examples it lists, and no claim of where the other
-    # inputs came from: the input above says its own source, and inputs from several stages can be mixed
-    differing = max(d.get("differing") or 1, len([x for x in d.get("examples") or [] if x[1] != x[2]]))
+    """A difference the runs showed, in a pull request that says it keeps behaviour, reviewed without AI."""
+    f, differing = d["fn"], max(d.get("differing") or 1, len([x for x in d.get("examples") or [] if x[1] != x[2]]))
     tried = max(d["tried"], differing)
     body = ("🟠 **Behaviour changed** in `%s` (Witness ran both versions, no AI): for %s, the old code %s and "
             "this change %s.\n\nThe input is %s. If this change isn't intended, it's a bug. Witness ran %d "
-            "input%s on both versions; %d of them behave differently.") % (
+            "input%s on both versions; %d of them behave%s differently.%s") % (
         f["name"], call_words(d["call"]), _say(d["before"]), _say(d["after"]), d["how"], tried,
-        "" if tried == 1 else "s", differing)
-    if is_script(d["call"]) and not HIDE_VALUES and table(d["before"], d["after"]):
-        body = body.replace("the old code %s and this change %s." % (_say(d["before"]), _say(d["after"])), "this differs:\n\n" + table(d["before"], d["after"]), 1)
-    if is_script(d["call"]):
-        body = re.sub(r"\n\nThe input is .*", "\n\nThe script is an experiment the AI wrote to check a reviewer's concern.", body, flags=re.S)
-    j = d.get("judge") or {}
-    tests = experiments(j)
-    if j.get("verdict") == "bug":  # the AI review's finding, confirmed by this run: lead with the AI's reason
-        # a side effect of a change the author described: theirs to weigh, shown with its evidence, never a 🔴
-        mark = "⚠️ **Side effect of the change you described**" if j.get("stated") else "🔴 **Bug (AI review)**"
-        why, old = C.clip(plain(j.get("why") or j.get("prosecuted")), 700), "🟠 **Behaviour changed** in `%s` (Witness ran both versions, no AI):" % f["name"]
-        led = not HIDE_VALUES and call_words(d["call"]) == "`%s`" % d["call"]
-        if led:  # the first line is what the run showed, for anyone to check; what it means is the AI's, and said to be
-            body = "%s in `%s`: `%s` %s\n\n**Why it matters (AI%s):** %s\n\n%s" % (
-                mark, f["name"], C.clip(d["call"], 200), say_change(d["before"], d["after"]), "; it also ran the experiment%s below" % (
-                    "s" if len(tests) > 1 else "") if tests else "", why, body.split("\n\n", 1)[1])
-        else:
-            body = body.replace(old, mark + " in `%s`: %s\n\nWitness ran both versions:" % (f["name"], why), 1)
-        body = body.replace(" If this change isn't intended, it's a bug.", "", 1)
-    from .judge import no_old_result
-    if no_old_result(d["before"]):
-        body += " The old code can't take this call, so there is no old result to compare: what it should do is the AI's reading."
-    others = _others_named(ctx, f, str(j.get("why") or "")) if j.get("verdict") == "bug" and not led else []
-    if others:  # the headline is about a caller, the run is of this function: say which is which
-        body += " Witness ran `%s`; what follows for %s is the AI's reading." % (f["name"], ", ".join("`%s`" % x for x in others))
-    body += callers_outside(ctx, f)
-    if j.get("verdict") == "unsure":
-        # the AI check ran its probes and could not call it a bug: a fact to know, not an alarm
-        body = "\U0001f7e1" + body[1:] + "\n\nWitness's AI check couldn't tell whether this is intended: %s" % j.get("why", "")
-    script = (d.get("recheck") or {}).get("script")
-    if script and j.get("verdict") == "bug":  # one call can depend on those before it: what was run, to run again
-        body += "\n\n<details><summary>The script Witness ran (<code>PROBE()</code> on both versions)</summary>\n\n" \
-            "```python\n%s\n```\n\n</details>" % redact(script.strip()[:3000])
-    for src, saw in tests if j.get("verdict") == "bug" else []:
-        body += "\n\n<details><summary>An experiment the AI wrote to test its reason (<code>PROBE()</code>, twice on each version)</summary>\n\n" \
-            "%s\n\n```python\n%s\n```\n\n</details>" % (saw, redact(src.strip()[:3000]))
-    if d.get("via"):
-        body += " `%s` calls `%s`, which is what this change touched." % (d["via"], f["name"])
-    gone = [p for p in SB.local_secrets(os.path.realpath(ctx["root"])) if re.search(r"(?<![\w.-])%s(?![\w.-])" % re.escape(os.path.basename(p)), "%s %s" % (d["before"], d["after"]))] if re.search(
-        r"FileNotFoundError|PermissionError|No such file", "%s %s" % (d["before"], d["after"])) else []
-    if gone:
-        body += "\n\n**Witness hides `%s` from the code it runs**, because it can hold credentials and git doesn't have it, so this result may be Witness's doing." % os.path.basename(gone[0])
-    if d.get("blocked"):
-        body += "\n\n**Witness blocks writing files, starting programs and the network**, and this call tried one of them, so its result may be Witness's doing."
-    key = "%s::%s::diff::%s" % (f["path"], f["name"], hashlib.sha1((d["call"] + repr(d["after"])).encode()).hexdigest()[:8])
-    fact = {"fact": "`%s` %s" % (C.clip(d["call"], 90).replace("`", "'"), say_change(d["before"], d["after"], 60)),
-            "why": plain(j.get("why") or j.get("prosecuted"))} if j.get("verdict") == "bug" and led else {}
-    return {**fact, "path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "key": key, "kind": "behaviour-bug" if (d.get("judge") or {}).get("verdict") == "bug" else "behaviour-change", "risk": 8000,
-            "fn": sorted({f["name"], f["name"].split(".")[-1]})}
+        "" if tried == 1 else "s", differing, "s" if differing == 1 else "", caveats(ctx, d))
+    return {"path": f["path"], "line": f["line"], "side": "RIGHT", "body": body, "kind": "behaviour-change", "risk": 8000,
+            "key": "%s::%s::diff" % (f["path"], f["name"]), "fn": sorted({f["name"], f["name"].split(".")[-1]})}
+
+
+# ---- one finding for each function -----------------------------------------------------------------
+# It holds every difference seen in it: "examples" [(call, old, new, what the old left behind, what the new did)] and "of"
+# {call: where that input came from}.
+
+def examples(d):
+    return d.get("examples") or [(d["call"], d["before"], d["after"], "", "")]
+
+
+def where_from(d):
+    return {"how": d.get("how"), "via": d.get("via"), "variant": bool(d.get("variant"))}
+
+
+def together(*found):
+    """The findings of the runs, one for each function: the first one's input is the one shown. An input both versions refuse with
+    a TypeError (only the wording differs), and one the change's new parameters no longer take, are no findings."""
+    by, refuses = {}, lambda r: str(r[0]) == "raises" and str(r[1]).startswith("TypeError")
+    for d in sorted((d for ds in found for d in ds), key=lambda d: (bool(d.get("minor") or precision_only(d)), bool(minor(d)))):  # another form never leads a real change
+        if no_old_result(d["before"]) or refuses(d["after"]) and (refuses(d["before"]) or d["fn"].get("sigChanged") and CANT_CALL.search(str(d["after"][1]))):
+            continue
+        new = d["fn"]["id"] not in by
+        at = by.setdefault(d["fn"]["id"], dict(d))
+        if not new:
+            have = {x[0] for x in examples(at)}
+            at["of"] = dict({x[0]: d.get("of", {}).get(x[0]) or where_from(d) for x in examples(d)},
+                            **{x[0]: at.get("of", {}).get(x[0]) or where_from(at) for x in examples(at)})
+            at["examples"] = examples(at) + [x for x in examples(d) if x[0] not in have]
+            at["tried"] = at.get("tried", 1) + d.get("tried", 1)
+            at["differing"] = at.get("differing", 1) + len(at["examples"]) - len(have)
+    return list(by.values())
+
+
+CANT_CALL = re.compile(r"unexpected keyword argument '(\w+)'|takes (?:\w+ )*\d+ positional arguments? but|missing \d+ required|"
+                       r"has no attribute '(\w+)'|cannot import name '(\w+)'|No module named|is not a function|"
+                       r"does not provide an export named '?(\w+)|Cannot find module|Failed to resolve import")
+
+
+BROKEN = re.compile(r"(Type|Attribute|Name|UnboundLocal|Import|ModuleNotFound|NotImplemented|Recursion)Error\b")  # it didn't refuse, it broke
+
+
+def lets_in(d):
+    """The run in which a check on who may go on, or on a signature, refused (False or an error) and now says True, or None. Not
+    where its parameters changed: the same call may mean something else now."""
+    from .detectors import decides_access
+    return next((x for x in examples(d) if str(x[2][0]) in ("returns", "ok") and str(x[2][1]) == "True" and (
+        str(x[1][0]) == "raises" and not BROKEN.match(str(x[1][1])) or str(x[1][1]) == "False")), None) \
+        if decides_access(d["fn"]["name"].split(".")[-1]) and not d.get("blocked") and not d["fn"].get("otherCall") else None
+
+
+def no_old_result(before):
+    """Whether the old version could not even take the call: it has no such parameter."""
+    return before[0] == "raises" and str(before[1]).startswith("TypeError") and bool(CANT_CALL.search(str(before[1])))

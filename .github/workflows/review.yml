@@ -1,0 +1,131 @@
+# Witness as a reusable workflow: a project's own file only calls this one (README, "On every pull request").
+# For another runner, more settings or your own steps, copy examples/github/witness.yml instead.
+name: Witness review
+on:
+  workflow_call:
+    inputs:
+      setup:
+        description: Shell commands that install the project's dependencies and its test runner, in place of the detection below. What they add to GITHUB_ENV and GITHUB_PATH is dropped. Write them out; never put text from a pull request (a title, a branch name) in them.
+        type: string
+        default: ""
+      fail-on:
+        description: Fail the check when a finding is this severe or worse (critical, high, medium, low, none).
+        type: string
+        default: none
+    secrets:
+      ANTHROPIC_API_KEY:
+        description: For the AI review, which works best with Claude. Without this key or one below, exact checks only.
+        required: false
+      OPENROUTER_API_KEY:
+        required: false
+      OPENAI_API_KEY:
+        required: false
+      GEMINI_API_KEY:
+        required: false
+      XAI_API_KEY:
+        required: false
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45       # WITNESS_MAX_SECONDS below, and time to install: an ended job posts nothing
+    permissions:              # the calling job must grant both; it can't be given more here
+      contents: read
+      pull-requests: write    # to post review comments on the changed lines
+    concurrency:              # a new push stops the review of the old one; not the group name the copied example uses
+      group: witness-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      # pull_request_target and workflow_run would give a fork's pull request this repository's secrets
+      - name: Only on pull_request
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "::error::Call Witness's review workflow from \`on: pull_request\`, not from $GITHUB_EVENT_NAME."
+          exit 1
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0               # Witness compares against the base branch
+          persist-credentials: false   # the job's token doesn't stay in .git/config, next to the code that runs
+
+      # Dependencies, so Witness can run the old and new code. Not for a fork's pull request: nothing of it is run.
+      # What is installed can run code of its own here, as the user the later step with the key runs as. What it adds to
+      # GITHUB_ENV and GITHUB_PATH is dropped; other files it changes on this machine stay (SECURITY.md).
+      - name: Install dependencies
+        id: install
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          SETUP: ${{ inputs.setup }}
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+          YARN_IGNORE_PATH: "1"  # never a Yarn that the pull request brings
+          YARN_NODE_LINKER: node-modules
+        run: |
+          python() {
+            reqs=(); package=false; group=false; bad=0
+            for f in requirements.txt requirements{-,_}{dev,test,tests}.txt {dev,test}-requirements.txt; do
+              if [ -f "$f" ]; then reqs+=(-r "$f"); fi
+            done
+            if [ -f setup.py ] || grep -qsE '^\[(project|build-system)\]' pyproject.toml; then package=true; fi
+            if sed -n '/^\[dependency-groups\]/,/^\[[a-z]/p' pyproject.toml 2>/dev/null | grep -qE '^dev *='; then group=true; fi
+            if [ ! -f uv.lock ] && [ "${#reqs[@]} $package $group" = "0 false false" ]; then echo "No Python dependencies found"; return; fi
+            python3 -I -m venv "$RUNNER_TEMP/uv"
+            "$RUNNER_TEMP/uv/bin/python" -I -m pip install --quiet --only-binary :all: uv==0.14.0
+            uv="$RUNNER_TEMP/uv/bin/uv"
+            echo '*.egg-info/' >> .git/info/exclude  # made by an editable install, not by the pull request
+            # .venv is where Witness looks; uv picks the Python that .python-version or requires-python asks for
+            if [ -f uv.lock ]; then
+              "$uv" sync --frozen --all-extras || "$uv" sync --frozen || bad=1  # extras can exclude each other
+              "$uv" pip install pytest
+            else
+              "$uv" venv .venv
+              "$uv" pip install pytest  # each on its own, so one that fails doesn't take the others with it
+              if [ ${#reqs[@]} != 0 ]; then "$uv" pip install "${reqs[@]}" || bad=1; fi
+              if [ $package = true ]; then "$uv" pip install -e ".[dev,test,tests,testing]" || bad=1; fi  # an extra it lacks is only a warning
+              if [ $group = true ]; then "$uv" pip install --group dev || bad=1; fi
+            fi
+            return $bad
+          }
+          javascript() {
+            corepack="npx --yes corepack@0.37.0"; v=""
+            named() { grep -qs '"packageManager"' package.json; }
+            if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then npm ci --ignore-scripts
+            elif [ -f pnpm-lock.yaml ]; then
+              if ! named; then case "$(head -1 pnpm-lock.yaml)" in *5.*) v=@7 ;; *6.*) v=@8 ;; esac; fi  # newer ones refuse these lock files
+              $corepack pnpm$v install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+            elif grep -qs '^__metadata:' yarn.lock; then
+              if ! named; then echo "This yarn.lock needs Yarn's version under packageManager in package.json"; return 1; fi
+              $corepack yarn install --immutable --mode=skip-build
+            elif [ -f yarn.lock ]; then $corepack yarn install --frozen-lockfile --ignore-scripts
+            else echo "No JavaScript lock file found"; fi
+          }
+          # the runner applies these files to the later steps: installers get a dead end, and the real ones are emptied after them
+          real_env="$GITHUB_ENV"; real_path="$GITHUB_PATH"; real_output="$GITHUB_OUTPUT"
+          export GITHUB_ENV=/dev/null GITHUB_PATH=/dev/null GITHUB_OUTPUT=/dev/null
+          set +e
+          failed=""; code=0
+          if [ -n "$SETUP" ]; then bash -euo pipefail -c "$SETUP"; code=$?
+          else
+            (set -e; python); [ $? = 0 ] || failed="Python"
+            (set -e; javascript); [ $? = 0 ] || failed="$failed JavaScript"
+          fi
+          for kind in $failed; do
+            echo "::warning::Witness could not install all of the project's $kind dependencies (this step's log says why), so it can run less of the code. The workflow's setup input takes your own install commands."
+          done
+          { : > "$real_env"; } && { : > "$real_path"; } && echo "failed=$failed" > "$real_output" || exit 1
+          exit $code
+
+      # `$/` is this repository's own action at the commit of this file, whatever the caller pinned (a tag or a commit)
+      - uses: $/
+        env:
+          # GitHub gives a fork's pull request no secrets; this holds where a repository's settings say otherwise
+          ANTHROPIC_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.ANTHROPIC_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.OPENROUTER_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.OPENAI_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.GEMINI_API_KEY || '' }}
+          XAI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.XAI_API_KEY || '' }}
+          WITNESS_MAX_SECONDS: "1200"  # Witness posts what it has by then
+          WITNESS_INSTALL_FAILED: ${{ steps.install.outputs.failed }}  # said in the review
+        with:
+          fail-on: ${{ inputs.fail-on }}

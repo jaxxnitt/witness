@@ -2,8 +2,7 @@
 
 1. Record. In a checkout of the base branch, run the tests that touch the changed code with a tracer on, and save
    the arguments of every call into a changed function: real inputs, from real code paths.
-2. Replay. Call the old version (twice, to drop anything that isn't deterministic) and the new version with each
-   recorded input, in a sandbox with the network, file writes, deletes and new processes blocked.
+2. Replay. Call the old version and the new with each recorded input, several times (to drop anything that isn't deterministic), in a sandbox with the network, file writes, deletes and new processes blocked.
 3. Report every input where the new version returns something else, raises something else, or leaves its inputs
    (such as `self`) in a different state. Each report is a concrete, reachable call with the real old and new
    outcome: a fact, not a guess.
@@ -12,7 +11,9 @@ Python only, for now. Tests can be taken from another revision (WITNESS_REPLAY_T
 uses so a fix's own new test never supplies the input.
 """
 import ast
+import collections
 import functools
+import glob
 import itertools
 import json
 import os
@@ -24,22 +25,53 @@ import sys
 import tempfile
 import time
 
-from . import codemap as C, explain as X, sandbox as SB, tree as T
+from . import codemap as C, diffexec as D, explain as X, sandbox as SB, tree as T, values as V
 
 MAX_CALLS = 40          # recorded calls kept per function
+EXAMPLES = 12           # differing inputs of one function that are kept
 MAX_TEST_FILES = 8
 OLD_TESTS_BUDGET = 40  # seconds the base branch's tests may take on the old code: past the first files, as many more as fit
-RECORD_LIMIT = 60  # seconds of the tests' run to record from; tests are many times slower while recorded
-RECORD_TIMEOUT = RECORD_LIMIT + 30
+RECORD_LIMIT = 60  # seconds of the tests' run to record from, at most; tests are many times slower while recorded
+ENOUGH = 8  # recorded calls of each function, after which only the tests that name it still run
 REPLAY_TIMEOUT = 120
 TEST = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$")
 
-RECORDER = SB.IMPORTS + r'''
-import copy, hashlib, json, os, pickle, socket, sys, threading, time
+GET_PYTEST = """try:
+    import pytest
+except ImportError:  # a project that tests with unittest: Witness's own runs its tests too
+    sys.path.append(os.environ.get("WITNESS_PYTEST") or "/nowhere")
+    try:
+        import pytest
+    except Exception:  # it was installed for a newer Python
+        sys.exit("No module named 'pytest' for Python %d.%d, and Witness has none that fits: install it there" % sys.version_info[:2])
+"""
+NO_COVERAGE = """
+class NoCoverage:  # one the project's settings ask for would fail a run of a few tests
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_load_initial_conftests(self, early_config, parser):
+        if hasattr(early_config.known_args_namespace, "no_cov"):
+            early_config.known_args_namespace.no_cov = True
+        yield
+        import importlib.util  # nor may one fail it that isn't installed
+        if not importlib.util.find_spec("pytest_cov"):
+            for name in ("--cov", "--cov-report", "--cov-config", "--cov-context", "--cov-fail-under", "--cov-append", "--cov-branch", "--cov-reset", "--no-cov", "--no-cov-on-fail"):
+                try:
+                    parser.addoption(name, nargs="?", action="append", dest="witness_no_cov")
+                except ValueError:  # the project has an option of that name itself
+                    pass
+"""
+
+RECORDER = SB.IMPORTS + V.TREE + r'''
+import _thread, copy, dis, hashlib, inspect, json, os, pickle, socket, sys, threading, time
+peek[0] = True  # what the tests' own run gives is looked at, never used up
 _open, _dump, _exit = open, json.dump, os._exit  # a test may have these patched when the time is up
-def _no(*a, **k):
-    raise OSError("witness: network blocked while recording")
-socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.create_connection = _no
+def _near(real):  # a test's own server on this machine, no other
+    def connect(self, at):
+        if self.family in (socket.AF_INET, socket.AF_INET6) and not str(at[0]).startswith(("127.", "::1", "localhost")):
+            raise OSError("witness: network blocked while recording")
+        return real(self, at)
+    return connect
+socket.socket.connect, socket.socket.connect_ex = _near(socket.socket.connect), _near(socket.socket.connect_ex)
 targets = json.load(open(sys.argv[1]))
 out_path = sys.argv[2]
 by_file = {}
@@ -47,10 +79,12 @@ for i, t in enumerate(targets):
     by_file.setdefault(os.path.realpath(t["file"]), []).append((i, t))
 known = {}  # a code object's file name -> the targets in that file
 calls = {i: [] for i in range(len(targets))}
-lost = {}  # target -> why a call to it was not recorded
+lost = {}  # target -> {why calls to it were not recorded: how many}
 hash_only = bool(os.environ.get("WITNESS_REC_HASHES"))  # only which inputs occur, not the inputs themselves
-seen = set()
+seen = {}  # (target, which call it is) -> its record
 busy = [False]
+came, step, live = {}, {}, {}  # calls seen of each target; one in how many is kept; id of a running call's frame -> (its record, its arguments)
+mine = os.path.basename(os.path.dirname(os.environ["TMPDIR"])).encode()  # in the path of a test's temporary folder: another in each run
 def _clock_set(real=time.time, pc=time.perf_counter, at=time.time() - time.perf_counter()):  # as defaults: freezegun replaces names in every module
     return time.time is not real or abs(real() - pc() - at) > 5  # a test's own fake is not called: it may count its calls
 def _targets(code):
@@ -58,7 +92,34 @@ def _targets(code):
     if ts is None:  # looked up on disk once per file, not at every call the tests make
         ts = known[code.co_filename] = by_file.get(os.path.realpath(code.co_filename)) or ()
     return ts
+def _miss(i, why):
+    lost[i][why] = lost.setdefault(i, {}).get(why, 0) + 1
+def _over(frame, what, value):
+    """What a recorded call gave the test: a replay that gives something else says nothing."""
+    if busy[0] or id(frame) not in live:
+        return
+    busy[0] = True
+    try:
+        rec, params = live[id(frame)]
+        if what == "yields":
+            if not frame.f_code.co_flags & 0x80 and len(rec["yields"]) < 1000:
+                rec["yields"].append(tree(value))
+            return
+        del live[id(frame)]
+        what = "returns" if isinstance(value, GeneratorExit) else what  # the test read no further
+        state, was = left(params, bytes.fromhex(rec["blob"]))
+        made = ["s", "generator", rec["yields"]] if frame.f_code.co_flags & 0x220 and what == "returns" else tree(value) if value is not frame else ["?"]
+        rec["gave"] = {"r": [what, made], "state": state, "was": was}
+        if rec.get("first", {}).get("gave", rec["gave"]) != rec["gave"]:
+            _miss(rec["of"], "the same call gave the tests another result at another time")
+    except Exception:
+        pass
+    finally:
+        busy[0] = False
 def _prof(frame, event, arg):
+    if event == "return" and id(frame) in live:  # before Python 3.12: which error it was isn't told here
+        op = dis.opname[frame.f_code.co_code[frame.f_lasti]]
+        _over(frame, "yields" if op == "YIELD_VALUE" else "returns" if op.startswith("RETURN") else "raises", arg if op[:5] in ("YIELD", "RETUR") else frame)
     if event != "call" or busy[0]:
         return
     code = frame.f_code
@@ -66,9 +127,10 @@ def _prof(frame, event, arg):
     if not ts:
         return
     for i, t in ts:
-        if code.co_name != t["short"] or not (t["start"] - 5 <= code.co_firstlineno <= t["end"]):
+        if code.co_name != t["short"] or id(frame) in live or not (t["start"] - 5 <= code.co_firstlineno <= t["end"]):
             continue
-        if len(calls[i]) >= (5000 if hash_only else %(max)d):
+        came[i] = came.get(i, 0) + 1
+        if came[i] > 5000 or not hash_only and came[i] % step.get(i, 1):
             return
         busy[0] = True
         try:
@@ -80,24 +142,36 @@ def _prof(frame, event, arg):
             if code.co_flags & 8:
                 kw = code.co_varnames[n]
             loc = frame.f_locals
-            params = {k: loc[k] for k in names + [x for x in (star, kw) if x] if k in loc}
+            unset = {} if star and loc.get(star) else t["defaults"]
+            params = {k: loc[k] for k in names + [x for x in (star, kw) if x] if k in loc and not (k in unset and (repr(loc[k]) == unset[k] or loc[k] is frame.f_globals.get(unset[k], unset)))}
             blob = pickle.dumps(params, protocol=4)
-            h = hashlib.sha1(blob).hexdigest()
-            if (i, h) in seen:
+            # which call it is: its values by place, so that one with a parameter's new name is the same call
+            h = hashlib.sha1(pickle.dumps(list(params.values()), protocol=4).replace(mine, b"")).hexdigest()
+            first = seen.setdefault((i, h), {"of": i, "hash": h, "times": 0})
+            first["times"] += 1
+            if first["times"] > 1:
+                if "yields" in first and first["times"] < 20:
+                    live[id(frame)] = dict(first, yields=[], first=first), params
                 return
-            seen.add((i, h))
             if hash_only:
                 calls[i].append(h)
                 return
             shown = ", ".join("%s=%s" % (k, _short(v)) for k, v in params.items() if k not in ("self", "cls"))
-            calls[i].append({"names": names, "by_name": names[code.co_argcount:], "star": star, "kw": kw, "blob": blob.hex(),
-                             "shown": shown, "clock": _clock_set(), "test": os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]})
+            if len(calls[i]) >= %(max)d:  # calls from all over the tests' run, not only its first ones
+                calls[i][:], step[i] = calls[i][::2], step.get(i, 1) * 2
+            first.update({"yields": [], "plain": "self" not in params and _direct(frame) and all(k == "cls" or _plain(v) for k, v in params.items()), "agen": bool(code.co_flags & 0x200), "names": names, "by_name": names[code.co_argcount:], "star": star, "kw": kw, "blob": blob.hex(),
+                             "shown": shown, "clock": _clock_set(), "test": os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" (", 1)[0]})
+            calls[i].append(first)
+            if _id is not None or not code.co_flags & 0x220:  # nor what ends a generator
+                live[id(frame)] = first, params
         except Exception:
-            if not hash_only and i not in lost:
-                lost[i] = _unsaved(frame.f_locals, names)
+            if not hash_only:
+                _miss(i, _unsaved(frame.f_locals, names))
         finally:
             busy[0] = False
         return
+def _direct(frame):  # the test itself calls it: what other code passes on may have changed with it
+    return bool(frame.f_back) and os.path.basename(frame.f_back.f_code.co_filename) == os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0])
 def _unsaved(loc, names):
     for k in names:
         try:
@@ -105,21 +179,20 @@ def _unsaved(loc, names):
         except Exception:
             return "its tests pass `%s` (a %s), which can't be saved and replayed" % (k, type(loc.get(k)).__name__)
     return "its tests' arguments can't be saved and replayed"
-def _short(v):
-    import re
-    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))
-    return s if len(s) <= 80 else s[:80] + "…"
-_once = threading.Lock()
+_once = _thread.allocate_lock()
 def _done(ended=True):
     _once.acquire()  # and never released: the first to get here writes the file and ends the process
     try:
         sys.setprofile(None); threading.setprofile(None)
         with _open(out_path, "w") as fh:
-            _dump(dict({str(k): list(v) for k, v in calls.items()}, lost=dict(lost), stopped=not ended, ran=(_ran.tests, _ran.broken)), fh)
+            _dump(dict({str(k): list(v) for k, v in calls.items()}, lost=dict(lost), stopped=not ended, ran=(_ran.tests, _ran.broken), done=_ran.done, failed=_ran.failed, came=dict(came)), fh)
         sys.stdout.flush(); sys.stderr.flush()
     finally:
         _exit(0)  # don't wait for threads the tests left running
-_t = threading.Timer(%(limit)d, _done, [False]); _t.daemon = True; _t.start()  # what was recorded by then is kept
+def _ends(sleep=time.sleep):
+    sleep(float(os.environ["WITNESS_REC_LIMIT"]))
+    _done(False)  # what was recorded by then is kept
+_thread.start_new_thread(_ends, ())  # `threading` knows nothing of it: gevent fails when it patches a program that has threads
 _m = getattr(sys, "monitoring", None)  # Python 3.12: code in other files is looked at once, then runs at full speed
 # (id 2 is cProfile's, which a test may use)
 _id = next((i for i in (3, 4) if _m.get_tool(i) is None), None) if _m else None
@@ -129,189 +202,47 @@ else:
     _m.use_tool_id(_id, "witness")
     _m.register_callback(_id, _m.events.PY_START, lambda code, at: _prof(sys._getframe(1), "call", None) if _targets(code)
                          else _m.DISABLE)
-    _m.set_events(_id, _m.events.PY_START)
-import pytest
-class _Ran:  # what "no test called it" rests on
-    tests, broken = 0, 0
+    for _e, _what in ((_m.events.PY_RETURN, "returns"), (_m.events.PY_YIELD, "yields"), (_m.events.PY_UNWIND, "raises")):
+        _m.register_callback(_id, _e, lambda code, at, value, _what=_what, _off=None if _what == "raises" else _m.DISABLE:
+                             _over(sys._getframe(1), _what, value) if _targets(code) else _off)
+    _m.set_events(_id, _m.events.PY_START | _m.events.PY_RETURN | _m.events.PY_YIELD | _m.events.PY_UNWIND)
+%(start)sclass _Ran:  # what "no test called it" rests on
+    tests, broken, failed, named, done, enough = 0, 0, [], 0, 0, int(os.environ.get("WITNESS_REC_TESTS") or 0)
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(self, items):  # the tests that name a changed function run first
+        def far(item, words={t["word"] for t in targets}):
+            try:
+                return not any(w in inspect.getsource(item.function) for w in words)
+            except Exception:
+                return True
+        items.sort(key=far)
+        self.named = sum(not far(x) for x in items)
+    def pytest_runtest_logfinish(self):
+        self.done += 1
+        if self.done >= self.enough if hash_only else self.done >= self.named and min(map(len, calls.values())) >= %(enough)d:
+            _done()
     def pytest_runtest_call(self, item):
         self.tests += 1
+    def pytest_runtest_logreport(self, report):
+        if report.failed:
+            self.failed.append(report.nodeid)
     def pytest_collectreport(self, report):
         self.broken += report.failed
 _ran = _Ran()
 try:
-    # old projects pin old pytest: --no-header needs pytest 6; a few broken test files must not stop the rest
-    _new = int(pytest.__version__.split(".")[0]) >= 6
-    pytest.main(["-q", "-p", "no:cacheprovider"] + (["--no-header"] if _new else []) +
-                ["-o", "addopts=", "--continue-on-collection-errors"] + sys.argv[3:], plugins=[_ran])
+    # with the project's own options: they can say which plugins load. A few broken test files must not stop the rest, and it all happens in this process
+    pytest.main(["-q", "-o", "cache_dir=" + os.path.join(os.environ["TMPDIR"], "cache"), "--continue-on-collection-errors", "--maxfail=0", "--tb=short", "--color=no"] +
+                (["-n0"] if __import__("importlib.util").util.find_spec("xdist") else []) + sys.argv[3:], plugins=[NoCoverage(), _ran])
 except BaseException:
     import traceback
     traceback.print_exc()  # why pytest could not start
 finally:
     _done()
-'''.replace("%(max)d", str(MAX_CALLS)).replace("%(limit)d", str(RECORD_LIMIT))
+'''.replace("%(start)s", GET_PYTEST + NO_COVERAGE).replace("%(max)d", str(MAX_CALLS)).replace("%(enough)d", str(ENOUGH))
 
-REPLAYER = SB.IMPORTS + r'''
-import builtins, dis, importlib, io, itertools, json, os, pickle, re, signal, socket, subprocess, sys, types
-root = os.getcwd()
-blocked = [False]
-def _no(*a, **k):
-    blocked[0] = True
-    raise RuntimeError("witness: side effect blocked")
-_REAL = dict(popen=subprocess.Popen, mkdir=os.mkdir, open=builtins.open, unlink=os.unlink, rmdir=os.rmdir)
-_ALLOWED = set(filter(None, os.environ.get("WITNESS_PROBE_PROGRAMS", "git").split(",")))
-_SCRATCH_ROOTS = []
-
-
-def _scratch_dir():
-    base = os.environ.get("TMPDIR") or os.environ.get("TEMP") or "/tmp"  # not tempfile: it test-writes a file
-    for i in range(1000):
-        d = os.path.join(base, "witness-scratch-%d-%d-%d" % (os.getpid(), len(_SCRATCH_ROOTS), i))
-        try:
-            _REAL["mkdir"](d, 0o700)
-        except FileExistsError:
-            continue
-        _SCRATCH_ROOTS.append(d)
-        return d
-    raise RuntimeError("witness: no scratch directory")
-
-
-def SCRATCH(files=None):
-    """A fresh temporary directory holding `files` ({relative path: text}); returns its path. The only place a
-    probe may write."""
-    d = _scratch_dir()
-    for rel, text in (files or {}).items():
-        path = os.path.normpath(os.path.join(d, rel))
-        if not path.startswith(d + os.sep):
-            raise RuntimeError("witness: scratch path escapes its directory")
-        parts = os.path.relpath(os.path.dirname(path), d).split(os.sep)
-        cur = d
-        for part in parts:
-            if part in ("", "."):
-                continue
-            cur = os.path.join(cur, part)
-            if not os.path.isdir(cur):
-                _REAL["mkdir"](cur, 0o700)
-        with _REAL["open"](path, "w") as fh:
-            fh.write(text)
-    return d
-
-
-def _cleanup():
-    for d in _SCRATCH_ROOTS:
-        for dp, dns, fns in os.walk(d, topdown=False):
-            for f in fns:
-                try:
-                    _REAL["unlink"](os.path.join(dp, f))
-                except OSError:
-                    pass
-            try:
-                _REAL["rmdir"](dp)
-            except OSError:
-                pass
-
-
-import atexit
-atexit.register(_cleanup)
-
-
-def REAL(args, files=None, timeout=20):
-    """Run an allowed program (git by default; WITNESS_PROBE_PROGRAMS widens it) inside a fresh scratch directory
-    holding `files`, to see what it really prints today. `args` is one command (["git", "status"]) or a list of
-    commands run in order in the same directory. Returns (exit code, stdout + stderr) of the last one."""
-    cmds = args if args and isinstance(args[0], (list, tuple)) else [args]
-    for c in cmds:
-        if not c or os.path.basename(c[0]) not in _ALLOWED:
-            raise RuntimeError("witness: only %s may be run from a probe" % ", ".join(sorted(_ALLOWED)))
-    d = SCRATCH(files)
-    rc, out = 0, ""
-    for c in cmds:
-        rc, out = _run_one(c, d, timeout)
-    return rc, out
-
-
-def _run_one(args, d, timeout):
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": d, "LC_ALL": "C",
-           "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "w", "GIT_AUTHOR_EMAIL": "w@w",
-           "GIT_COMMITTER_NAME": "w", "GIT_COMMITTER_EMAIL": "w@w"}
-    p = _REAL["popen"](list(args), cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       stdin=subprocess.DEVNULL)
-    try:
-        out, _ = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        p.kill()
-        out, _ = p.communicate()
-    return p.returncode, out.decode("utf-8", "replace")[-4000:]
-
-
-builtins.REAL, builtins.SCRATCH = REAL, SCRATCH
-socket.socket.connect = _no; socket.socket.connect_ex = _no; socket.socket.bind = _no
-socket.create_connection = _no
-_Popen = subprocess.Popen
-def _popen(*a, **k):  # ctypes.util.find_library looks up a shared library with ldconfig or gcc: read-only, allowed
-    f = sys._getframe(1)
-    while f is not None:
-        if f.f_code.co_filename.replace("\\", "/").endswith("ctypes/util.py"):
-            return _Popen(*a, **k)
-        f = f.f_back
-    _no()
-subprocess.Popen = _popen; os.system = _no
-for _f in ("remove", "unlink", "rmdir", "rename", "replace", "makedirs", "mkdir"):
-    setattr(os, _f, _no)
-_open = builtins.open
-def _ro(f, mode="r", *a, **k):
-    if any(c in mode for c in "wax+"):
-        _no()
-    return _open(f, mode, *a, **k)
-builtins.open = _ro
-def _alarm(*a):
-    raise TimeoutError("witness: call took too long")
-signal.signal(signal.SIGALRM, _alarm)
-_tops = sorted({os.getcwd(), os.path.realpath(os.getcwd())}, key=len, reverse=True)
-def here(s):
-    """s without what differs between two runs of the same code: addresses, and the folder this version was checked out to."""
-    for r in _tops:
-        s = s.replace(r, "<repo>")
-    return re.sub(r" at 0x[0-9a-fA-F]+", "", s)
-def canon(x, depth=0):
-    """A stable text form of a value: equal values give equal text, across processes and versions."""
-    if depth > 4:
-        return "…"
-    if x is None or isinstance(x, (bool, int, float, complex, str, bytes)):
-        s = here(repr(x))
-        # past 400 characters keep a fingerprint of the rest: two values differing at character 401 must not compare
-        # equal (hash() is stable here: PYTHONHASHSEED=0)
-        return s if len(s) <= 400 else s[:400] + "…#%08x" % (hash(s) & 0xffffffff)
-    if type(x).__name__ == "Decimal":  # exactly what the code returned: Decimal('1.00'), not Decimal('1')
-        return repr(x)
-    if isinstance(x, (list, tuple)):
-        return "%s[%s]" % (type(x).__name__, ", ".join(canon(v, depth + 1) for v in x[:50]))
-    if isinstance(x, (set, frozenset)):
-        return "%s{%s}" % (type(x).__name__, ", ".join(sorted(canon(v, depth + 1) for v in list(x)[:50])))
-    if isinstance(x, dict):
-        return "{%s}" % ", ".join("%s: %s" % (canon(k, depth + 1), canon(v, depth + 1)) for k, v in list(x.items())[:50])
-    if isinstance(x, (io.StringIO, io.BytesIO)):
-        return "%s(%s @%d)" % (type(x).__name__, canon(x.getvalue(), depth + 1), x.tell())
-    if isinstance(x, types.GeneratorType) or (hasattr(x, "__next__") and hasattr(x, "__iter__")):
-        try:
-            return "iter[%s]" % ", ".join(canon(v, depth + 1) for v in itertools.islice(x, 50))
-        except BaseException as e:
-            return "iter-raises %s" % type(e).__name__
-    if isinstance(x, type) or callable(x):
-        return getattr(x, "__qualname__", type(x).__name__)
-    d = getattr(x, "__dict__", None)
-    if isinstance(d, dict):
-        return "%s(%s)" % (type(x).__name__, ", ".join("%s=%s" % (k, canon(v, depth + 1)) for k, v in sorted(d.items())
-                                                       if not k.startswith("__")))
-    slots = getattr(type(x), "__slots__", None)
-    if slots:
-        return "%s(%s)" % (type(x).__name__, ", ".join("%s=%s" % (s, canon(getattr(x, s, None), depth + 1)) for s in slots))
-    return here(repr(x))[:400]
+REPLAYER = D.GUARD + r'''
+import types
 MAXV = 400  # calls per function, variants included
-
-
-def _short(v):
-    s = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(v))
-    return s if len(s) <= 80 else s[:80] + "…"
 
 
 def _mutants(v, named):
@@ -363,26 +294,6 @@ def _variants(c, params, named, budget):
     return out
 
 
-def _settle(v):
-    """The value a caller actually gets: an async function's result is awaited, a generator is drained (up to 50
-    items). Comparing the coroutine or generator objects themselves would call every async change 'same'."""
-    import inspect, asyncio, itertools
-    if inspect.iscoroutine(v):
-        return asyncio.run(v)
-    if inspect.isgenerator(v):
-        return ["yields"] + list(itertools.islice(v, 50))
-    if inspect.isasyncgen(v):
-        async def drain():
-            out = []
-            async for x in v:
-                out.append(x)
-                if len(out) >= 50:
-                    break
-            return out
-        return ["yields"] + asyncio.run(drain())
-    return v
-
-
 def _by_code(mod, name, line):
     """The function object defined at that place in the module's file, however it is wrapped or stored."""
     import gc
@@ -391,92 +302,161 @@ def _by_code(mod, name, line):
     for o in gc.get_objects():
         if isinstance(o, types.FunctionType):
             c = o.__code__
-            if c.co_name == name and os.path.realpath(c.co_filename) == path:
+            if c.co_name in (name, "<lambda>") and os.path.realpath(c.co_filename) == path:
                 d = abs(c.co_firstlineno - line)
                 if d <= 5 and (best is None or d < best[0]):
                     best = (d, o)
     return best[1] if best else None
+def _data(mod):
+    """{name: (where it is, its name there, its value saved)} of the module's own variables and those of its classes: a counter, a cache."""
+    out, size = {}, 0
+    for at, pre in [(mod, "")] + [(c, c.__name__ + ".") for c in vars(mod).values() if isinstance(c, type) and c.__module__ == mod.__name__]:
+        for k, v in list(vars(at).items()):
+            if not k.startswith("__") and size < 200000 and _plain(v):
+                try:
+                    out[pre + k] = at, k, pickle.dumps(v, 4)
+                    size += len(out[pre + k][2])
+                except Exception:
+                    pass
+    return out
+mods = {}
+def _things(mod):
+    """{name: its tree} of the objects of the project's own classes that the module holds: a change in one is named, it isn't compared."""
+    out = {}
+    for k, v in list(vars(mod).items())[:300]:
+        if not k.startswith("__") and _ours(getattr(sys.modules.get(type(v).__module__), "__file__", None)) and hasattr(v, "__dict__") and not isinstance(v, (type, types.ModuleType, types.FunctionType)):
+            out[k] = tree(v)
+    return out
+def _put(at, k, blob):
+    old, v = vars(at).get(k), pickle.loads(blob)
+    if pickle.dumps(old, 4) == blob:
+        return
+    if type(old) is type(v) and hasattr(v, "clear"):  # in place: other modules hold it too
+        old.clear()
+        (old.update if hasattr(v, "update") else old.extend)(v)
+    else:
+        setattr(at, k, v)
+_time, _time_ns, _ahead = time.time, time.time_ns, [0]  # every call starts at the same moment, in every run of every version
+time.time = lambda: _time() + _ahead[0]
+time.time_ns = lambda: _time_ns() + int(_ahead[0] * 10 ** 9)
 spec = json.load(open(sys.argv[1]))
-out = []
-for t in spec:
+out, err = sys.stdout, sys.stderr
+sys.path += sorted({os.path.join(os.getcwd(), os.path.dirname(c["test"].split("::")[0])) for t in spec["of"] for c in t["calls"]})  # a class a test makes itself
+changed.update(t["qual"].split(".")[-1] for t in spec["of"])
+def _one(i, id_, t, c, fn, data, change, keep):
+    """Makes one call and writes what it gave, what it left changed and what it printed."""
+    params = pickle.loads(bytes.fromhex(c["blob"]))  # fresh objects for every run
+    shown = c["shown"]
+    if change:
+        params.update([change])
+        # the call as it ran, printed from its arguments
+        shown = ", ".join("%s=%s" % (k, _short(v)) for k, v in params.items() if k not in ("self", "cls"))
+    # after a `*` in either version a parameter is passed by its name, the others by place: a new name for one is no news
+    own = fn.__code__
+    by_name = {*c["by_name"], *own.co_varnames[own.co_argcount:own.co_argcount + own.co_kwonlyargcount]}
+    if any(n not in params for n in c["names"]):  # one was left out: those after it can't go by place
+        by_name.update(c["names"][next(k for k, n in enumerate(c["names"]) if n not in params):])
+    args = [params[n] for n in c["names"] if n in params and n not in by_name]
+    if c["star"]:
+        args += list(params.get(c["star"], ()))
+    kw = {**{n: params[n] for n in c["names"] if n in params and n in by_name}, **(params.get(c["kw"], {}) if c["kw"] else {})}
+    if not c["again"] and c["names"] != list(own.co_varnames[:own.co_argcount + own.co_kwonlyargcount]):
+        return  # its parameters changed: this call may mean something else now
+    env, text = dict(os.environ), io.StringIO()
+    begin("%d:%s" % (i, id_), 3)
+    things = _things(mods[i])
+    _ahead[0] = float(os.environ.get("WITNESS_NOW") or _time()) - _time()
+    refused, done, state, was, alias, v = False, True, {}, {}, None, None  # done: it gave a result, a value or an error it raises itself
+    with warnings.catch_warnings(record=True) as warned:
+        warnings.simplefilter("always")
+        sys.stdout = sys.stderr = text
+        try:
+            v = fn(*args, **kw)
+            r = ["returns", given(v)]
+        except BaseException as e:
+            r = ["raises", tree(e) if not late[0] else 0]
+            refused = isinstance(e, TypeError) and not e.__traceback__.tb_next  # the call itself: the function never ran
+            tb, done = e.__traceback__, False
+            while tb and not done:
+                done, tb = tb.tb_frame.f_code is own and dis.opname[own.co_code[tb.tb_lasti]] == "RAISE_VARARGS", tb.tb_next
+        finally:
+            sys.stdout, sys.stderr = out, err
+            signal.alarm(0)
+    if late[0]:  # not by its result: code that catches every error can turn the alarm into an answer
+        r = ["hangs", ["v", "3 s"]]
+    else:
+        try:  # what it leaves behind: its object, whatever else it was given and changed, and the module's variables
+            begin(None, 3)
+            state, was = left(params, bytes.fromhex(c["blob"]), [change] if change else ())
+            # what the caller can now change behind its back: an argument, a field of one or a variable of the module, handed out itself
+            held = [*params.items(), *(("%s.%s" % (k, a), y) for k, x in params.items() for a, y in getattr(x, "__dict__", {}).items()), *((n, vars(at).get(k)) for n, (at, k, _) in data.items())]
+            held += [("%s[%r]" % (n, k), y) for n, x in held if type(x) is dict for k, y in x.items()]
+            alias = next((n for n, x in held for y in [v, *(v.values() if type(v) is dict else ())] if x is y and type(x) in (dict, list, set)), None)
+            part.update("what it changes in `%s`" % k for k, t in things.items() if tree(vars(mods[i]).get(k)) != t)
+            for name, (at, k, blob) in data.items():
+                now = vars(at).get(k)
+                if pickle.dumps(now, 4) != blob:
+                    a, b = tree(pickle.loads(blob)), tree(now)
+                    if a != b:
+                        state[name], was[name] = b, a
+                    if keep:
+                        data[name] = at, k, pickle.dumps(now, 4)
+                    else:
+                        _put(at, k, blob)
+            for k in {**env, **os.environ}:
+                if env.get(k) != os.environ.get(k):
+                    state["os.environ[%r]" % k], was["os.environ[%r]" % k] = tree(os.environ.get(k)), tree(env.get(k))
+        except BaseException:
+            part.add("what it leaves changed")
+        finally:
+            signal.alarm(0)
+    os.environ.clear(); os.environ.update(env)
+    faulthandler.cancel_dump_traceback_later()
+    said = "".join([here(text.getvalue())] + ["%s: %s\n" % (w.category.__name__, here(str(w.message))) for w in warned])
+    say(key="%d:%s" % (i, id_), r=r, state=state, was=was, alias=alias, awaited=awaited[0], said=_text(said) if len(said) > NODES else said, shown=shown, variant=change is not None, refused=refused, done=done,
+        blocked=blocked[0], part=sorted(part), guess=change is not None and repr(change[1]) not in t["asked"])
+for i, t in enumerate(spec["of"]):
+    if spec["only"] is not None and not any(x.startswith("%d:" % i) for x in spec["only"]):
+        continue
     try:
-        mod = importlib.import_module(t["module"])
+        mod = mods[i] = importlib.import_module(t["module"])
         fn = _by_code(mod, t["qual"].split(".")[-1], t["line"])
         if fn is None:
             raise LookupError("%s at line %d is replaced by something else when the file is imported" % (t["qual"], t["line"]))
         if outside([t["module"]]):
             raise ImportError(outside([t["module"]]))
     except BaseException as e:
-        out.append({"import": "%s: %s" % (type(e).__name__, str(e)[:200])})
+        say(i=i, **{"import": "%s: %s" % (type(e).__name__, str(e)[:200])})
         continue
-    res = []
-    budget = [MAXV]
-    for k, c in enumerate(t["calls"]):
-        try:
-            base_params = pickle.loads(bytes.fromhex(c["blob"]))
-        except BaseException as e:
-            continue
-        for vid, change in [("r", None)] + _variants(c, base_params, t.get("named") or [], budget):
+    first, defaults = _data(mod), fresh(fn.__defaults__)
+    say(i=i, has=sorted(first))
+    for _ in range(spec["times"]):
+        budget, data = [MAXV], dict(first)
+        for at, k, blob in first.values():
+            _put(at, k, blob)
+        fn.__defaults__ = fresh(defaults)
+        for k, c in enumerate(t["calls"]):
             try:
-                params = pickle.loads(bytes.fromhex(c["blob"]))  # fresh objects for every run
-                shown = c["shown"]
-                if change:
-                    name, value = change
-                    if name.startswith("self."):
-                        setattr(params["self"], name[5:], value)
-                    else:
-                        params[name] = value
-                    # the call as it ran, printed from its arguments
-                    shown = ", ".join("%s=%s" % (k, _short(v)) for k, v in params.items() if k not in ("self", "cls"))
-                    if name.startswith("self."):
-                        shown += ("; " if shown else "") + "with %s=%s" % (name, _short(value))
-                # after a `*` in either version a parameter is passed by its name, the others by place: a new name for one is no news
-                own = fn.__code__
-                by_name = {*c["by_name"], *own.co_varnames[own.co_argcount:own.co_argcount + own.co_kwonlyargcount]}
-                args = [params[n] for n in c["names"] if n in params and n not in by_name]
-                if c["star"]:
-                    args += list(params.get(c["star"], ()))
-                kw = {**{n: params[n] for n in c["names"] if n in params and n in by_name}, **(params.get(c["kw"], {}) if c["kw"] else {})}
-            except BaseException:
-                continue
-            signal.alarm(3)
-            refused = blocked[0] = False
-            done = True  # it gave a result: a value, or an error it raises itself
-            try:
-                r = ("returns", canon(_settle(fn(*args, **kw))))
-            except TimeoutError:
-                r = ("skip", "timeout")
+                base = pickle.loads(bytes.fromhex(c["blob"]))
             except BaseException as e:
-                r = ("raises", "%s: %s" % (type(e).__name__, here(str(e))[:200]))
-                refused = isinstance(e, TypeError) and not e.__traceback__.tb_next  # the call itself: the function never ran
-                tb, done = e.__traceback__, False
-                while tb and not done:
-                    done, tb = tb.tb_frame.f_code is own and dis.opname[own.co_code[tb.tb_lasti]] == "RAISE_VARARGS", tb.tb_next
-            finally:
-                signal.alarm(0)
-            try:
-                state = canon(args[0]) if c["names"][:1] == ["self"] and args else ""
-            except BaseException:
-                state = ""
-            res.append({"id": "%d:%s" % (k, vid), "r": r, "state": state, "shown": shown, "test": c["test"],
-                        "variant": change is not None, "refused": refused, "done": done, "blocked": blocked[0], "clock": bool(c.get("clock"))})
-    out.append({"res": res})
-json.dump(out, _open(sys.argv[2], "w"))
+                say(i=i, lost="%s: %s" % (type(e).__name__, str(e)[:200]))
+                continue
+            for vid, change in [("r", None)] + _variants(c, base, t.get("named") or [], budget):
+                id_ = "%d:%s" % (k, vid)
+                if "%d:%s" % (i, id_) not in spec["dead"] and (spec["only"] is None or not change or "%d:%s" % (i, id_) in spec["only"]):
+                    try:
+                        _one(i, id_, t, c, fn, data, change, not change)
+                    except Exception:
+                        signal.alarm(0)
+                        sys.stdout, sys.stderr = out, err
+say(end=1)
 '''
 
 
-def _named(ctx, t):
-    """Literal values the function's old or new code names (strings it compares with, numbers it checks)."""
-    from . import diffexec as D
-    n = ctx["g"].nodes[t["fact"]["id"]]
-    head = "\n".join(C._lines(ctx["root"], t["fact"]["path"])[n["line"] - 1:n["end"]])
-    base = "\n".join(open(t["file"], errors="replace").read().splitlines()[t["start"] - 1:t["end"]])
-    vals = []
-    for src in (head, base):
-        try:
-            vals += [v for v in D._named_values(D._dedent(src)) if isinstance(v, (str, int, float)) or v is None]
-        except Exception:  # noqa: BLE001 - extra seed values are optional; replay works without them
-            pass
+def _named(ctx, t, compared=False):
+    """Literal values the function's new or old code names (strings, numbers, None); compared: only those in a comparison."""
+    srcs = [D.source(ctx["root"], ref, t["fact"]["path"], t["qual"]) for ref in (None, ctx["base"])]
+    vals = [v for s in srcs for v in D._named_values(D._dedent(s), compared) if isinstance(v, (str, int, float)) or v is None]
     return list(dict.fromkeys(vals))[:12]
 
 
@@ -512,7 +492,8 @@ def _targets(ctx, wt):
             continue
         head_text = "\n".join(C._lines(ctx["root"], f["path"]))
         dec_old, dec_new = decorators(before, old["start"]), decorators(head_text, n["line"])
-        out.append({"fact": f, "file": os.path.join(wt, f["path"]), "short": n["name"].rsplit(".", 1)[-1],
+        is_def = re.search(r"^\s*(async\s+)?def\b", "\n".join(before.split("\n")[old["start"] - 1:old["end"]]), re.M)
+        out.append({"fact": f, "file": os.path.join(wt, f["path"]), "short": n["name"].rsplit(".", 1)[-1] if is_def else "<lambda>",
                     "start": old["start"], "end": old["end"], "module": C.module_name(ctx["root"], f["path"]), "qual": n.get("qual") or n["name"],
                     "decorators": (dec_old, dec_new),
                     # the replay calls the function body; a decorator that isn't known to be transparent may change
@@ -648,7 +629,8 @@ def _tests_for(wt, targets):
         first = [rank(rel, names | {mod}) for rel, (text, said) in texts.items() if mod in said and mod != "__init__"]
         away = _reach(module, *graph)
         near = [(away[r[-1]],) + r for r in first if r[-1] in away]  # a test of another `utils` says nothing about this one
-        turns.append(sorted(near or [(away[rel],) + rank(rel, names | {mod}) for rel in texts if rel in away] or first or [
+        behind = [(away[rel],) + rank(rel, names | {mod}) for rel in texts if rel in away and rel not in {r[-1] for r in near}]
+        turns.append(sorted(near) + sorted(behind) or sorted(first or [
             rank(rel, names) for rel, (text, _) in texts.items() if any(re.search(r"\b%s\b" % re.escape(n), text) for n in names)]))
     order = list(dict.fromkeys(row[-1] for turn in itertools.zip_longest(*turns) for row in turn if row))
     return order[:MAX_TEST_FILES], order[MAX_TEST_FILES:]
@@ -668,47 +650,39 @@ def _tests_from(wt, base, rev):
             os.remove(os.path.join(wt, p))
 
 
-def _selected(wt):
-    """The project's own choice of which tests run by default (`-m "not slow"` in its pytest settings), which recording
-    keeps although it leaves the other settings out (coverage and parallel runs would record nothing). Read as pytest
-    does: the first file with a section for it counts, even one without this setting, and the last -m wins."""
-    import ast
-    import shlex
-    for name, section in (("pytest.ini", "pytest"), (".pytest.ini", "pytest"), ("pyproject.toml", "tool.pytest.ini_options"),
-                          ("tox.ini", "pytest"), ("setup.cfg", "tool:pytest")):
-        text = C.read_text(os.path.join(wt, name))
-        m = re.search(r"(?m)^\[%s\][^\n]*\n([\s\S]*?)(?=^\[|\Z)" % re.escape(section), (text or "") + "\n")
-        if not m and (text is None or not name.endswith("pytest.ini")):
-            continue
-        m = m and re.search(r"(?m)^\s*addopts\s*=\s*(\[[^\]]*\]|\"\"\"[\s\S]*?\"\"\"|.*(?:\n[ \t]+\S.*)*)", m.group(1))
-        try:
-            said = m.group(1).strip() if m else ""
-            said = ast.literal_eval(said) if m and name.endswith(".toml") else said
-            said = [str(x) for x in said] if isinstance(said, list) else shlex.split(said, comments=True)
-        except (ValueError, SyntaxError):
-            return []
-        picked = [said[k + 1] if x == "-m" else x[2:].lstrip("=") for k, x in enumerate(said)
-                  if (x == "-m" and k + 1 < len(said)) or re.match(r"-m[^-]", x)]
-        return ["-m", picked[-1]] if picked else []
-    return []
-
-
-def _run(cwd, script, files, args, timeout, python, extra=None):
-    """(out.json's text or None, why not) of one of Witness's scripts, given `files` by name and then args."""
+def _run(cwd, script, files, args, timeout, python, extra=None, part=False):
+    """(out.json's text or None, why not) of one of Witness's scripts, given `files` by name and then args. `part`: what is there when the time is up will do."""
     cwd = twin(cwd)
     with SB.Box(dict(files, **{"main.py": script})) as b:
-        code, out, err = b.run([python, os.path.join(b.inp, "main.py")] + [os.path.join(b.inp, f) for f in files] +
-                               [os.path.join(b.out, "out.json")] + args, cwd, timeout,
-                               extra=dict({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}, **(extra or {})))
+        try:
+            code, out, err = b.run([python, os.path.join(b.inp, "main.py")] + [os.path.join(b.inp, f) for f in files] +
+                                   [os.path.join(b.out, "out.json")] + args, cwd, timeout,
+                                   extra=dict({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}, **(extra or {})))
+        except SB.OutOfTime:
+            if not part:
+                raise
+            return b.took("out.json"), D.NO_TIME, ""
         return b.took("out.json"), "timed out" if code is None else err or out, out + err
 
 
-def _replay(cwd, spec, python):
-    got, _replay.err, _ = _run(cwd, REPLAYER, {"spec.json": json.dumps(spec)}, [], REPLAY_TIMEOUT, python)
-    got, _replay.err = _json(got), _replay.err[-300:]
-    # the code under review can write this file too: anything but one result per function is no result
-    ok = isinstance(got, list) and len(got) == len(spec) and all(isinstance(x, dict) for x in got)
-    return got if ok else None
+def _replay(cwd, spec, python, now, only=None, times=1, seed=0):
+    """({"function:call": [each time's result]}, {function: why it can't be loaded or its input can't}), or None. only: the calls wanted.
+    When the time was up, "cut" stands among the second."""
+    cut = []
+    def go(dead):
+        got, why, said = _run(cwd, REPLAYER, {"spec.json": json.dumps({"of": spec, "only": only, "times": times, "dead": dead})}, [], REPLAY_TIMEOUT,
+                              python, {"WITNESS_NOW": str(now), "PYTHONHASHSEED": str(seed)}, True)
+        cut.append(why == D.NO_TIME)
+        _replay.err = why[-300:]
+        return got, why if why in ("timed out", D.NO_TIME) else said
+    got, other, ended = D.rows(go)
+    if not got and not ended and not any(cut):
+        return None
+    blank = {"state": {}, "was": {}, "shown": "", "variant": False, "guess": False, "refused": False, "done": True, "blocked": False}
+    can = {"cut": {}} if any(cut) else {}
+    for x in other:
+        can[x.get("i")] = dict(x, **can.get(x.get("i"), {}))
+    return {k: [dict(blank, **r) for r in rs] for k, rs in got.items() if isinstance(k, str)}, can
 
 
 def _json(text):
@@ -759,9 +733,15 @@ def instruments(root, base):
 
 
 def _lay(root, dst, paths):
-    """Put this change's version of these files over the copy at dst (a file it deletes goes away there too)."""
+    """Put this change's version of these files over the copy at dst (a file it deletes goes away there too). What the code may not
+    read where it stands isn't copied either: a name of the pull request can stand for another file."""
+    top = os.path.realpath(root)
+    shut = set(SB.local_secrets(top))
     for p in paths:
+        real = os.path.realpath(os.path.join(root, p))
         try:
+            if real in shut or not real.startswith(top + os.sep) or ".git" in real[len(top):].split(os.sep):
+                raise OSError
             with open(os.path.join(root, p), "rb") as fh:
                 data, mode = fh.read(), os.fstat(fh.fileno()).st_mode & 0o777
         except OSError:  # deleted, or a link that leaves the repository: not copied
@@ -769,22 +749,38 @@ def _lay(root, dst, paths):
         T.put(dst, p, data, mode)
 
 
-def head_copy(root):
+def head_copy(root, leave=()):
     """A copy of this change's checkout to put a test in: the checkout is the user's own and is never written to."""
-    dst = T.copy(root, os.path.join(tempfile.mkdtemp(prefix="witness-head-", dir=SB.scratch()), "w"))
-    for d, dirs, _ in os.walk(root):  # the installed packages, a workspace's own ones too
-        if "node_modules" in dirs and os.path.isdir(os.path.join(dst, os.path.relpath(d, root))):
+    # what cargo, Maven, Gradle and .NET left in the checkout (often gigabytes): both sides compile their own. Another `build` can hold code that is needed
+    marks = {"target": ("Cargo.toml", "pom.xml"), "build": ("build.gradle", "build.gradle.kts"), "bin": ("*.csproj",), "obj": ("*.csproj",)}
+    made = lambda d: any(glob.glob(os.path.join(glob.escape(os.path.join(root, os.path.dirname(d))), x)) for x in marks[os.path.basename(d)])
+    leave = [*leave, *(d for d in (x.rstrip("/") for x in C.names(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--", *(y for m in marks for y in ("**/%s/" % m, m + "/")),
+                                                                 may_fail=True) if x.endswith("/")) if os.path.basename(d) in marks and made(d))]
+    dst = T.copy(root, os.path.join(tempfile.mkdtemp(prefix="witness-head-", dir=SB.scratch()), C.folder(root)), leave=leave)
+    link_modules(root, dst)
+    for d, dirs, _ in os.walk(root):  # the installed packages it left: committed ones, or all where nothing keeps a run out of this checkout
+        if "node_modules" in dirs and os.path.isdir(os.path.join(dst, os.path.relpath(d, root))) and not os.path.lexists(os.path.join(dst, os.path.relpath(d, root), "node_modules")):
             os.symlink(os.path.join(d, "node_modules"), os.path.join(dst, os.path.relpath(d, root), "node_modules"))
         dirs[:] = [x for x in dirs if x not in T.SKIP and not os.path.islink(os.path.join(d, x))]
+    if not os.path.lexists(os.path.join(dst, ".git")):  # as in the old side's checkout: a test that looks for the top of the project finds it
+        T.put(dst, ".git", "gitdir: gone\n")
     SB.ALSO[dst] = [root]  # what those packages link to
     return dst
 
 
 @functools.lru_cache(maxsize=None)
 def twin(d):
-    """The folder to run d's code in: d, or a copy without the credential files that are yours alone. The base branch's
-    checkout never had them, so a file that is there but can't be read would look like something the change did."""
-    return head_copy(d) if SB.local_secrets(os.path.realpath(d)) else d
+    """The folder to run d's code in: d, or a copy without the credential files that are yours alone and without what git ignores (a
+    generated file, notes). The base branch's checkout never had them, so what they do would look like something the change did."""
+    if os.path.realpath(d) in C.OLD:
+        return d
+    extra = [p for p in C.names(d, "ls-files", "--others", "--ignored", "--exclude-standard", may_fail=True)
+             if not set(p.split("/")) & {*T.SKIP, "__pycache__", "site-packages"} and not p.endswith((".so", ".pyd"))] if os.path.lexists(os.path.join(d, ".git")) else []
+    if not extra and not SB.local_secrets(os.path.realpath(d)):
+        return d
+    dst = head_copy(d, extra)
+    C._version_files(d, dst)
+    return dst
 
 
 def clean_copy(ctx):
@@ -802,12 +798,26 @@ def clean_copy(ctx):
 
 
 def _stale_why(n):
-    return "the tests now pass other inputs than the %s recorded on the old code" % ("one" if n == 1 else n)
+    return "on this change's code the tests pass other inputs than the %s recorded on the old code" % ("one" if n == 1 else n)
 
 
-def _new_inputs(ctx, wt, targets, tests, python):
-    """({target index: set of input hashes}, whether the time ran out before the tests ended): the inputs each changed function receives when the same tests run on
-    the NEW code, or (None, False) when that run couldn't be recorded. An input recorded on the old code is evidence about
+def _defaults(ctx, t):
+    """({parameter: its default's text} of the old version, of the new): those that aren't the same in both, or stand for themselves. A call that leaves one out is
+    recorded without it, so that each version uses its own."""
+    both = []
+    for ref in (ctx["base"], None):
+        try:
+            a = ast.parse(D._dedent(D.source(ctx["root"], ref, t["fact"]["path"], t["qual"]))).body[0].args
+            both.append({x.arg: ast.unparse(v) for x, v in [*zip((a.posonlyargs + a.args)[::-1], a.defaults[::-1]), *zip(a.kwonlyargs, a.kw_defaults)] if v})
+        except (SyntaxError, AttributeError, IndexError):
+            return {}, {}
+    named = lambda v: v.isidentifier() and v not in ("None", "True", "False")  # a marker like `MISSING`: saved and loaded, it is another one
+    return tuple({k: v for k, v in one.items() if other.get(k) != v or named(v)} for one, other in (both, both[::-1]))
+
+
+def _new_inputs(ctx, wt, targets, tests, python, limit, done):
+    """({target index: set of input hashes}, whether the time ran out before the tests ended, the tests that fail there): the inputs each changed function receives when the same tests run on
+    the NEW code, or (None, why, ()) when that run couldn't be recorded. An input recorded on the old code is evidence about
     the new code only if the new code's callers still produce it: an object built by the old constructor, or by a
     helper this change rewrote, can hold a state that no longer exists (a field the change added, a value whose
     unit it changed), and feeding it to the new function shows an error no caller can hit."""
@@ -816,24 +826,71 @@ def _new_inputs(ctx, wt, targets, tests, python):
         dst = _overlay(ctx, wt)
         g = ctx["g"]
         spec = json.dumps([{"file": os.path.join(dst, t["fact"]["path"]), "short": t["short"],
-                        "start": g.nodes[t["fact"]["id"]]["line"], "end": g.nodes[t["fact"]["id"]]["end"]}
+                            "start": g.nodes[t["fact"]["id"]]["line"], "end": g.nodes[t["fact"]["id"]]["end"], "defaults": _defaults(ctx, t)[1], "word": _word(t)}
                            for t in targets])
-        got = _json(_run(dst, RECORDER, {"targets.json": spec}, _selected(wt) + tests, RECORD_TIMEOUT, python,
-                         extra={"WITNESS_REC_HASHES": "1"})[0])
+        got, why, _ = _run(dst, RECORDER, {"targets.json": spec}, tests, limit + 30, python,
+                           extra={"WITNESS_REC_HASHES": "1", "WITNESS_REC_LIMIT": str(limit), "WITNESS_REC_TESTS": str(done)})
+        if why == "timed out":
+            return None, "its tests did not finish on this change's code", ()
+        got = _json(got)
         stopped = bool(got.pop("stopped", False))
-        got.pop("lost", None), got.pop("ran", None)
-        return {int(k): set(v) for k, v in got.items()}, stopped
+        got.pop("lost", None), got.pop("ran", None), got.pop("came", None), got.pop("done", None)
+        failed = set(got.pop("failed", None) or ())
+        return {int(k): set(v) for k, v in got.items()}, stopped, failed
     except (OSError, ValueError, AttributeError, TypeError):
-        return None, False
+        return None, "its tests could not be recorded on this change's code", ()
     finally:
         if dst:
             shutil.rmtree(os.path.dirname(dst), ignore_errors=True)
 
 
+def _word(t):
+    """What a test that is about this function says: its name, or its class's for `__init__` and the like."""
+    return t["qual"].split(".")[-2] if t["short"].startswith("__") and "." in t["qual"] else t["short"]
+
+
+def _until(res, gave=None):
+    """A result whose generator was read only as far as the test read it."""
+    r, seen = res["r"], (gave or res)["r"][1]
+    if r[0] == "returns" and r[1][:2] == seen[:2] == ["s", "generator"]:
+        res = dict(res, r=[r[0], r[1][:2] + [r[1][2][:len(seen[2])]]])
+    return res
+
+
+def _pair(where, x, z):
+    """(["returns", its text], the same of the new version): at the place where they differ, cut around it."""
+    if not where:
+        a, b = V.text(x["r"]), V.text(z["r"])
+    elif where == "said":
+        a, b = (["prints", r["said"].strip()] for r in (x, z))
+    else:
+        a, b = (["leaves", "`%s` as %s" % (where, V.show(r["state"].get(where) or o["was"][where]))] for r, o in ((x, z), (z, x)))
+    a[1], b[1] = V.window(a[1], b[1])
+    return a, b
+
+
+def _example(call, where, x, z):
+    """(call, old, new, what the old one left behind, what the new one did)."""
+    a, b = _pair(where, x, z)
+    if a[0] in ("leaves", "prints"):
+        return call, V.text(x["r"]), V.text(z["r"]), a[1][:200], b[1][:200]
+    return call, a, b, "", ""
+
+
+# why a recorded call says nothing
+BARRED = "it writes files, starts programs or uses the network, which Witness blocks"
+DIED = "it ended in an error that something it calls raised, on both versions"
+VARIES = "its results differ from run to run, so they can't be compared"
+CLOCKED = "its tests set the clock, so replaying their calls at today's date shows nothing"
+UNSEEN = "what an async generator gave the tests can't be read, so a replay has nothing to be checked against"
+SETUP = "its result depends on the test's setup, which a replay doesn't have"
+UNTAKEN = "one version can't take the calls its tests make"
+ENDLESS = "the old version doesn't finish"
+
+
 def check(ctx, python=None):
     """([{fn, call, before, after, how, tried}], notes): changed Python functions whose new version behaves
     differently from the old on an input recorded from the project's own tests."""
-    from .judge import EXAMPLES
     python = python or os.environ.get("WITNESS_PYTHON") or sys.executable
     root, base = ctx["root"], ctx["base"]
     found, notes = [], []
@@ -844,7 +901,8 @@ def check(ctx, python=None):
     def log(t, outcome, reason=""):
         ledger.append({"path": t["fact"]["path"], "name": t["qual"], "outcome": outcome, "reason": reason,
                        "by": "inputs recorded from the tests"})
-    wt = tempfile.mkdtemp(prefix="witness-record-")
+    own = tempfile.mkdtemp(prefix="witness-record-")
+    wt = os.path.join(own, C.folder(root))  # code can use its folder's name
     try:
         try:
             C.worktree_add(root, wt, base)
@@ -859,8 +917,9 @@ def check(ctx, python=None):
         if not targets or not tests:
             notes.append("replay: no tests touch the changed functions")
             return found, notes
-        spec = json.dumps([{k: t[k] for k in ("file", "short", "start", "end")} for t in targets])
-        got, why, said = _run(wt, RECORDER, {"targets.json": spec}, _selected(wt) + tests, RECORD_TIMEOUT, python)
+        spec = json.dumps([dict({k: t[k] for k in ("file", "short", "start", "end")}, defaults=_defaults(ctx, t)[0], word=_word(t)) for t in targets])
+        limit = round(min(RECORD_LIMIT, max(3, 0.35 * SB.left(9999))))  # the rest is for the same on the new code, and for running the calls again
+        got, why, said = _run(wt, RECORDER, {"targets.json": spec}, tests, limit + 30, python, {"WITNESS_REC_LIMIT": str(limit)})
         calls, why = _json(got), _reason(why)
         if not isinstance(calls, dict):
             notes.append("replay: recording failed (%s)" % why)
@@ -868,27 +927,34 @@ def check(ctx, python=None):
                 log(t, "not run", "recording the tests failed: %s" % why)
             return found, notes
         lost, stopped, (ran, broken) = calls.pop("lost", None) or {}, calls.pop("stopped", False), calls.pop("ran", None) or (1, 0)
-        uncalled = lambda t: ("not run", lost[str(targets.index(t))]) if str(targets.index(t)) in lost else (
-            "not reached", "no test called it" + (" in the first %d s" % RECORD_LIMIT if stopped else "")) if not broken else (
+        came, done = calls.pop("came", None) or {}, calls.pop("done", 0)
+        uncalled = lambda t: ("not run", next(iter(lost[str(targets.index(t))]))) if str(targets.index(t)) in lost else (
+            "not reached", "no test called it" + (" in the first %d s" % limit if stopped else "")) if not broken else (
             "not run", "no test that could run called it, and %d test file%s could not be loaded" % (broken, "" if broken == 1 else "s"))
-        # keep only the inputs the new code's own run of these tests still produces
-        import hashlib
-        new_in, cut = _new_inputs(ctx, wt, targets, tests, python) if any(calls.values()) else ({}, False)
-        why_none = lambda n: ("the new code's tests did not pass it the same inputs in the first %d s, so there is nothing "
-                              "to compare" % RECORD_LIMIT) if cut else _stale_why(n)
-        stale = {}
+        calls.pop("failed", None)
+        # keep only the inputs the new code's own run of these tests still produces, and plain values of a test that fails there: what it
+        # would have passed after its first failing check says no less
+        new_in, cut, failed = _new_inputs(ctx, wt, targets, tests, python, limit, done + bool(stopped)) if any(  # the one that was cut short too
+            calls.values()) else ({}, False, ())
+        why_none = lambda n: cut if new_in is None else ("the new code's tests did not pass it the same inputs in the first %d s, so there is nothing "
+                              "to compare" % limit) if cut else _stale_why(n)
+        stale, alone = {}, {}
         for i, t in enumerate(targets):
             got = calls.get(str(i), [])
-            keep = [c for c in got if new_in is not None and
-                    hashlib.sha1(bytes.fromhex(c["blob"])).hexdigest() in new_in.get(i, ())]
+            for c in got:
+                c["again"] = new_in is not None and c["hash"] in new_in.get(i, ())
+            keep = [c for c in got if new_in is not None and (c["again"] or c["plain"] and c["test"] in failed)]
             if got and not keep:
                 stale[i] = len(got)
+            if len(got) > len(keep):
+                lost.setdefault(str(i), {})["it wasn't seen when the tests ran on this change's code"] = len(got) - len(keep)
+            alone[i] = "; %d of the %d calls the tests make" % (len(got), came[str(i)]) if len(got) >= MAX_CALLS // 2 and came.get(str(i), 0) > MAX_CALLS else ""
             calls[str(i)] = keep
         if new_in is None:
             notes.append("replay: the tests could not be recorded on the new code, so inputs recorded on the old code "
                          "were not replayed")
         spec = [{"module": t["module"], "qual": t["qual"], "line": t["start"], "calls": calls.get(str(i), []),
-                 "named": _named(ctx, t)} for i, t in enumerate(targets)]
+                 "named": _named(ctx, t), "asked": list(map(repr, _named(ctx, t, True)))} for i, t in enumerate(targets)]
         if not any(s["calls"] for s in spec):
             tail = [x for x in said.strip().splitlines() if x.strip()][-1:]
             if not ran and not stopped:
@@ -899,7 +965,7 @@ def check(ctx, python=None):
                 for i, t in enumerate(targets):
                     log(t, *(("not run", why_none(stale[i])) if i in stale else uncalled(t)))
                 notes.append("replay: none of the inputs recorded on the old code was seen on the new code%s; none replayed" % (
-                    " in the first %d s" % RECORD_LIMIT if cut else ""))
+                    " in the first %d s" % limit if cut else ""))
             else:
                 for t in targets:
                     log(t, *uncalled(t))
@@ -907,12 +973,27 @@ def check(ctx, python=None):
                     " (the test run ended with: %s)" % tail[0][:160] if tail else ""))
             return found, notes
         head_spec = [dict(s, line=ctx["g"].nodes[t["fact"]["id"]]["line"]) for s, t in zip(spec, targets)]
-        # in turns: what the clock says then differs within one version too
-        old1, new, old2, new2 = (_replay(*x, python) for x in ((wt, spec), (root, head_spec)) * 2)
-        if not (old1 and old2 and new and new2):
+        now, sides = int(time.time()), ((wt, spec), (root, head_spec))
+        runs = D.side_by_side([lambda x=x: _replay(*x, python, now) for x in sides * 2])
+        if not all(runs):
             notes.append("replay: a replay run failed: %s" % getattr(_replay, "err", ""))
+            for t in targets:
+                log(t, "not run", "replaying its calls failed")
             return found, notes
-        for t, s, a, b, h, h2 in zip(targets, spec, old1, old2, new, new2):
+        (old, cant_old), (new, cant_new) = runs[:2]
+
+        def each(n, k):
+            """What one version gave for a call, every time. A variable the other version doesn't have is this one's own affair."""
+            other = runs[1 - n][1].get(int(k.split(":")[0])) or {}
+            mine = set((runs[n][1].get(int(k.split(":")[0])) or {}).get("has") or ()) - set(other.get("has") or ())
+            return [dict(r, state={v: x for v, x in r["state"].items() if v not in mine}) for run in runs[n::2] for r in run[0].get(k) or []]
+        luck = {str(i) for i, t in enumerate(targets) if D.CHANCE.search((C.read_text(t["file"]) or "") + "\n".join(C._lines(root, t["fact"]["path"])))}
+        doubt = {k for k in old if k in new and (k.split(":")[0] in luck or V.compare(each(0, k)[0], each(1, k)[0])[0] >= V.FORM)}
+        if doubt:  # chance can give the same twice: each version runs again, in another order of its sets, before anything is reported
+            slow = any(r[0]["r"][0] in ("hangs", "ends") for side in (old, new) for k, r in side.items() if k in doubt)
+            runs += [r or ({}, {}) for r in D.side_by_side([lambda x=x, n=n: _replay(*x, python, now, sorted(doubt), 1 if slow else 3, n) for n in (1, 2) for x in sides])]
+        for i, (t, s) in enumerate(zip(targets, spec)):
+            a, h = cant_old.get(i) or {}, cant_new.get(i) or {}
             if "import" in a or "import" in h:
                 notes.append("replay: %s: %s" % (t["qual"], a.get("import") or h.get("import")))
                 # ran on the base, not on this change (and not because this machine kept the run from reading its files)
@@ -921,8 +1002,8 @@ def check(ctx, python=None):
                 else:
                     log(t, "not run", (a.get("import") or h.get("import"))[:160])
                 continue
-            if not s["calls"] and targets.index(t) in stale:
-                log(t, "not run", why_none(stale[targets.index(t)]))
+            if not s["calls"] and i in stale:
+                log(t, "not run", why_none(stale[i]))
                 continue
             if not s["calls"]:
                 log(t, *uncalled(t))
@@ -933,65 +1014,106 @@ def check(ctx, python=None):
                                      ", ".join("@" + d for d in t["decorators"][1]) or "none"))
                 continue
             notes.append("replay: %s: %d recorded calls" % (t["qual"], len(s["calls"])))
-            A = {x["id"]: x for x in a["res"]}
-            B = {x["id"]: x for x in b["res"]}
-            H2 = {x["id"]: x for x in h2.get("res", [])}
-            differs, compared, clock, barred, died = [], 0, 0, 0, 0
-            for z in h["res"]:
-                x, y = A.get(z["id"]), B.get(z["id"])
-                if not x or not y or x != y or x["r"][0] == "skip" or z["r"][0] == "skip" or H2.get(z["id"]) != z or x["refused"]:
-                    continue  # not run on both, timed out, refused by the old code, or either version isn't deterministic
-                barred_now = x["blocked"] or z["blocked"]
-                if x["clock"]:  # the test had set the date and time, which this run doesn't: agreeing says nothing
-                    clock += not x["variant"]
-                elif not x["variant"] and (barred_now or not x["done"] or not z["done"]) and x["r"] == z["r"]:
-                    barred, died = barred + barred_now, died + (not barred_now)  # the same end, but not the function's own result
-                elif not x["variant"]:
+            differs, compared, gone, part, unseen, dropped = [], 0, set(), set(), True, collections.Counter(lost.get(str(i)))
+            if any("cut" in r[1] for r in runs[:2]):  # what was done by then counts
+                dropped[D.NO_TIME] += len(s["calls"]) - len({k for k in old if k in new and k.startswith("%d:" % i) and not old[k][0]["variant"]})
+                ctx.setdefault("late", []).append("the recorded inputs")  # (said once)
+            head = D.source(root, None, t["fact"]["path"], t["qual"])
+            for k in sorted((k for k in old if k in new and k.startswith("%d:" % i)), key=lambda k: old[k][0]["variant"]):
+                olds, news = each(0, k), each(1, k)
+                call = k.split(":")[1]
+                x, z, c, real = olds[0], news[0], s["calls"][int(call)], not olds[0]["variant"]
+                got, barred = D.verdict(olds, news, head), x["blocked"] or z["blocked"]
+                why = UNTAKEN if x["refused"] or z["refused"] else ENDLESS if x["r"][0] in ("hangs", "ends") else VARIES if got is None else CLOCKED if c["clock"] else UNSEEN if c["agen"] else ""
+                if why:
+                    dropped[why] += real
+                    gone.update([call] if why == VARIES else ())
+                    continue
+                (level, form, where, was, now_), seen = got, c.get("gave")
+                if real and not barred and seen:  # what the test itself saw: without its setup, both versions can agree on something else
+                    kept = {n: v for n, v in was["state"].items() if n in {*c["names"], c["star"], c["kw"]}}
+                    if V.compare(_until(seen), dict(_until(was, seen), state=kept), loose=True)[0] == V.REAL:
+                        dropped[VARIES if str(i) in luck else SETUP] += 1
+                        gone.add(call)
+                        continue
+                if call in gone:  # and a variant of such a call says no more
+                    continue
+                if real and level < V.FORM and (barred or not (x["done"] and z["done"] or seen and seen["r"][1] != ["?"])):
+                    dropped[BARRED if barred else DIED] += 1  # the same end, but not the function's own result, nor what the test saw
+                elif real:
                     compared += 1  # only recorded inputs count as agreement; an edge-case variant is our own guess
-                if (x["r"], x["state"]) != (z["r"], z["state"]):
-                    differs.append((x, z))
+                    part.update(x["part"], z["part"], [form] if level == V.HIDDEN else (), V.unsteady(was, now_))
+                    unseen = unseen and was["r"] == ["returns", ["v", "None"]] and not was.get("said") and all(
+                        n.split(".")[-1][:1] == "_" or V.show(v) == V.show(was["was"][n]) for n, v in was["state"].items())
+                if level >= V.FORM and min(len(olds), len(news)) >= 3:
+                    differs.append((level, form, where, was, now_))
+                elif level >= V.FORM and real:  # its other runs failed or had no time: that is neither a difference nor "the same"
+                    compared -= 1
+                    dropped[D.NO_TIME if any("cut" in r[1] for r in runs) else VARIES] += 1
+            if dropped[VARIES]:  # where chance has a part, one more value that differs may be its doing
+                differs = [d for d in differs if d[3]["r"][0] != d[4]["r"][0]]
+            if D.CLOCK.search(D.source(root, base, t["fact"]["path"], t["qual"]) + head):
+                part.add(D.OTHER_TIMES)
+            hidden_only = compared and unseen and any(p.startswith(("the private", "the new")) for p in part)
+            if unseen and compared and not part:
+                part.add("what it does beyond giving nothing back")
+            # evidence for the other side: old and new agreed on every input both ran
             if not differs:
-                # evidence for the other side: old and new agreed on every input both ran
-                if compared and not t["opaque"]:
-                    ctx.setdefault("agreed", []).append({"path": t["fact"]["path"], "name": t["fact"]["name"],
-                                                         "inputs": compared})
-                log(t, "same" if compared else "not run", ("%d recorded input%s" % (compared, "" if compared == 1 else "s")
+                if not compared and (gone or dropped[CLOCKED]) and not dropped[BARRED]:  # what the other check found without the test's setup says nothing either
+                    ctx.setdefault("unsure", {})[t["fact"]["id"]] = t["fact"]["path"], t["qual"]
+                missed, total = ["%d input%s: %s" % (n, "s" * (n > 1), w) for w, n in dropped.items() if n], compared + sum(dropped.values())
+                if compared and part <= {D.OTHER_TIMES} and not t["opaque"]:
+                    ctx.setdefault("agreed", []).append({"path": t["fact"]["path"], "name": t["fact"]["name"], "inputs": compared, "of": total, "not_run": missed})
+                part.update(missed)
+                log(t, "same" if compared and not hidden_only else "not run", ("%s%d input%s its tests use" % ("%d of " % compared if missed else "", total, "s" * (total > 1)) + (", too few to say much" if compared < 5 else "") + alone[i]
                     + ("; body only, decorators not applied (%s)" % ", ".join("@" + d for d in t["opaque"])
-                       if t["opaque"] else ""))
-                    if compared else "it writes files, starts programs or uses the network, which Witness blocks" if barred else
-                    "every recorded call ended in an error inside it, on both versions" if died else
-                    "its tests set the clock, so replaying their calls at today's date shows nothing" if clock else
-                    "no recorded input ran on both versions")
+                       if t["opaque"] else "") + D.in_part(part))
+                    if compared and not hidden_only else "all that differs is what a caller doesn't see: %s" % ", ".join(sorted(part)[:3]) if hidden_only else
+                    next((w for w in (BARRED, DIED, VARIES, CLOCKED, UNSEEN, SETUP, UNTAKEN, ENDLESS, D.NO_TIME) if dropped[w]), "") or (
+                    "its tests' own objects can't be loaded again (%s)" % (a or h)["lost"][:80] if "lost" in {**a, **h} else
+                    "no recorded input ran on both versions"))
                 continue
-            log(t, "differs", "%d recorded input%s" % (compared, "" if compared == 1 else "s"))
-            # a recorded input beats a variant of one; an input the old code handled beats one it rejected
-            differs.sort(key=lambda p: (p[0]["variant"], p[0]["blocked"] or p[1]["blocked"], p[0]["r"][0] == "raises"))
-            x, z = differs[0]
-            before, after = list(x["r"]), list(z["r"])
-            if x["r"] == z["r"]:
-                before, after = ["leaves", "`self` as " + x["state"][:300]], ["leaves", z["state"][:300]]
+            log(t, "differs", ("%d input%s its tests use" % (compared, "" if compared == 1 else "s") if compared else "a variant of an input its tests use") + alone[i] + D.in_part(
+                part | {"%d input%s: %s" % (n, "s" * (n > 1), w) for w, n in dropped.items() if n}))
+            # another value before another form of the same; a recorded input beats a variant of one; an input the old code handled beats one it rejected
+            differs.sort(key=lambda d: (-d[0], d[3]["variant"], d[3]["blocked"] or d[4]["blocked"], d[3]["r"][0] == "raises"))
             how = lambda x: ("recorded while running `%s`" if not x["variant"] else
                              "a variant of a call recorded while running `%s` (one argument changed to an edge case)") % (
                 x["test"] or "the tests") + (
                 "" if not t["opaque"] else "; decorators not applied (%s), so this is the body of `%s`, not necessarily what callers get" % (
                     ", ".join("@" + d for d in t["opaque"]), t["short"]))
             text = lambda x: "%s(%s)" % (t["qual"], x["shown"])
-            differs = list({text(p[0]): p for p in reversed(differs)}.values())[::-1]  # two tests can make the same call
-            found.append({"fn": t["fact"], "call": text(x), "before": before,
-                          "after": after, "how": how(x), "tried": len(h["res"]), "by": "replay",
-                          "variant": x["variant"], "blocked": x["blocked"] or z["blocked"], "differing": len(differs),
-                          "of": {text(p): {"how": how(p), "via": None, "variant": p["variant"]} for p, _ in differs[:EXAMPLES]},
-                          "recheck": {"replay": head_spec[targets.index(t)], "key": x["id"],  # what a fix must pass
-                                      "calls": {text(p): p["id"] for p, _ in reversed(differs)},
-                                      # only what both runs of a version agree on: a time or a random number isn't a change
-                                      "names": {i: text(v) for i, v in A.items()},
-                                      "old": {i: [v["r"], v["state"]] for i, v in A.items() if B.get(i) == v},
-                                      "new": {v["id"]: [v["r"], v["state"]] for v in h["res"] if H2.get(v["id"]) == v}},
-                          "examples": [(text(p[0]), list(p[0]["r"]), list(p[1]["r"]),
-                                        p[0]["state"][:200], p[1]["state"][:200]) for p in differs[:EXAMPLES]]})
+            for d in differs:
+                d[3]["test"] = s["calls"][int(d[3]["key"].split(":")[1])]["test"]
+            first = {}
+            for d in differs:  # two tests can make the same call
+                first.setdefault(text(d[3]), d)
+            differs = list(first.values())
+            level, form, where, x, z = differs[0]
+            before, after = _pair(where, x, z)
+            found.append({"fn": t["fact"], "call": text(x), "before": before, "minor": form if level == V.FORM else "",
+                          "after": after, "how": how(x), "tried": sum(k.startswith("%d:" % i) for k in new), "by": "replay",
+                          "variant": x["guess"], "blocked": x["blocked"] or z["blocked"], "differing": len(differs),
+                          "of": {text(x): {"how": how(x), "via": None, "variant": x["guess"]} for _, _, _, x, _ in differs[:EXAMPLES]},
+                          "examples": [_example(text(x), where, x, z) for _, _, where, x, z in differs[:EXAMPLES]]})
+        return found, notes
+    except SB.OutOfTime:  # said for each function: silence reads as "nothing to see"
+        ctx.setdefault("late", []).append("the recorded inputs")
+        for t in targets:
+            log(t, "not run", "the time was up before its calls were compared")
         return found, notes
     finally:
         C.worktree_remove(root, wt)
+        shutil.rmtree(own, ignore_errors=True)
+
+
+def both(ctx, more, seen):
+    """The findings of this check (more) and of diffexec's (seen), one for each function. Where the tests' setup decides what a function
+    gives, a call made without it says nothing, whichever check made it."""
+    unsure, led, key = ctx.get("unsure") or {}, ctx.get("ledger") or [], lambda e: (e["path"], e["name"])
+    told = {key(e) for e in led if "recorded" in e["by"] and e["outcome"] in ("same", "differs")}  # these runs saw more than what a call returns
+    ctx["ledger"] = [e for e in led if "recorded" in e["by"] or key(e) not in unsure.values() and (key(e) not in told or e["outcome"] == "differs")]
+    return D.together(more, [d for d in seen if d["fn"]["id"] not in unsure])
 
 
 OLD_TESTS_TIMEOUT = 300
@@ -999,8 +1121,8 @@ JS_TIMEOUT = 90
 
 
 # `python -m pytest`, but pytest is imported before the checkout is on the path: a pytest.py in it would replace pytest
-PYTEST = "import sys; sys.path.pop(0); import pytest\n" + SB.IMPORTS + """
-code = pytest.main(sys.argv[1:])
+PYTEST = "import os, sys; sys.path.pop(0)\n" + GET_PYTEST + SB.IMPORTS + NO_COVERAGE + """
+code = pytest.main(sys.argv[1:], plugins=[NoCoverage()])
 print(outside() or "")
 sys.exit(code)
 """
@@ -1021,7 +1143,7 @@ def _reason(text):
 
 
 # what each test did, from pytest itself: its printed lines can't be read back safely (a test's name can hold spaces)
-RESULTS = PYTEST.replace("pytest.main(sys.argv[1:])", "pytest.main(sys.argv[1:], plugins=[Results()])").replace("\ncode =", '''
+RESULTS = PYTEST.replace("plugins=[", "plugins=[Results(), ").replace("\ncode =", '''
 class Results:
     def __init__(self):
         self.cwd = _os.path.realpath(_os.getcwd())
@@ -1079,7 +1201,7 @@ def _outcomes(text):
         except Exception:  # noqa: BLE001 - cut off mid-write, or anything at all from the code under test
             continue
         if what == "failed" and out.get(test, ("PASSED",))[0] == "PASSED":  # any phase, any subtest
-            said = _reason(said) if when == "collect" else (said.strip().splitlines() or [""])[0]
+            said = _reason(said) if when == "collect" else re.sub(r"(?s)\Afile .*?^E +(fixture '[^']*' not found).*", r"\1", said.strip(), flags=re.M).partition("\n")[0]
             out[test] = ("FAILED" if when == "call" else "ERROR", said, [(p, n, fn[3:]) for p, n, fn in at if fn.startswith("in ")])
         elif what == "passed" and when == "call":
             out.setdefault(test, ("PASSED", "", []))
@@ -1088,10 +1210,10 @@ def _outcomes(text):
 
 def _pytest(cwd, tests, python, limit=OLD_TESTS_TIMEOUT):
     """(_outcomes of one pytest run in the sandbox, why there are none)."""
-    cmd = [python, "-c", RESULTS, "-q", "--color=no", "--tb=short", "--continue-on-collection-errors", "-p", "no:cacheprovider",
+    cmd = [python, "-c", RESULTS, "-q", "--color=no", "--tb=short", "--continue-on-collection-errors",
            "--maxfail=0"] + tests  # a project's own -x would leave the tests after a failure without a result
     with SB.Box() as b:
-        code, text, err = b.run(cmd, cwd, limit,
+        code, text, err = b.run(cmd + ["-o", "cache_dir=" + os.path.join(b.out, "cache")], cwd, limit,
                                 extra={"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1", "COLUMNS": "400"})
         out = _outcomes(b.took("results"))
     if code is None or SB.APART in text or out is None:
@@ -1104,7 +1226,16 @@ def _js(cwd, root, tests, *limit):
     """The same for the project's own vitest or jest, from its JSON report. A test's id is `file > suite > test`."""
     from . import proofs as P
     tests = list(dict.fromkeys(map(_file, tests)))
-    cmd = " ".join([P.js_test_command(root, tests[0])] + [shlex.quote(t) for t in tests[1:]])
+    none = [t for t in tests if not P.js_test_command(root, t)]
+    if none:
+        out, why = _js(cwd, root, [t for t in tests if t not in none], *limit) if len(none) < len(tests) else ({}, "")
+        return {**(out or {}), **{t: ("ERROR", "its package has no vitest or jest installed", []) for t in none}} if out is not None else None, why
+    home = P.js_home(root, tests[0])
+    others = [t for t in tests if P.js_home(root, t) != home]  # each package's in its own folder
+    if others:
+        (a, why), (b, more) = _js(cwd, root, [t for t in tests if t not in others], *limit), _js(cwd, root, others, *limit)
+        return (None if a is None and b is None else {**(a or {}), **(b or {})}), why or more
+    cmd = " ".join([P.js_test_command(root, tests[0])] + [shlex.quote(os.path.relpath(t, home or ".")) for t in tests[1:]])
     code, text, took = P._run(cwd, cmd + (" --reporter=json" if "node_modules/vitest/" in cmd else " --json") +
                            ' --bail=0 --outputFile="$TMPDIR/results"', *limit, take="results")
     if code is None:
@@ -1174,7 +1305,7 @@ def test_text(path, text, name):
     if path.endswith(".py"):
         try:
             return "\n".join("\n".join(lines[x - 1:y]) for x, y in _spans(path, text).get(name, []))
-        except (SyntaxError, ValueError):
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             return ""
     at = re.compile(r"""\b(it|test)\s*\(\s*['"`]%s['"`]""" % re.escape(name.split(" > ")[-1]))
     k = next((k for k, t in enumerate(lines) if at.search(t)), len(lines))
@@ -1187,7 +1318,7 @@ def link_modules(root, *copies):
     A workspace's own packages lead to the copy's own version, not to this checkout. Returns why not, if so: with no OS
     sandbox to keep a run out of the checkout, an installed package could still lead there."""
     real, tops, own = os.path.realpath(root) + os.sep, [], {}
-    theirs = {p.split("node_modules/")[0] for p in C.names(root, "ls-files", "*node_modules/*", env=C.git_env())}  # committed
+    theirs = {p.split("node_modules")[0] for p in C.names(root, "ls-files", "*node_modules/*", "*node_modules", env=C.git_env())}  # committed, a link too
     for d, dirs, _ in os.walk(root):
         rel = os.path.relpath(d, root)
         if "node_modules" in dirs and ("" if rel == "." else rel + "/") not in theirs:
@@ -1224,9 +1355,11 @@ def js_old_tests(ctx):
     code = [p for p in changed if os.path.splitext(p)[1] in P.JS_EXTS and not JS_TEST.search(p) and p not in setup]
     if not code:
         return [], []
-    not_run = lambda why: ctx.update(js_not_run=(code, why))  # said in the review
-    if not P.js_test_command(root, "x.test.ts"):
-        not_run("Witness runs the project's own vitest or jest, installed at the repository's root, and found neither there")
+    not_run = lambda why, what=None: ctx.setdefault("js_not_run", []).append((what or code, why))  # said in the review
+    none = [p for p in code if not P.js_test_command(root, p)]
+    if none:
+        not_run("Witness runs the project's own vitest or jest, installed in the package's folder or above it, and found neither there", none)
+    if len(none) == len(code):
         return [], []
     wt = tempfile.mkdtemp(prefix="witness-oldtests-js-", dir=SB.scratch())
     mixed = tempfile.mkdtemp(prefix="witness-mixed-", dir=SB.scratch())
@@ -1245,10 +1378,13 @@ def js_old_tests(ctx):
         if why:
             not_run(why)
             return [], []
-        related = None if near else P.js_related(root, wt, old)  # an alias only the runner's own config knows
-        near = near or related or []
+        met = {P.js_home(root, t) for t in near}
+        related = P.js_related(root, wt, [p for p in old if P.js_home(root, p) not in met])  # an alias only the runner's own config knows
+        near += [t for t in related or [] if t not in near]
+        mine, near = ([t for t in ts if P.js_test_command(root, t)] for ts in (mine, near))
         tests = list(dict.fromkeys(mine[:30] + near[:MAX_TEST_FILES]))
         if not tests:
+            code = [p for p in code if p not in none]
             it = "it" if len(code) == 1 else "them"
             not_run("no test on the base branch reaches %s, by the project's own test runner" % it if related is not None else
                     "Witness found no vitest or jest test on the base branch that imports %s" % it)
@@ -1379,7 +1515,7 @@ def _broken(ctx, tests, run, wt, mixed, code, setup, more=(), near=()):
     if theirs:  # the same with this change's own test setup and data files
         T.copy(new, theirs, T.GIT)
         _lay(root, theirs, setup + data)
-    if os.path.lexists(os.path.join(wt, "node_modules")):
+    if SB.ALSO.get(wt):  # link_modules
         link_modules(root, new, *([theirs] if theirs else []))
     ran = lambda r: any(x[0] in ("PASSED", "FAILED") for x in (r or {}).values())
 
@@ -1455,7 +1591,10 @@ def _broken(ctx, tests, run, wt, mixed, code, setup, more=(), near=()):
     if lost:
         unrun(dict.fromkeys(t if _file(t) in alive else _file(t) for t in lost), {t: r for t, r in after.items() if t in set(map(_file, lost))}, "")
     ctx.setdefault("held", set()).update((_file(t), _name(t)) for t in passed if after.get(t, ("",))[0] == "PASSED")
-    by = _blame(run, wt, new, code, broke, after)
+    try:
+        by = _blame(run, wt, new, code, broke, after)
+    except SB.OutOfTime:  # what failed is known; only where to put it isn't
+        by = {}
     edited = set(C.names(root, "diff", "--name-only", "--no-renames", base, env=C.git_env()))
     moved = C.moved(root, base) if edited else {}
     snaps = {snap.sub(r"\1\2", p): p for p in edited if snap.search(p)}
@@ -1464,7 +1603,7 @@ def _broken(ctx, tests, run, wt, mixed, code, setup, more=(), near=()):
     if there:  # did the author update the test? Run, not read: the pull request as it is, with its own version of the test
         top = T.copy(new, os.path.join(mixed, "head"), T.GIT)
         _lay(root, top, changed)
-        if os.path.lexists(os.path.join(wt, "node_modules")):
+        if SB.ALSO.get(wt):
             link_modules(root, top)
         head = run(top, there)[0]
     bare = lambda t: re.sub(r"\[.*\]$", "", t, flags=re.S) if _file(t).endswith(".py") else t  # its parameters may change
@@ -1518,7 +1657,13 @@ def old_tests(ctx, python=None):
             if targets:
                 ctx["no_test"] = sorted({t["module"] for t in targets})  # said in the review: silence reads as "the tests pass"
             return found, notes
-        more, said = _broken(ctx, tests, lambda d, ts, *limit: _pytest(d, ts, python, *limit), wt, mixed, code, setup, left, near)
+        try:
+            more, said = _broken(ctx, tests, lambda d, ts, *limit: _pytest(d, ts, python, *limit), wt, mixed, code, setup, left, near)
+        except SB.OutOfTime:
+            if not found:
+                raise
+            ctx.setdefault("late", []).append("the old Python tests")
+            return found, notes
         return found + more, notes + ["old tests: " + said]
     finally:
         try:

@@ -7,12 +7,7 @@ old versus new results (Python), and advisory checks for AI-agent shortcuts.
   witness-review --staged                      what is staged for the next commit vs HEAD (used by the pre-commit hook)
   witness-review --install-hook                install the git pre-commit hook in this repository
   witness-review demo                          a small example project, reviewed in a temporary folder (no AI)
-  witness-review contracts [--repo .]           what this repo's services provide and call (HTTP, gRPC, messages)
-  witness-review workspace REPO...             one map across many repos: which service calls which, down to the line
   witness-review agent-check [--install]       what an agent's uncommitted edits touch elsewhere (Claude Code Stop hook)
-  witness-review codemap [--base REF]          the code map in your browser, at http://localhost:8771
-  witness-review impact FILE[:FUNCTION]        who calls it, up to three steps away, and which tests reach it
-  witness-review context [--base REF]          a short review brief for an AI reviewer
   witness-review pr-comments --base REF        review comments for a pull request's changed lines (--post to post)
   witness-review answer-queue CACHE            answer the model questions a split run queued (WITNESS_EXPLAIN=queue)
   witness-review learned --slug OWNER/REPO     how often developers acted on each kind of Witness comment
@@ -33,25 +28,24 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 from . import command, safe_path
-from . import blocks, ci, configs, detectors, langs as L, sandbox, session as S
+from . import blocks, ci, configs, detectors, langs as L, runenv as RE, sandbox as SB, session as S
 from . import codemap as C
 from .codemap import _show as show, read_text, stay_inside
 
-SKIP_DIRS = {".git", "node_modules", "build", "target", "dist", ".venv", "venv", "__pycache__", ".gradle", ".idea",
-             ".intellijPlatform", ".next", "out", "coverage", ".tox", ".mypy_cache", ".pytest_cache", "vendor", ".witness"}
 SEVINT = detectors.SEV
 
 
 class FileChange:
-    def __init__(self, path, base, head, status):
+    def __init__(self, path, base, head, status, old=None):
+        self.old = old or path  # its name before
         self.path, self.base, self.head, self.status = path, base, head, status
         self.lang = L.language_of(path)
         self.is_test = L.is_test_path(path)
         self.is_migration = bool(detectors.MIGRATION.search(path))
-        bl = (base or "").splitlines()
-        hl = (head or "").splitlines()
+        bl, hl = C.rows(base), C.rows(head)
         self.added, self.removed, self._map = [], [], []
         self.deleted_after = set()  # gaps in the head, counted in lines before a pure deletion
         for op, i1, i2, j1, j2 in C.matcher(bl, hl).get_opcodes():
@@ -75,7 +69,7 @@ class FileChange:
         for i1, j1 in self._map:
             if i1 + 1 <= base_line:
                 best = j1 + 1 + (base_line - i1 - 1)
-        return max(1, min(best, len(self.head.splitlines()) or 1))
+        return max(1, min(best, len(C.rows(self.head)) or 1))
 
 
 def git(repo, *args, check=True):
@@ -104,13 +98,15 @@ GENERATED = re.compile(r"([.-]min|\.bundle)\.(js|mjs|css)$|_pb2(_grpc)?\.pyi?$|\
 
 def _lost(repo, base, st, old, new, data):
     """Whether this change takes a source file out of Witness's sight: the base branch's version could be read, or the file is
-    new. In a folder that is skipped (vendor/, dist/), only when the base branch doesn't have that folder yet."""
+    new. In a folder that is skipped (vendor/, dist/), only when the base branch doesn't have that folder yet.
+    Compiled code always: nobody can read it."""
+    if C.COMPILED.search(new):
+        return True
     if not L.language_of(new):
-        return False
-    segs = new.split("/")[:-1]
-    skipped = next((k for k, s in enumerate(segs) if s in SKIP_DIRS), None)
-    if skipped is not None:
-        return not C.names(repo, "ls-tree", "--name-only", base, "--", "/".join(segs[:skipped + 1]), may_fail=True)
+        return C.packed(new, data or b"") == "program" or bool(C.packed(new, data or b"")) and os.access(os.path.join(repo, new), os.X_OK)
+    deep = C.skipped(new)
+    if deep:
+        return not C.names(repo, "ls-tree", "--name-only", base, "--", "/".join(new.split("/")[:deep]), may_fail=True)
     if data is None:  # a submodule, or a link: only one that leaves the repository hides anything
         return "leaves" in (C.why_unread(repo, new) or "")
     whole = lambda x: x is not None and C.decode(x, new) is not None and not C.long_line(x)
@@ -124,7 +120,7 @@ def changes_from_git(repo, base, staged=False, unread=None, lost=None):
     What changed but wasn't reviewed is added to `unread`, with why, and to `lost` when the change is what hides it."""
     out = []
     for st, old, new in C.changed(repo, base, staged):
-        skipped = any(seg in SKIP_DIRS for seg in new.split("/")[:-1])
+        skipped = C.skipped(new)
         if not skipped and st != "D" and not staged:
             read_text(os.path.join(repo, new))  # finds a line too long to read whole
         data, full = None, os.path.join(repo, new)
@@ -148,13 +144,13 @@ def changes_from_git(repo, base, staged=False, unread=None, lost=None):
                 if lost is not None and _lost(repo, base, st, old, new, data):
                     lost.append(new)
             continue
-        out.append(FileChange(new, base_txt, head, st if st in "ADM" else "M"))
+        out.append(FileChange(new, base_txt, head, st if st in "ADM" else "M", old))
     return out
 
 
 def walk(root):
     for d, ds, fs in os.walk(root):
-        ds[:] = [x for x in ds if x not in SKIP_DIRS]
+        ds[:] = [x for x in ds if x not in C.SKIP_DIRS]
         for f in fs:
             yield os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
 
@@ -174,8 +170,8 @@ def changes_from_dirs(base_dir, head_dir):
 def repo_sources(root, limit_files=20000):
     """Text of source files in head, for caller searches. Bounded so huge repositories stay fast."""
     texts = {}
-    for p in walk(root):
-        if L.language_of(p) and len(texts) < limit_files:
+    for p in C.source_files(root):
+        if len(texts) < limit_files:
             t = read_text(os.path.join(root, p))
             if t is not None:
                 texts[p] = t
@@ -185,7 +181,7 @@ def repo_sources(root, limit_files=20000):
 def anchor(fc, line):
     """Text of a head line, so editors can find the line again after the file is edited."""
     from .configs import hide
-    lines = (fc.head or "").splitlines()
+    lines = C.rows(fc.head)
     return hide(fc.path, lines[line - 1], detectors.marker()).strip() if 1 <= line <= len(lines) else ""
 
 
@@ -217,7 +213,8 @@ def behaviour_check(a, root, base, changes, findings):
         return None
     if a.staged and subprocess.run(["git", "-C", root, "diff", "--quiet", "--", "*.py"]).returncode:
         return "behaviour check skipped: unstaged Python edits, so the working copy is not what is being committed"
-    from . import runenv as RE, sandbox as SB
+    if SB.WINDOWS:
+        return "behaviour check skipped: " + SB.WINDOWS
     if SB.kind() == "guard" and not (getattr(a, "allow_unsandboxed", False) or os.environ.get("WITNESS_ALLOW_UNSANDBOXED")):
         return ("behaviour check skipped: no OS sandbox here (sandbox-exec on macOS, bubblewrap on Linux, missing or "
                 "not allowed), and it runs the change's code; --allow-unsandboxed (run: force in the Action) runs it "
@@ -233,7 +230,8 @@ def behaviour_check(a, root, base, changes, findings):
     # exact checks only: the pre-commit and CLI review is promised to call no model (pr-comments uses AI by default)
     cmd = command("pr-comments", "--base", base, "--run", "--json", "--no-ai")
     tmp = tempfile.mkdtemp(prefix="witness-check-")  # everything the check writes is below it: stopped, it can't clean up
-    env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", WITNESS_PYTHON=python, TMPDIR=tmp)
+    env = dict(os.environ, WITNESS_IN_BEHAVIOUR_CHECK="1", WITNESS_PYTHON=python, TMPDIR=tmp,
+               WITNESS_MAX_SECONDS=str(max(1, int(a.run_budget))))  # it ends in time itself, with what it has by then
     # its own process group, so giving up stops every process it started (test runs, recorders), not just the first
     p = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          stdin=subprocess.DEVNULL, start_new_session=True)
@@ -251,12 +249,13 @@ def behaviour_check(a, root, base, changes, findings):
                 C.worktree_remove(root, wt)
         return "behaviour check gave up after %.0f s (raise --run-budget, or --no-run to skip it)" % a.run_budget
     finally:
+        SB.sweep(os.path.realpath(tmp))
         shutil.rmtree(tmp, ignore_errors=True)
     try:
         d = json.loads(so[so.index("{"):])
     except ValueError:
         return "behaviour check could not run: %s" % ((se or "").strip().splitlines() or ["no output"])[-1][:160]
-    from .diffexec import _say
+    from .diffexec import _say, lets_in
     # a removed check in a function whose old and new versions agreed on the recorded inputs: say what was run, but
     # keep the severity. Agreement says nothing about the check unless an input made it fire, and that isn't
     # recorded (three admin users agree whether or not the admin check is there)
@@ -268,9 +267,9 @@ def behaviour_check(a, root, base, changes, findings):
         ag = agreed.get((f["file"], m.group(1).split(".")[-1])) if m else None
         if not ag:
             continue
-        f["text"] += (" Witness ran the old and new versions on %d recorded input%s with the same return values "
+        f["text"] += (" Witness ran the old and new versions on %s recorded input%s with the same return values "
                       "(other side effects aren't compared), but can't tell whether any of them made this check fire." % (
-                          ag["inputs"], "" if ag["inputs"] == 1 else "s"))
+                          "%d of %d" % (ag["inputs"], ag["of"]) if ag["not_run"] else ag["of"], "" if ag["of"] == 1 else "s"))
     changed = set(C.names(root, "diff", "--name-only", base))
     tried = 0
     a.ledger = RE.merge(d.get("ledger") or [])
@@ -280,7 +279,11 @@ def behaviour_check(a, root, base, changes, findings):
         text = ("Behaviour changed in %s: for %s the old code %s and the new code %s (input: %s). Is this change intended?"
                 % (detectors.code(x["function"], 40), detectors.code(str(x.get("call")), 80), _say(x["before"]),
                    _say(x["after"]), how))
-        sev = "medium"
+        opened = lets_in(dict(x, fn={"name": x["function"], "otherCall": x.get("otherCall")}))
+        sev = "high" if opened else "medium"
+        if opened:
+            text = "The check in %s now lets in what it refused: for %s the old code %s and the new code %s (input: %s). Is this change intended?" % (
+                detectors.code(x["function"], 40), detectors.code(str(opened[0]), 80), _say(opened[1]), _say(opened[2]), ((x.get("of") or {}).get(opened[0]) or {}).get("how") or how)
         m = re.search(r"`([\w./-]+\.py)::([\w:\[\]-]+)`", how)
         at = re.search(r"called like this at ([\w./-]+\.py):(\d+)", how) if not m else None
         if at and at.group(1) in changed:  # a call written in a test file: find the test it sits in
@@ -302,9 +305,9 @@ def behaviour_check(a, root, base, changes, findings):
                         "deleted" if hidden[0]["detector"] == "D-T1" else
                         "skipped" if hidden[0]["detector"] == "D-T2" else "loosened")
                 else:  # its expected values were updated: a changed requirement looks like this too
-                    text += "; this change updated that test to the new result. Was the requirement changed?"
+                    text += "; that test's file changed too. Was the requirement changed?"
         findings.append(detectors.finding("D-B1", sev, x.get("path"), x.get("line") or 1, text))
-    return None
+    return "behaviour check ran out of time after %.0f s, so results are missing (raise --run-budget)" % a.run_budget if d.get("late") else None
 
 
 def version():
@@ -326,12 +329,12 @@ def version():
 def coverage_findings(root, base, ledger, findings):
     """A function the check could run on the base but not on this change: the change itself stopped the check, so
     that is reported, with the reason, instead of silently comparing less."""
-    from . import runenv as RE
-    import glob as G
+    lists = lambda names: [x for x in names if re.search(r"(^|/)([\w.-]*requirements[\w.-]*\.(txt|in)|requirements/[^/]+|pyproject\.toml|setup\.(py|cfg)|"
+                                                         r"tox\.ini|noxfile\.py|environment[\w.-]*\.ya?ml)$", x)]
 
     def head(name):
         if name is None:
-            return [os.path.relpath(p, root) for p in G.glob(os.path.join(root, "requirements*.txt"))]
+            return lists(C.names(root, "ls-files", "--cached", "--others", "--exclude-standard"))
         try:
             with open(os.path.join(root, name), errors="replace") as fh:
                 return fh.read()
@@ -340,34 +343,39 @@ def coverage_findings(root, base, ledger, findings):
 
     def was(name):
         if name is None:
-            return [x for x in C.names(root, "ls-tree", "--name-only", base) if re.match(r"requirements.*\.txt$", x)]
+            return lists(C.names(root, "ls-tree", "-r", "--name-only", base))
         return show(root, "%s:%s" % (base, name)) or ""
     seen = set()
     for e in ledger:
-        if e["outcome"] != "regressed" or e["path"] in seen:
-            continue
-        seen.add(e["path"])
         fn, mod = detectors.code(e["name"], 40), RE.missing_module(e["reason"])
-        if mod:
-            if RE.declared(mod, was):
-                continue  # declared before this change: the local environment is behind, said in the ledger line
-            if RE.declared(mod, head):
+        if e["outcome"] != "regressed" or {e["path"], mod} & seen:
+            continue  # one finding for a file, and for a package that is missing
+        seen |= {e["path"], mod} - {None}
+        top, inside = (mod or "").partition(".")[::2]
+        beside = os.path.join(os.path.dirname(e["path"]), top)  # what `python scripts/run.py` finds: a file next to it
+        own = mod and any(inside or C.module_name(root, p).split(".")[0] == top or p.startswith((beside + ".", beside + "/")) for p in C.names(  # `api.x` is missing from an `api` that is there
+            root, "ls-files", "--cached", "--others", "--exclude-standard", "--", *([] if inside else [":(glob)**/%s.py" % top]), ":(glob)**/%s/**/*.py" % top))
+        if mod and not (inside and own) and RE.declared(mod, was):
+            continue  # declared before this change: the local environment is behind, said in the ledger line
+        if mod and not own:
+            if RE.declared(mod, head) or not RE.has_manifest(head):
                 sev, text = "medium", ("New dependency `%s` is not installed where Witness ran, so the behaviour of %s "
-                                       "was not compared. Install it, or point --python at the project's environment."
-                                       % (mod, fn))
-            elif not RE.has_manifest(head):
-                sev, text = "medium", ("`%s` no longer imports on this change (no module named `%s`), so the behaviour "
-                                       "of %s was not compared. Is the package real and installed?" % (e["path"], mod, fn))
+                                       "was not compared. Install it, or point --python at the project's environment.%s"
+                                       % (mod, fn, "" if RE.has_manifest(head) else " Is the package real?"))
             else:
                 sev, text = "high", ("`%s` no longer imports on this change: no module named `%s`, and no dependency "
                                      "file names it. Is the package real? (Witness could not compare the behaviour of "
                                      "%s.)" % (e["path"], mod, fn))
-        elif re.search(r"SyntaxError|IndentationError", e["reason"]):
+        elif re.search(r"SyntaxError|IndentationError|TabError", e["reason"]):
+            if any(f["detector"] == "D-B2" and f["file"] == e["path"] for f in findings):
+                continue  # read from the code already (detectors.parse_detector)
             sev, text = "high", "`%s` no longer imports on this change: %s." % (e["path"], e["reason"][:160])
         else:
             sev, text = "medium", ("Witness could run %s on the base but not on this change (%s), so its behaviour was "
                                    "not compared." % (fn, e["reason"][:160]))
-        findings.append(detectors.finding("D-B2", sev, e["path"], 1, text))
+        at = re.compile(r"\s*(import|from)\b.*\b%s\b" % re.escape(mod.split(".")[0])) if mod else None
+        line = next((n for n, t in enumerate(head(e["path"]).split("\n"), 1) if at and at.match(t)), 1)
+        findings.append(dict(detectors.finding("D-B2", sev, e["path"], line, text), stops=not re.search(r"does I/O when imported|timed out|did not finish|too long|side effect blocked|PermissionError|Read-only", e["reason"])))
 
 
 def enclosing_test(root, base, path, line):
@@ -395,7 +403,6 @@ def old_test_fails(root, base, path, name, fn=None):
     or None if it passed, could not run, or pytest is missing. The old file is put next to the new one in a copy of
     the checkout, under its own name (so imports and conftest work). With `fn`, only a failure that involves that
     function counts: a test that called it can fail because of another function the change touched."""
-    from . import sandbox as SB
     from .replay import PYTEST, head_copy
     from .tree import put
     old = show(root, "%s:%s" % (base, path))
@@ -408,7 +415,7 @@ def old_test_fails(root, base, path, name, fn=None):
     try:
         put(top, tmp, old)
         with SB.Box() as b:
-            code, said, _ = b.run([python, "-c", PYTEST, "-q", "-x", "-p", "no:cacheprovider", "%s::%s" % (tmp, name)],
+            code, said, _ = b.run([python, "-c", PYTEST, "-q", "-x", "--tb=auto", "-o", "cache_dir=" + os.path.join(b.out, "cache"), "%s::%s" % (tmp, name)],
                                   top, 60, extra={"PYTHONDONTWRITEBYTECODE": "1"})
     except OSError:
         return None
@@ -431,7 +438,7 @@ def involves(pytest_out, fn, source=""):
     if at:
         try:
             blocks = [n for n in ast.walk(ast.parse(source)) if isinstance(n, (ast.With, ast.AsyncWith)) and n.lineno in at]
-        except (SyntaxError, ValueError, RecursionError):
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             blocks = []
         if any(re.search(r"\b%s\s*\(" % short, ast.get_source_segment(source, x) or "") for n in blocks for x in n.body):
             return True
@@ -531,8 +538,10 @@ def main(argv=None):
                     "$VIRTUAL_ENV, or an untracked .venv/venv in the repository, else Witness's own)")
     ap.add_argument("--allow-unsandboxed", action="store_true", help="run the behaviour check even without an OS "
                     "sandbox (only an in-process guard, which the code under review can get around)")
+    ap.add_argument("--block-questions", action="store_true", help="with --fail-on: also fail on what an exact check only asks about "
+                    "(a deleted or skipped test, a removed check, a weakened setting)")
     ap.add_argument("--require-run", action="store_true", help="fail (exit 2) when the change edits Python functions "
-                    "but the behaviour check compared none of them, or its Python could not run the tests")
+                    "but the behaviour check compared none of them, its Python could not run the tests, or the change stops a changed function's file from importing")
     ap.add_argument("--out", help="default: <repo>/.witness/review.json")
     ap.add_argument("--title")
     ap.add_argument("--quiet", action="store_true")
@@ -544,7 +553,8 @@ def main(argv=None):
     ap.add_argument("--no-run", action="store_true",
                     help="skip the behaviour check (by default Witness runs the old and new versions of changed Python "
                          "functions on inputs from the project's own code and tests, no AI; it runs this repository's code)")
-    ap.add_argument("--run-budget", type=float, default=float(os.environ.get("WITNESS_RUN_BUDGET", "60")),
+    from . import explain
+    ap.add_argument("--run-budget", type=float, default=explain.cap("WITNESS_RUN_BUDGET", 60.0),
                     help="seconds the behaviour check may take before Witness gives up on it (default 60)")
     ap.add_argument("--install-hook", action="store_true", help="install the git pre-commit hook and exit")
     ap.add_argument("--force", action="store_true", help="with --install-hook: replace an existing pre-commit hook")
@@ -552,10 +562,10 @@ def main(argv=None):
 
     if a.install_hook:
         fail_on = a.fail_on  # advisory by default: the hook prints findings; --fail-on high makes it block
-        path = ci.install_hook(os.path.abspath(a.repo or "."), fail_on=fail_on, force=a.force)
+        path = ci.install_hook(os.path.abspath(a.repo or "."), fail_on=fail_on, force=a.force, questions=a.block_questions)
         print("Witness pre-commit hook installed: %s (%s)" % (path, "advisory: prints findings, never blocks; "
               "reinstall with --fail-on high to block" if fail_on == "none" else
-              "blocks commits with %s findings or worse" % fail_on), file=sys.stderr)
+              "blocks commits with %s findings or worse%s" % (fail_on, "" if a.block_questions else ", if they are facts; what it only asks about is printed")), file=sys.stderr)
         return None
 
     t0 = time.perf_counter()
@@ -572,7 +582,7 @@ def main(argv=None):
         else:
             base = a.base or pick_base(root)
         stay_inside(root)
-        sandbox.imports(root, base)
+        SB.imports(root, base)
         changes = changes_from_git(root, base, staged=a.staged, unread=unread, lost=lost)
     if not base.startswith("dir:"):
         configs.learn(root, base)
@@ -582,17 +592,19 @@ def main(argv=None):
 
     t = time.perf_counter()
     for fc in changes:
-        if fc.lang:
-            fc.head_mod = blocks.parse(fc.path, fc.head, fc.lang) if fc.head is not None else None
-            fc.base_mod = blocks.parse(fc.path, fc.base, fc.lang) if fc.base is not None else None
+        why = blocks.parse_both(fc)
+        if why:
+            unread.append("%s (%s)" % (fc.path, why))
+            lost.append(fc.path)
     timings["parse"] = time.perf_counter() - t
 
     findings = []
     t = time.perf_counter()
     moved = frozenset(detectors._squash(detectors.bare(t, fc.path)) for fc in changes for _, t in fc.added)
     for fc in changes:
-        if not fc.formatting_only:
-            detectors.line_detectors(fc, findings, moved)
+        found = []
+        detectors.line_detectors(fc, found, moved)  # of a change to comments and layout, only what counts there too: a key, a conflict left in
+        findings += [f for f in found if not fc.formatting_only or f["severity"] == "critical"]
     timings["layer_T"] = time.perf_counter() - t
     t = time.perf_counter()
     repo_text = repo_sources(root)
@@ -701,25 +713,29 @@ def main(argv=None):
         notes=([run_note] if run_note else []) + (["not reviewed: " + ", ".join(unread[:8]) +
                                                    (" and %d more" % (len(unread) - 8) if len(unread) > 8 else "")] if unread else []))
     if behaviour_ran:
-        from . import sandbox as SB, runenv as RE
         review["isolation"] = SB.kind()
         led = getattr(a, "ledger", None) or []
         env_ = getattr(a, "runenv", {}) or {}
         review["behaviour"] = dict(env_, functions=led,
                                    summary=RE.summary(led, env_.get("python"), env_.get("source"),
-                                                      env_.get("verified", True), env_.get("problem", ""))
+                                                      env_.get("verified", True), env_.get("problem", "")) + (
+                                       " " + RE.generated(root, " ".join(e["reason"] for e in led))).rstrip()
                                    if led else None)
     from .detectors import hide_all
     review["unread"], review["lost"] = unread, lost
     review = hide_all(review)  # last, over everything: it is printed, saved and uploaded, and any part can quote the code
-    review["gate"] = ci.gate(review, a.fail_on)
+    review["gate"] = ci.gate(review, a.fail_on, a.block_questions)
     if a.require_run and not (a.no_run or a.base_dir):
         ran = review.get("behaviour") or {}
         unverified = ran.get("verified") is False
         # a function with an old and a new version: one that is only added or only removed has nothing to compare
         both = any(b["status"] == "changed" for f in files for b in f["blocks"]
                    if f["path"].endswith(".py") and not f["test"] and not f["formattingOnly"])
-        if both and (unverified or not any(x["outcome"] in ("same", "differs") for x in ran.get("functions") or [])):
+        stopped = [f["file"] for f in review["findings"] if f["detector"] == "D-B2" and not f.get("allowed") and (
+            f["severity"] == "high" or f.get("stops"))]
+        if stopped:
+            review["gate"].update(failed=True, requireRun="with this change `%s` can't be imported here" % stopped[0])
+        elif both and (unverified or not any(x["outcome"] in ("same", "differs") for x in ran.get("functions") or [])):
             review["gate"].update(failed=True, requireRun="the behaviour check's Python could not run the tests" if unverified
                                   else "the behaviour check compared none of the changed functions" + (
                                       " (%s)" % run_note if run_note else ""))
@@ -778,6 +794,13 @@ def main(argv=None):
     return review
 
 
+# settings that are gone, and what applies now
+GONE = {"WITNESS_EXPLAIN_MODEL": "it was for the code map's explanations, which are gone too", "WITNESS_EXPLAIN_EFFORT": "it was for the code map's explanations, which are gone too",
+        "WITNESS_REVIEW_MODEL": "tests are written by claude-haiku-5-5", "WITNESS_REVIEW_STRONG_MODEL": "a second test is written by claude-sonnet-5-6"}
+# WITNESS_IN_BEHAVIOUR_CHECK, _INSTALL_FAILED, _IMPORTS, _NOW, _PATH_PYTHON, _REC_HASHES, _REPLAY_TESTS_FROM, _RUN_PATH and _DEMO_PYTHON are internal: Witness's own processes hand them
+# to each other, and they can change any day
+
+
 def cli(argv=None):
     """Console entry point: exit 2 when the gate fails, so git and CI stop."""
     try:
@@ -786,8 +809,7 @@ def cli(argv=None):
         sys.exit("Witness: %s" % e)
 
 
-COMMANDS = ("demo", "impact", "context", "contracts", "workspace", "agent-check", "codemap",
-            "answer-queue", "learned", "pr-comments", "version")
+COMMANDS = ("demo", "agent-check", "answer-queue", "learned", "pr-comments", "reviewing", "version")
 
 
 def _suggest_command(word):
@@ -800,9 +822,11 @@ def _cli(argv):
         sys.stdout, sys.stderr = ci.Log(sys.stdout), ci.Log(sys.stderr)
     safe_path(os.getcwd(), *[p for p in (x.split("=", 1)[-1] for x in argv) if os.path.isdir(p)])
     said = os.environ.pop("WITNESS_PYTHON", "")
-    from . import runenv
-    if said and runenv.named(said, "WITNESS_PYTHON"):
-        os.environ["WITNESS_PYTHON"] = runenv.named(said, "WITNESS_PYTHON")
+    if said and RE.named(said, "WITNESS_PYTHON"):
+        os.environ["WITNESS_PYTHON"] = RE.named(said, "WITNESS_PYTHON")
+    for name, now in GONE.items():
+        if os.environ.get(name):
+            print("witness: %s was removed after 0.8.4 and does nothing: %s." % (name, now), file=sys.stderr)
     if argv[:1] in (["--version"], ["version"]):
         print("witness-review %s" % version())
         return
@@ -811,24 +835,12 @@ def _cli(argv):
         env = dict(os.environ, WITNESS_DEMO_PYTHON=sys.executable, PYTHONPATH=os.path.dirname(here) + os.pathsep +
                    os.environ.get("PYTHONPATH", ""))
         sys.exit(subprocess.call(["sh", os.path.join(here, "demo.sh")], env=env))
-    if argv[:1] in (["impact"], ["context"]):  # witness-review impact FILE[:FUNC] / witness-review context [--base REF]
-        from . import codemap
-        rest = argv[1:]
-        codemap.main((["--impact"] + rest) if argv[0] == "impact" else (["--context"] + rest))
-        return
-    if argv[:1] == ["contracts"]:
-        from . import contracts
-        sys.exit(contracts.main(argv[1:]))
-    if argv[:1] == ["workspace"]:
-        from . import workspace
-        sys.exit(workspace.main(argv[1:]))
+    if argv[:1] and argv[0] in ("codemap", "impact", "context", "contracts", "workspace"):
+        sys.exit("witness-review %s was removed after 0.8.4: Witness reviews pull requests and nothing else. Version 0.8.4 still has it: "
+                 "pipx run --spec git+https://github.com/jaxxnitt/witness@v0.8.4 witness-review %s" % (argv[0], argv[0]))
     if argv[:1] == ["agent-check"]:
         from . import agent
         agent.main(argv[1:])
-        return
-    if argv[:1] == ["codemap"]:
-        from . import codemap
-        codemap.main(argv[1:])
         return
     if argv[:1] == ["answer-queue"]:
         from . import explain
@@ -840,9 +852,27 @@ def _cli(argv):
     if argv[:1] == ["pr-comments"]:
         from . import prcomments
         sys.exit(prcomments.main(argv[1:]))
+    if argv[:1] == ["reviewing"]:
+        from . import reviewing
+        sys.exit(reviewing.main(argv[1:]))
+    from . import bylink
+    try:
+        theirs = len(argv) == 1 and bylink.link(argv[0])
+    except bylink.Refused:
+        theirs = True
+    if theirs:
+        sys.exit(bylink.main(argv[0]))
     top = git(os.getcwd(), "rev-parse", "--show-toplevel", check=False).strip()
     if top:  # for every command, before it opens anything; those given another repository add that one too
         stay_inside(top)
+    from . import local
+    alone, checks = local.asked(argv), argv == ["--no-ai"]
+    if alone is not None and top and local.X.backend():
+        base = alone or pick_base(top)
+        if not git(top, "rev-parse", "--verify", "-q", base + "^{commit}", check=False).strip():
+            sys.exit("Witness: --base %s is not a commit here" % base if alone else "Witness: there is no commit here yet to compare with")
+        sys.exit(local.main(top, base))
+    argv = [x for x in argv if x != "--no-ai"] if checks or argv[:1] and argv[0].startswith("-") else argv  # any other option means the exact checks already
     if argv[:1] and argv[0] in ("map", "approve", "check", "verify"):  # approve moved some tests out of the repository
         sys.exit("witness-review %s was removed in 0.8.0. Tests that `approve` moved out of your repository are in "
                  "~/.witness/sealed: move them back into your test files." % argv[0])
@@ -851,7 +881,19 @@ def _cli(argv):
         if suggestion:
             print('unrecognized arguments: %s\nDid you mean "%s"?' % (argv[0], suggestion), file=sys.stderr)
             sys.exit(2)
-    review = main(argv)
+    try:
+        review = main(argv)
+    except (C.GitError, OSError):  # a mistyped --base, a full disk: said in one line, or as it is
+        raise
+    except Exception:  # noqa: BLE001 - Witness's own fault
+        print(traceback.format_exc(), file=sys.stderr)
+        line = " ".join(argv).replace("=", " ")
+        gate = "--require-run" in argv or re.search(r"--fail-on (critical|high|medium|low)\b", line)
+        said = "Witness failed (the error is above) and checked nothing. " + ("The gate can't pass without its checks." if gate else "It only advises here, so it stops nothing.")
+        print(("::warning::" if "--github" in argv else "") + said, file=getattr(sys.stderr, "stream", sys.stderr))
+        sys.exit(1 if gate else 0)
+    if alone is not None and top:
+        print("\nThese are the exact checks only, which miss most bugs. " + local.how_to_log_in())
     sys.exit(2 if review and review["gate"]["failed"] else 0)
 
 

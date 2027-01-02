@@ -8,13 +8,18 @@
 #   tests, no behaviour check, no build), and nothing from them is installed;
 # - the model is asked through `claude -p` with every tool turned off, so text in the pull request can't make it run
 #   anything or read the token.
+# When the Witness workflow is only asked for, this one does nothing but say that a review is coming, and only to someone
+# whose work is in this repository already. Who may have a review that costs money is decided when it has finished:
+# a newcomer's Witness workflow runs only after a maintainer's yes (GitHub's default), so one that did run had it.
 name: Witness (fork pull requests)
+run-name: ${{ github.event.action }} ${{ github.event.workflow_run.head_sha }}
 on:
   workflow_run:
     workflows: [Witness]
-    types: [completed]
+    types: [requested, completed]
 
 permissions:
+  actions: read           # to count today's reviews
   contents: read
   pull-requests: write
 
@@ -25,37 +30,74 @@ jobs:
       github.event.workflow_run.head_repository.full_name != github.repository
     runs-on: ubuntu-latest
     concurrency:
-      group: witness-fork-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+      group: witness-fork-${{ github.event.action }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: true
     steps:
-      - name: Find the pull request
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
-        run: |
-          set -euo pipefail
-          read -r n base draft skip < <(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq \
-            ".[] | select(.head.sha == \"$HEAD_SHA\") | \"\(.number) \(.base.sha) \(.draft) \([.labels[].name] | index(\"witness-no-ai\") != null)\"" \
-            | head -1) || true
-          go=true
-          if [ -z "${n:-}" ]; then echo "No open pull request at $HEAD_SHA (pushed again or closed)"; go=false
-          elif [ "$HAS_TOKEN" != "true" ]; then echo "No CLAUDE_CODE_OAUTH_TOKEN secret"; go=false
-          elif [ "$draft" = "true" ] || [ "$skip" = "true" ]; then echo "Draft or labelled witness-no-ai"; go=false; fi
-          { echo "go=$go"; echo "number=${n:-}"; echo "base=${base:-}"; } >> "$GITHUB_OUTPUT"
-
       - name: Get Witness from this repository's default branch
-        if: steps.pr.outputs.go == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           path: witness
           persist-credentials: false
 
+      - name: Was this commit reviewed before?
+        id: before
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: reviewed
+          key: witness-fork-reviewed-${{ github.event.workflow_run.head_sha }}
+          lookup-only: true
+
+      - name: Find the pull request, and whether it gets a review
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # names a stranger chose: only ever values, never part of a command
+          HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          ACTION: ${{ github.event.action }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BEFORE: ${{ steps.before.outputs.cache-hit }}
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          A_DAY: ${{ vars.WITNESS_FORK_REVIEWS_A_DAY || '20' }}
+        run: |
+          set -euo pipefail
+          n=""; go=false
+          ask() {  # the open one with this commit; one branch can have several
+            gh api -X GET "repos/$REPO/pulls" -f state=all -f head="$HEAD" --jq \
+            '([.[] | select(.state == "open" and .head.sha == env.HEAD_SHA)][0] // .[0]) // empty | "\(.number) \(.base.sha) \(.state) \(.head.sha) \(.draft) \([.labels[].name] | index("witness-no-ai") != null) \(.author_association)"'
+          }
+          got="$(ask)" || { sleep 5; got="$(ask)" || got=""; }  # a failed answer's words are no pull request
+          read -r n base state sha draft skip who <<< "$got" || true
+          known=false; case "${who:-}" in OWNER|MEMBER|COLLABORATOR|CONTRIBUTOR) known=true ;; esac
+          if [ -z "$n" ] || [ "$state" != open ] || [ "$sha" != "$HEAD_SHA" ]; then echo "No open pull request at $HEAD_SHA (pushed again or closed)"
+          elif [ "$HAS_TOKEN" != "true" ]; then echo "No CLAUDE_CODE_OAUTH_TOKEN secret"
+          elif [ "$draft" = "true" ] || [ "$skip" = "true" ]; then echo "Draft or labelled witness-no-ai"
+          elif [ "$BEFORE" = "true" ]; then echo "This commit has its review"
+          elif [ "$ACTION" = requested ]; then
+            if [ "$known" = true ]; then go=true; else echo "A newcomer: nothing is said before the workflow was let run"; fi
+          elif [ "$CONCLUSION" != success ] && [ "$CONCLUSION" != failure ]; then echo "The Witness workflow did not run ($CONCLUSION)"
+          else
+            # an unanswered question here means no review: the limit is there for the day when something goes wrong
+            today="$(gh api --paginate -X GET "repos/$REPO/actions/workflows/witness-forks.yml/runs" -f created=">=$(date -u +%F)" -f per_page=100 \
+              --jq '.workflow_runs[] | select(.conclusion != "skipped" and (.display_title | startswith("completed "))) | .id' | wc -l)"
+            if [[ ! "${A_DAY:=20}" =~ ^\ *[0-9]{1,6}\ *$ ]]; then echo "::warning::No reviews of forks: the repository variable WITNESS_FORK_REVIEWS_A_DAY is no whole number below a million"
+            elif [ "$today" -gt "$A_DAY" ]; then echo "::warning::$A_DAY reviews of forks today already (repository variable WITNESS_FORK_REVIEWS_A_DAY)"; else go=true; fi
+          fi
+          { echo "go=$go"; echo "number=$n"; echo "base=${base:-}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Say that a review is under way
+        if: steps.pr.outputs.go == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: witness/tools
+          NUMBER: ${{ steps.pr.outputs.number }}
+          RUN: ${{ github.event.workflow_run.id }}.${{ github.event.workflow_run.run_attempt }}
+        run: python3 -m witness_review.reviewing start --slug "$GITHUB_REPOSITORY" --pr "$NUMBER" --run "$RUN" || true
+
       - name: Fetch the pull request's commits as data
         id: fetched
-        if: steps.pr.outputs.go == 'true'
+        if: steps.pr.outputs.go == 'true' && github.event.action == 'completed'
         env:
           REPO: ${{ github.repository }}
           NUMBER: ${{ steps.pr.outputs.number }}
@@ -90,11 +132,28 @@ jobs:
           WITNESS_EXPLAIN: claude
           WITNESS_NO_RUN: "1"
           WITNESS_MAX_COST: ${{ vars.WITNESS_MAX_COST || '1' }}
+          WITNESS_MAX_SECONDS: "1200"
           REPO: ${{ github.repository }}
           NUMBER: ${{ steps.pr.outputs.number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           BASE: ${{ steps.pr.outputs.base }}
         run: |
           mb="$(git merge-base "$BASE" HEAD 2>/dev/null || echo "$BASE")"
-          witness-review pr-comments --base "$mb" --post --pr "$NUMBER" --slug "$REPO" --sha "$HEAD_SHA" \
-            || echo "::warning::Witness could not post its review (exit $?)."
+          witness-review pr-comments --base "$mb" --post --pr "$NUMBER" --slug "$REPO" --sha "$HEAD_SHA" --require-ai && status=0 || status=$?
+          if [ "$status" = 0 ]; then touch ../reviewed; else echo "::warning::No complete review was posted (exit $status)."; fi
+
+      - name: Remember that this commit was reviewed
+        if: hashFiles('reviewed') != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: reviewed
+          key: witness-fork-reviewed-${{ github.event.workflow_run.head_sha }}
+
+      - name: Take that comment away again
+        if: always() && github.event.action == 'completed' && steps.pr.outputs.number
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: witness/tools
+          NUMBER: ${{ steps.pr.outputs.number }}
+          RUN: ${{ github.event.workflow_run.id }}.${{ github.event.workflow_run.run_attempt }}
+        run: python3 -m witness_review.reviewing stop --slug "$GITHUB_REPOSITORY" --pr "$NUMBER" --run "$RUN" || true
