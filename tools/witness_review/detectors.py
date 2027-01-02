@@ -528,6 +528,8 @@ def skip_kind(fc, ln, t):
         if "nless" not in cond.group(0) and re.match(r"(IS_|ON_)?(WIN(DOWS|32)?|MAC(OS)?|DARWIN|PYPY)\s*[,)]", c):  # a platform by its name, and not the one CI runs on
             return "low" if re.search(r"\b%s\b" % re.match(r"\w+", c).group(0), fc.base or "") else "medium", \
                 "A test is now skipped on some platforms: %s. Is that where it can't run?"
+    if re.search(r"\b(?:it|test|describe|context)\.only\s*\(|\b(?:fit|fdescribe)\s*\(", t):
+        return "high", "Only this test runs, the rest of the file is skipped: %s. Was the focus left in by mistake?"
     if existed:
         return "high", "A test was skipped or disabled: %s. Why does it no longer need to pass?"
     if re.search(r"\.todo\s*\(", t):

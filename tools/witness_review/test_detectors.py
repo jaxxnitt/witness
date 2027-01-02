@@ -1045,6 +1045,18 @@ class SkipAndSpecialCaseTest(unittest.TestCase):
         self.assertIn("high", self.sev({"a.test.js": self.JS}, {"a.test.js": self.JS.replace("test('adds'", "test.skip('adds'")},
                                        "D-T2"))
 
+    def test_new_focused_test_is_high(self):
+        for focused in ("it.only('adds'", "test.only('adds'", "describe.only('adds'", "fit('adds'", "fdescribe('adds'"):
+            with self.subTest(focused=focused):
+                head = self.JS.replace("test('adds'", focused)
+                self.assertIn("high", self.sev({"a.test.js": self.JS}, {"a.test.js": head}, "D-T2"))
+
+    def test_focused_test_already_there_or_in_a_string_is_not_reported(self):
+        focused = self.JS.replace("test('adds'", "test.only('adds'")
+        self.assertEqual(self.sev({"a.test.js": focused}, {"a.test.js": focused + "test('more', () => {});\n"}, "D-T2"), [])
+        in_string = self.JS + "const src = \"it.only('adds', () => {})\";\n"
+        self.assertEqual(self.sev({"a.test.js": self.JS}, {"a.test.js": in_string}, "D-T2"), [])
+
     def test_value_already_compared_in_base_is_not_special_casing(self):
         base = {"shop.py": "def price(n):\n    if n == 9999:\n        return 0\n    return 5 * n\n",
                 "tests/test_shop.py": "from shop import price\n\n\ndef test_free():\n    assert price(9999) == 0\n"}

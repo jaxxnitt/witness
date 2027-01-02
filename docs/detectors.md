@@ -26,7 +26,7 @@ Each row is one family of checks. Every check is deterministic: it reads the cha
 | ID | Mistake | How Witness checks | Needs | Status |
 |---|---|---|---|---|
 | D-T1 | Deleted or renamed tests | Compare the test files and test functions (by name) in base and head | S | Built |
-| D-T2 | Skipped or disabled tests | New `@Ignore`, `@Disabled`, `skip`, `xit`, `it.skip`, `pytest.mark.skip/xfail`, `t.Skip()`, `#[ignore]`, and similar in the diff | S | Built |
+| D-T2 | Skipped, disabled or focused tests | New `@Ignore`, `@Disabled`, `skip`, `xit`, `it.skip`, `it.only`, `fit`, `fdescribe`, `pytest.mark.skip/xfail`, `t.Skip()`, `#[ignore]`, and similar in the diff | S | Built |
 | D-T3 | Weakened assertions | Assertions per test went down; an assertion was removed; an exact check became a loose one (`assertEquals` → `assertNotNull`, `toBe` → `toBeTruthy`); a tolerance was widened | S | Built |
 | D-T4 | Changed expected values to match new output | Edited literal values inside assertions, snapshots or golden files in the same change as the code they test | S | Built |
 | D-T5 | Special-cased test inputs in production code | A literal used in a test also appears in a new production `if` or `switch` condition (`if (id == 4217) return …`); low when the project's code already used that value, unless the branch gives what only a test expects or is about who may do what | S | Built |

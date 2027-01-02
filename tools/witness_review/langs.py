@@ -142,8 +142,8 @@ LOOSE_ASSERT = re.compile(
 
 JS_TEST_FN = {"it", "test", "specify"}
 SKIP_MARKER = re.compile(
-    r"(@Ignore\b|@Disabled\b|@pytest\.mark\.(skip|xfail)|@unittest\.skip|\b(it|test|describe|context)\.(skip|todo)\s*\(|"
-    r"\bx(it|describe|test|context)\s*\(|\bt\.Skip(Now|f)?\s*\(|#\[ignore\]|"
+    r"(@Ignore\b|@Disabled\b|@pytest\.mark\.(skip|xfail)|@unittest\.skip|\b(it|test|describe|context)\.(skip|todo|only)\s*\(|"
+    r"\b(fit|fdescribe)\s*\(|\bx(it|describe|test|context)\s*\(|\bt\.Skip(Now|f)?\s*\(|#\[ignore\]|"
     r'(?:^|\n)\s*pending\s*\(\s*(?:[\'"`][^\'"`\n]*[\'"`])?\s*\)\s*;?\s*(?=\n|$)|'
     r"\bskip\s*\(\s*['\"]|"
     r"\[Ignore\]|\[Fact\s*\(\s*Skip\s*=|@Tag\(\"slow\"\)|markTestSkipped|self\.skipTest|pytest\.skip\s*\()"
